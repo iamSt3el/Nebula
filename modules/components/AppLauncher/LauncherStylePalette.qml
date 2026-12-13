@@ -327,12 +327,28 @@ Item {
         root.filter = root.filters[(i + step + n) % n].value
     }
 
+    property string heldKey: ""
+    property string rowsSig: ""
+
     onRowsChanged: {
         Qt.callLater(root.buildDisplay)
+        const sig = root.q + "\n" + root.filter
+        if (sig === root.rowsSig) {
+            if (nav.activeIndex > 0 || flick.contentY > 0) {
+                const at = root.rows.findIndex(r => r.key === root.heldKey)
+                const next = at >= 0 ? at : Math.max(0, Math.min(nav.activeIndex, root.rows.length - 1))
+                if (next !== nav.activeIndex)
+                    nav.activeIndex = next
+                root.heldKey = root.rows[nav.activeIndex]?.key ?? ""
+            }
+            return
+        }
+        root.rowsSig = sig
         root.heroOpen = false
         nav.activeIndex = 0
         root.chipIndex = -1
         flick.contentY = 0
+        root.heldKey = root.rows[0]?.key ?? ""
     }
 
     Item {
@@ -342,7 +358,10 @@ Item {
         readonly property int count: nav.navCount
         readonly property int columns: 1
 
-        onActiveIndexChanged: root.chipIndex = -1
+        onActiveIndexChanged: {
+            root.chipIndex = -1
+            root.heldKey = root.rows[nav.activeIndex]?.key ?? ""
+        }
 
         function activateIndex(i) {
             const it = root.rows[i]
@@ -354,6 +373,10 @@ Item {
         }
 
         function reveal(i) {
+            if (i <= 0) {
+                flick.contentY = 0
+                return
+            }
             const k = root.rows[i]?.key
             let item = null
             for (let j = 0; j < rowRepeater.count; j++) {
@@ -428,13 +451,12 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            Flickable {
+            SmoothFlickable {
                 id: flick
                 anchors.fill: parent
                 contentWidth: width
                 contentHeight: list.implicitHeight
-                boundsBehavior: Flickable.StopAtBounds
-                clip: true
+                fadeEdges: false
                 ScrollBar.vertical: CustomScrollBar {}
 
                 Column {
@@ -558,10 +580,27 @@ Item {
                                 entry.startMorph(entry.isTop, true, from)
                             }
 
-                            onGoneChanged: if (entry.gone) {
+                            onGoneChanged: {
                                 shiftAnim.stop()
-                                enterAnim.stop()
-                                goneAnim.start()
+                                if (entry.gone) {
+                                    enterAnim.stop()
+                                    goneAnim.start()
+                                    return
+                                }
+                                goneAnim.stop()
+                                if (!root.live()) {
+                                    shift.y = 0
+                                    entry.opacity = 1
+                                    return
+                                }
+                                if (Math.abs(shift.y) >= 0.5) {
+                                    shiftAnim.from = shift.y
+                                    shiftAnim.start()
+                                } else {
+                                    shift.y = 0
+                                }
+                                if (entry.opacity < 1)
+                                    enterAnim.restart()
                             }
 
                             onYChanged: {
@@ -675,8 +714,6 @@ Item {
                                 topRightRadius: entry.morphing ? root.lerp(entry.fromR[1], entry.tgtR[1], entry.mp) : entry.tgtR[1]
                                 bottomRightRadius: entry.morphing ? root.lerp(entry.fromR[2], entry.tgtR[2], entry.mp) : entry.tgtR[2]
                                 bottomLeftRadius: entry.morphing ? root.lerp(entry.fromR[3], entry.tgtR[3], entry.mp) : entry.tgtR[3]
-                                border.width: entry.active && root.chipIndex < 0 && !entry.morphing ? 2 : 0
-                                border.color: Colors.primary
                                 clip: entry.morphing
                                 Behavior on color {
                                     enabled: !entry.morphing

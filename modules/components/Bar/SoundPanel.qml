@@ -48,7 +48,7 @@ PopupWindow {
         cardColor: Colors.surface
 
         onCloseFinished: root.close()
-        Component.onCompleted: Qt.callLater(morph.open)
+        Component.onCompleted: morph.open()
 
         ColumnLayout {
             id: col
@@ -101,15 +101,15 @@ PopupWindow {
                 }
             }
 
-            CustomList {
+            CustomListNew {
                 Layout.fillWidth: true
                 Layout.topMargin: 8
                 Layout.preferredHeight: 34
                 color: Colors.surfaceContainerHigh
                 currentVal: ServicePipewire.sink?.description ?? ""
-                list: ServicePipewire.sinks
+                list: ServicePipewire.sinks.map(n => ({ name: n.description, node: n }))
                 onIsListClickedChanged: focusGrab.active = !isListClicked
-                onListChildClicked: child => ServicePipewire.setAudioSink(child)
+                onListChildClicked: child => ServicePipewire.setAudioSink(child.node)
             }
 
             // ── Input ──────────────────────────────────────────────────────
@@ -168,15 +168,15 @@ PopupWindow {
                 }
             }
 
-            CustomList {
+            CustomListNew {
                 Layout.fillWidth: true
                 Layout.topMargin: 8
                 Layout.preferredHeight: 34
                 color: Colors.surfaceContainerHigh
                 currentVal: ServicePipewire.source?.description ?? ""
-                list: ServicePipewire.sources
+                list: ServicePipewire.sources.map(n => ({ name: n.description, node: n }))
                 onIsListClickedChanged: focusGrab.active = !isListClicked
-                onListChildClicked: child => ServicePipewire.setAudioSource(child)
+                onListChildClicked: child => ServicePipewire.setAudioSource(child.node)
             }
         }
     }

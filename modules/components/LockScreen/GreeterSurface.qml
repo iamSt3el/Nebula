@@ -9,6 +9,7 @@ Item {
     required property var context
     property bool ready: false
     property real uiOpacity: 1
+    property real backdropScale: 1
     focus: true
 
     Component.onCompleted: {
@@ -32,6 +33,7 @@ Item {
         id: backdropWrap
         anchors.fill: parent
         opacity: 0
+        scale: root.backdropScale
 
         NumberAnimation on opacity {
             from: 0; to: 1; running: true

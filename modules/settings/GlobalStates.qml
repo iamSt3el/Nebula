@@ -18,7 +18,6 @@ Singleton{
     property var dockIconItems: ({})
     property int dockIconsVersion: 0
     property string notifLiftApp: ""
-    property bool dockPeek: false
     property var notifBadges: ({})
 
     function registerDockIcon(appId, item) {
@@ -74,9 +73,19 @@ Singleton{
     property int quickSettingsPage: -1
     property rect quickSettingsFrom: Qt.rect(0, 0, 0, 0)
     property string quickSettingsScreen: ""
+    property color quickSettingsFromColor: "transparent"
+    property string quickSettingsFromIcon: ""
+    property color quickSettingsFromInk: "transparent"
+    property bool quickSettingsFromIconButton: false
+    property color quickSettingsRestInk: "transparent"
     function openQuickSettings(page, from) {
         root.quickSettingsFrom = from ? from.mapToItem(null, 0, 0, from.width, from.height) : Qt.rect(0, 0, 0, 0)
-        root.quickSettingsScreen = Hyprland.focusedMonitor?.name ?? ""
+        root.quickSettingsFromColor = from?.color ?? "transparent"
+        root.quickSettingsFromIcon = typeof from?.icon === "string" ? from.icon : ""
+        root.quickSettingsFromInk = from?.iconHoverColor ?? from?.iconColor ?? "transparent"
+        root.quickSettingsFromIconButton = from?.iconHoverColor !== undefined
+        root.quickSettingsRestInk = from?.iconColor ?? root.quickSettingsFromInk
+        root.quickSettingsScreen = from?.QsWindow?.window?.screen?.name ?? Hyprland.focusedMonitor?.name ?? ""
         root.quickSettingsPage = page
     }
     property bool editMode: false
@@ -174,6 +183,7 @@ Singleton{
     // widget layer's keyboard mode so it never holds the keyboard at rest.
     property bool widgetTextFocus: false
     property bool osdOpen: false
+    property bool osdHeld: false
     property bool barEditTest: false
     property string osdKind: "volume"
     property var osdKinds: []
@@ -184,6 +194,19 @@ Singleton{
     property bool shutdownWindow: false
     property bool fileDialogOpen: false
     property bool wallpaperShown: false
+    property var wallJumpOrigin: null
+    property var camFocus: ({})
+
+    function setCamFocus(key, rect) {
+        const m = Object.assign({}, root.camFocus)
+        if (rect)
+            m[key] = rect
+        else if (m[key] === undefined)
+            return
+        else
+            delete m[key]
+        root.camFocus = m
+    }
     property bool panelHold: false
     property bool areaSelectOpen: false
     property bool liveTextOpen: false
@@ -195,6 +218,8 @@ Singleton{
     property bool phoneBrowserOpen: false
     property bool powerPanelOpen: false
     property bool phoneNotifsPanelOpen: false
+    property bool notifReplyOpen: false
+    property int notifPanelReplies: 0
     property bool phoneCallPanelOpen: false
     property bool scenesPanelOpen: false
     property bool dockSearchActive: false

@@ -148,7 +148,7 @@ Item {
         appLauncher.closed()
     }
 
-    readonly property var menuApp: ctxMenu.targetApp
+    readonly property var menuApp: ctxMenu.shown ? ctxMenu.targetApp : null
 
     function openMenu(item, x, y, app) {
         const p = item.mapToItem(appLauncher, x, y)
@@ -263,8 +263,7 @@ Item {
 
     function showContextMenu(clickX, clickY, app) {
         ctxMenu.targetApp = app
-        ctxMenu.x = Math.max(4, Math.min(clickX, width - ctxMenu.width - 4))
-        ctxMenu.y = clickY
+        ctxMenu.open(clickX, clickY)
     }
 
     function replayEntrance() {
@@ -346,198 +345,30 @@ Item {
     Component { id: hearthComp;     LauncherStyleHearth     { launcher: appLauncher } }
     Component { id: paletteComp;    LauncherStylePalette    { launcher: appLauncher } }
 
-    // ── Context menu click-away ────────────────────────────────────────────
-    MouseArea {
-        anchors.fill: parent
-        visible: ctxMenu.targetApp !== null
-        z: 98
-        hoverEnabled: true
-        cursorShape: Qt.ArrowCursor
-        onClicked: ctxMenu.targetApp = null
-        onPressed: ctxMenu.targetApp = null
-    }
-
-    // ── Context menu ──────────────────────────────────────────────────────
-    Rectangle {
+    M3ContextMenu {
         id: ctxMenu
         property var targetApp: null
-
-        visible: targetApp !== null
-        z: 99
-        width: 220
-        height: cmCol.implicitHeight + 16
-        radius: 18
-        color: Colors.surfaceContainer
-
-        onHeightChanged: {
-            if (y + height > appLauncher.height - 8)
-                y = Math.max(4, appLauncher.height - height - 8)
-        }
-
-        transformOrigin: Item.Top
-        scale: visible ? 1 : 0.88
-        opacity: visible ? 1 : 0
-        Behavior on scale   { SpatialAnim { speed: "fast" } }
-        Behavior on opacity { EffectsAnim { speed: "fast" } }
-
-        ColumnLayout {
-            id: cmCol
-            anchors { top: parent.top; left: parent.left; right: parent.right; margins: 8 }
-            spacing: 6
-
-            // App header
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 54
-                radius: 12
-                color: Colors.surfaceContainerHigh
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 12
-                    spacing: 10
-
-                    Rectangle {
-                        width: 36; height: 36; radius: 10
-                        color: Qt.alpha(Colors.primary, 0.1)
-
-                        Image {
-                            anchors.centerIn: parent
-                            width: 26; height: 26
-                            source: IconUtil.getDesktopIconPath(ctxMenu.targetApp?.icon ?? "")
-                            sourceSize.width: 26
-                            sourceSize.height: 26
-                            fillMode: Image.PreserveAspectFit
-                        }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 2
-
-                        CustomText {
-                            Layout.fillWidth: true
-                            content: ctxMenu.targetApp?.name ?? ""
-                            size: 13; weight: 700
-                            elide: Text.ElideRight
-                        }
-                        CustomText {
-                            Layout.fillWidth: true
-                            content: ctxMenu.targetApp?.genericName || ctxMenu.targetApp?.comment || ""
-                            size: 10
-                            customColor: Colors.outline
-                            elide: Text.ElideRight
-                            visible: (ctxMenu.targetApp?.genericName || ctxMenu.targetApp?.comment || "").length > 0
-                        }
-                    }
-                }
-            }
-
-            // Actions
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: cmActions.implicitHeight
-                radius: 12
-                color: Colors.surfaceContainerHigh
-                clip: true
-
-                ColumnLayout {
-                    id: cmActions
-                    anchors { left: parent.left; right: parent.right }
-                    spacing: 0
-
-                    // Launch
-                    Rectangle {
-                        Layout.fillWidth: true
-                        implicitHeight: 42
-                        color: "transparent"
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
-                            spacing: 10
-                            MaterialIconSymbol { content: "rocket_launch"; iconSize: 16; customColor: Colors.primary }
-                            CustomText { Layout.fillWidth: true; content: "Launch"; size: 13 }
-                        }
-
-                        RippleEffect {
-                            anchors.fill: parent
-                            onClicked: {
-                                if (Features.genie)
-                                    ServiceGenie.armFrom(null, appLauncher, ctxMenu.targetApp?.id, ctxMenu.targetApp)
-                                ServiceApps.run(ctxMenu.targetApp)
-                                ctxMenu.targetApp = null
-                                appLauncher.closed()
-                            }
-                        }
-                    }
-
-                    Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Colors.surfaceContainerHighest }
-
-                    // Pin / Unpin
-                    Rectangle {
-                        Layout.fillWidth: true
-                        implicitHeight: 42
-                        color: "transparent"
-
-                        readonly property bool pinned: ctxMenu.targetApp
-                            ? ServiceApps.isPinned(ctxMenu.targetApp) : false
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
-                            spacing: 10
-                            MaterialIconSymbol {
-                                content: "push_pin"; iconSize: 16
-                                fill: parent.parent.pinned ? 1 : 0
-                                customColor: Colors.primary
-                            }
-                            CustomText {
-                                Layout.fillWidth: true
-                                content: parent.parent.pinned ? "Unpin from Dock" : "Pin to Dock"
-                                size: 13
-                            }
-                        }
-
-                        RippleEffect {
-                            anchors.fill: parent
-                            onClicked: {
-                                ServiceApps.togglePin(ctxMenu.targetApp)
-                                ctxMenu.targetApp = null
-                            }
-                        }
-                    }
-
-                    Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Colors.surfaceContainerHighest }
-
-                    // Copy name
-                    Rectangle {
-                        Layout.fillWidth: true
-                        implicitHeight: 42
-                        color: "transparent"
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
-                            spacing: 10
-                            MaterialIconSymbol { content: "content_copy"; iconSize: 16; customColor: Colors.outline }
-                            CustomText { Layout.fillWidth: true; content: "Copy Name"; size: 13 }
-                        }
-
-                        RippleEffect {
-                            anchors.fill: parent
-                            onClicked: {
-                                Quickshell.clipboardText = ctxMenu.targetApp?.name ?? ""
-                                ctxMenu.targetApp = null
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        anchors.fill: parent
+        z: 98
+        menuWidth: 220
+        title: ctxMenu.targetApp?.name ?? ""
+        subtitle: ctxMenu.targetApp?.genericName || ctxMenu.targetApp?.comment || ""
+        iconSource: IconUtil.getDesktopIconPath(ctxMenu.targetApp?.icon ?? "")
+        actions: [
+            { icon: "rocket_launch", tone: "primary", label: "Launch",
+              run: () => {
+                  const app = ctxMenu.targetApp
+                  if (Features.genie)
+                      ServiceGenie.armFrom(null, appLauncher, app?.id, app)
+                  ServiceApps.run(app)
+                  appLauncher.closed()
+              } },
+            { icon: "push_pin", tone: "primary",
+              fill: ctxMenu.targetApp && ServiceApps.isPinned(ctxMenu.targetApp) ? 1 : 0,
+              label: ctxMenu.targetApp && ServiceApps.isPinned(ctxMenu.targetApp) ? "Unpin from Dock" : "Pin to Dock",
+              run: () => ServiceApps.togglePin(ctxMenu.targetApp) },
+            { icon: "content_copy", label: "Copy Name",
+              run: () => { Quickshell.clipboardText = ctxMenu.targetApp?.name ?? "" } }
+        ]
     }
 }

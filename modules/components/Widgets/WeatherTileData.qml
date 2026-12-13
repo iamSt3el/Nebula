@@ -152,4 +152,94 @@ Item {
     }
 
     readonly property int rainPeak: Math.max(0, ...root.hours.slice(0, 6).map(h => h.rain))
+
+    function clock12(min) {
+        if (min < 0) return "--"
+        return root.clock(min) + (min >= 720 ? " PM" : " AM")
+    }
+
+    function hourLabel(h) {
+        return ((h + 11) % 12 + 1) + (h >= 12 ? " PM" : " AM")
+    }
+
+    function rawSlot(dayIndex, hhmm) {
+        const list = (ServiceWeather.forecastDays ?? [])[dayIndex]?.hourly ?? []
+        for (let i = 0; i < list.length; i++)
+            if (parseInt(list[i].time) === hhmm) return list[i]
+        return null
+    }
+
+    function slotInfo(dayIndex, hhmm) {
+        const h = root.rawSlot(dayIndex, hhmm)
+        if (!h) return null
+        const hour = Math.floor(hhmm / 100)
+        return {
+            hour: hour,
+            label: root.hourLabel(hour),
+            temp: root.num(root.metric ? h.tempC : h.tempF),
+            icon: root.iconFor(h.weatherCode ?? "113", root.nightAtMinute(hour * 60)),
+            desc: String(h.weatherDesc?.[0]?.value ?? "").trim()
+        }
+    }
+
+    readonly property var tonight: {
+        if (root.preview) return [
+            { hour: 18, label: "6 PM", temp: 24, icon: "partly_cloudy_night", desc: "Partly cloudy" },
+            { hour: 21, label: "9 PM", temp: 21, icon: "clear_night", desc: "Clear" },
+            { hour: 0, label: "12 AM", temp: 18, icon: "clear_night", desc: "Clear" },
+            { hour: 3, label: "3 AM", temp: 16, icon: "clear_night", desc: "Clear" },
+            { hour: 6, label: "6 AM", temp: 14, icon: "clear_night", desc: "Clear" }
+        ]
+        const picks = root.nowMin >= 360
+            ? [[0, 1800], [0, 2100], [1, 0], [1, 300], [1, 600]]
+            : [[0, 0], [0, 300], [0, 600]]
+        const out = []
+        for (let i = 0; i < picks.length; i++) {
+            if (picks[i][0] === 0 && Math.floor(picks[i][1] / 100) * 60 + 180 <= root.nowMin)
+                continue
+            const s = root.slotInfo(picks[i][0], picks[i][1])
+            if (s) out.push(s)
+        }
+        return out
+    }
+
+    readonly property int tonightLowIndex: {
+        let best = -1
+        for (let i = 0; i < root.tonight.length; i++)
+            if (best < 0 || root.tonight[i].temp < root.tonight[best].temp) best = i
+        return best
+    }
+    readonly property var tonightLow: root.tonightLowIndex >= 0 ? root.tonight[root.tonightLowIndex] : null
+
+    readonly property var tomorrow: {
+        if (root.preview) return { hi: 29, lo: 15, icon: "partly_cloudy_day", desc: "Partly cloudy" }
+        const d = (ServiceWeather.forecastDays ?? [])[1]
+        if (!d) return null
+        const mid = (d.hourly ?? [])[4] ?? (d.hourly ?? [])[0] ?? {}
+        return {
+            hi: root.num(root.metric ? d.maxtempC : d.maxtempF),
+            lo: root.num(root.metric ? d.mintempC : d.mintempF),
+            icon: root.iconFor(mid.weatherCode ?? "113", false),
+            desc: String(mid.weatherDesc?.[0]?.value ?? "").trim()
+        }
+    }
+
+    readonly property int partIndex: {
+        const h = Math.floor(root.nowMin / 60)
+        return h >= 6 && h < 12 ? 0 : h >= 12 && h < 17 ? 1 : h >= 17 && h < 21 ? 2 : 3
+    }
+
+    readonly property var dayParts: {
+        const names = ["Morning", "Afternoon", "Evening", "Night"]
+        if (root.preview) {
+            const t = [22, 30, 24, 19]
+            const ic = ["clear_day", "clear_day", "partly_cloudy_night", "clear_night"]
+            return names.map((n, i) => ({ label: n, temp: t[i], icon: ic[i] }))
+        }
+        const at = [900, 1500, 1800, 2100]
+        return names.map((n, i) => {
+            const s = root.slotInfo(0, at[i])
+            return { label: n, temp: s ? s.temp : 0, icon: s ? s.icon : "partly_cloudy_day", known: !!s }
+        })
+    }
 }

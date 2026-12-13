@@ -26,6 +26,9 @@ Item {
     readonly property bool _tessera: root.style === "tessera"
     readonly property bool _window: root.style === "window" || root.style === "ring"
     readonly property bool _carry: root.style === "carry"
+    readonly property bool _flat: root.style === "flat"
+    readonly property bool _dim: root.style === "dim"
+    readonly property bool _sharp: root._veil || root._dim
 
     readonly property string _rawArt: root._deck && !LockSession.greeter && !root.preview
         ? (ServiceMusic.activeTrack?.artUrl ?? "") : ""
@@ -49,7 +52,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         color: root._window || root.bare ? "transparent"
-             : root._tessera ? Colors.surface
+             : root._tessera || root._flat ? Colors.surface
              : "black"
     }
 
@@ -62,7 +65,7 @@ Item {
         cache: true
         scale: root.settle
 
-        layer.enabled: !root._veil
+        layer.enabled: !root._sharp
         layer.effect: MultiEffect {
             blurEnabled: true
             blur: 1.0
@@ -75,9 +78,9 @@ Item {
     }
 
     Wall {
-        visible: !root._tessera && !root._window && !root.bare
+        visible: !root._tessera && !root._flat && !root._window && !root.bare
         source: WallpaperTheme.wallpaperScreen
-        layer.enabled: !root._veil
+        layer.enabled: !root._sharp
         transform: Scale {
             origin.x: root.width / 2
             origin.y: root.height / 2
@@ -107,6 +110,12 @@ Item {
             GradientStop { position: 0.64; color: Qt.alpha(LockSession.shade, 0.55) }
             GradientStop { position: 1.00; color: Qt.alpha(LockSession.shade, 0.92) }
         }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        visible: root._dim
+        color: Qt.alpha(LockSession.shade, LockSession.light ? 0.3 : 0.4)
     }
 
     Rectangle {

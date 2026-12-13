@@ -10,6 +10,7 @@ ClippingRectangle {
     property var notif: null
     property real minRatio: 0.42
     property real maxRatio: 0.62
+    property bool showDims: true
 
     readonly property string src: {
         const s = IconUtil.imageSource(hero.notif?.image)
@@ -64,6 +65,7 @@ ClippingRectangle {
     }
 
     Rectangle {
+        visible: hero.showDims
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         anchors.margins: 10

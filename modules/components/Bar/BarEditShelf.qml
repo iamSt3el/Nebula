@@ -136,9 +136,17 @@ EditKit.Card {
                             else shelf.host.shelfOpen = false
                         }
 
+                        Connections {
+                            target: GlobalStates
+                            function onEditAddQueryChanged() {
+                                if (partSearch.text !== GlobalStates.editAddQuery)
+                                    partSearch.text = GlobalStates.editAddQuery
+                            }
+                        }
+
                         CustomText {
                             anchors.verticalCenter: parent.verticalCenter
-                            visible: partSearch.text === "" && !partSearch.activeFocus
+                            visible: partSearch.text === ""
                             content: "Search parts, widgets and tiles"
                             size: 13
                             customColor: Colors.outline
@@ -203,14 +211,13 @@ EditKit.Card {
                 }
             }
 
-            Flickable {
+            SmoothFlickable {
                 id: partFlick
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                clip: true
+                fadeEdges: false
                 contentWidth: width
                 contentHeight: partGrid.implicitHeight
-                boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: CustomScrollBar {}
 
                 GridLayout {
@@ -353,17 +360,21 @@ EditKit.Card {
 
                                 property real sx: 0
                                 property real sy: 0
+                                property bool began: false
 
                                 onPressed: mouse => {
                                     partArea.sx = mouse.x
                                     partArea.sy = mouse.y
+                                    partArea.began = false
                                 }
                                 onPositionChanged: mouse => {
                                     if (!partArea.pressed)
                                         return
                                     const e = shelf.host.editor
-                                    if (e.mode === "" && Math.hypot(mouse.x - partArea.sx, mouse.y - partArea.sy) > 4)
+                                    if (!partArea.began && e.mode === "" && Math.hypot(mouse.x - partArea.sx, mouse.y - partArea.sy) > 4) {
+                                        partArea.began = true
                                         e.beginItem(part.modelData, "", -1, 32)
+                                    }
                                     if (e.mode !== "") {
                                         const p = partArea.mapToItem(null, mouse.x, mouse.y)
                                         e.update(p.x, p.y)

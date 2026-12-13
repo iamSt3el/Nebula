@@ -1,5 +1,6 @@
 import QtQuick
 import qs.modules.services
+import qs.modules.customComponents
 
 BarButtonItem {
     id: root
@@ -13,4 +14,6 @@ BarButtonItem {
     active: root.count > 0
     label: "Notifications"
     clickable: false
+
+    HeroTag { key: "popups"; item: root; owner: root }
 }

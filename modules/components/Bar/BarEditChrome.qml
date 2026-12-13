@@ -124,7 +124,7 @@ Item {
         case "dashboard":
             return placed(p.item) ? { type: "item", item: p.item } : { type: "none", item: "" }
         case "launcher":
-            return BarLayout.launcherItemHost ? { type: "item", item: "launcher" } : { type: "center", item: "" }
+            return BarLayout.launcherItemHost && !BarLayout.opensCentred("launcher") ? { type: "item", item: "launcher" } : { type: "center", item: "" }
         case "wallpaper":
         case "clipboard": {
             const mode = p.kind === "wallpaper" ? gen.wallpaperPanelMode : gen.clipboardPanelMode
@@ -133,9 +133,7 @@ Item {
             return BarLayout.panelItemHost(p.kind) ? { type: "item", item: p.item } : { type: "sys", item: "" }
         }
         case "notifPopup":
-            if (BarLayout.popupMode === "item" || (BarLayout.popupMode === "island" && BarLayout.popupHostItem !== ""))
-                return { type: "item", item: BarLayout.popupHostItem }
-            return BarLayout.popupMode === "icon" ? { type: "icons", item: "" } : { type: "corner", item: "" }
+            return BarLayout.popupHostItem !== "" ? { type: "item", item: BarLayout.popupHostItem } : { type: "none", item: "" }
         case "osd":
             return BarLayout.osdHostItem !== "" ? { type: "item", item: BarLayout.osdHostItem } : { type: "sys", item: "" }
         }
@@ -337,7 +335,7 @@ Item {
         if (!tgt) return
         Qt.callLater(() => {
             BarLayout.moveItem(id, tgt.block, tgt.index)
-            if (!BarLayout.entry(id) || !BarLayout.entry(id).multi)
+            if (chrome.editor && (!BarLayout.entry(id) || !BarLayout.entry(id).multi))
                 chrome.editor.selectedItem = id
         })
     }
@@ -434,7 +432,7 @@ Item {
             id: capWipe
             anchors.fill: capRow
             visible: false
-            layer.enabled: true
+            layer.enabled: capsule.wipe < 0.999
 
             Rectangle {
                 width: capWipe.width * 2
@@ -510,6 +508,7 @@ Item {
         z: 3
         readonly property bool shown: chrome.editing && !chrome.dragging && !chrome.shelfOpen && !chrome.stage
             && !chrome.drawerShown && !capRow.moreOpen && !capRow.historyOpen && capsule.capT > 0.99
+            && chrome.pop === ""
         opacity: altHint.shown && altHint.x > chrome.insetLeft + 12 ? 1 : 0
         visible: opacity > 0.01
         Behavior on opacity { EffectsAnim { speed: "fast" } }
@@ -582,6 +581,10 @@ Item {
                 chrome.resetArmed = false
                 resetDisarm.stop()
                 capRow.moreOpen = false
+                if (chrome.editor) {
+                    chrome.editor.selectedItem = ""
+                    chrome.editor.selectedBlock = ""
+                }
                 BarLayout.reset()
             }
         }

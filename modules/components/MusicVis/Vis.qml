@@ -40,6 +40,14 @@ PanelWindow {
     }
     onBehindChanged: panelWindow.remap()
 
+    Connections {
+        target: ServiceVideoWall
+        function onFirstFrame() {
+            if (panelWindow.behind && panelWindow.mapped)
+                panelWindow.remap()
+        }
+    }
+
     Timer {
         id: remapTimer
         interval: 700

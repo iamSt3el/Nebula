@@ -24,12 +24,9 @@ Item {
           command: ["loginctl", "lock-session"] },
         { id: "sleep", label: "Sleep", icon: "bedtime", key: "S", shape: "circle", verb: "Going to sleep", instant: true,
           command: ["systemctl", "suspend"] },
-        { id: "logout", label: "Log out", icon: "logout", key: "E", shape: "arch", verb: "Logging out", instant: false,
-          command: ["hyprctl", "dispatch", "hl.dsp.exit()"] },
-        { id: "restart", label: "Restart", icon: "restart_alt", key: "R", shape: "cookie9", verb: "Restarting", instant: false,
-          command: ["systemctl", "reboot"] },
-        { id: "shutdown", label: "Shut down", icon: "power_settings_new", key: "P", shape: "clover4", verb: "Shutting down", instant: false,
-          command: ["systemctl", "poweroff"] }
+        { id: "logout", label: "Log out", icon: "logout", key: "E", shape: "arch", verb: "Logging out", instant: false },
+        { id: "restart", label: "Restart", icon: "restart_alt", key: "R", shape: "cookie9", verb: "Restarting", instant: false },
+        { id: "shutdown", label: "Shut down", icon: "power_settings_new", key: "P", shape: "clover4", verb: "Shutting down", instant: false }
     ]
 
     property string pending: ""
@@ -68,7 +65,10 @@ Item {
 
     function run(action) {
         GlobalStates.shutdownWindow = false
-        Quickshell.execDetached(action.command)
+        if (action.command)
+            Quickshell.execDetached(action.command)
+        else
+            ServiceFarewell.run(action.id)
     }
 
     function start(id) {

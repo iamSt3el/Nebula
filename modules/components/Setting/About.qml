@@ -131,7 +131,7 @@ Item {
                     anchors.margins: -6
                     radius: 14
                     visible: tile.target !== ""
-                    onClicked: aboutStages.push(tile.target)
+                    onClicked: aboutStages.push(tile.target, tile)
                 }
 
                 RowLayout {
@@ -245,8 +245,8 @@ Item {
 
                 M3Button {
                     variant: "tonal"
-                    icon: "rocket_launch"
-                    label: "Run setup again"
+                    icon: "tune"
+                    label: "Setup"
                     onClicked: {
                         GlobalStates.settingsOpen = false
                         Quickshell.execDetached([Quickshell.shellDir + "/bin/nebula", "setup"])

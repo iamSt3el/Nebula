@@ -26,8 +26,12 @@ Scope {
             root.targetScreen = Quickshell.screens.find(s => mon && s.name === mon.name) ?? Quickshell.screens[0]
             closeAnim.stop()
             openAnim.restart()
+            const s = root.targetScreen
+            GlobalStates.setCamFocus("center:" + root.name, s ? { screen: s.name, x: (s.width - root.panelWidth) / 2,
+                y: (s.height - root.panelHeight) / 2, w: root.panelWidth, h: root.panelHeight } : null)
         } else {
             GlobalStates.panelHold = false
+            GlobalStates.setCamFocus("center:" + root.name, null)
             openAnim.stop()
             closeAnim.restart()
         }

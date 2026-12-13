@@ -127,6 +127,15 @@ Item {
             }
 
             StageNavRow {
+                icon: "touch_app"
+                tonal: ServiceTicks.enabled
+                title: "Step ticks"
+                subtitle: ServiceTicks.enabled ? ServiceTicks.soundLabel + " on " + ({ both: "volume and brightness", volume: "volume", brightness: "brightness" })[ServiceTicks.scope] : "Off"
+                value: ServiceTicks.enabled ? "On" : ""
+                target: "ticks"
+            }
+
+            StageNavRow {
                 icon: "music_note"
                 tonal: ServicePipewire.playbacks.length > 0
                 title: "Playing now"
@@ -225,6 +234,82 @@ Item {
 
                 StageNote {
                     content: "Runs through EasyEffects in the background. A limiter at the end keeps boosts from distorting."
+                }
+            }
+        }
+
+        StageLazy {
+            stageId: "ticks"
+
+            StagePage {
+                stageId: "ticks"
+                title: "Step ticks"
+
+                StageSwitchRow {
+                    icon: "touch_app"
+                    title: "Step ticks"
+                    subtitle: "Play a short click each time volume or brightness moves a step"
+                    checked: ServiceTicks.enabled
+                    onToggled: on => ServiceTicks.set({ tickOn: on })
+                }
+
+                StageGap {}
+
+                StageChoiceRow {
+                    enabled: ServiceTicks.enabled
+                    title: "Sound"
+                    subtitle: "Picking one plays it once"
+                    options: ServiceTicks.sounds
+                    current: ServiceTicks.sound
+                    onPicked: v => {
+                        ServiceTicks.set({ tickSound: v })
+                        ServiceTicks.preview()
+                    }
+                }
+
+                StageChoiceRow {
+                    enabled: ServiceTicks.enabled
+                    title: "Tick on"
+                    subtitle: "Which changes make a sound"
+                    options: [
+                        { value: "both", label: "Both", icon: "tune" },
+                        { value: "volume", label: "Volume", icon: "volume_up" },
+                        { value: "brightness", label: "Brightness", icon: "light_mode" }
+                    ]
+                    current: ServiceTicks.scope
+                    onPicked: v => ServiceTicks.set({ tickFor: v })
+                }
+
+                StageChoiceRow {
+                    enabled: ServiceTicks.enabled
+                    title: "Pitch"
+                    subtitle: "Rising pitch lets you hear the level without looking"
+                    options: [
+                        { value: "rise", label: "Rises with level", icon: "trending_up" },
+                        { value: "fixed", label: "Fixed", icon: "horizontal_rule" }
+                    ]
+                    current: ServiceTicks.rising ? "rise" : "fixed"
+                    onPicked: v => ServiceTicks.set({ tickPitch: v })
+                }
+
+                StageSliderRow {
+                    enabled: ServiceTicks.enabled
+                    icon: "volume_down"
+                    title: "Tick loudness"
+                    subtitle: "Relative to your volume, which still applies on top"
+                    from: 0
+                    to: 100
+                    step: 5
+                    current: ServiceTicks.loudness
+                    format: v => Math.round(v) + "%"
+                    onCommitted: v => {
+                        ServiceTicks.set({ tickLoudness: Math.round(v) })
+                        ServiceTicks.preview()
+                    }
+                }
+
+                StageNote {
+                    content: "Clicks from Kenney's CC0 interface packs and the KDE Ocean sound theme. Volume ticks play at the new volume, so they get louder as you turn it up."
                 }
             }
         }

@@ -1,0 +1,2 @@
+-Ibuild/gen
+-I/usr/include/libdrm

@@ -18,6 +18,32 @@ Singleton {
     readonly property bool dnd: root.muted || (SettingsConfig.notifications?.doNotDisturb ?? false)
 
     property bool popupsPaused: false
+    property var visibleSets: ({})
+    property int _visibleKeys: 0
+    readonly property var visiblePopups: {
+        const keys = Object.keys(root.visibleSets)
+        if (keys.length === 0)
+            return null
+        let out = []
+        for (const k of keys)
+            out = out.concat(root.visibleSets[k])
+        return out
+    }
+    function newVisibleKey() {
+        root._visibleKeys++
+        return "v" + root._visibleKeys
+    }
+    function setVisible(key, items) {
+        if (!key || (!items && root.visibleSets[key] === undefined))
+            return
+        const m = Object.assign({}, root.visibleSets)
+        if (items)
+            m[key] = items
+        else
+            delete m[key]
+        root.visibleSets = m
+    }
+    property real lastSound: 0
 
     // Banners are held back while Do Not Disturb or game mode is on. Applied at
     // arrival rather than by filtering `popups`, so a notification that was
@@ -64,6 +90,9 @@ Singleton {
     function _playNotificationSound() {
         const p = SettingsConfig.notifications?.soundPath ?? ""
         const resolved = p !== "" ? p : "/usr/share/sounds/freedesktop/stereo/message.oga"
+        if (Date.now() - root.lastSound < 800)
+            return
+        root.lastSound = Date.now()
         Quickshell.execDetached(["paplay", resolved])
     }
 
@@ -91,9 +120,6 @@ Singleton {
             notif.closed.connect(() => root.removeNotification(item))
 
             root.allNotifications.push(item)
-            // Keep at most 100 notifications; drop oldest when exceeded
-            if (root.allNotifications.length > 100)
-                root.allNotifications.splice(0, root.allNotifications.length - 100)
             root.allNotifications = root.allNotifications.slice()
             root.arrived(item)
 
@@ -119,7 +145,19 @@ Singleton {
                 root.groupedNotifications.push(group)
                 root.groupedNotifications = root.groupedNotifications.slice()
             }
+
+            while (root.allNotifications.length > 100)
+                root.removeNotification(root.allNotifications[0])
         }
+    }
+
+    function retire(item) {
+        if (!item || item.retired)
+            return false
+        item.retired = true
+        item.popup = false
+        item.reaper.start()
+        return true
     }
 
     component NotificationItem: QtObject {
@@ -140,16 +178,49 @@ Singleton {
         readonly property var actions: (notification?.actions ?? []).filter(a => a.identifier !== "default")
         readonly property real arrivalTimestamp: Date.now()
 
+        property bool retired: false
+        readonly property bool sticky: notifItem.isCritical && (SettingsConfig.notifications?.urgentSticky ?? true)
+        readonly property bool onScreen: root.visiblePopups === null || root.visiblePopups.indexOf(notifItem) >= 0
+        readonly property real lifeMs: {
+            const asked = notifItem.notification?.expireTimeout ?? 0
+            if (asked > 0)
+                return Math.max(2, Math.min(60, asked)) * 1000
+            return Math.max(1, SettingsConfig.notifications?.popupTimeout ?? 5) * 1000
+        }
+
+        function repop() {
+            if (notifItem.retired || root.muted || root._suppressPopups)
+                return
+            notifItem.popup = true
+            if (!notifItem.sticky)
+                notifItem.life.restart()
+        }
+
+        property Connections watch: Connections {
+            target: notifItem.notification
+            function onSummaryChanged() { notifItem.repop() }
+            function onBodyChanged() { notifItem.repop() }
+        }
+
+        property Timer reaper: Timer {
+            interval: 1200
+            onTriggered: notifItem.notification?.dismiss()
+        }
+
         property real progress: 0
         property NumberAnimation life: NumberAnimation {
             target: notifItem
             property: "progress"
             from: 0
             to: 1
-            duration: Math.max(1, SettingsConfig.notifications?.popupTimeout ?? 5) * 1000
-            running: !(notifItem.isCritical && (SettingsConfig.notifications?.urgentSticky ?? true))
-            paused: running && root.popupsPaused
-            onFinished: notifItem.popup = false
+            duration: notifItem.lifeMs
+            running: !notifItem.sticky
+            paused: running && (root.popupsPaused || (notifItem.popup && !notifItem.onScreen))
+            onFinished: {
+                notifItem.popup = false
+                if (notifItem.notification?.transient ?? false)
+                    root.removeNotification(notifItem)
+            }
         }
     }
 
@@ -182,12 +253,14 @@ Singleton {
     }
 
     function clear() {
+        for (const n of root.allNotifications)
+            root.retire(n)
         root.allNotifications = []
         root.groupedNotifications = []
     }
 
     function removeNotification(notificationItem) {
-        // Remove from flat list
+        root.retire(notificationItem)
         var idx = root.allNotifications.indexOf(notificationItem)
         if (idx > -1) {
             root.allNotifications.splice(idx, 1)
@@ -214,6 +287,7 @@ Singleton {
     // Dismiss every notification in a group at once
     function removeGroup(group) {
         for (var j = group.notifications.length - 1; j >= 0; j--) {
+            root.retire(group.notifications[j])
             var ni = root.allNotifications.indexOf(group.notifications[j])
             if (ni > -1)
                 root.allNotifications.splice(ni, 1)

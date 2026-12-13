@@ -1,89 +1,93 @@
 //@ pragma Env QS_NO_RELOAD_POPUP=1
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
-import qs.modules.customComponents
+import qs.modules.settings
 import qs.modules.utils
-import "modules/customComponents/LogoMotion.js" as Motion
+import "modules/services/ArrivalMotion.js" as Motion
 
 ShellRoot {
     id: root
 
-    property bool ignited: false
-    property bool asked: false
-    property bool revealing: false
-    property real spin: 0
-    property real spinStart: 0
-    property real reveal: 0
+    property bool leaving: false
+    property real fade: 1
+    property real drift: 1
 
-    function ask() {
-        root.asked = true
-        root.tryReveal()
+    property string fill: ""
+    property real overscan: 0
+    property string source: ""
+    property bool rose: false
+
+    function take() {
+        if (root.source !== "" || WallpaperTheme.wallpaperScreen === "")
+            return
+        root.fill = Settings.wallpaperFillOrDefault(SettingsConfig.general.wallpaperFill)
+        root.overscan = (SettingsConfig.general.wallpaperGlide ?? true) && root.fill !== "full" ? 0.25 : 0
+        root.source = "file://" + WallpaperTheme.wallpaperScreen
     }
 
-    function tryReveal() {
-        if (!root.asked || !root.ignited || root.revealing)
+    Connections {
+        target: WallpaperTheme
+        function onWallpaperScreenChanged() {
+            root.take()
+        }
+    }
+
+    Component.onCompleted: root.take()
+
+    function reveal() {
+        if (root.leaving)
             return
-        holdSpin.stop()
-        root.spinStart = root.spin
-        root.revealing = true
-        revealAnim.start()
+        root.leaving = true
+        driftAnim.stop()
+        outAnim.start()
     }
 
     IpcHandler {
         target: "splash"
 
         function reveal(): void {
-            root.ask()
-        }
-    }
-
-    property real ignite: 0
-
-    Timer {
-        interval: 150
-        running: true
-        onTriggered: igniteAnim.start()
-    }
-
-    NumberAnimation {
-        id: igniteAnim
-        target: root
-        property: "ignite"
-        from: 0
-        to: 1
-        duration: 1800
-        onFinished: {
-            root.ignited = true
-            holdSpin.start()
-            root.tryReveal()
+            root.reveal()
         }
     }
 
     Timer {
         interval: 12000
         running: true
-        onTriggered: root.ask()
+        onTriggered: root.reveal()
     }
 
     NumberAnimation {
-        id: holdSpin
+        id: driftAnim
         target: root
-        property: "spin"
-        from: 0
-        to: 360
-        duration: 20000
-        loops: Animation.Infinite
+        property: "drift"
+        from: 1
+        to: 0
+        duration: 6000
+        easing.type: Easing.OutCubic
     }
 
-    NumberAnimation {
-        id: revealAnim
-        target: root
-        property: "reveal"
-        from: 0
-        to: 1
-        duration: 1500
+    ParallelAnimation {
+        id: outAnim
+
+        NumberAnimation {
+            target: root
+            property: "fade"
+            to: 0
+            duration: 350
+            easing.type: Easing.InOutQuad
+        }
+
+        NumberAnimation {
+            target: root
+            property: "drift"
+            to: 0
+            duration: 350
+            easing.type: Easing.OutQuad
+        }
+
         onFinished: Qt.quit()
     }
 
@@ -94,6 +98,8 @@ ShellRoot {
             id: win
 
             required property var modelData
+            property real rise: 0
+
             screen: modelData
             color: "transparent"
             anchors { top: true; bottom: true; left: true; right: true }
@@ -103,37 +109,69 @@ ShellRoot {
             WlrLayershell.namespace: "quickshell:splash"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-            readonly property real small: win.height * 0.36
-            readonly property real r: root.reveal
-            readonly property real logoSize: Motion.glerp(win.small, Motion.coverSize(win.width, win.height), Motion.accel(Motion.seg(win.r, 0.3, 1)))
-            readonly property real spin: root.revealing ? root.spinStart + 60 * Motion.std(win.r) : root.spin
-
-            Rectangle {
-                anchors.fill: parent
-                visible: !root.revealing
-                color: "black"
+            NumberAnimation {
+                id: riseAnim
+                target: win
+                property: "rise"
+                from: 0
+                to: 1
+                duration: 900
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
             }
 
-            LogoCurtain {
+            Item {
                 anchors.fill: parent
-                visible: root.revealing
-                logoSize: win.logoSize
-                minSize: win.small
-                spin: win.spin
-            }
+                opacity: root.fade
+                layer.enabled: true
 
-            NebulaLogo {
-                anchors.centerIn: parent
-                width: win.logoSize
-                height: win.logoSize
-                rotation: win.spin
-                progress: root.ignite
-                visible: opacity > 0.001
-                opacity: 1 - Motion.seg(win.r, 0.2, 0.45)
-                outerColor: Colors.primaryContainer
-                middleColor: Colors.primary
-                innerColor: Colors.secondary
-                coreColor: Colors.tertiary
+                Rectangle {
+                    anchors.fill: parent
+                    color: "black"
+                }
+
+                Item {
+                    id: pic
+                    anchors.fill: parent
+                    visible: false
+
+                    Image {
+                        x: 0
+                        width: win.width * (1 + root.overscan)
+                        height: win.height
+                        fillMode: root.fill === "full" ? Image.PreserveAspectFit
+                            : root.fill === "fill" ? Image.Stretch : Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: false
+                        source: root.source
+                        onStatusChanged: if (status === Image.Ready && !root.leaving && !root.rose) {
+                            root.rose = true
+                            riseAnim.start()
+                            driftAnim.start()
+                        }
+                    }
+                }
+
+                MultiEffect {
+                    anchors.fill: parent
+                    source: pic
+                    autoPaddingEnabled: false
+                    blurEnabled: true
+                    blurMax: 48
+                    blur: Motion.hold.blur
+                    transform: Scale {
+                        origin.x: win.width / 2
+                        origin.y: win.height / 2
+                        xScale: Motion.hold.zoom + Motion.hold.drift * root.drift
+                        yScale: Motion.hold.zoom + Motion.hold.drift * root.drift
+                    }
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    color: "black"
+                    opacity: 1 - win.rise * (1 - Motion.hold.dark)
+                }
             }
         }
     }

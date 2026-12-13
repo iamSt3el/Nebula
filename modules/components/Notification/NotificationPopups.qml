@@ -16,15 +16,13 @@ Item {
             ?? popups.surfaces.find(s => s && s.visible && s.edge === BarLayout.sysEdge && s.present) ?? null
     }
 
-    property string mode: "corner"
-    readonly property string style: popups.mode
-    readonly property bool enabled_: (popups.style === "icon" || popups.style === "island") && popups.visible
+    readonly property bool enabled_: popups.visible
     readonly property var live: popups.enabled_ ? [...ServiceNotification.popups].reverse() : []
     readonly property var front: popups.live.length > 0 ? popups.live[0] : null
     readonly property bool active: popups.front !== null
     property var shown: null
     property bool hovered: false
-    readonly property rect hit: loader.item && loader.item.hit ? loader.item.hit : Qt.rect(0, 0, 0, 0)
+    readonly property rect hit: loader.hit
     readonly property string islandAnchor: BarLayout.popupHostItem !== "" ? BarLayout.popupHostItem
         : (BarLayout.shownItemIds().find(i => BarLayout.baseId(i) === "clock") ?? "")
 
@@ -62,22 +60,11 @@ Item {
         target: ServiceNotification
         property: "popupsPaused"
         value: popups.hovered && popups.active
-        when: popups.style === "icon" || popups.style === "island"
     }
 
-    Binding {
-        target: GlobalStates
-        property: "dockPeek"
-        value: popups.active && popups.style === "icon"
-    }
-
-    Loader {
+    NotifIsland {
         id: loader
         anchors.fill: parent
-        active: popups.style === "icon" || popups.style === "island"
-        sourceComponent: popups.style === "island" ? islandComp : iconComp
+        host: popups
     }
-
-    Component { id: iconComp; NotifIconBubble { host: popups } }
-    Component { id: islandComp; NotifIsland { host: popups } }
 }

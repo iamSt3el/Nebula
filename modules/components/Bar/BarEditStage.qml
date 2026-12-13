@@ -40,8 +40,7 @@ EditKit.Card {
         case "clipboard":
             return [{ value: "dock", label: "Item or edge", icon: "dock_to_bottom" }, { value: "center", label: "Centre panel", icon: "center_focus_strong" }]
         case "notifPopup":
-            return [{ value: "item", label: "Popups item", icon: "notifications_active" }, { value: "bell", label: "The bell", icon: "notifications" },
-                    { value: "icons", label: "Dock icons", icon: "apps" }]
+            return [{ value: "item", label: "Popups item", icon: "notifications_active" }, { value: "bell", label: "The bell", icon: "notifications" }]
         case "osd":
             return [{ value: "item", label: "OSD item", icon: "volume_up" }, { value: "sys", label: "Edge centre", icon: "dock_to_bottom" }]
         }
@@ -55,7 +54,7 @@ EditKit.Card {
         case "wallpaper": return (gen.wallpaperPanelMode ?? "dock") === "center" ? "center" : "dock"
         case "clipboard": return (gen.clipboardPanelMode ?? "dock") === "center" ? "center" : "dock"
         case "notifPopup":
-            return BarLayout.isPlaced("popups") ? "item" : (gen.notifPopupStyle ?? "item") === "icon" ? "icons" : "bell"
+            return BarLayout.isPlaced("popups") ? "item" : "bell"
         case "osd": return BarLayout.osdHostItem !== "" ? "item" : "sys"
         }
         return ""
@@ -88,7 +87,6 @@ EditKit.Card {
                     stageCard.placeNear("popups", "notifications")
                 return
             }
-            BarLayout.setOption("notifications", "popupStyle", v === "icons" ? "icon" : "item")
             if (BarLayout.isPlaced("popups"))
                 Qt.callLater(() => BarLayout.hideItem("popups"))
             return

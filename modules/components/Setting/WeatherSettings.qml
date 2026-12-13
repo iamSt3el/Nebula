@@ -357,8 +357,8 @@ Item {
                 visible: Features.weather
                 tag: "Weather"; tagIcon: "sunny"; tagColor: Colors.tertiaryContainer; tagInk: Colors.tertiaryContainerText; tagWidth: 118
                 title: "Location"
-                subtitle: "City name or coordinates"
-                value: root.weather.location ?? ""
+                subtitle: root.weather.locationMode === "file" ? "Coordinates from a file" : "City name or coordinates"
+                value: root.weather.locationMode === "file" ? "From file" : (root.weather.location ?? "")
                 target: "location"
             }
 
@@ -613,17 +613,46 @@ Item {
                 stageId: "location"
                 title: "Location"
 
+                StageDropdownRow {
+                    icon: "my_location"
+                    title: "Find my location by"
+                    subtitle: root.weather.locationMode === "file"
+                        ? "Reads coordinates another app keeps up to date"
+                        : "A place you type in"
+                    options: ["City or coordinates", "Coordinates file"]
+                    current: root.weather.locationMode === "file" ? "Coordinates file" : "City or coordinates"
+                    dropdownWidth: 210
+                    onPicked: name => root.patch({ locationMode: name === "Coordinates file" ? "file" : "city" })
+                }
+
                 StageFieldRow {
+                    visible: root.weather.locationMode !== "file"
                     icon: "search"
                     title: "City"
-                    subtitle: "Name or coordinates, e.g. 51.5,-0.1"
+                    subtitle: "A name, a name with its state or country (Springfield, Illinois), or coordinates (51.5, -0.1)"
                     fieldIcon: "location_on"
                     text: root.weather.location ?? ""
                     placeholder: "City"
-                    onSubmitted: t => root.patch({ location: t })
+                    onSubmitted: t => root.patch({ location: t.trim() })
                 }
 
-                StageNote { content: "A new location shows on the next refresh." }
+                StageFieldRow {
+                    visible: root.weather.locationMode === "file"
+                    icon: "description"
+                    title: "Coordinates file"
+                    subtitle: "Holds \"latitude longitude\", optionally followed by a place name, or JSON with lat and lon"
+                    fieldIcon: "folder"
+                    text: root.weather.geoFile ?? ""
+                    placeholder: "~/.cache/quickshell/geo"
+                    allowEmpty: true
+                    onSubmitted: t => root.patch({ geoFile: t.trim() })
+                }
+
+                StageNote {
+                    content: root.weather.locationMode === "file"
+                        ? "Weather refreshes as soon as the file changes. If it is missing or unreadable, your timezone city is used."
+                        : "A new location shows on the next refresh."
+                }
             }
         }
 

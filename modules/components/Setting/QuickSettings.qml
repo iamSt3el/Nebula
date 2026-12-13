@@ -76,8 +76,7 @@ Scope {
             Rectangle {
                 anchors.fill: parent
                 color: Colors.scrim
-                opacity: morph.opened ? 0.4 : 0
-                Behavior on opacity { EffectsAnim {} }
+                opacity: 0.4 * Math.max(0, Math.min(1, morph.timeT))
 
                 MouseArea {
                     anchors.fill: parent
@@ -102,10 +101,19 @@ Scope {
                 srcY: morph.hasFrom ? morph.from.y - morph.y : 0
                 cardRadius: 28
                 cardColor: Colors.surface
+                readonly property color restFill: GlobalStates.quickSettingsFromIconButton ? Colors.surfaceContainerHighest : GlobalStates.quickSettingsFromColor
+                readonly property color fromFill: morph.opened ? GlobalStates.quickSettingsFromColor : morph.restFill
+                srcColor: morph.hasFrom && morph.fromFill.a > 0 ? morph.fromFill : Colors.surface
+                srcIcon: morph.hasFrom ? GlobalStates.quickSettingsFromIcon : ""
+                srcIconColor: morph.opened ? GlobalStates.quickSettingsFromInk : GlobalStates.quickSettingsRestInk
+                rideContent: true
                 fadeCard: !morph.hasFrom
+                morphCurve: M3Motion.emphasizedCurve
+                closeCurve: M3Motion.emphasizedCurve
+                closeSpeed: 1.25
 
                 onCloseFinished: if (win.closing) GlobalStates.quickSettingsPage = -1
-                Component.onCompleted: Qt.callLater(morph.open)
+                Component.onCompleted: morph.open()
 
                 Item {
                     anchors.fill: parent

@@ -37,6 +37,19 @@ def _greeter_reads(path: Path) -> bool:
     return "user:greeter:" in r.stdout
 
 
+def greeter_can_enter(folder) -> None:
+    folder = Path(folder)
+    try:
+        if not _greeter_reads(CACHE_DIR):
+            return
+        r = subprocess.run(["getfacl", "-p", str(folder)], capture_output=True, text=True, timeout=5)
+        if "user:greeter:r-x" in r.stdout.split("default:")[0]:
+            return
+        subprocess.run(["setfacl", "-m", "u:greeter:rx", str(folder)], capture_output=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def _share_with_greeter() -> None:
     for args in (["-m", "u:greeter:rx"], ["-d", "-m", "u:greeter:r"]):
         subprocess.run(["setfacl", *args, str(CONFIG_DIR)], capture_output=True, timeout=5)

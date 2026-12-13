@@ -15,6 +15,7 @@ Loader {
     property bool handoffDate: false
     property var sources: ({})
     property url desk: ""
+    property url bar: ""
     property var cfg: root.greeter ? LockSession.greeterCfg : LockSession.lockCfg
 
     readonly property Item authField: root.item ? root.item.authField : null
@@ -25,8 +26,8 @@ Loader {
         case "deck":     return cDeck
         case "tessera":  return cTessera
         case "window":   return cWindow
-        case "snapshot": return cSnapshot
         case "ring":     return cRing
+        case "layers":   return cLayers
         default:         return cVeil
         }
     }
@@ -37,5 +38,5 @@ Loader {
     Component { id: cTessera;  LockLayoutTessera  { context: root.context; preview: root.preview; exiting: root.exiting; greeter: root.greeter; cfg: root.cfg } }
     Component { id: cWindow;   LockLayoutWindow   { context: root.context; preview: root.preview; exiting: root.exiting; greeter: root.greeter; cfg: root.cfg; handoff: root.handoff; handoffReveal: root.handoffReveal; handoffDate: root.handoffDate } }
     Component { id: cRing;     LockLayoutRing     { context: root.context; preview: root.preview; exiting: root.exiting; greeter: root.greeter; cfg: root.cfg; handoff: root.handoff; handoffReveal: root.handoffReveal; handoffDate: root.handoffDate } }
-    Component { id: cSnapshot; LockLayoutSnapshot { context: root.context; preview: root.preview; exiting: root.exiting; greeter: root.greeter; cfg: root.cfg; sources: root.sources; desk: root.desk } }
+    Component { id: cLayers; LockLayoutLayers { context: root.context; preview: root.preview; exiting: root.exiting; greeter: root.greeter; cfg: root.cfg; sources: root.sources; desk: root.desk; bar: root.bar } }
 }

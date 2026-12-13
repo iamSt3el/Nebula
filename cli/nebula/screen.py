@@ -14,18 +14,18 @@ def main():
     from PIL import Image
 
     flags = sys.argv[5:]
-    if "--eink" in flags:
-        from nebula import gowall
-        src = gowall.convert(src, "kindle", nn=True)
-
     im = Image.open(src)
     im.draft("RGB", (w, h))
     im = im.convert("L").convert("RGB") if "--grey" in flags or "--eink" in flags else im.convert("RGB")
     scale = max(w / im.width, h / im.height)
     if scale < 1:
         im = im.resize((max(1, round(im.width * scale)), max(1, round(im.height * scale))), Image.LANCZOS)
+    if "--eink" in flags:
+        im = im.point(lambda v: min(255, (v + 8) // 17 * 17))
 
     os.makedirs(os.path.dirname(out), exist_ok=True)
+    from nebula.paths import greeter_can_enter
+    greeter_can_enter(os.path.dirname(out))
     tmp = out + ".tmp"
     im.save(tmp, "JPEG", quality=92)
     os.replace(tmp, out)

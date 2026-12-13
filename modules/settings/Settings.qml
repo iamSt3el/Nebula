@@ -183,6 +183,13 @@ Singleton{
         { name: "Fira Sans" }
     ]
 
+    readonly property bool hoverGlide: SettingsConfig.general?.hoverGlide ?? (SettingsConfig.general?.barHoverGlide ?? true)
+    readonly property bool panelSwapSlide: SettingsConfig.general?.panelSwapSlide ?? true
+    readonly property bool panelZoom: SettingsConfig.general?.panelZoom ?? true
+    readonly property string panelAttachedMotion: SettingsConfig.general?.panelAttachedMotion ?? "unfold"
+    readonly property string panelJoinedMotion: SettingsConfig.general?.panelJoinedMotion ?? "stretch"
+    readonly property bool panelAttachedGrow: panelAttachedMotion !== "slide"
+
     property var transitionTypes: [
         { name: "ink" },
         { name: "ember" },
@@ -195,6 +202,8 @@ Singleton{
         { name: "blinds" },
         { name: "glitch" },
         { name: "mosaic" },
+        { name: "hop" },
+        { name: "slingshot" },
         { name: "random" },
         { name: "none" }
     ]

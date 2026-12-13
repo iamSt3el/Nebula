@@ -42,7 +42,8 @@ Rectangle {
         id: decodeProcess
         command: [
             "bash", "-c",
-            `mkdir -p '${ServiceCliphist.cliphistDecodeDir}' && [ -f '${clipImage.imagePath}' ] || printf '%s' '${root.entry.replace(/'/g, "'\\''")}' | cliphist decode > '${clipImage.imagePath}'`
+            'mkdir -p "$1" && { [ -s "$2" ] || { printf "%s" "$3" | cliphist decode > "$2.$$" && mv -f "$2.$$" "$2"; }; }',
+            "_", ServiceCliphist.cliphistDecodeDir, clipImage.imagePath, root.entry
         ]
 
         onExited: (exitCode, exitStatus) => {

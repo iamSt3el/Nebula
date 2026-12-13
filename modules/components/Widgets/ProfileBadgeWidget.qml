@@ -16,17 +16,17 @@ WidgetHost {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.topMargin: 18
+            anchors.topMargin: 14
             anchors.leftMargin: parent.pad
             anchors.rightMargin: parent.pad
             anchors.bottomMargin: parent.pad
             spacing: 0
 
-            ProfileAvatar {
+            ProfileShapeAvatar {
                 Layout.alignment: Qt.AlignHCenter
-                Layout.preferredWidth: 112
-                Layout.preferredHeight: 112
-                radius: 30
+                Layout.preferredWidth: 120
+                Layout.preferredHeight: 120
+                shape: "cookie9"
             }
 
             CustomText {
@@ -34,7 +34,7 @@ WidgetHost {
                 Layout.maximumWidth: parent.width
                 Layout.topMargin: 12
                 content: ServiceProfile.name
-                size: 26
+                size: 28
                 weight: 400
                 family: SettingsConfig.general.displayFont ?? "Titan One"
                 renderType: Text.QtRendering
@@ -80,39 +80,11 @@ WidgetHost {
 
             Item { Layout.fillHeight: true }
 
-            RowLayout {
+            ProfileFacts {
                 Layout.fillWidth: true
-                spacing: 3
-
-                Repeater {
-                    model: [{ v: ServiceProfile.packages > 0 ? String(ServiceProfile.packages) : "—", k: "packages" },
-                            { v: ServiceProfile.sinceText, k: "since" }]
-
-                    delegate: Rectangle {
-                        id: tile
-                        required property var modelData
-                        required property int index
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        implicitHeight: 46
-                        topLeftRadius: tile.index === 0 ? 14 : 4
-                        bottomLeftRadius: tile.index === 0 ? 14 : 4
-                        topRightRadius: tile.index === 1 ? 14 : 4
-                        bottomRightRadius: tile.index === 1 ? 14 : 4
-                        color: Colors.surfaceContainerHigh
-
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 9
-                            anchors.rightMargin: 4
-                            anchors.topMargin: 6
-                            anchors.bottomMargin: 6
-                            spacing: 0
-                            CustomText { Layout.fillWidth: true; content: tile.modelData.v; size: 13; weight: 800; elide: Text.ElideRight }
-                            CustomText { content: tile.modelData.k; size: 10; weight: 600; customColor: Colors.surfaceVariantText }
-                        }
-                    }
-                }
+                valueSize: 13
+                facts: [{ v: ServiceProfile.packages > 0 ? String(ServiceProfile.packages) : "—", k: "packages" },
+                        { v: ServiceProfile.sinceText, k: "since" }]
             }
         }
     }

@@ -98,7 +98,7 @@ Scope {
                 id: card
                 anchors.centerIn: parent
                 opacity: win.openProgress
-                scale: 0.92 + 0.08 * win.openProgress
+                scale: Settings.panelZoom ? 0.92 + 0.08 * win.openProgress : 1
                 layer.enabled: win.openProgress > 0 && win.openProgress < 1
                 width: Math.min(parent.width - 100, 1240)
                 height: Math.min(parent.height - 100, 860)

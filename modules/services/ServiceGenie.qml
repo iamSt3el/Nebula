@@ -69,7 +69,7 @@ Singleton {
     function armFrom(from, fallback, appId, entry) {
         if (!root.loaded)
             return
-        const r = root.rectOf(from) ?? root.rectOf(fallback)
+        const r = (root.style === "handoff" ? root.rectOf(fallback) : null) ?? root.rectOf(from) ?? root.rectOf(fallback)
         const keys = root.keysFor(appId, entry ?? ServiceApps.entryFor(appId))
         if (r && keys.length > 0)
             Quickshell.execDetached(["hyprctl", "genie", "from"].concat(r.map(String), keys))
@@ -82,7 +82,13 @@ Singleton {
             root.armFrom(item, null, app, ServiceApps.entryFor(app))
     }
 
-    readonly property bool overviewOn: root.loaded && ((SettingsConfig.general ?? {}).genieOverview ?? true)
+    readonly property string style: {
+        const s = (SettingsConfig.general ?? {}).genieStyle
+        return ["shape", "handoff", "beam"].includes(s) ? s : "genie"
+    }
+    readonly property bool iconReacts: root.loaded && ((SettingsConfig.general ?? {}).genieIconReact ?? true)
+    readonly property int closeMs: Math.round((SettingsConfig.general ?? {}).genieCloseMs ?? 360)
+    readonly property bool overviewOn: root.loaded && ((SettingsConfig.general ?? {}).genieOverview ?? false)
     readonly property bool recedeOn: root.loaded && ((SettingsConfig.general ?? {}).genieRecede ?? true)
     readonly property int flyMs: 560
     readonly property int flyStagger: 45
@@ -192,12 +198,13 @@ Singleton {
                 cmds.push(["genie", "wsbar"].concat(r.map(String), [String(ws.wsCount ?? 5)]).join(" "))
         }
         for (const key in map) {
-            const item = (map[key] ?? []).find(i => i && i.visible)
-            const r = root.rectOf(item)
-            if (!r)
-                continue
             const keys = root.keysFor(key, ServiceApps.entryFor(key))
-            if (keys.length > 0)
+            if (keys.length === 0)
+                continue
+            const rects = (map[key] ?? []).map(item => root.rectOf(item)).filter(r => r)
+            if (rects.length > 1)
+                rects.push(rects.shift())
+            for (const r of rects)
                 cmds.push(["genie", "icon"].concat(r.map(String), keys).join(" "))
         }
         Quickshell.execDetached(["hyprctl", "--batch", cmds.join(" ; ")])
@@ -209,7 +216,8 @@ Singleton {
                 "genie set close " + ((g.genieClose ?? true) ? 1 : 0),
                 "genie set minimize " + ((g.genieMinimize ?? true) ? 1 : 0),
                 "genie set tiled " + ((g.genieTiled ?? true) ? 1 : 0),
-                "genie set style " + (g.genieStyle === "shape" ? "shape" : "genie"),
+                "genie set style " + root.style,
+                "genie set beam " + String(Colors.primary).replace("#", "").slice(-6),
                 "genie set workspace " + ((g.genieWorkspace ?? true) ? 1 : 0),
                 "genie set ws_ms " + Math.round(g.genieWorkspaceMs ?? 500),
                 "genie set ws_style " + (["glide", "carousel"].includes(g.genieWorkspaceStyle) ? g.genieWorkspaceStyle : "dot"),
@@ -222,8 +230,8 @@ Singleton {
                 "genie set move_ms " + Math.round(g.genieMoveMs ?? 450),
                 "genie set container " + String(Colors.surface).replace("#", "").slice(-6),
                 "genie set accent " + String(Colors.surface).replace("#", "").slice(-6),
-                "genie set open_ms " + Math.round(g.genieOpenMs ?? 600),
-                "genie set close_ms " + Math.round(g.genieCloseMs ?? 520)].join(" ; ")
+                "genie set open_ms " + Math.round(g.genieOpenMs ?? 520),
+                "genie set close_ms " + root.closeMs].join(" ; ")
     }
     onSettingsBatchChanged: root.applySettings()
     onLoadedChanged: root.applySettings()

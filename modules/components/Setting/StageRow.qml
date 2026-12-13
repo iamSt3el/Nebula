@@ -14,6 +14,7 @@ CustomCard {
     property bool tonal: false
     property bool clickable: row.target !== ""
     property bool danger: false
+    property bool locked: false
     property string badge: ""
     property string tag: ""
     property string tagIcon: ""
@@ -23,7 +24,16 @@ CustomCard {
     default property alias trailing: trail.data
     property alias below: belowCol.data
 
+    readonly property Item morphTitle: titleText
+
     signal clicked()
+
+    readonly property Item pageGlide: {
+        let p = row.parent
+        while (p && p.stageGlide === undefined)
+            p = p.parent
+        return p ? p.stageGlide : null
+    }
 
     function stageView() {
         let p = row.parent
@@ -36,7 +46,7 @@ CustomCard {
         if (row.target !== "") {
             const v = row.stageView()
             if (v)
-                v.push(row.target)
+                v.push(row.target, row)
         }
         row.clicked()
     }
@@ -47,6 +57,10 @@ CustomCard {
         id: content
         Layout.fillWidth: true
         spacing: 12
+        enabled: !row.locked
+        opacity: row.locked ? 0.38 : 1
+
+        Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
         RowLayout {
             Layout.fillWidth: true
@@ -126,6 +140,7 @@ CustomCard {
                 spacing: 2
 
                 CustomText {
+                    id: titleText
                     Layout.fillWidth: true
                     content: row.title
                     size: 14
@@ -184,7 +199,8 @@ CustomCard {
         parent: row
         anchors.fill: parent
         z: -1
-        visible: row.clickable
+        visible: row.clickable && !row.locked
+        glide: row.clickable ? row.pageGlide : null
         topLeftRadius: row.topLeftRadius
         topRightRadius: row.topRightRadius
         bottomLeftRadius: row.bottomLeftRadius

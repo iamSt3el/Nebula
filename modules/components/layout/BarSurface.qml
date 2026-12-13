@@ -908,6 +908,45 @@ Item {
         return b.isPill || !r ? top + surface.barH : top + r.bridge
     }
 
+    readonly property size screenSize: surface.vertical ? Qt.size(surface.height, surface.width) : Qt.size(surface.width, surface.height)
+
+    function arrivalPoint(x, w, top) {
+        const a = x + w / 2
+        const across = top + surface.barH / 2
+        const W = surface.screenSize.width, H = surface.screenSize.height
+        return surface.vertical ? Qt.point(surface.far ? W - across : across, a)
+                                : Qt.point(a, surface.far ? H - across : across)
+    }
+
+    function arrivalAt(x, w, top) {
+        if (ServiceArrival.idle)
+            return null
+        const half = surface.width / 2
+        const p = surface.arrivalPoint(x, w, top)
+        return ServiceArrival.block({
+            len: w, thick: surface.barH, reach: surface.edgeInset,
+            rank: half > 0 ? Math.min(1, Math.abs(x + w / 2 - half) / half) : 0,
+            ar: ServiceArrival.angleRank(p.x, p.y, surface.screenSize.width, surface.screenSize.height)
+        })
+    }
+
+    function arrivalOf(b) {
+        return surface.arrivalAt(surface.blockX(b), b.width, surface.blockTop(b))
+    }
+
+    function arrivalTargets() {
+        const out = []
+        if (!surface.visible || !surface.present)
+            return out
+        for (const b of surface.visibleBlocks) {
+            if (b.tuckedAway || b.width < 1)
+                continue
+            const p = surface.arrivalPoint(surface.blockX(b), b.width, surface.blockTop(b))
+            out.push({ cx: p.x, cy: p.y, ar: ServiceArrival.angleRank(p.x, p.y, surface.screenSize.width, surface.screenSize.height) })
+        }
+        return out
+    }
+
     function blockP(b) {
         return Math.min(1, b.pc) * (!b.isPill ? surface.bumpDepth : 1)
     }
@@ -1075,7 +1114,16 @@ Item {
                 if (r.pill || r.bridge < 0.5)
                     continue
                 const T = surface.edgeInset
-                push(r.L, T - surface.disX, r.R - r.L, T + r.bridge, 0)
+                const a = surface.arrivalAt(r.L, r.R - r.L, T)
+                if (!a) {
+                    push(r.L, T - surface.disX, r.R - r.L, T + r.bridge, 0)
+                    continue
+                }
+                if (!a.show)
+                    continue
+                const k = Math.max(0, Math.min(1, a.h / Math.max(1, surface.barH)))
+                const top = T - surface.disX - a.lift
+                push(r.L + (r.R - r.L - a.w) / 2, top, a.w, top + (surface.disX + r.bridge) * k, 0)
             }
         }
         const half = surface.barH / 2
@@ -1114,8 +1162,27 @@ Item {
                 c.w += reach
             }
         }
-        for (const it of items)
+        for (const it of items) {
+            const a = surface.arrivalAt(it.x, it.w, surface.blockTop(it.b))
+            if (a) {
+                if (!a.show)
+                    continue
+                const c = surface.blockTop(it.b) + surface.barH / 2
+                it.x += (it.w - a.w) / 2
+                it.w = a.w
+                if (a.h < surface.barH - 0.01) {
+                    it.top = c - a.h / 2
+                    it.bot = c + a.h / 2
+                }
+                it.top -= a.lift
+                it.bot -= a.lift
+                const cap = Math.max(0, Math.min(a.w, it.bot - it.top) / 2)
+                it.rad = typeof it.rad === "object"
+                    ? { tl: Math.min(it.rad.tl, cap), tr: Math.min(it.rad.tr, cap), bl: Math.min(it.rad.bl, cap), br: Math.min(it.rad.br, cap) }
+                    : Math.min(it.rad, cap)
+            }
             it.o = push(it.x, it.top, it.w, it.bot, it.rad, it.b)
+        }
         for (const t of surface.tabShapes) {
             const rad = Math.max(t.rtl ?? 0, t.rtr ?? 0, t.rbl ?? 0, t.rbr ?? 0, 8)
             const top = t.merged ? (t.nb ?? t.top) + (t.conL ?? 0) : t.top
@@ -1315,7 +1382,6 @@ Item {
 
     readonly property bool autoHide: surface.cfg.autoHide
     readonly property bool dockActive: !surface.autoHide || revealHover.hovered || GlobalStates.barEditMode
-        || (surface.autoHide && GlobalStates.dockPeek)
         || BarLayout.sysPanelOpen || surface.visibleBlocks.some(b => b.hovering || b.tabOpen)
     property bool dockHidden: false
     readonly property var spatialCurve: [0.38, 1.21, 0.22, 1.0, 1, 1]
@@ -1657,6 +1723,9 @@ Item {
         editor: surface.editor
         absX: sectionsRow.x + gb.groupItem.x + gb.x
         coverTabs: surface.tabRects
+        readonly property var arr: surface.arrivalOf(gb)
+        arrivalCo: gb.arr ? gb.arr.co : 1
+        transform: Translate { y: gb.arr ? (surface.far ? gb.arr.lift : -gb.arr.lift) : 0 }
         spanL: surface.spanStart
         spanF: sectionsRow.x
         spanR: surface.spanEnd

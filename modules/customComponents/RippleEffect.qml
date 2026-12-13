@@ -26,8 +26,11 @@ Item {
     property color pressColor:  Qt.alpha(Colors.primary, 0.14)  // kept for API compat
     property color rippleColor: Qt.alpha(Colors.primary, 0.25)
     property bool  hoverEnabled: true
+    property Item  glide: null
+    property Item  glideTarget: root
+    readonly property bool gliding: !!root.glide && root.glide.enabledGlide
 
-    readonly property alias containsMouse: _mouse.containsMouse
+    readonly property bool containsMouse: _mouse.containsMouse && root.enabled
     readonly property alias pressed:       _mouse.pressed
 
     signal clicked
@@ -40,9 +43,21 @@ Item {
         topRightRadius:    root.topRightRadius
         bottomLeftRadius:  root.bottomLeftRadius
         bottomRightRadius: root.bottomRightRadius
-        color: _mouse.containsMouse ? root.hoverColor : Qt.alpha(root.hoverColor, 0)
+        color: root.containsMouse && !root.gliding ? root.hoverColor : Qt.alpha(root.hoverColor, 0)
         Behavior on color { ColorAnimation { duration: 150 } }
     }
+
+    property Item _glideSeen: null
+    onGlideChanged: {
+        if (root._glideSeen && root._glideSeen !== root.glide)
+            root._glideSeen.hover(root.glideTarget, false)
+        root._glideSeen = root.glide
+        if (root.glide && _mouse.containsMouse)
+            root.glide.hover(root.glideTarget, true)
+    }
+    Component.onCompleted: root._glideSeen = root.glide
+    onEnabledChanged: if (root.glide && _mouse.containsMouse) root.glide.hover(root.glideTarget, root.enabled)
+    Component.onDestruction: if (root.glide) root.glide.hover(root.glideTarget, false)
 
     // Ripple container — OpacityMask clips circle to the rounded shape
     Item {
@@ -99,6 +114,8 @@ Item {
         hoverEnabled: root.hoverEnabled
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
+
+        onContainsMouseChanged: if (root.glide) root.glide.hover(root.glideTarget, _mouse.containsMouse && root.enabled)
 
         onPressed: event => {
             const d = (ox, oy) => ox*ox + oy*oy

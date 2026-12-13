@@ -1,6 +1,6 @@
 #include <hyprland/src/plugins/PluginAPI.hpp>
-#include <hyprland/src/desktop/view/Window.hpp>
-#include <hyprland/src/desktop/Workspace.hpp>
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#include <hyprland/src/workspace/HLWorkspace.hpp>
 #include <hyprland/src/desktop/rule/windowRule/WindowRuleApplicator.hpp>
 #include <hyprland/src/output/Monitor.hpp>
 #include <hyprland/src/output/MonitorResources.hpp>
@@ -20,6 +20,15 @@
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/desktop/state/FocusState.hpp>
 #include <hyprland/src/state/MonitorState.hpp>
+#include <hyprland/src/render/Context.hpp>
+#include <hyprland/src/render/WindowRenderPresentation.hpp>
+#include <hyprland/src/render/transformer/TransformerList.hpp>
+#include <hyprland/src/desktop/view/window/WindowEffectsController.hpp>
+#include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
+#include <hyprland/src/desktop/view/window/WindowMetadata.hpp>
+#include <hyprland/src/desktop/view/window/WindowBackend.hpp>
+#include <hyprland/src/workspace/presentation/WorkspacePresentable.hpp>
+#include <hyprland/src/ipc/s1/S1.hpp>
 
 #include <algorithm>
 #include <array>
@@ -45,12 +54,13 @@ namespace {
         bool  move     = true;
         float wsMs     = 500.F;
         float moveMs   = 450.F;
-        float openMs   = 600.F;
-        float closeMs  = 520.F;
+        float openMs   = 520.F;
+        float closeMs  = 360.F;
         int   strips   = 0;
         int   style    = 0;
         CHyprColor container{0.16, 0.16, 0.15, 1.0};
         CHyprColor accent{0.8, 0.75, 0.9, 1.0};
+        CHyprColor beam{0.91, 0.78, 0.67, 1.0};
     } g_cfg;
 
     struct SIcon {
@@ -117,7 +127,37 @@ namespace {
     std::vector<SP<SAnim>> g_anims;
 
     std::vector<CHyprSignalListener> g_listeners;
-    SP<SHyprCtlCommand>              g_command;
+    SP<IPC::Socket1::SCommand>       g_command;
+    Render::CRenderContext*          g_ctx = nullptr;
+    Vector2D                         g_texOrigin;
+
+    struct SCtxScope {
+        Render::CRenderContext* prev;
+        explicit SCtxScope(Render::CRenderContext& c) : prev(g_ctx) {
+            g_ctx = &c;
+        }
+        ~SCtxScope() {
+            g_ctx = prev;
+        }
+    };
+
+    bool pinned(const PHLWINDOW& w) {
+        return static_cast<bool>(w->m_state & Desktop::View::WINDOW_STATE_PINNED);
+    }
+
+    Vector2D windowOffset(const PHLWINDOW& w) {
+        const auto RP = w->presentation().renderPresentation();
+        return RP.workspaceOffset + RP.floatingOffset;
+    }
+
+    bool isSpecial(const PHLWORKSPACE& ws) {
+        return ws && ws->type() == Workspace::eWorkspaceType::SPECIAL;
+    }
+
+    int64_t wsNum(const PHLWORKSPACE& ws) {
+        const auto N = ws ? ws->numberedID() : std::nullopt;
+        return N ? sc<int64_t>(*N) : -1;
+    }
 
     double                           clamp01(double v) {
         return v < 0.0 ? 0.0 : (v > 1.0 ? 1.0 : v);
@@ -175,8 +215,8 @@ namespace {
     }
 
     bool windowMatches(const PHLWINDOW& w, const std::vector<std::string>& keys) {
-        const auto CLS  = lower(w->m_class);
-        const auto INIT = lower(w->m_initialClass);
+        const auto CLS  = lower(w->metadata().appID());
+        const auto INIT = lower(w->metadata().initialAppID());
         for (auto const& k : keys) {
             if (keyMatches(k, CLS) || keyMatches(k, INIT))
                 return true;
@@ -202,6 +242,14 @@ namespace {
         return monitorLogical(m).containsPoint(icon.middle());
     }
 
+    PHLMONITOR monitorAt(const CBox& box) {
+        for (auto const& m : State::monitorState()->monitors()) {
+            if (m && iconOnMonitor(box, m))
+                return m;
+        }
+        return nullptr;
+    }
+
     CBox toMonitorPixels(const CBox& global, const PHLMONITOR& m) {
         CBox b = global.copy();
         b.translate(-m->m_position);
@@ -211,8 +259,7 @@ namespace {
 
     CBox windowPixelBox(const PHLWINDOW& w, const PHLMONITOR& m) {
         CBox b = w->getFullWindowBoundingBox();
-        const auto OFFSET = (w->m_pinned || !w->m_workspace ? Vector2D{} : w->m_workspace->m_renderOffset->value()) + w->m_floatingOffset - m->m_position;
-        b.translate(OFFSET);
+        b.translate(windowOffset(w) - m->m_position);
         b.scale(m->m_scale);
         return b;
     }
@@ -263,6 +310,7 @@ void main() {
 precision highp float;
 uniform sampler2D tex;
 uniform vec2 texSize;
+uniform vec2 texOrigin;
 uniform vec4 box;
 uniform float alpha;
 in vec2 v_pos;
@@ -279,7 +327,7 @@ vec4 sampleArea(vec2 px, vec2 foot) {
             if (float(j) >= n.y)
                 break;
             vec2 o = (vec2(float(i), float(j)) + 0.5) * st - foot * 0.5;
-            acc += texture(tex, (px + o) / texSize);
+            acc += texture(tex, (px + o - texOrigin) / texSize);
         }
     }
     return acc / (n.x * n.y);
@@ -321,6 +369,50 @@ void main() {
     vec2  foot = vec2((win.w - win.z) / wid, (win.y - win.x) / len);
     vec2  px   = vertical == 1 ? vec2(tc, ta) : vec2(ta, tc);
     fragColor  = sampleArea(px, vertical == 1 ? foot : foot.yx) * (cov * alpha);
+}
+)";
+
+    const std::string GENIE2_SRC = FRAG_HEAD + R"(
+uniform vec4 win;
+uniform vec4 icon;
+uniform vec2 edges;
+uniform vec2 vmap;
+uniform vec2 tip;
+uniform vec3 funnel;
+uniform int vertical;
+
+void main() {
+    vec2  p    = box.xy + v_pos * box.zw;
+    float a    = vertical == 1 ? p.y : p.x;
+    float x    = vertical == 1 ? p.x : p.y;
+    float span = funnel.y - funnel.x;
+    float u    = clamp((a - funnel.x) / span, 0.0, 1.0);
+    float w    = pow(u, 1.6);
+    float s    = w * w * (3.0 - 2.0 * w);
+    float ds   = 6.0 * w * (1.0 - w) * 1.6 * pow(u, 0.6) / span;
+    float k    = funnel.z * s;
+    float lo   = mix(win.z, icon.z, k);
+    float hi   = mix(win.w, icon.w, k);
+    float dlo  = (icon.z - win.z) * funnel.z * ds;
+    float dhi  = (icon.w - win.w) * funnel.z * ds;
+    float cov  = clamp((x - lo) / sqrt(1.0 + dlo * dlo) + 0.5, 0.0, 1.0) * clamp((hi - x) / sqrt(1.0 + dhi * dhi) + 0.5, 0.0, 1.0);
+    cov *= clamp(a - edges.x + 0.5, 0.0, 1.0) * clamp(edges.y - a + 0.5, 0.0, 1.0);
+    cov *= clamp((tip.x - a) / tip.y, 0.0, 1.0);
+    if (cov <= 0.0) {
+        fragColor = vec4(0.0);
+        return;
+    }
+    float len  = max(edges.y - edges.x, 0.001);
+    float wid  = max(hi - lo, 0.001);
+    float v    = mix(vmap.x, vmap.y, clamp((a - edges.x) / len, 0.0, 1.0));
+    float c    = clamp((x - lo) / wid, 0.0, 1.0);
+    float ta   = mix(win.x, win.y, v);
+    float tc   = mix(win.z, win.w, c);
+    vec2  foot = vec2((win.w - win.z) / wid, (win.y - win.x) * abs(vmap.y - vmap.x) / len);
+    vec2  px   = vertical == 1 ? vec2(tc, ta) : vec2(ta, tc);
+    vec4  col  = sampleArea(px, vertical == 1 ? foot : foot.yx);
+    col.rgb   *= 1.0 - 0.16 * k;
+    fragColor  = col * (cov * alpha);
 }
 )";
 
@@ -369,6 +461,49 @@ void main() {
 }
 )";
 
+    const std::string BEAM_SRC = FRAG_HEAD + R"(
+uniform vec4 full;
+uniform vec4 geo;
+uniform vec4 band;
+uniform vec2 lim;
+uniform vec4 cone;
+uniform vec4 glow;
+uniform int vertical;
+uniform int matte;
+
+void main() {
+    vec2  p   = box.xy + v_pos * box.zw;
+    float a   = vertical == 1 ? p.y : p.x;
+    float x   = vertical == 1 ? p.x : p.y;
+    float glo = vertical == 1 ? geo.x : geo.y;
+    float gsz = vertical == 1 ? geo.z : geo.w;
+    float inF = step(full.x, p.x) * step(p.x, full.x + full.z) * step(full.y, p.y) * step(p.y, full.y + full.w);
+    float bc  = clamp(a - band.x + 0.5, 0.0, 1.0) * clamp(band.y - a + 0.5, 0.0, 1.0);
+    vec4  col = inF * bc > 0.0 ? texture(tex, (p - texOrigin) / texSize) * (inF * bc) : vec4(0.0);
+    if (matte == 1) {
+        fragColor = col * alpha;
+        return;
+    }
+    col *= mix(0.55, 1.0, band.z);
+    float gx    = clamp(x - glo + 0.5, 0.0, 1.0) * clamp(glo + gsz - x + 0.5, 0.0, 1.0);
+    float light = 0.0;
+    if (cone.z > 0.0) {
+        float t = (a - cone.x) / (cone.w - cone.x);
+        if (t >= 0.0 && t <= 1.0) {
+            float hw = mix(cone.z, gsz * 0.5, t);
+            float cx = mix(cone.y, glo + gsz * 0.5, t);
+            light += clamp(hw - abs(x - cx) + 0.5, 0.0, 1.0) * mix(0.5, 0.1, t);
+        }
+    }
+    if (band.x > lim.x + 0.5)
+        light += gx * clamp(1.0 - abs(a - band.x) / glow.w, 0.0, 1.0) * 0.9;
+    if (band.y < lim.y - 0.5)
+        light += gx * clamp(1.0 - abs(a - band.y) / glow.w, 0.0, 1.0) * 0.9;
+    light *= band.w;
+    fragColor = (col + vec4(glow.rgb * light, light * 0.35)) * alpha;
+}
+)";
+
     struct SGLProg {
         GLuint                                 prog   = 0;
         GLuint                                 vao    = 0;
@@ -386,7 +521,7 @@ void main() {
         }
     };
 
-    SGLProg     g_genieProg, g_shapeProg;
+    SGLProg     g_genieProg, g_genie2Prog, g_shapeProg, g_beamProg;
     std::string g_glError;
 
     GLuint      compileShader(GLenum type, const std::string& src) {
@@ -466,25 +601,23 @@ void main() {
     template <typename F>
     bool drawProgV(SGLProg& P, const std::string& vert, const std::string& frag, SP<Render::ITexture> tex, const CBox& box, float alpha, bool flip, const PHLMONITOR& m,
                    F&& uniforms) {
-        if (!tex || !Render::GL::g_pHyprOpenGL || box.w < 1 || box.h < 1 || !ensureProg(P, frag, vert))
+        if (!g_ctx || !tex || !Render::GL::g_pHyprOpenGL || box.w < 1 || box.h < 1 || !ensureProg(P, frag, vert))
             return false;
 
-        g_pHyprRenderer->pushMonitorTransformEnabled(flip);
-        eTransform TR = tex->m_transform;
-        if (g_pHyprRenderer->monitorTransformEnabled())
-            TR = Math::composeTransform(Math::wlTransformToHyprutils(Math::invertTransform(m->m_transform)), TR);
-        const auto MAT = g_pHyprRenderer->projectBoxToTarget(box, TR);
-        g_pHyprRenderer->popMonitorTransformEnabled();
+        CBox projBox = box;
+        g_ctx->m_data.renderModif.applyToBox(projBox);
+        const auto MAT = g_pHyprRenderer->projectBoxToTarget(*g_ctx, projBox, tex->m_transform);
 
         GLint prev = 0;
         glGetIntegerv(GL_CURRENT_PROGRAM, &prev);
         Render::GL::g_pHyprOpenGL->blend(true);
-        Render::GL::g_pHyprOpenGL->scissor(sc<const pixman_box32*>(nullptr));
+        Render::GL::g_pHyprOpenGL->scissor(*g_ctx, sc<const pixman_box32*>(nullptr));
 
         glUseProgram(P.prog);
         glUniformMatrix3fv(P.u("proj"), 1, GL_TRUE, MAT.getMatrix().data());
         glUniform1i(P.u("tex"), 0);
         glUniform2f(P.u("texSize"), tex->m_size.x, tex->m_size.y);
+        glUniform2f(P.u("texOrigin"), g_texOrigin.x, g_texOrigin.y);
         glUniform4f(P.u("box"), box.x, box.y, box.w, box.h);
         glUniform1f(P.u("alpha"), alpha);
         uniforms(P);
@@ -531,6 +664,7 @@ void main() {
 precision highp float;
 uniform sampler2D tex;
 uniform vec2 texSize;
+uniform vec2 texOrigin;
 uniform vec4 src;
 uniform float alpha;
 uniform float dim;
@@ -550,7 +684,7 @@ void main() {
             if (float(j) >= n.y)
                 break;
             vec2 o = (vec2(float(i), float(j)) + 0.5) * st - foot * 0.5;
-            acc += texture(tex, (px + o) / texSize);
+            acc += texture(tex, (px + o - texOrigin) / texSize);
         }
     }
     vec4 c    = acc / (n.x * n.y);
@@ -585,9 +719,69 @@ void main() {
         });
     }
 
-    void drawGenie(SP<Render::ITexture> tex, const CBox& win, const CBox& icon, double c, const PHLMONITOR& m, bool flip) {
+    const SBezier GENIE_OPEN{0.33, 0.0, 0.2, 1.0};
+    const SBezier GENIE_CLOSE{0.3, 0.05, 0.65, 0.95};
+
+    bool drawGenie2Shader(SP<Render::ITexture> tex, const CBox& win, const CBox& icon, double c, const PHLMONITOR& m, bool flip, bool vertical, bool leadEnd) {
+        const double WA0 = vertical ? win.y : win.x, WA1 = vertical ? win.y + win.h : win.x + win.w;
+        const double WLO = vertical ? win.x : win.y, WHI = vertical ? win.x + win.w : win.y + win.h;
+        const double IA0 = vertical ? icon.y : icon.x, IA1 = vertical ? icon.y + icon.h : icon.x + icon.w;
+        const double ILO = vertical ? icon.x : icon.y, IHI = vertical ? icon.x + icon.w : icon.y + icon.h;
+
+        const double LEN    = std::max(1.0, WA1 - WA0);
+        const double MID    = (IA0 + IA1) / 2.0;
+        const double CLIP   = leadEnd ? std::max(MID, WA1) : std::min(MID, WA0);
+        const double SOFT   = std::max(0.5, std::max(4.0, (IA1 - IA0) * 0.5) * clamp01(c * 6.0));
+        const double BEND   = INOUT(clamp01(c / 0.36));
+        const double SLIDE  = clamp01((c - 0.1) / 0.9);
+        const double TRAVEL = std::max(1.0, leadEnd ? CLIP - WA0 : WA1 - CLIP);
+        const double SHIFT  = TRAVEL * (0.35 * SLIDE * SLIDE * (3.0 - 2.0 * SLIDE) + 0.65 * SLIDE);
+
+        double E0, E1, v0, v1;
+        if (leadEnd) {
+            E0 = WA0 + SHIFT;
+            E1 = std::min(WA1 + SHIFT, CLIP);
+            v0 = 0.0;
+            v1 = (E1 - E0) / LEN;
+        } else {
+            E1 = WA1 - SHIFT;
+            E0 = std::max(WA0 - SHIFT, CLIP);
+            v1 = 1.0;
+            v0 = 1.0 - (E1 - E0) / LEN;
+        }
+        if (E1 - E0 < 0.5)
+            return g_genie2Prog.prog != 0 || ensureProg(g_genie2Prog, GENIE2_SRC);
+
+        double fs = leadEnd ? WA0 : WA1, fe = leadEnd ? IA0 : IA1;
+        if (std::abs(fe - fs) < 1.0)
+            fe = fs + (leadEnd ? 1.0 : -1.0);
+
+        const double ALPHA = clamp01((1.0 - c) / 0.06);
+        return drawProg(g_genie2Prog, GENIE2_SRC, tex, genieBounds(win, icon), sc<float>(ALPHA), flip, m, [&](SGLProg& P) {
+            glUniform4f(P.u("win"), WA0, WA1, WLO, WHI);
+            glUniform4f(P.u("icon"), IA0, IA1, ILO, IHI);
+            glUniform2f(P.u("edges"), E0, E1);
+            glUniform2f(P.u("vmap"), v0, v1);
+            glUniform2f(P.u("tip"), CLIP, (leadEnd ? 1.0 : -1.0) * SOFT);
+            glUniform3f(P.u("funnel"), fs, fe, BEND);
+            glUniform1i(P.u("vertical"), vertical ? 1 : 0);
+        });
+    }
+
+    void drawGenie(SP<Render::ITexture> tex, const CBox& win, const CBox& icon, double c, const PHLMONITOR& m, bool flip, bool opening) {
         if (!tex || win.w < 1 || win.h < 1)
             return;
+
+        {
+            const auto   S  = sideFor(icon, m);
+            const bool   V  = S == SIDE_BOTTOM || S == SIDE_TOP;
+            const bool   LE = S == SIDE_BOTTOM || S == SIDE_RIGHT;
+            const double CE = opening ? 1.0 - GENIE_OPEN(1.0 - clamp01(c)) : GENIE_CLOSE(clamp01(c));
+            if (CE >= 1.0)
+                return;
+            if (drawGenie2Shader(tex, win, icon, CE, m, flip, V, LE))
+                return;
+        }
 
         const auto   TEXSIZE  = tex->m_size;
         const auto   SIDE     = sideFor(icon, m);
@@ -611,7 +805,9 @@ void main() {
             return rowAt(win.x, win.w, win.y, win.y + win.h, icon.x, icon.w, icon.y, icon.y + icon.h, c, v, LEADEND);
         };
 
-        auto& rd = g_pHyprRenderer->m_renderData;
+        if (!g_ctx)
+            return;
+        auto& rd = g_ctx->m_data;
 
         SRow  prev = row(0.0);
         for (int i = 0; i < N; ++i) {
@@ -628,12 +824,12 @@ void main() {
             Vector2D uvTL, uvBR;
             if (VERTICAL) {
                 dest = CBox{LO, A0, HI - LO, A1 - A0 + 1.0};
-                uvTL = {win.x / TEXSIZE.x, (win.y + V0 * win.h) / TEXSIZE.y};
-                uvBR = {(win.x + win.w) / TEXSIZE.x, (win.y + V1 * win.h) / TEXSIZE.y};
+                uvTL = {(win.x - g_texOrigin.x) / TEXSIZE.x, (win.y + V0 * win.h - g_texOrigin.y) / TEXSIZE.y};
+                uvBR = {(win.x + win.w - g_texOrigin.x) / TEXSIZE.x, (win.y + V1 * win.h - g_texOrigin.y) / TEXSIZE.y};
             } else {
                 dest = CBox{A0, LO, A1 - A0 + 1.0, HI - LO};
-                uvTL = {(win.x + V0 * win.w) / TEXSIZE.x, win.y / TEXSIZE.y};
-                uvBR = {(win.x + V1 * win.w) / TEXSIZE.x, (win.y + win.h) / TEXSIZE.y};
+                uvTL = {(win.x + V0 * win.w - g_texOrigin.x) / TEXSIZE.x, (win.y - g_texOrigin.y) / TEXSIZE.y};
+                uvBR = {(win.x + V1 * win.w - g_texOrigin.x) / TEXSIZE.x, (win.y + win.h - g_texOrigin.y) / TEXSIZE.y};
             }
 
             rd.primarySurfaceUVTopLeft     = uvTL;
@@ -645,8 +841,7 @@ void main() {
             data.a             = sc<float>(ALPHA);
             data.allowCustomUV = true;
             data.damage        = FULL;
-            data.flipEndFrame  = flip;
-            g_pHyprRenderer->draw(data, FULL);
+            g_pHyprRenderer->draw(*g_ctx, data, FULL);
         }
 
         rd.primarySurfaceUVTopLeft     = Vector2D(-1, -1);
@@ -654,16 +849,6 @@ void main() {
     }
 
     std::unordered_map<void*, std::array<SP<Render::IFramebuffer>, 2>> g_fbs;
-
-    struct SFullDamage {
-        CRegion saved;
-        explicit SFullDamage(const PHLMONITOR& m) : saved(g_pHyprRenderer->m_renderData.damage.copy()) {
-            g_pHyprRenderer->m_renderData.damage = CRegion{0.0, 0.0, m->m_transformedSize.x, m->m_transformedSize.y};
-        }
-        ~SFullDamage() {
-            g_pHyprRenderer->m_renderData.damage = saved;
-        }
-    };
 
     SP<Render::IFramebuffer> ownFB(const PHLMONITOR& m, int pass, const Vector2D& size) {
         auto& slot = g_fbs[m.get()][std::clamp(pass, 0, 1)];
@@ -680,52 +865,113 @@ void main() {
 
     void drawShape(SP<Render::ITexture> tex, const CBox& fullPx, const CBox& geoPx, const CBox& iconPx, double t, bool opening, const PHLMONITOR& m, bool flip, bool matte,
                    const SCorner& corner);
+    void drawHandoff(SP<Render::ITexture> tex, const CBox& fullPx, const CBox& geoPx, const CBox& iconPx, double t, bool opening, const PHLMONITOR& m, bool flip, bool matte,
+                     const SCorner& corner);
+    void drawBeam(SP<Render::ITexture> tex, const CBox& fullPx, const CBox& geoPx, const CBox& iconPx, double t, bool opening, const PHLMONITOR& m, bool flip, bool matte);
     SCorner cornerOf(const PHLWINDOW& w, const PHLMONITOR& m) {
-        return SCorner{.radius = w->rounding() * m->m_scale, .power = std::max(1.0F, w->roundingPower()), .border = w->getRealBorderSize() * m->m_scale};
+        return SCorner{.radius = w->presentation().rounding() * m->m_scale, .power = std::max(1.0F, w->presentation().roundingPower()),
+                       .border = w->presentation().borderSize() * m->m_scale};
     }
     CBox windowGeoPx(const PHLWINDOW& w, const PHLMONITOR& m);
 
-    class CGenieTransformer : public Render::IWindowTransformer {
+    class CKillable : public Render::IWindowTransformer {
       public:
-        explicit CGenieTransformer(WP<SAnim> anim) : m_anim(anim) {}
-        virtual ~CGenieTransformer() = default;
-
-        virtual void preWindowRender(CSurfacePassElement::SRenderData* rd) override;
-
-        virtual SP<Render::IFramebuffer> transform(SP<Render::IFramebuffer> in) override {
-            const auto ANIM = m_anim.lock();
-            if (m_pass || !ANIM || ANIM->done || !in || !in->getTexture())
-                return in;
-
-            const auto WINDOW  = ANIM->window.lock();
-            const auto MONITOR = g_pHyprRenderer->m_renderData.pMonitor.lock();
-            if (!WINDOW || !MONITOR)
-                return in;
-
-            const auto OUT = ownFB(MONITOR, m_calls++, in->m_size);
-            if (!OUT)
-                return in;
-
-            const CBox WIN  = windowPixelBox(WINDOW, MONITOR);
-            const CBox ICON = toMonitorPixels(ANIM->icon, MONITOR);
-
-            {
-                SFullDamage full(MONITOR);
-                auto        guard = g_pHyprRenderer->bindTempFB(OUT);
-                g_pHyprRenderer->draw(CClearPassElement::SClearData{CHyprColor(0, 0, 0, 0)});
-                if (ANIM->style == 1)
-                    drawShape(in->getTexture(), WIN, windowGeoPx(WINDOW, MONITOR), ICON, ANIM->t, true, MONITOR, false, m_calls > 1, cornerOf(WINDOW, MONITOR));
-                else
-                    drawGenie(in->getTexture(), WIN, ICON, ANIM->c, MONITOR, false);
-            }
-
-            return OUT;
+        virtual ~CKillable() = default;
+        virtual bool active() const override {
+            return !m_dead;
+        }
+        void kill() {
+            m_dead = true;
         }
 
       private:
-        WP<SAnim>                m_anim;
-        bool                     m_pass = false;
-        int                      m_calls = 0;
+        bool m_dead = false;
+    };
+
+    class CGenieBase : public CKillable {
+      public:
+        explicit CGenieBase(PHLWINDOWREF w) : m_w(w) {}
+        virtual ~CGenieBase() = default;
+
+        virtual bool live() const = 0;
+        virtual void paint(SP<Render::ITexture> tex, const PHLWINDOW& w, const PHLMONITOR& m, bool matte) = 0;
+
+        virtual CBox transformedExtents(const CBox& currentBox) const override {
+            const auto W = m_w.lock();
+            const auto M = W ? W->m_monitor.lock() : nullptr;
+            if (!M || !live())
+                return currentBox;
+            return monitorLogical(M);
+        }
+
+        virtual void preWindowRender(Render::CRenderContext& ctx, CSurfacePassElement::SRenderData* rd) override {
+            m_calls = 0;
+        }
+
+        virtual Render::SWindowTransformBuffer transform(Render::CRenderContext& ctx, const Render::SWindowTransformBuffer& in,
+                                                         const Render::SWindowTransformContext& context) override {
+            const auto W = m_w.lock();
+            const auto M = context.monitor.lock();
+            if (context.standalone || context.renderingSnapshot || !W || !M || !live() || !in.framebuffer || !in.framebuffer->getTexture())
+                return in;
+            if (W->m_monitor.lock() != M)
+                return in;
+
+            const auto SIZE = M->m_transformedSize;
+            const auto OUT  = ownFB(M, m_calls++, SIZE);
+            if (!OUT)
+                return in;
+
+            {
+                Render::GL::CFramebufferBindingGuard bindings{g_pHyprRenderer->glBackend()};
+                auto                                 state = ctx.saveDrawState();
+                g_pHyprRenderer->bindFB(ctx, OUT);
+                ctx.m_data.damage = CRegion{0.0, 0.0, SIZE.x, SIZE.y};
+                ctx.m_data.fbSize = SIZE;
+                g_pHyprRenderer->setProjectionType(ctx, Render::RPT_EXPORT);
+                g_pHyprRenderer->draw(ctx, CClearPassElement::SClearData{CHyprColor(0, 0, 0, 0)});
+                SCtxScope scope(ctx);
+                g_texOrigin = in.box.pos();
+                paint(in.framebuffer->getTexture(), W, M, m_calls > 1);
+                g_texOrigin = {};
+            }
+
+            return {.framebuffer = OUT, .box = CBox{0.0, 0.0, SIZE.x, SIZE.y}};
+        }
+
+      protected:
+        PHLWINDOWREF m_w;
+
+      private:
+        int m_calls = 0;
+    };
+
+    class CGenieTransformer : public CGenieBase {
+      public:
+        CGenieTransformer(WP<SAnim> anim, PHLWINDOWREF w) : CGenieBase(w), m_anim(anim) {}
+        virtual ~CGenieTransformer() = default;
+
+        virtual bool live() const override {
+            const auto ANIM = m_anim.lock();
+            return ANIM && !ANIM->done;
+        }
+
+        virtual void paint(SP<Render::ITexture> tex, const PHLWINDOW& w, const PHLMONITOR& m, bool matte) override {
+            const auto ANIM = m_anim.lock();
+            const CBox WIN  = windowPixelBox(w, m);
+            const CBox ICON = toMonitorPixels(ANIM->icon, m);
+            if (ANIM->style == 1)
+                drawShape(tex, WIN, windowGeoPx(w, m), ICON, ANIM->t, true, m, false, matte, cornerOf(w, m));
+            else if (ANIM->style == 2)
+                drawHandoff(tex, WIN, windowGeoPx(w, m), ICON, ANIM->t, true, m, false, matte, cornerOf(w, m));
+            else if (ANIM->style == 3)
+                drawBeam(tex, WIN, windowGeoPx(w, m), ICON, ANIM->t, true, m, false, matte);
+            else
+                drawGenie(tex, WIN, ICON, ANIM->c, m, false, true);
+        }
+
+      private:
+        WP<SAnim> m_anim;
     };
 
     class CGenieCloseElement : public IPassElement {
@@ -733,23 +979,27 @@ void main() {
         explicit CGenieCloseElement(WP<SAnim> anim) : m_anim(anim) {}
         virtual ~CGenieCloseElement() = default;
 
-        virtual std::vector<UP<IPassElement>> draw() override {
+        virtual std::vector<UP<IPassElement>> draw(Render::CRenderContext& ctx) override {
+            SCtxScope  scope(ctx);
             const auto ANIM    = m_anim.lock();
-            const auto MONITOR = g_pHyprRenderer->m_renderData.pMonitor.lock();
-            if (ANIM && !ANIM->done && ANIM->snapshot && MONITOR && ANIM->monitor == MONITOR)
-            {
+            const auto MONITOR = ctx.m_data.pMonitor.lock();
+            if (ANIM && !ANIM->done && ANIM->snapshot && MONITOR && ANIM->monitor == MONITOR) {
                 if (ANIM->style == 1)
                     drawShape(ANIM->snapshot->getTexture(), ANIM->source, ANIM->geoPx, toMonitorPixels(ANIM->icon, MONITOR), ANIM->t, false, MONITOR, true, false, ANIM->corner);
+                else if (ANIM->style == 2)
+                    drawHandoff(ANIM->snapshot->getTexture(), ANIM->source, ANIM->geoPx, toMonitorPixels(ANIM->icon, MONITOR), ANIM->t, false, MONITOR, true, false, ANIM->corner);
+                else if (ANIM->style == 3)
+                    drawBeam(ANIM->snapshot->getTexture(), ANIM->source, ANIM->geoPx, toMonitorPixels(ANIM->icon, MONITOR), ANIM->t, false, MONITOR, true, false);
                 else
-                    drawGenie(ANIM->snapshot->getTexture(), ANIM->source, toMonitorPixels(ANIM->icon, MONITOR), ANIM->c, MONITOR, true);
+                    drawGenie(ANIM->snapshot->getTexture(), ANIM->source, toMonitorPixels(ANIM->icon, MONITOR), ANIM->c, MONITOR, true, false);
             }
             return {};
         }
 
-        virtual bool needsLiveBlur() override {
+        virtual bool needsLiveBlur(Render::CRenderContext& ctx) override {
             return false;
         }
-        virtual bool needsPrecomputeBlur() override {
+        virtual bool needsPrecomputeBlur(Render::CRenderContext& ctx) override {
             return false;
         }
         virtual const char* passName() override {
@@ -758,7 +1008,7 @@ void main() {
         virtual ePassElementType type() override {
             return EK_CUSTOM;
         }
-        virtual bool disableSimplification() override {
+        virtual bool disableSimplification(Render::CRenderContext& ctx) override {
             return true;
         }
 
@@ -766,45 +1016,38 @@ void main() {
         WP<SAnim> m_anim;
     };
 
-    bool standaloneRender(const CSurfacePassElement::SRenderData* rd, const PHLWINDOW& w);
-
-    class CHideTransformer : public Render::IWindowTransformer {
+    class CHideTransformer : public CKillable {
       public:
-        explicit CHideTransformer(PHLWINDOWREF w) : m_w(w) {}
+        CHideTransformer() = default;
         virtual ~CHideTransformer() = default;
 
-        virtual void preWindowRender(CSurfacePassElement::SRenderData* rd) override {
-            m_calls = 0;
-            m_pass  = standaloneRender(rd, m_w.lock());
+        virtual Render::SWindowTransformBuffer transform(Render::CRenderContext& ctx, const Render::SWindowTransformBuffer& in,
+                                                         const Render::SWindowTransformContext& context) override {
+            if (context.standalone || context.renderingSnapshot || !in.framebuffer)
+                return in;
+            Render::GL::CFramebufferBindingGuard bindings{g_pHyprRenderer->glBackend()};
+            auto                                 state = ctx.saveDrawState();
+            g_pHyprRenderer->bindFB(ctx, in.framebuffer);
+            ctx.m_data.damage = CRegion{0.0, 0.0, in.box.w, in.box.h};
+            ctx.m_data.fbSize = in.box.size();
+            g_pHyprRenderer->setProjectionType(ctx, Render::RPT_EXPORT);
+            g_pHyprRenderer->draw(ctx, CClearPassElement::SClearData{CHyprColor(0, 0, 0, 0)});
+            return in;
         }
-
-        virtual SP<Render::IFramebuffer> transform(SP<Render::IFramebuffer> in) override {
-            if (m_pass)
-                return in;
-            const auto MONITOR = g_pHyprRenderer->m_renderData.pMonitor.lock();
-            if (!MONITOR)
-                return in;
-            const auto OUT = ownFB(MONITOR, m_calls++, in->m_size);
-            if (!OUT)
-                return in;
-            SFullDamage full(MONITOR);
-            auto        guard = g_pHyprRenderer->bindTempFB(OUT);
-            g_pHyprRenderer->draw(CClearPassElement::SClearData{CHyprColor(0, 0, 0, 0)});
-            return OUT;
-        }
-
-      private:
-        PHLWINDOWREF m_w;
-        bool         m_pass  = false;
-        int          m_calls = 0;
     };
+
+    template <typename T, typename... Args>
+    T* attach(const PHLWINDOW& w, Args&&... args) {
+        return w->effects().transformers()->emplace<T>(std::forward<Args>(args)...);
+    }
 
     void removeTransformer(const PHLWINDOWREF& window, Render::IWindowTransformer*& ptr) {
         if (!ptr)
             return;
         if (const auto W = window.lock()) {
-            const auto P = ptr;
-            std::erase_if(W->m_transformers, [P](const auto& t) { return t.get() == P; });
+            if (const auto K = dynamic_cast<CKillable*>(ptr))
+                K->kill();
+            W->effects().transformers()->removeInactive();
             g_pHyprRenderer->damageWindow(W);
         }
         ptr = nullptr;
@@ -817,8 +1060,10 @@ void main() {
 
     void warpWindow(const PHLWINDOW& w) {
         w->finishAnimation();
-        for (int i = 0; i < Desktop::View::WINDOW_ALPHA_LAST; ++i)
-            w->alpha(sc<Desktop::View::eWindowAlpha>(i))->warp();
+        for (auto& v : w->alpha().all()) {
+            if (v)
+                v->warp();
+        }
     }
 
     std::string windowAddress(const PHLWINDOW& w) {
@@ -843,7 +1088,7 @@ void main() {
             const auto W = anim.window.lock();
             if (!W)
                 return;
-            win = W->getFullWindowBoundingBox();
+            win = W->getFullWindowBoundingBox().translate(windowOffset(W));
         } else {
             win = anim.source.copy().scale(1.0 / m->m_scale).translate(m->m_position);
         }
@@ -855,35 +1100,46 @@ void main() {
         anim.lastDamage = NOW;
     }
 
-    std::optional<CBox> iconForKeys(const std::vector<std::string>& keys) {
+    std::optional<CBox> iconForKeys(const std::vector<std::string>& keys, const PHLMONITOR& m) {
+        std::optional<CBox> any;
         for (auto const& ic : g_icons) {
-            if (sameKeys(ic.keys, keys))
+            if (!sameKeys(ic.keys, keys))
+                continue;
+            if (m && iconOnMonitor(ic.rect, m))
                 return ic.rect;
+            if (!any)
+                any = ic.rect;
         }
-        return std::nullopt;
+        return any;
     }
 
     std::optional<CBox> iconForWindow(const PHLWINDOW& w) {
+        const auto M = w->m_monitor.lock();
         for (auto const& o : g_origins) {
             if (o.window.lock() == w) {
-                if (auto r = iconForKeys(o.keys))
+                if (auto r = iconForKeys(o.keys, M))
                     return r;
                 if (o.fromDock)
                     return o.rect;
                 break;
             }
         }
+        std::optional<CBox> any;
         for (auto const& ic : g_icons) {
-            if (windowMatches(w, ic.keys))
+            if (!windowMatches(w, ic.keys))
+                continue;
+            if (M && iconOnMonitor(ic.rect, M))
                 return ic.rect;
+            if (!any)
+                any = ic.rect;
         }
-        return std::nullopt;
+        return any;
     }
 
     bool animatable(const PHLWINDOW& w) {
-        if (!w || !w->m_workspace || !w->m_workspace->isVisible())
+        if (!w || !w->m_workspace || !w->m_workspace->visible())
             return false;
-        if (w->isX11OverrideRedirect() || w->parent())
+        if (w->backend().traits().overrideRedirect || w->backend().parent())
             return false;
         if (Fullscreen::controller()->isFullscreen(w))
             return false;
@@ -927,7 +1183,7 @@ void main() {
         if (it == g_arms.end() && g_arms.size() == 1 && g_arms.front().fromDock && NOW - g_arms.front().at < std::chrono::milliseconds(3000))
             it = g_arms.begin();
         if (it == g_arms.end()) {
-            if (g_cfg.tiled && !w->m_isFloating)
+            if (g_cfg.tiled && !w->isFloating())
                 openTiledFromDock(w);
             return;
         }
@@ -957,9 +1213,7 @@ void main() {
         anim->c          = 1.0;
         anim->style      = g_cfg.style;
 
-        auto transformer  = makeUnique<CGenieTransformer>(anim);
-        anim->transformer = transformer.get();
-        w->m_transformers.emplace_back(std::move(transformer));
+        anim->transformer = attach<CGenieTransformer>(w, anim, w);
 
         g_anims.push_back(anim);
         g_pHyprRenderer->damageMonitor(monitor);
@@ -971,9 +1225,9 @@ void main() {
     }
 
     std::string minimizeWindow(const PHLWINDOW& w) {
-        if (!w || !w->m_isMapped || !w->m_workspace)
+        if (!w || !w->mapped() || !w->m_workspace)
             return "no such window";
-        if (w->m_workspace->m_isSpecialWorkspace)
+        if (isSpecial(w->m_workspace))
             return "already hidden";
 
         if (const auto OPENING = animFor(w, true)) {
@@ -1002,9 +1256,7 @@ void main() {
                 anim->c          = 0.0;
                 anim->style      = g_cfg.style;
 
-                auto hider  = makeUnique<CHideTransformer>(w);
-                anim->hider = hider.get();
-                w->m_transformers.emplace_back(std::move(hider));
+                anim->hider = attach<CHideTransformer>(w);
 
                 g_anims.push_back(anim);
                 g_pHyprRenderer->damageMonitor(MONITOR);
@@ -1015,7 +1267,7 @@ void main() {
     }
 
     std::string restoreWindow(const PHLWINDOW& w) {
-        if (!w || !w->m_isMapped)
+        if (!w || !w->mapped())
             return "no such window";
 
         for (auto const& a : g_anims) {
@@ -1030,7 +1282,9 @@ void main() {
             return "no monitor";
 
         const auto ADDR = windowAddress(w);
-        dispatchLua(std::format("hl.dsp.window.move({{ window = \"address:{}\", workspace = {}, follow = true }})", ADDR, TARGET->m_activeWorkspace->m_id));
+        const auto NUM  = wsNum(TARGET->m_activeWorkspace);
+        const auto WS   = NUM >= 0 ? std::to_string(NUM) : std::format("\"{}\"", TARGET->m_activeWorkspace->addressableName());
+        dispatchLua(std::format("hl.dsp.window.move({{ window = \"address:{}\", workspace = {}, follow = true }})", ADDR, WS));
         dispatchLua(std::format("hl.dsp.focus({{ window = \"address:{}\" }})", ADDR));
 
         const auto MONITOR = w->m_monitor.lock();
@@ -1039,6 +1293,30 @@ void main() {
             startOpen(w, *ICON, MONITOR, 120);
 
         return "ok";
+    }
+
+    std::string restoreAll() {
+        const auto TARGET = Desktop::focusState()->monitor();
+        if (!TARGET || !TARGET->m_activeWorkspace)
+            return "no monitor";
+        const auto NUM = wsNum(TARGET->m_activeWorkspace);
+        const auto WS  = NUM >= 0 ? std::to_string(NUM) : std::format("\"{}\"", TARGET->m_activeWorkspace->addressableName());
+
+        std::vector<PHLWINDOW> hidden;
+        for (auto const& w : Desktop::windowState()->windows()) {
+            if (w && w->mapped() && isSpecial(w->m_workspace) && w->m_workspace->addressableName().ends_with("minimized"))
+                hidden.push_back(w);
+        }
+        for (auto const& w : hidden) {
+            for (auto const& a : g_anims) {
+                if (!a->done && a->window.lock() == w) {
+                    detachTransformer(*a);
+                    a->done = true;
+                }
+            }
+            dispatchLua(std::format("hl.dsp.window.move({{ window = \"address:{}\", workspace = {}, follow = false }})", windowAddress(w), WS));
+        }
+        return std::format("ok {}", hidden.size());
     }
 
     const SBezier DECEL{0.05, 0.7, 0.1, 1.0};
@@ -1054,10 +1332,6 @@ void main() {
 
     CBox lerpBox(const CBox& a, const CBox& b, double t) {
         return CBox{lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.w, b.w, t), lerp(a.h, b.h, t)};
-    }
-
-    Vector2D windowOffset(const PHLWINDOW& w) {
-        return (w->m_pinned || !w->m_workspace ? Vector2D{} : w->m_workspace->m_renderOffset->value()) + w->m_floatingOffset;
     }
 
     CBox windowGeoLogical(const PHLWINDOW& w) {
@@ -1076,38 +1350,23 @@ void main() {
     void drawSub(SP<Render::ITexture> tex, const CBox& srcPx, const CBox& destPx, float alpha, bool flip, const PHLMONITOR& m) {
         if (!tex || srcPx.w < 1 || srcPx.h < 1 || destPx.w < 0.5 || destPx.h < 0.5 || alpha <= 0.F)
             return;
+        if (!g_ctx)
+            return;
         const auto    SIZE = tex->m_size;
         const CRegion FULL{0.0, 0.0, m->m_transformedSize.x, m->m_transformedSize.y};
-        auto&         rd               = g_pHyprRenderer->m_renderData;
-        rd.primarySurfaceUVTopLeft     = {srcPx.x / SIZE.x, srcPx.y / SIZE.y};
-        rd.primarySurfaceUVBottomRight = {(srcPx.x + srcPx.w) / SIZE.x, (srcPx.y + srcPx.h) / SIZE.y};
+        const CBox    SRC              = srcPx.copy().translate(-g_texOrigin);
+        auto&         rd               = g_ctx->m_data;
+        rd.primarySurfaceUVTopLeft     = {SRC.x / SIZE.x, SRC.y / SIZE.y};
+        rd.primarySurfaceUVBottomRight = {(SRC.x + SRC.w) / SIZE.x, (SRC.y + SRC.h) / SIZE.y};
         CTexPassElement::SRenderData data;
         data.tex           = tex;
         data.box           = destPx;
         data.a             = alpha;
         data.allowCustomUV = true;
         data.damage        = FULL;
-        data.flipEndFrame  = flip;
-        g_pHyprRenderer->draw(data, FULL);
+        g_pHyprRenderer->draw(*g_ctx, data, FULL);
         rd.primarySurfaceUVTopLeft     = Vector2D(-1, -1);
         rd.primarySurfaceUVBottomRight = Vector2D(-1, -1);
-    }
-
-    bool standaloneRender(const CSurfacePassElement::SRenderData* rd, const PHLWINDOW& w) {
-        if (!rd || !w)
-            return false;
-        const auto MON = rd->pMonitor.lock();
-        if (!MON)
-            return false;
-        const auto AT  = rd->pos - MON->m_position;
-        const auto EXP = w->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) + windowOffset(w) - MON->m_position;
-        return std::abs(AT.x) < 0.5 && std::abs(AT.y) < 0.5 && (std::abs(EXP.x) >= 0.5 || std::abs(EXP.y) >= 0.5);
-    }
-
-    void CGenieTransformer::preWindowRender(CSurfacePassElement::SRenderData* rd) {
-        m_calls         = 0;
-        const auto ANIM = m_anim.lock();
-        m_pass          = ANIM && standaloneRender(rd, ANIM->window.lock());
     }
 
     CBox windowGeoPx(const PHLWINDOW& w, const PHLMONITOR& m) {
@@ -1122,6 +1381,8 @@ void main() {
         return 1.0 - std::exp(-z * W0 * sec) * (std::cos(WD * sec) + z * W0 / WD * std::sin(WD * sec));
     }
 
+    const SBezier SHAPE_PATH{0.4, 0.0, 0.2, 1.0};
+
     void drawShape(SP<Render::ITexture> tex, const CBox& fullPx, const CBox& geoPx, const CBox& iconPx, double t, bool opening, const PHLMONITOR& m, bool flip, bool matte,
                    const SCorner& corner) {
         if (!tex || geoPx.w < 1 || geoPx.h < 1)
@@ -1131,23 +1392,23 @@ void main() {
             return;
 
         const double   U     = opening ? clamp01(t) : 1.0 - clamp01(t);
-        const double   A     = EMPH_DECEL(clamp01(U / 0.42));
-        const double   BT    = clamp01((U - 0.24) / 0.76);
-        const double   B     = springAt(BT, 0.72, 110.0);
+        const double   A     = SHAPE_PATH(clamp01(U / 0.62));
+        const double   BT    = clamp01((U - 0.3) / 0.7);
+        const double   B     = opening ? springAt(BT, 0.8, 60.0) / springAt(1.0, 0.8, 60.0) : SHAPE_PATH(BT);
         const Vector2D IC    = iconPx.middle(), WC = geoPx.middle();
         const double   D0    = std::min(iconPx.w, iconPx.h) * 0.8;
         const double   D1    = std::max(D0 * 1.5, 0.42 * std::min(geoPx.w, geoPx.h));
         const Vector2D SCN   = IC + (WC - IC) * A;
-        const double   SD    = lerp(D0, D1, A);
+        const double   SD    = lerp(D0, D1, A * A);
         const CBox     SQ{SCN.x - SD / 2.0, SCN.y - SD / 2.0, SD, SD};
         const CBox     BOX   = lerpBox(SQ, geoPx, B);
         if (BOX.w < 1 || BOX.h < 1)
             return;
         const double   RR0      = clamp01((B - 0.05) / 0.7);
         const double   RR       = RR0 * RR0 * (3.0 - 2.0 * RR0);
-        const double   contentA = clamp01((U - 0.45) / 0.3);
-        const double   outsideA = clamp01((U - 0.7) / 0.3) * RR;
-        const double   ALPHA    = clamp01(U / 0.06);
+        const double   contentA = clamp01((U - 0.36) / 0.26);
+        const double   outsideA = (opening ? clamp01((U - 0.72) / 0.28) : clamp01((U - 0.6) / 0.3)) * RR;
+        const double   ALPHA    = clamp01(U / 0.05);
         const CBox     DST      = mapFull(geoPx, fullPx, BOX);
         const double   N        = 2.0, AMP = 0.085, ROT = -1.6 * (1.0 - A) - 0.25 * (1.0 - RR);
         const double CX = BOX.x + BOX.w / 2.0, CY = BOX.y + BOX.h / 2.0, RA = BOX.w / 2.0, RB = BOX.h / 2.0;
@@ -1195,18 +1456,20 @@ void main() {
         const CRegion FULL{0.0, 0.0, m->m_transformedSize.x, m->m_transformedSize.y};
         const double  RH   = std::max(1.0, (maxY - minY) / 260.0);
         const auto    SIZE = tex->m_size;
-        auto&         rd   = g_pHyprRenderer->m_renderData;
+        if (!g_ctx)
+            return;
+        auto&         rd   = g_ctx->m_data;
 
         auto emit = [&](double x0, double x1, double y0, double y1) {
             const CBox R{x0, y0, x1 - x0, y1 - y0};
             if (R.w < 0.5 || R.h < 0.5)
                 return;
             if (!matte && contentA < 1.0)
-                g_pHyprRenderer->draw(CRectPassElement::SRectData{.box = R, .color = g_cfg.container}, FULL);
+                g_pHyprRenderer->draw(*g_ctx, CRectPassElement::SRectData{.box = R, .color = g_cfg.container}, FULL);
             if (contentA <= 0.0)
                 return;
             const double SX = fullPx.w / std::max(1.0, DST.w), SY = fullPx.h / std::max(1.0, DST.h);
-            const double U0 = fullPx.x + (R.x - DST.x) * SX, V0 = fullPx.y + (R.y - DST.y) * SY;
+            const double U0 = fullPx.x + (R.x - DST.x) * SX - g_texOrigin.x, V0 = fullPx.y + (R.y - DST.y) * SY - g_texOrigin.y;
             rd.primarySurfaceUVTopLeft     = {U0 / SIZE.x, V0 / SIZE.y};
             rd.primarySurfaceUVBottomRight = {(U0 + R.w * SX) / SIZE.x, (V0 + R.h * SY) / SIZE.y};
             CTexPassElement::SRenderData data;
@@ -1215,8 +1478,7 @@ void main() {
             data.a             = matte ? 1.F : sc<float>(contentA);
             data.allowCustomUV = true;
             data.damage        = FULL;
-            data.flipEndFrame  = flip;
-            g_pHyprRenderer->draw(data, FULL);
+            g_pHyprRenderer->draw(*g_ctx, data, FULL);
             rd.primarySurfaceUVTopLeft     = Vector2D(-1, -1);
             rd.primarySurfaceUVBottomRight = Vector2D(-1, -1);
         };
@@ -1254,6 +1516,86 @@ void main() {
         }
         if (open)
             emit(runX0, runX1, runY, maxY);
+    }
+
+    void drawHandoff(SP<Render::ITexture> tex, const CBox& fullPx, const CBox& geoPx, const CBox& iconPx, double t, bool opening, const PHLMONITOR& m, bool flip, bool matte,
+                     const SCorner& corner) {
+        if (!tex || geoPx.w < 1 || geoPx.h < 1)
+            return;
+        if (!opening && t >= 1.0)
+            return;
+
+        const double U  = opening ? clamp01(t) : 1.0 - clamp01(t);
+        const double TX = STANDARD(clamp01(U / 0.85));
+        const double TY = STANDARD(clamp01((U - 0.08) / 0.92));
+        const CBox   BOX{lerp(iconPx.x, geoPx.x, TX), lerp(iconPx.y, geoPx.y, TY), lerp(iconPx.w, geoPx.w, TX), lerp(iconPx.h, geoPx.h, TY)};
+        if (BOX.w < 1 || BOX.h < 1)
+            return;
+
+        const CBox   DST      = mapFull(geoPx, fullPx, CBox{BOX.x, BOX.y, BOX.w, BOX.w * geoPx.h / geoPx.w});
+        const double CA0      = clamp01((U - 0.25) / 0.4);
+        const double contentA = CA0 * CA0 * (3.0 - 2.0 * CA0);
+        const double outsideA = clamp01((U - 0.85) / 0.15);
+        const double ALPHA    = clamp01(U / 0.05);
+        const double BS       = corner.border * BOX.w / std::max(1.0, geoPx.w);
+        const double RAD      = lerp(std::min(iconPx.w, iconPx.h) * 0.3, corner.radius, U) + BS;
+        const double POW      = lerp(2.0, corner.power, U);
+        const CBox   RBOX     = BOX.copy().expand(BS);
+        CBox         QUAD     = RBOX.copy().expand(4.0);
+        if (outsideA > 0.0) {
+            const double X0 = std::min(QUAD.x, DST.x), Y0 = std::min(QUAD.y, DST.y);
+            const double X1 = std::max(QUAD.x + QUAD.w, DST.x + DST.w), Y1 = std::max(QUAD.y + QUAD.h, DST.y + DST.h);
+            QUAD            = CBox{X0, Y0, X1 - X0, Y1 - Y0};
+        }
+        drawProg(g_shapeProg, SHAPE_SRC, tex, QUAD, sc<float>(ALPHA), flip, m, [&](SGLProg& P) {
+            const auto& K = g_cfg.container;
+            glUniform4f(P.u("accent"), K.r * K.a, K.g * K.a, K.b * K.a, K.a);
+            glUniform4f(P.u("container"), K.r * K.a, K.g * K.a, K.b * K.a, K.a);
+            glUniform4f(P.u("shapeBox"), BOX.x, BOX.y, BOX.w, BOX.h);
+            glUniform4f(P.u("dst"), DST.x, DST.y, std::max(1.0, DST.w), std::max(1.0, DST.h));
+            glUniform4f(P.u("src"), fullPx.x, fullPx.y, fullPx.w, fullPx.h);
+            glUniform4f(P.u("shape"), 2.0, 0.0, 0.0, contentA);
+            glUniform1i(P.u("matte"), matte ? 1 : 0);
+            glUniform4f(P.u("rbox"), RBOX.x, RBOX.y, RBOX.w, RBOX.h);
+            glUniform3f(P.u("corner"), RAD, POW, 1.0);
+            glUniform1f(P.u("outside"), outsideA);
+        });
+    }
+
+    void drawBeam(SP<Render::ITexture> tex, const CBox& fullPx, const CBox& geoPx, const CBox& iconPx, double t, bool opening, const PHLMONITOR& m, bool flip, bool matte) {
+        if (!tex || geoPx.w < 1 || geoPx.h < 1)
+            return;
+        if (!opening && t >= 1.0)
+            return;
+
+        const double   U      = opening ? clamp01(t) : 1.0 - clamp01(t);
+        const Vector2D IC     = iconPx.middle();
+        const auto     S      = sideFor(iconPx, m);
+        const bool     V      = geoPx.containsPoint(IC) || S == SIDE_BOTTOM || S == SIDE_TOP;
+        const double   FLO    = V ? fullPx.y : fullPx.x, FHI = FLO + (V ? fullPx.h : fullPx.w);
+        const double   GLO    = V ? geoPx.y : geoPx.x, GHI = GLO + (V ? geoPx.h : geoPx.w);
+        const double   OA     = V ? IC.y : IC.x, OX = V ? IC.x : IC.y;
+        const double   E0     = clamp01((U - 0.08) / 0.82);
+        const double   E      = E0 * E0 * (3.0 - 2.0 * E0);
+        const double   ENV    = std::pow(std::max(0.0, std::sin(M_PI * U)), 0.6);
+        const double   Y0     = std::clamp(OA, GLO, GHI);
+        const double   LO     = lerp(Y0, FLO, E), HI = lerp(Y0, FHI, E);
+        const bool     CONE   = OA > GHI || OA < GLO;
+        const double   FRONT  = OA > GHI ? LO : HI;
+        const double   HW     = CONE && std::abs(FRONT - OA) > 1.0 ? std::max(1.0, (V ? iconPx.w : iconPx.h) * 0.3) : 0.0;
+        const double   THICK  = std::max(1.5, 2.0 * m->m_scale);
+
+        drawProg(g_beamProg, BEAM_SRC, tex, genieBounds(fullPx, iconPx), 1.F, flip, m, [&](SGLProg& P) {
+            const auto& C = g_cfg.beam;
+            glUniform4f(P.u("full"), fullPx.x, fullPx.y, fullPx.w, fullPx.h);
+            glUniform4f(P.u("geo"), geoPx.x, geoPx.y, geoPx.w, geoPx.h);
+            glUniform4f(P.u("band"), LO, HI, E, ENV);
+            glUniform2f(P.u("lim"), FLO, FHI);
+            glUniform4f(P.u("cone"), OA, OX, HW, FRONT);
+            glUniform4f(P.u("glow"), C.r, C.g, C.b, THICK);
+            glUniform1i(P.u("vertical"), V ? 1 : 0);
+            glUniform1i(P.u("matte"), matte ? 1 : 0);
+        });
     }
 
 
@@ -1345,41 +1687,22 @@ void main() {
             drawSub(tex, TOFULL, DST, 1.F, false, m);
     }
 
-    class CMoveTransformer : public Render::IWindowTransformer {
+    class CMoveTransformer : public CGenieBase {
       public:
-        explicit CMoveTransformer(WP<SMove> mv) : m_move(mv) {}
+        CMoveTransformer(WP<SMove> mv, PHLWINDOWREF w) : CGenieBase(w), m_move(mv) {}
         virtual ~CMoveTransformer() = default;
 
-        virtual void preWindowRender(CSurfacePassElement::SRenderData* rd) override {
-            m_calls         = 0;
-            const auto MV   = m_move.lock();
-            m_pass          = MV && standaloneRender(rd, MV->window.lock());
+        virtual bool live() const override {
+            const auto MV = m_move.lock();
+            return MV && !MV->done;
         }
 
-        virtual SP<Render::IFramebuffer> transform(SP<Render::IFramebuffer> in) override {
-            const auto MV = m_move.lock();
-            if (m_pass || !MV || MV->done || !in || !in->getTexture())
-                return in;
-            const auto WINDOW  = MV->window.lock();
-            const auto MONITOR = g_pHyprRenderer->m_renderData.pMonitor.lock();
-            if (!WINDOW || !MONITOR)
-                return in;
-            const auto OUT = ownFB(MONITOR, m_calls++, in->m_size);
-            if (!OUT)
-                return in;
-            {
-                SFullDamage full(MONITOR);
-                auto        guard = g_pHyprRenderer->bindTempFB(OUT);
-                g_pHyprRenderer->draw(CClearPassElement::SClearData{CHyprColor(0, 0, 0, 0)});
-                drawMove(in->getTexture(), *MV, WINDOW, MONITOR, m_calls > 1);
-            }
-            return OUT;
+        virtual void paint(SP<Render::ITexture> tex, const PHLWINDOW& w, const PHLMONITOR& m, bool matte) override {
+            drawMove(tex, *m_move.lock(), w, m, matte);
         }
 
       private:
         WP<SMove> m_move;
-        bool      m_pass  = false;
-        int       m_calls = 0;
     };
 
     void endMove(SMove& mv) {
@@ -1418,9 +1741,7 @@ void main() {
         mv->durMs    = g_cfg.moveMs;
         mv->style    = g_cfg.style;
 
-        auto tr         = makeUnique<CMoveTransformer>(mv);
-        mv->transformer = tr.get();
-        w->m_transformers.emplace_back(std::move(tr));
+        mv->transformer = attach<CMoveTransformer>(w, mv, w);
         g_moves.push_back(mv);
         g_pHyprRenderer->damageMonitor(m);
     }
@@ -1433,7 +1754,7 @@ void main() {
         }
         const bool DRAG = dragging();
         for (auto const& w : Desktop::windowState()->windows()) {
-            if (!w->m_isMapped || w->isHidden() || !w->m_workspace || w->m_monitor.lock() != m)
+            if (!w->mapped() || w->isHidden() || !w->m_workspace || w->m_monitor.lock() != m)
                 continue;
             const CBox GOAL = w->geometricBox(Desktop::View::IGeometric::GEOMETRIC_GOAL);
             const auto KEY  = rc<uintptr_t>(w.get());
@@ -1452,7 +1773,7 @@ void main() {
             const double D = std::hypot(GOAL.x - PREV.x, GOAL.y - PREV.y);
             if (D < 24.0)
                 continue;
-            if (DRAG || w->m_isFloating || w->m_pinned || !w->m_workspace->isVisible() || w->m_workspace->m_renderOffset->isBeingAnimated() || !animatable(w))
+            if (DRAG || w->isFloating() || pinned(w) || !w->m_workspace->visible() || w->m_workspace->m_renderOffset->isBeingAnimated() || !animatable(w))
                 continue;
             if (animFor(w, true) || busyElsewhere(w))
                 continue;
@@ -1522,17 +1843,18 @@ void main() {
         explicit CFlightElement(WP<SFlight> f) : m_f(f) {}
         virtual ~CFlightElement() = default;
 
-        virtual std::vector<UP<IPassElement>> draw() override {
+        virtual std::vector<UP<IPassElement>> draw(Render::CRenderContext& ctx) override {
+            SCtxScope  scope(ctx);
             const auto F   = m_f.lock();
-            const auto MON = g_pHyprRenderer->m_renderData.pMonitor.lock();
+            const auto MON = ctx.m_data.pMonitor.lock();
             if (F && F->flying && !F->done && F->snapshot && MON && F->monitor == MON)
                 drawSub(F->snapshot->getTexture(), F->srcPx, toMonitorPixels(flightRect(*F), MON), 1.F, true, MON);
             return {};
         }
-        virtual bool needsLiveBlur() override {
+        virtual bool needsLiveBlur(Render::CRenderContext& ctx) override {
             return false;
         }
-        virtual bool needsPrecomputeBlur() override {
+        virtual bool needsPrecomputeBlur(Render::CRenderContext& ctx) override {
             return false;
         }
         virtual const char* passName() override {
@@ -1541,7 +1863,7 @@ void main() {
         virtual ePassElementType type() override {
             return EK_CUSTOM;
         }
-        virtual bool disableSimplification() override {
+        virtual bool disableSimplification(Render::CRenderContext& ctx) override {
             return true;
         }
 
@@ -1577,7 +1899,7 @@ void main() {
     }
 
     std::string startFlight(const PHLWINDOW& w, const CBox& tile, float delayMs, bool toTile) {
-        if (!w || !w->m_isMapped || !w->m_workspace)
+        if (!w || !w->mapped() || !w->m_workspace)
             return "no such window";
 
         cancelGenieOn(w);
@@ -1617,9 +1939,7 @@ void main() {
         f->delayMs  = delayMs;
         f->durMs    = toTile ? g_fly.flyMs : g_fly.backMs;
 
-        auto hider = makeUnique<CHideTransformer>(w);
-        f->hider   = hider.get();
-        w->m_transformers.emplace_back(std::move(hider));
+        f->hider = attach<CHideTransformer>(w);
 
         g_flights.push_back(f);
         g_pHyprRenderer->damageMonitor(MON);
@@ -1665,23 +1985,16 @@ void main() {
 
     struct SRecede;
 
-    class CRecedeTransformer : public Render::IWindowTransformer {
+    class CRecedeTransformer : public CGenieBase {
       public:
-        explicit CRecedeTransformer(WP<SRecede> r, PHLWINDOWREF w) : m_r(r), m_w(w) {}
+        CRecedeTransformer(WP<SRecede> r, PHLWINDOWREF w) : CGenieBase(w), m_r(r) {}
         virtual ~CRecedeTransformer() = default;
 
-        virtual void preWindowRender(CSurfacePassElement::SRenderData* rd) override {
-            m_calls = 0;
-            m_pass  = standaloneRender(rd, m_w.lock());
-        }
-
-        virtual SP<Render::IFramebuffer> transform(SP<Render::IFramebuffer> in) override;
+        virtual bool live() const override;
+        virtual void paint(SP<Render::ITexture> tex, const PHLWINDOW& w, const PHLMONITOR& m, bool matte) override;
 
       private:
-        WP<SRecede>  m_r;
-        PHLWINDOWREF m_w;
-        bool         m_pass  = false;
-        int          m_calls = 0;
+        WP<SRecede> m_r;
     };
 
     struct SRecede {
@@ -1697,28 +2010,18 @@ void main() {
     };
     std::vector<SP<SRecede>> g_recedes;
 
-    SP<Render::IFramebuffer> CRecedeTransformer::transform(SP<Render::IFramebuffer> in) {
+    bool CRecedeTransformer::live() const {
         const auto R = m_r.lock();
-        const auto W = m_w.lock();
-        if (m_pass || !R || !W || !in || !in->getTexture() || R->e <= 0.0005)
-            return in;
-        const auto MON = g_pHyprRenderer->m_renderData.pMonitor.lock();
-        if (!MON)
-            return in;
-        const auto OUT = ownFB(MON, m_calls++, in->m_size);
-        if (!OUT)
-            return in;
-        const CBox     SRC = windowPixelBox(W, MON);
-        const Vector2D C   = MON->m_transformedSize / 2.0;
+        return R && !R->done && R->e > 0.0005;
+    }
+
+    void CRecedeTransformer::paint(SP<Render::ITexture> tex, const PHLWINDOW& w, const PHLMONITOR& m, bool matte) {
+        const auto     R   = m_r.lock();
+        const CBox     SRC = windowPixelBox(w, m);
+        const Vector2D C   = m->m_transformedSize / 2.0;
         const double   S   = lerp(1.0, g_fly.scale, R->e);
         const CBox     DST{C.x + (SRC.x - C.x) * S, C.y + (SRC.y - C.y) * S, SRC.w * S, SRC.h * S};
-        {
-            SFullDamage full(MON);
-            auto        guard = g_pHyprRenderer->bindTempFB(OUT);
-            g_pHyprRenderer->draw(CClearPassElement::SClearData{CHyprColor(0, 0, 0, 0)});
-            drawSub(in->getTexture(), SRC, DST, sc<float>(lerp(1.0, g_fly.alpha, R->e)), false, MON);
-        }
-        return OUT;
+        drawSub(tex, SRC, DST, sc<float>(lerp(1.0, g_fly.alpha, R->e)), false, m);
     }
 
     SP<SRecede> recedeFor(const PHLWINDOW& w) {
@@ -1741,16 +2044,14 @@ void main() {
         int        n   = 0;
         if (in) {
             for (auto const& w : Desktop::windowState()->windows()) {
-                if (!w->m_isMapped || !w->m_workspace || !w->m_workspace->isVisible() || w->isHidden())
+                if (!w->mapped() || !w->m_workspace || !w->m_workspace->visible() || w->isHidden())
                     continue;
                 auto r = recedeFor(w);
                 if (!r) {
                     r          = makeShared<SRecede>();
                     r->window  = w;
                     r->monitor = w->m_monitor;
-                    auto t     = makeUnique<CRecedeTransformer>(r, w);
-                    r->transformer = t.get();
-                    w->m_transformers.emplace_back(std::move(t));
+                    r->transformer = attach<CRecedeTransformer>(w, r, w);
                     g_recedes.push_back(r);
                 }
                 r->eFrom   = r->e;
@@ -1804,7 +2105,9 @@ void main() {
     }
 
     void onWindowClose(PHLWINDOW w) {
+        double resume = 1.0;
         if (const auto OPENING = animFor(w, true)) {
+            resume = OPENING->start <= Clock::now() ? clamp01(OPENING->t) : 0.0;
             detachTransformer(*OPENING);
             OPENING->done = true;
         }
@@ -1840,9 +2143,10 @@ void main() {
         anim->geoPx      = windowGeoPx(w, MONITOR);
         anim->corner     = cornerOf(w, MONITOR);
         anim->snapshot   = SNAPSHOT;
-        anim->start      = Clock::now();
+        anim->start      = Clock::now() - std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double, std::milli>(g_cfg.closeMs * (1.0 - resume)));
         anim->durationMs = g_cfg.closeMs;
-        anim->c          = 0.0;
+        anim->c          = 1.0 - resume;
+        anim->t          = 1.0 - resume;
         anim->style      = g_cfg.style;
 
         g_anims.push_back(anim);
@@ -1861,7 +2165,7 @@ void main() {
     std::vector<SWsBar>                          g_wsBars;
     std::unordered_map<void*, PHLWORKSPACEREF>   g_lastWs;
 
-    std::optional<CBox> dotFor(const PHLMONITOR& m, WORKSPACEID id) {
+    std::optional<CBox> dotFor(const PHLMONITOR& m, int64_t id) {
         for (auto const& b : g_wsBars) {
             if (!iconOnMonitor(b.rect, m))
                 continue;
@@ -1881,7 +2185,7 @@ void main() {
     }
 
     bool wsWindow(const PHLWINDOW& w, const PHLWORKSPACE& ws) {
-        return w->m_isMapped && !w->isHidden() && w->m_workspace == ws && !w->m_pinned && !w->isX11OverrideRedirect() && !w->parent() &&
+        return w->mapped() && !w->isHidden() && w->m_workspace == ws && !pinned(w) && !w->backend().traits().overrideRedirect && !w->backend().parent() &&
             !Fullscreen::controller()->isFullscreen(w) && !w->m_ruleApplicator->noAnim().valueOrDefault();
     }
 
@@ -1915,11 +2219,11 @@ void main() {
         std::vector<SWsWin> wins;
         int                 nOld = 0, nNew = 0;
         CBox                oldArea, newArea;
-        WORKSPACEID         oldId = 0, newId = 0;
+        int64_t             oldId = 0, newId = 0;
         bool                done  = false;
     };
     std::vector<SP<SWsSwitch>>                       g_wsSwitches;
-    std::unordered_map<WORKSPACEID, SP<Render::ITexture>> g_wsLabels;
+    std::unordered_map<int64_t, SP<Render::ITexture>> g_wsLabels;
 
     struct SQuad {
         std::array<Vector2D, 4> p;
@@ -2014,45 +2318,29 @@ void main() {
         drawSub(tex, r, CBox{X0, Y0, X1 - X0, Y1 - Y0}, 1.F, flip, m);
     }
 
-    class CWsTransformer : public Render::IWindowTransformer {
+    class CWsTransformer : public CGenieBase {
       public:
-        CWsTransformer(WP<SWsSwitch> sw, size_t idx) : m_sw(sw), m_idx(idx) {}
+        CWsTransformer(WP<SWsSwitch> sw, size_t idx, PHLWINDOWREF w) : CGenieBase(w), m_sw(sw), m_idx(idx) {}
         virtual ~CWsTransformer() = default;
 
-        virtual void preWindowRender(CSurfacePassElement::SRenderData* rd) override {
-            m_calls       = 0;
+        virtual bool live() const override {
             const auto SW = m_sw.lock();
-            m_pass        = SW && m_idx < SW->wins.size() && standaloneRender(rd, SW->wins[m_idx].window.lock());
+            return SW && !SW->done && m_idx < SW->wins.size();
         }
 
-        virtual SP<Render::IFramebuffer> transform(SP<Render::IFramebuffer> in) override {
+        virtual void paint(SP<Render::ITexture> tex, const PHLWINDOW& w, const PHLMONITOR& m, bool matte) override {
             const auto SW = m_sw.lock();
-            if (m_pass || !SW || SW->done || m_idx >= SW->wins.size() || !in || !in->getTexture())
-                return in;
-            const auto W   = SW->wins[m_idx].window.lock();
-            const auto MON = g_pHyprRenderer->m_renderData.pMonitor.lock();
-            if (!W || !MON || SW->monitor.lock() != MON)
-                return in;
-            const auto OUT = ownFB(MON, m_calls++, in->m_size);
-            if (!OUT)
-                return in;
-            {
-                SFullDamage full(MON);
-                auto        guard = g_pHyprRenderer->bindTempFB(OUT);
-                g_pHyprRenderer->draw(CClearPassElement::SClearData{CHyprColor(0, 0, 0, 0)});
-                drawWsWin(in->getTexture(), *SW, SW->wins[m_idx], windowPixelBox(W, MON), MON, false);
-            }
-            return OUT;
+            if (SW->monitor.lock() != m)
+                return;
+            drawWsWin(tex, *SW, SW->wins[m_idx], windowPixelBox(w, m), m, false);
         }
 
       private:
         WP<SWsSwitch> m_sw;
-        size_t        m_idx   = 0;
-        bool          m_pass  = false;
-        int           m_calls = 0;
+        size_t        m_idx = 0;
     };
 
-    SP<Render::ITexture> wsLabel(WORKSPACEID id, const PHLMONITOR& m) {
+    SP<Render::ITexture> wsLabel(int64_t id, const PHLMONITOR& m) {
         auto& t = g_wsLabels[id];
         if (!t)
             t = g_pHyprRenderer->renderText(std::format("Workspace {}", id), g_wsCfg.label, sc<int>(std::round(15.0 * m->m_scale)), false, "Rubik", 0, 600);
@@ -2064,9 +2352,10 @@ void main() {
         explicit CWsCardElement(WP<SWsSwitch> sw) : m_sw(sw) {}
         virtual ~CWsCardElement() = default;
 
-        virtual std::vector<UP<IPassElement>> draw() override {
+        virtual std::vector<UP<IPassElement>> draw(Render::CRenderContext& ctx) override {
+            SCtxScope  scope(ctx);
             const auto SW  = m_sw.lock();
-            const auto MON = g_pHyprRenderer->m_renderData.pMonitor.lock();
+            const auto MON = ctx.m_data.pMonitor.lock();
             if (!SW || SW->done || !MON || SW->monitor.lock() != MON || SW->style != 2 || !g_wsCfg.cards)
                 return {};
             const auto C = carouselAt(*SW, MON);
@@ -2079,16 +2368,16 @@ void main() {
                 const CBox CARD = carouselPlace(C, AREA, k == 0 ? 0 : SW->dir);
                 auto       col  = g_wsCfg.card;
                 col.a           = 0.82 * C.hump;
-                g_pHyprRenderer->draw(CRectPassElement::SRectData{.box = CARD, .color = col, .round = sc<int>(std::round(34.0 * C.S * MON->m_scale)), .roundingPower = 2.F},
+                g_pHyprRenderer->draw(ctx, CRectPassElement::SRectData{.box = CARD, .color = col, .round = sc<int>(std::round(34.0 * C.S * MON->m_scale)), .roundingPower = 2.F},
                                       FULL);
             }
             return {};
         }
 
-        virtual bool needsLiveBlur() override {
+        virtual bool needsLiveBlur(Render::CRenderContext& ctx) override {
             return false;
         }
-        virtual bool needsPrecomputeBlur() override {
+        virtual bool needsPrecomputeBlur(Render::CRenderContext& ctx) override {
             return false;
         }
         virtual const char* passName() override {
@@ -2097,7 +2386,7 @@ void main() {
         virtual ePassElementType type() override {
             return EK_CUSTOM;
         }
-        virtual bool disableSimplification() override {
+        virtual bool disableSimplification(Render::CRenderContext& ctx) override {
             return true;
         }
 
@@ -2110,9 +2399,10 @@ void main() {
         explicit CWsOldElement(WP<SWsSwitch> sw) : m_sw(sw) {}
         virtual ~CWsOldElement() = default;
 
-        virtual std::vector<UP<IPassElement>> draw() override {
+        virtual std::vector<UP<IPassElement>> draw(Render::CRenderContext& ctx) override {
+            SCtxScope  scope(ctx);
             const auto SW  = m_sw.lock();
-            const auto MON = g_pHyprRenderer->m_renderData.pMonitor.lock();
+            const auto MON = ctx.m_data.pMonitor.lock();
             if (!SW || SW->done || !MON || SW->monitor.lock() != MON)
                 return {};
             for (auto const& w : SW->wins) {
@@ -2124,10 +2414,10 @@ void main() {
             return {};
         }
 
-        virtual bool needsLiveBlur() override {
+        virtual bool needsLiveBlur(Render::CRenderContext& ctx) override {
             return false;
         }
-        virtual bool needsPrecomputeBlur() override {
+        virtual bool needsPrecomputeBlur(Render::CRenderContext& ctx) override {
             return false;
         }
         virtual const char* passName() override {
@@ -2136,7 +2426,7 @@ void main() {
         virtual ePassElementType type() override {
             return EK_CUSTOM;
         }
-        virtual bool disableSimplification() override {
+        virtual bool disableSimplification(Render::CRenderContext& ctx) override {
             return true;
         }
 
@@ -2162,7 +2452,7 @@ void main() {
                     continue;
                 auto bg = g_cfg.container;
                 bg.a    = A;
-                g_pHyprRenderer->draw(CRectPassElement::SRectData{.box = PILL, .color = bg, .round = sc<int>(PH / 2.0), .roundingPower = 2.F}, FULL);
+                g_pHyprRenderer->draw(*g_ctx, CRectPassElement::SRectData{.box = PILL, .color = bg, .round = sc<int>(PH / 2.0), .roundingPower = 2.F}, FULL);
                 drawSub(TEX, CBox{0.0, 0.0, TEX->m_size.x, TEX->m_size.y}, CBox{PILL.x + 20.0 * SC, PILL.y + 6.0 * SC, TEX->m_size.x, TEX->m_size.y}, sc<float>(A), true, mon);
             }
         }
@@ -2212,10 +2502,10 @@ void main() {
         auto sw     = makeShared<SWsSwitch>();
         sw->monitor = MON;
         sw->style   = g_wsCfg.style;
-        sw->dir     = ws->m_id >= OLD->m_id ? 1 : -1;
+        sw->dir     = wsNum(ws) >= wsNum(OLD) ? 1 : -1;
         sw->durMs   = g_cfg.wsMs;
-        sw->oldId   = OLD->m_id;
-        sw->newId   = ws->m_id;
+        sw->oldId   = wsNum(OLD);
+        sw->newId   = wsNum(ws);
 
         std::vector<CBox> oldBoxes, newBoxes;
         for (auto const& w : olds) {
@@ -2266,10 +2556,8 @@ void main() {
             auto& win = sw->wins[i];
             if (win.old)
                 continue;
-            const auto W  = win.window.lock();
-            auto       tr = makeUnique<CWsTransformer>(sw, i);
-            win.tr        = tr.get();
-            W->m_transformers.emplace_back(std::move(tr));
+            const auto W = win.window.lock();
+            win.tr       = attach<CWsTransformer>(W, sw, i, W);
         }
 
         sw->start = Clock::now();
@@ -2290,7 +2578,7 @@ void main() {
     }
 
     void onWorkspaceActive(PHLWORKSPACE ws) {
-        if (!ws || ws->m_isSpecialWorkspace)
+        if (!ws || isSpecial(ws))
             return;
         const auto MON = ws->m_monitor.lock();
         if (!MON)
@@ -2298,7 +2586,7 @@ void main() {
         auto&      last = g_lastWs[MON.get()];
         const auto OLD  = last.lock();
         last            = ws;
-        if (!g_cfg.ws || !OLD || OLD == ws || OLD->m_isSpecialWorkspace || OLD->m_monitor.lock() != MON)
+        if (!g_cfg.ws || !OLD || OLD == ws || isSpecial(OLD) || OLD->m_monitor.lock() != MON)
             return;
 
         cancelWs(MON);
@@ -2315,7 +2603,7 @@ void main() {
             return;
         }
 
-        const auto OLDDOT = dotFor(MON, OLD->m_id), NEWDOT = dotFor(MON, ws->m_id);
+        const auto OLDDOT = dotFor(MON, wsNum(OLD)), NEWDOT = dotFor(MON, wsNum(ws));
         if (!OLDDOT || !NEWDOT)
             return;
 
@@ -2372,10 +2660,38 @@ void main() {
         g_pHyprRenderer->damageMonitor(MON);
     }
 
+    void reapOrphans() {
+        for (auto const& a : g_anims) {
+            if (!a->done && !a->monitor.lock()) {
+                detachTransformer(*a);
+                a->snapshot.reset();
+                a->done = true;
+            }
+        }
+        for (auto const& mv : g_moves) {
+            if (!mv->done && !mv->monitor.lock())
+                endMove(*mv);
+        }
+        for (auto const& f : g_flights) {
+            if (!f->done && !f->monitor.lock())
+                endFlight(*f);
+        }
+        for (auto const& r : g_recedes) {
+            if (!r->done && !r->monitor.lock())
+                dropRecede(*r);
+        }
+        for (auto const& sw : g_wsSwitches) {
+            if (!sw->done && !sw->monitor.lock())
+                endWs(*sw);
+        }
+    }
+
     void onFrame(PHLMONITOR m) {
         scanMoves(m);
         if (g_anims.empty() && g_flights.empty() && g_recedes.empty() && g_moves.empty() && g_wsSwitches.empty())
             return;
+
+        reapOrphans();
 
         const auto NOW = Clock::now();
         tickWs(m, NOW);
@@ -2415,17 +2731,21 @@ void main() {
         std::erase_if(g_anims, [](const SP<SAnim>& a) { return a->done; });
     }
 
-    void onRenderStage(eRenderStage stage) {
-        const auto MONITOR = g_pHyprRenderer->m_renderData.pMonitor.lock();
+    void onRenderStage(const Event::SRenderStageEvent& ev) {
+        const auto  MONITOR = ev.monitor;
+        const auto  stage   = ev.stage;
         if (!MONITOR)
             return;
+        if (stage == RENDER_LAST_MOMENT && !g_fbs.empty() && g_anims.empty() && g_flights.empty() && g_recedes.empty() && g_moves.empty() && g_wsSwitches.empty())
+            g_fbs.clear();
+        if (!ev.context)
+            return;
+        auto& ctx = ev.context->get();
 
         if (stage == RENDER_LAST_MOMENT) {
-            if (!g_fbs.empty() && g_anims.empty() && g_flights.empty() && g_recedes.empty() && g_moves.empty() && g_wsSwitches.empty())
-                g_fbs.clear();
             for (auto const& f : g_flights) {
                 if (f->flying && !f->done && f->monitor.lock() == MONITOR)
-                    g_pHyprRenderer->addPassElement(makeUnique<CFlightElement>(f));
+                    Render::IHyprRenderer::addPassElement(ctx, makeUnique<CFlightElement>(f));
             }
             return;
         }
@@ -2433,7 +2753,7 @@ void main() {
         if (stage == RENDER_PRE_WINDOWS) {
             for (auto const& sw : g_wsSwitches) {
                 if (!sw->done && sw->style == 2 && sw->monitor.lock() == MONITOR)
-                    g_pHyprRenderer->addPassElement(makeUnique<CWsCardElement>(sw));
+                    Render::IHyprRenderer::addPassElement(ctx, makeUnique<CWsCardElement>(sw));
             }
             return;
         }
@@ -2443,12 +2763,12 @@ void main() {
 
         for (auto const& sw : g_wsSwitches) {
             if (!sw->done && sw->monitor.lock() == MONITOR)
-                g_pHyprRenderer->addPassElement(makeUnique<CWsOldElement>(sw));
+                Render::IHyprRenderer::addPassElement(ctx, makeUnique<CWsOldElement>(sw));
         }
 
         for (auto const& a : g_anims) {
             if (!a->opening && !a->done && a->monitor.lock() == MONITOR)
-                g_pHyprRenderer->addPassElement(makeUnique<CGenieCloseElement>(a));
+                Render::IHyprRenderer::addPassElement(ctx, makeUnique<CGenieCloseElement>(a));
         }
     }
 
@@ -2495,7 +2815,7 @@ void main() {
         return o.str();
     }
 
-    std::string onCommand(eHyprCtlOutputFormat, std::string request) {
+    std::string onCommand(const std::string& request) {
         const auto A = splitWords(request);
         if (A.size() < 2 || A[0] != "genie")
             return "usage: genie launch|icon|icons|set|status ...";
@@ -2538,6 +2858,9 @@ void main() {
         if (SUB == "unrecede")
             return recedeAll(false);
 
+        if (SUB == "restoreall")
+            return restoreAll();
+
         if (SUB == "restore") {
             if (A.size() < 3)
                 return "usage: genie restore ADDRESS";
@@ -2548,7 +2871,8 @@ void main() {
             const auto P = parseRectKeys(A, 2);
             if (!P)
                 return "usage: genie icon X Y W H KEY...";
-            std::erase_if(g_icons, [&](const SIcon& i) { return !i.keys.empty() && i.keys.front() == P->second.front(); });
+            const auto MON = monitorAt(P->first);
+            std::erase_if(g_icons, [&](const SIcon& i) { return !i.keys.empty() && i.keys.front() == P->second.front() && monitorAt(i.rect) == MON; });
             g_icons.push_back({P->second, P->first});
             return "ok";
         }
@@ -2571,7 +2895,7 @@ void main() {
         }
 
         if (SUB == "set" && A.size() >= 4 && A[2] == "style") {
-            g_cfg.style = A[3] == "shape" ? 1 : 0;
+            g_cfg.style = A[3] == "shape" ? 1 : (A[3] == "handoff" ? 2 : (A[3] == "beam" ? 3 : 0));
             return "ok";
         }
 
@@ -2590,6 +2914,14 @@ void main() {
                     g_wsCfg.label = COL;
                     g_wsLabels.clear();
                 }
+                return "ok";
+            } catch (...) { return "bad colour"; }
+        }
+
+        if (SUB == "set" && A.size() >= 4 && A[2] == "beam") {
+            try {
+                const auto V = std::stoul(A[3], nullptr, 16);
+                g_cfg.beam   = CHyprColor(((V >> 16) & 0xFF) / 255.0, ((V >> 8) & 0xFF) / 255.0, (V & 0xFF) / 255.0, 1.0);
                 return "ok";
             } catch (...) { return "bad colour"; }
         }
@@ -2682,14 +3014,19 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_listeners.push_back(ev.window.openLate.listen([](PHLWINDOW w) { onWindowOpen(w); }));
     g_listeners.push_back(ev.window.close.listen([](PHLWINDOW w) { onWindowClose(w); }));
     g_listeners.push_back(ev.render.preChecks.listen([](PHLMONITOR m) { onFrame(m); }));
-    g_listeners.push_back(ev.render.stage.listen([](eRenderStage s) { onRenderStage(s); }));
+    g_listeners.push_back(ev.render.stage.listen([](const Event::SRenderStageEvent& s) { onRenderStage(s); }));
     g_listeners.push_back(ev.workspace.active.listen([](PHLWORKSPACE ws) { onWorkspaceActive(ws); }));
     for (auto const& m : State::monitorState()->monitors()) {
         if (m && m->m_activeWorkspace)
             g_lastWs[m.get()] = m->m_activeWorkspace;
     }
 
-    g_command = HyprlandAPI::registerHyprCtlCommand(PHANDLE, SHyprCtlCommand{.name = "genie", .exact = false, .fn = onCommand});
+    g_command = HyprlandAPI::registerHyprCtlCommand(PHANDLE,
+                                                    IPC::Socket1::SCommand{
+                                                        .name    = "genie",
+                                                        .match   = IPC::Socket1::COMMAND_MATCH_PREFIX,
+                                                        .handler = [](const IPC::Socket1::SRequest& r) { return IPC::Socket1::SResponse{onCommand(r.command)}; },
+                                                    });
 
     return {"genie", "Windows open from and close into their dock icon", "Nebula", "0.1"};
 }
@@ -2714,7 +3051,9 @@ APICALL EXPORT void PLUGIN_EXIT() {
     if (Render::GL::g_pHyprOpenGL) {
         Render::GL::g_pHyprOpenGL->makeEGLCurrent();
         destroyProg(g_genieProg);
+        destroyProg(g_genie2Prog);
         destroyProg(g_shapeProg);
+        destroyProg(g_beamProg);
         destroyProg(g_perspProg);
     }
     g_listeners.clear();

@@ -130,9 +130,8 @@ WidgetHost {
 
                 MaterialShapes.ShapeCanvas {
                     anchors.fill: parent
-                    rotation: 45
-                    roundedPolygon: ShapeLibrary.get("cookie4")
-                    color: root.lead ? Colors.tertiaryContainer : Colors.surfaceContainerHigh
+                    roundedPolygon: ShapeLibrary.get("softBurst")
+                    color: root.lead ? Colors.primary : Colors.surfaceContainerHigh
                 }
 
                 Column {
@@ -142,9 +141,9 @@ WidgetHost {
                         anchors.horizontalCenter: parent.horizontalCenter
                         content: !root.lead ? "" : root.lead.days === 0 ? "Today" : root.lead.days.toString()
                         family: root.display
-                        size: !root.lead || root.lead.days === 0 ? 22 : (root.lead.days > 99 ? 30 : 40)
+                        size: !root.lead || root.lead.days === 0 ? 20 : (root.lead.days > 99 ? 26 : 34)
                         weight: 400
-                        customColor: Colors.tertiaryContainerText
+                        customColor: Colors.primaryText
                     }
                     CustomText {
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -152,7 +151,7 @@ WidgetHost {
                         content: root.lead && root.lead.days === 1 ? "DAY" : "DAYS"
                         size: 11
                         weight: 800
-                        customColor: Colors.tertiaryContainerText
+                        customColor: Colors.primaryText
                     }
                 }
 
@@ -181,13 +180,15 @@ WidgetHost {
                 CustomText {
                     Layout.fillWidth: true
                     content: root.lead ? root.lead.name : "No dates yet"
-                    size: 15
-                    weight: 800
+                    family: root.display
+                    renderType: Text.QtRendering
+                    size: 20
+                    weight: 400
                     elide: Text.ElideRight
                 }
                 CustomText {
                     Layout.fillWidth: true
-                    Layout.bottomMargin: 6
+                    Layout.bottomMargin: 2
                     content: root.lead ? root.dayLabel(root.lead.days) + (root.lead.auto ? " · holiday" : "")
                                        : "Add a trip, a birthday, a deadline"
                     size: 11

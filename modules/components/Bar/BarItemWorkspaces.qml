@@ -92,6 +92,13 @@ Item {
                                                                         : (!!ws && ws.active))
     }
 
+    MouseArea {
+        anchors.fill: parent
+        z: 10
+        acceptedButtons: Qt.RightButton
+        onClicked: if (root.host) root.host.openPanel("wsDial", root)
+    }
+
     Loader {
         id: face
         anchors.centerIn: parent

@@ -22,14 +22,22 @@ Item {
     readonly property real gapPx: BarLayout.scaleFor(root.iconPx, 18, 6, 3)
     readonly property real padPx: root.plate - root.iconPx
     readonly property string style: BarLayout.opt(root.itemId, "style") ?? "icon"
+    readonly property string pv: BarLayout.previewOf(root.itemId)
+    readonly property bool muted: root.pv === "muted" || (root.pv === "" && ServicePipewire.muted)
+    readonly property real vol: root.pv === "low" ? 0.1 : root.pv === "full" ? 1 : ServicePipewire.volume
+    readonly property real step: Math.max(1, Math.min(10, BarLayout.opt(root.itemId, "scrollStep") ?? 5)) / 100
     readonly property bool cookie: root.style === "cookie" || root.style === "fill" || root.style === "sweep"
+    readonly property bool ring: root.style === "ring"
+    readonly property bool capsule: root.style === "capsule"
+    readonly property bool level2: root.ring || root.capsule
+    readonly property bool meter: root.cookie || root.level2
     readonly property bool sweep: root.style === "sweep"
     readonly property bool filled: root.style === "fill" || BarLayout.opt(root.itemId, "meter") === "fill"
     readonly property bool bigCookie: root.cookie && !!root.host && root.host.split === true
     readonly property string shapeName: BarLayout.opt(root.itemId, "shape") ?? "cookie9"
     readonly property string plateShape: root.bigCookie ? root.shapeName : ""
     readonly property real plateInset: root.bigCookie && !root.filled && !root.sweep ? volCookie.ring : 0
-    readonly property bool hoverPlate: !root.cookie
+    readonly property bool hoverPlate: !root.meter
     readonly property color plateTone: root.bigCookie ? (root.host.plateFill ?? Colors.surface) : Colors.surface
     readonly property bool headphones: {
         const s = ServicePipewire.sink
@@ -39,7 +47,7 @@ Item {
     readonly property bool onSide: !!root.host && root.host.vertical === true
     readonly property bool sideCompact: root.onSide && (!root.host.compactFor || root.host.compactFor(root.itemId))
     readonly property bool vertical: root.onSide
-    readonly property bool sideNum: root.vertical && !root.sideCompact && BarLayout.opt(root.itemId, "showPercent") !== false && !ServicePipewire.muted && !root.cookie
+    readonly property bool sideNum: root.vertical && !root.sideCompact && BarLayout.opt(root.itemId, "showPercent") !== false && !root.muted && !root.meter
     readonly property bool verticalReady: root.vertical
 
     implicitWidth: volPill.width
@@ -49,12 +57,14 @@ Item {
         id: volPill
         anchors.verticalCenter: parent.verticalCenter
         width: root.bigCookie ? root.host.barH
+            : root.level2 ? Math.max(root.plate, volRow.implicitWidth)
             : root.vertical ? Math.max(root.plate, volRow.implicitWidth + 8)
             : volRow.implicitWidth + root.padPx
         height: root.bigCookie ? root.host.barH
+            : root.level2 ? Math.max(root.plate, volRow.implicitHeight)
             : root.sideNum ? volRow.implicitHeight + 8 : root.plate
         radius: Math.min(width, height) / 2
-        color: root.plateless || root.cookie ? Qt.alpha(root.plateColor, 0) : root.plateColor
+        color: root.plateless || root.meter ? Qt.alpha(root.plateColor, 0) : root.plateColor
         Behavior on color { ColorAnimation { duration: 150 } }
 
         HeroTag { key: "volume"; item: volRow; owner: root }
@@ -72,13 +82,13 @@ Item {
                 visible: root.cookie
                 Layout.preferredWidth: root.bigCookie ? BarLayout.plateH(root.itemId, root.host.barH) : Math.round(root.iconPx * 1.45)
                 Layout.preferredHeight: Layout.preferredWidth
-                value: ServicePipewire.muted ? 0 : ServicePipewire.volume
+                value: root.muted ? 0 : root.vol
                 shape: root.shapeName
                 thickness: BarLayout.opt(root.itemId, "thickness") ?? -1
                 filled: root.filled
                 sweep: root.sweep
                 angle: BarLayout.itemStyle(root.itemId, "rotate", 0)
-                icon: ServicePipewire.muted ? "volume_off" : root.headphones ? "headphones" : "volume_up"
+                icon: root.muted ? "volume_off" : root.headphones ? "headphones" : "volume_up"
                 iconSize: BarLayout.itemStyle(root.itemId, "iconSize", 0)
                 tone: BarLayout.roleColor(BarLayout.opt(root.itemId, "color") ?? "primary")
                 onTone: BarLayout.onRoleColor(BarLayout.opt(root.itemId, "color") ?? "primary")
@@ -87,12 +97,29 @@ Item {
                 onPlate: root.bigCookie
             }
 
+            BarLevelMeter {
+                Layout.alignment: Qt.AlignHCenter
+                visible: root.level2
+                mode: root.capsule ? "capsule" : "ring"
+                upright: root.vertical
+                iconPx: root.iconPx
+                numberInside: BarLayout.opt(root.itemId, "ringNumber") === true
+                size: BarLayout.opt(root.itemId, "capsuleSize") ?? "regular"
+                value: root.vol
+                off: root.muted
+                icon: root.muted ? "volume_off" : root.headphones ? "headphones"
+                    : root.vol > 0.6 ? "volume_up" : root.vol > 0.2 ? "volume_down" : "volume_mute"
+                label: root.muted ? "Off" : Math.round(root.vol * 100) + ""
+                tone: BarLayout.roleColor(BarLayout.opt(root.itemId, "color") ?? "primary")
+                onTone: BarLayout.onRoleColor(BarLayout.opt(root.itemId, "color") ?? "primary")
+            }
+
             MaterialIconSymbol {
                 Layout.alignment: Qt.AlignHCenter
-                visible: !root.cookie
-                content: ServicePipewire.muted ? "volume_off"
-                       : ServicePipewire.volume > 0.6 ? "volume_up"
-                       : ServicePipewire.volume > 0.2 ? "volume_down"
+                visible: !root.meter
+                content: root.muted ? "volume_off"
+                       : root.vol > 0.6 ? "volume_up"
+                       : root.vol > 0.2 ? "volume_down"
                        : "volume_mute"
                 iconSize: root.iconPx
                 customColor: volHov.containsMouse ? Colors.primaryContainerText : Colors.surfaceText
@@ -100,10 +127,10 @@ Item {
             }
 
             CustomText {
-                visible: BarLayout.opt(root.itemId, "showPercent") !== false && !root.vertical && !root.cookie
+                visible: BarLayout.opt(root.itemId, "showPercent") !== false && !root.vertical && !root.meter
                 Layout.alignment: Qt.AlignHCenter
-                content: ServicePipewire.muted ? "Muted"
-                       : Math.round(ServicePipewire.volume * 100) + (root.vertical ? "" : "%")
+                content: root.muted ? "Muted"
+                       : Math.round(root.vol * 100) + (root.vertical ? "" : "%")
                 size: root.vertical ? root.labelPx - 2 : root.labelPx; weight: 700
                 customColor: volHov.containsMouse ? Colors.primaryContainerText : Colors.surfaceText
                 Behavior on customColor { ColorAnimation { duration: 150 } }
@@ -112,7 +139,7 @@ Item {
             BarSideNumber {
                 visible: root.sideNum
                 Layout.alignment: Qt.AlignHCenter
-                value: Math.round(ServicePipewire.volume * 100) + ""
+                value: Math.round(root.vol * 100) + ""
                 maxWidth: (root.host ? root.host.barH : 40) - 10
                 ink: volHov.containsMouse ? Colors.primaryContainerText : Colors.surfaceText
                 size: root.labelPx - 1
@@ -134,9 +161,9 @@ Item {
             onWheel: wheel => {
                 const d = wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : wheel.angleDelta.x
                 if (d > 0)
-                    ServicePipewire.incrementVolume(0.05)
+                    ServicePipewire.incrementVolume(root.step)
                 else if (d < 0)
-                    ServicePipewire.decrementVolume(0.05)
+                    ServicePipewire.decrementVolume(root.step)
             }
         }
     }

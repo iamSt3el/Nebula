@@ -6,6 +6,7 @@ import QtQuick.Layouts
 import qs.modules.utils
 import qs.modules.services
 import qs.modules.customComponents
+import "../../customComponents/HoverIntent.js" as HoverIntent
 
 // List view over ServiceLauncher.results — used by calc, run and windows.
 // Emoji gets its own grid instead. Mirrors ListApps' selection and hover
@@ -19,6 +20,12 @@ ListView {
     clip: true
 
     property int activeIndex: 0
+
+    property point hoverAt: Qt.point(-1, -1)
+
+    function hoverSelect(item, x, y, index) {
+        HoverIntent.select(view, view, item, x, y, index)
+    }
 
     model: ScriptModel { values: ServiceLauncher.results }
 
@@ -121,7 +128,8 @@ ListView {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onEntered: view.activeIndex = item.index
+            onEntered: view.hoverSelect(rowArea, rowArea.mouseX, rowArea.mouseY, item.index)
+            onPositionChanged: mouse => view.hoverSelect(rowArea, mouse.x, mouse.y, item.index)
             onClicked: view.activateIndex(item.index)
         }
     }

@@ -1,10 +1,13 @@
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import Quickshell.Widgets
 import QtQuick
+import QtQuick.Effects
 import qs.modules.utils
 import qs.modules.settings
 import qs.modules.services
+import "WallJump.js" as WallJump
 
 Scope {
     id: root
@@ -22,9 +25,12 @@ Scope {
         melt: { mode: 7, duration: 1700 },
         blinds: { mode: 8, duration: 1500 },
         glitch: { mode: 9, duration: 900 },
-        mosaic: { mode: 10, duration: 1400 }
+        mosaic: { mode: 10, duration: 1400 },
+        hop: { jump: true, duration: WallJump.durations.hop },
+        slingshot: { jump: true, duration: WallJump.durations.slingshot }
     })
-    readonly property string fill: Settings.wallpaperFillOrDefault(SettingsConfig.general.wallpaperFill)
+    readonly property bool videoFrame: ServiceVideoWall.wanted || ServiceVideoWall.handing
+    readonly property string fill: root.videoFrame ? "crop" : Settings.wallpaperFillOrDefault(SettingsConfig.general.wallpaperFill)
     readonly property int fillMode: root.fill === "full" ? Image.PreserveAspectFit
         : root.fill === "fill" ? Image.Stretch : Image.PreserveAspectCrop
     readonly property bool glideOn: (SettingsConfig.general.wallpaperGlide ?? true) && root.fill !== "full"
@@ -35,6 +41,76 @@ Scope {
         for (const w of Hyprland.workspaces.values)
             if (w.id > top) top = w.id
         return Math.max(5, Math.min(10, top))
+    }
+
+    readonly property bool cameraOn: WallpaperTheme.cameraOn && !ServiceGameMode.active
+
+    function trackSettings() {
+        if (!GlobalStates.settingsOpen || !root.cameraOn) {
+            GlobalStates.setCamFocus("settings", null)
+            return
+        }
+        let hit = null
+        for (const t of Hyprland.toplevels.values) {
+            const o = t?.lastIpcObject
+            if (!o || o.title !== "Settings" || !o.at || !o.size)
+                continue
+            const cls = String(o.class || o.initialClass || "").toLowerCase()
+            if (cls.indexOf("quickshell") < 0 && cls.indexOf("nebula") < 0)
+                continue
+            hit = { o: o, mon: t.monitor?.name ?? "" }
+        }
+        if (hit) {
+            const s = Quickshell.screens.find(x => x.name === hit.mon)
+            if (s) {
+                GlobalStates.setCamFocus("settings", { screen: s.name, x: hit.o.at[0] - s.x, y: hit.o.at[1] - s.y,
+                                                       w: hit.o.size[0], h: hit.o.size[1] })
+                return
+            }
+        }
+        const mon = Hyprland.focusedMonitor
+        const f = Quickshell.screens.find(x => mon && x.name === mon.name) ?? Quickshell.screens[0]
+        if (f)
+            GlobalStates.setCamFocus("settings", { screen: f.name, x: (f.width - 1000) / 2, y: (f.height - 700) / 2,
+                                                   w: 1000, h: 700 })
+    }
+
+    Connections {
+        target: GlobalStates
+        function onSettingsOpenChanged() {
+            if (GlobalStates.settingsOpen)
+                Hyprland.refreshToplevels()
+            root.trackSettings()
+            settingsSettle.restart()
+        }
+    }
+
+    Connections {
+        target: Hyprland
+        enabled: GlobalStates.settingsOpen && root.cameraOn
+        function onRawEvent(event) {
+            if (["openwindow", "closewindow", "movewindowv2", "changefloatingmode", "fullscreen"]
+                    .indexOf(event.name) >= 0) {
+                Hyprland.refreshToplevels()
+                settingsSettle.restart()
+            }
+        }
+    }
+
+    Timer {
+        id: settingsSettle
+        interval: 160
+        onTriggered: root.trackSettings()
+    }
+
+    Timer {
+        interval: 900
+        repeat: true
+        running: GlobalStates.settingsOpen && root.cameraOn
+        onTriggered: {
+            Hyprland.refreshToplevels()
+            settingsSettle.restart()
+        }
     }
 
     readonly property string transition: {
@@ -59,6 +135,94 @@ Scope {
             WlrLayershell.namespace: "quickshell:wallpaper"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
+            Connections {
+                target: ServiceFarewell
+                function onPhaseChanged() {
+                    if (ServiceFarewell.phase === 1)
+                        win.snap()
+                }
+            }
+
+            function snap() {
+                const img = win.frontImg, name = win.modelData.name
+                if (img.status !== Image.Ready || img.width <= 0)
+                    return
+                const g = { x: img.x, y: img.y, w: img.width, h: img.height }
+                img.grabToImage(r => ServiceFarewell.setWall(name, { url: r.url, keep: r, x: g.x, y: g.y, w: g.w, h: g.h }))
+            }
+
+            readonly property var camRect: {
+                const m = GlobalStates.camFocus, name = win.modelData.name
+                let a = 0, sx = 0, sy = 0
+                for (const k in m) {
+                    const r = m[k]
+                    if (!r || r.screen !== name || r.w <= 0 || r.h <= 0)
+                        continue
+                    const ar = r.w * r.h
+                    a += ar
+                    sx += (r.x + r.w / 2) * ar
+                    sy += (r.y + r.h / 2) * ar
+                }
+                return a > 0 ? { cx: sx / a, cy: sy / a, area: a } : null
+            }
+            readonly property bool camOn: root.cameraOn && win.camRect !== null
+                && !ServiceFarewell.busy && ServiceArrival.idle
+            property real cam: win.camOn ? 1 : 0
+            Behavior on cam {
+                NumberAnimation {
+                    duration: win.camOn ? 850 : ServiceFarewell.busy ? 380 : 620
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
+                }
+            }
+            property real camFx: 0.5
+            property real camFy: 0.5
+            property real camSx: 1
+            property real camSy: 0
+            property real camS: 1
+            Behavior on camFx { enabled: win.cam > 0.02; NumberAnimation { duration: 700; easing.type: Easing.OutCubic } }
+            Behavior on camFy { enabled: win.cam > 0.02; NumberAnimation { duration: 700; easing.type: Easing.OutCubic } }
+            Behavior on camSx { enabled: win.cam > 0.02; NumberAnimation { duration: 700; easing.type: Easing.OutCubic } }
+            Behavior on camSy { enabled: win.cam > 0.02; NumberAnimation { duration: 700; easing.type: Easing.OutCubic } }
+            Behavior on camS { enabled: win.cam > 0.02; NumberAnimation { duration: 700; easing.type: Easing.OutCubic } }
+            onCamRectChanged: win.aimCamera()
+            function aimCamera() {
+                const r = win.camRect, W = win.width, H = win.height
+                if (!r || W <= 0 || H <= 0)
+                    return
+                const cx = Math.max(0, Math.min(1, r.cx / W)), cy = Math.max(0, Math.min(1, r.cy / H))
+                let dx = (cx - 0.5) * 2, dy = (cy - 0.5) * 2
+                const len = Math.hypot(dx, dy)
+                if (len > 1) {
+                    dx /= len
+                    dy /= len
+                } else if (len < 0.35) {
+                    const k = len > 0.02 ? 0.35 / len : 0
+                    dx = len > 0.02 ? dx * k : 0.35
+                    dy = len > 0.02 ? dy * k : 0
+                }
+                win.camFx = Math.max(0.2, Math.min(0.8, cx))
+                win.camFy = Math.max(0.2, Math.min(0.8, cy))
+                win.camSx = dx
+                win.camSy = dy
+                win.camS = Math.max(0.45, Math.min(1, Math.sqrt(r.area / (W * H * 0.4))))
+            }
+            readonly property real camShift: 0.04 * win.camS * win.cam
+            readonly property real camZoom: {
+                const base = 1 + 0.065 * win.camS * win.cam
+                const sxu = Math.abs(win.camSx) * win.camShift * win.height / Math.max(1, win.width)
+                const syu = Math.abs(win.camSy) * win.camShift
+                const fx = Math.max(0.05, Math.min(win.camFx, 1 - win.camFx))
+                const fy = Math.max(0.05, Math.min(win.camFy, 1 - win.camFy))
+                const need = Math.max(0.6 * sxu / fx, 0.6 * syu / fy)
+                return Math.max(base, 1 / Math.max(0.5, 1 - need))
+            }
+            readonly property bool depthOk: depthImg.status === Image.Ready && WallpaperTheme.wallpaperDepthFor !== ""
+                && win.frontImg.source.toString() === "file://" + WallpaperTheme.wallpaperDepthFor
+                && !swap.running && !win.jumping
+            property real depthMix: win.depthOk ? 1 : 0
+            Behavior on depthMix { NumberAnimation { duration: 350 } }
+
             property bool aFront: true
             readonly property Image frontImg: win.aFront ? imgA : imgB
             readonly property Image backImg: win.aFront ? imgB : imgA
@@ -67,6 +231,23 @@ Scope {
             property real swapMode: 0
             property vector2d swapOrigin: Qt.vector2d(width / 2, height / 2)
             property real swapSeed: 0
+
+            property bool jumping: false
+            property string jumpKind: "slingshot"
+            property var jumpGeom: null
+            property real jumpT: 0
+            readonly property var jf: win.jumping && win.jumpGeom ? WallJump.frame(win.jumpKind, win.jumpT, win.jumpGeom) : null
+            readonly property vector4d jumpView: {
+                const to = win.viewFor(win.backImg)
+                const f = win.jf, img = win.backImg
+                if (!f || f.w <= 0 || f.h <= 0 || img.implicitWidth <= 0 || img.implicitHeight <= 0)
+                    return to
+                const s = Math.max(f.w / img.implicitWidth, f.h / img.implicitHeight)
+                const vw = f.w / (img.implicitWidth * s), vh = f.h / (img.implicitHeight * s)
+                const e = f.e
+                return Qt.vector4d((0.5 - vw / 2) * (1 - e) + to.x * e, (0.5 - vh / 2) * (1 - e) + to.y * e,
+                                   vw * (1 - e) + to.z * e, vh * (1 - e) + to.w * e)
+            }
 
             readonly property var hmon: Hyprland.monitorFor(win.modelData)
             readonly property int liveWs: win.hmon?.activeWorkspace?.id ?? 1
@@ -105,11 +286,50 @@ Scope {
 
             onWantedChanged: win.load()
 
-            function load() {
-                if (win.wanted === "")
+            readonly property vector4d frontView: win.viewFor(win.frontImg)
+            readonly property bool reportView: ServiceVideoWall.sourceIsVideo && !ServiceVideoWall.handing
+                && win.frontImg.status === Image.Ready && !swap.running && !win.jumping
+            onFrontViewChanged: win.sendView()
+            onReportViewChanged: win.sendView()
+
+            function sendView() {
+                if (!win.reportView)
                     return
-                if (swap.running) {
+                const v = win.frontView
+                ServiceVideoWall.setView(win.modelData.name, v.x, v.y, v.z, v.w)
+            }
+
+            Connections {
+                target: ServiceVideoWall
+                function onSnapshotChanged() {
+                    win.showSnapshot()
+                }
+                function onHandingChanged() {
+                    if (!ServiceVideoWall.handing)
+                        win.load()
+                }
+            }
+
+            function showSnapshot() {
+                const s = ServiceVideoWall.snapshot
+                if (s === "" || !ServiceVideoWall.handing)
+                    return
+                if (swap.running || win.jumping) {
                     swap.stop()
+                    win.endJump()
+                    win.finish()
+                }
+                win.backImg.source = "file://" + s
+                if (win.backImg.status === Image.Ready)
+                    win.ready(win.backImg)
+            }
+
+            function load() {
+                if (win.wanted === "" || ServiceVideoWall.handing)
+                    return
+                if (swap.running || win.jumping) {
+                    swap.stop()
+                    win.endJump()
                     win.finish()
                 }
                 if (win.frontImg.source.toString() === win.wanted) {
@@ -126,7 +346,14 @@ Scope {
             }
 
             function ready(img) {
-                if (img === win.backImg && img.source.toString() === win.wanted && !swap.running)
+                if (img === win.backImg && ServiceVideoWall.handing && ServiceVideoWall.snapshot !== ""
+                        && img.source.toString() === "file://" + ServiceVideoWall.snapshot) {
+                    win.aFront = !win.aFront
+                    win.backImg.source = ""
+                    ServiceVideoWall.snapShown(win.modelData.name)
+                    return
+                }
+                if (img === win.backImg && img.source.toString() === win.wanted && !swap.running && !win.jumping)
                     win.begin()
             }
 
@@ -141,35 +368,142 @@ Scope {
                     t = names[Math.floor(Math.random() * names.length)]
                 }
                 const fx = root.effects[t]
+                if (fx.jump) {
+                    win.beginJump(t, fx.duration)
+                    return
+                }
                 win.swapMode = fx.mode
                 win.swapOrigin = Qt.vector2d(win.width * (0.2 + Math.random() * 0.6), win.height * (0.2 + Math.random() * 0.6))
                 win.swapSeed = Math.random() * 10
                 swap.duration = fx.duration
                 win.progress = 0
+                swap.warm = false
                 swap.start()
+            }
+
+            function beginJump(kind, duration) {
+                const W = win.width, H = win.height
+                const o = GlobalStates.wallJumpOrigin
+                const ok = !!o && o.screen === win.modelData.name && Math.abs(o.winW - W) < 2
+                    && Math.abs(o.winH - H) < 2 && Date.now() - o.at < 20000
+                let b0 = 0, b1 = H, perch = false
+                let src = Qt.rect(W / 2 - H * 0.083, H + 12, H * 0.166, H * 0.104)
+                if (ok) {
+                    GlobalStates.wallJumpOrigin = null
+                    src = Qt.rect(o.x, o.y, o.w, o.h)
+                    if (o.top >= H - o.bottom) {
+                        b1 = Math.max(o.top, H * 0.1)
+                        perch = o.top > H * 0.2
+                    } else {
+                        b0 = Math.min(o.bottom, H * 0.9)
+                    }
+                }
+                win.jumpKind = kind === "hop" && perch ? "hop" : "slingshot"
+                jump.duration = WallJump.durations[win.jumpKind] ?? duration
+                win.jumpGeom = { src: src, w: W, h: H, b0: b0, b1: b1 }
+                win.jumpT = 0
+                win.jumping = true
+                launchTimer.restart()
+            }
+
+            function launch() {
+                if (!win.jumping || jump.running)
+                    return
+                launchTimer.stop()
+                jump.warm = false
+                jump.start()
+            }
+
+            function endJump() {
+                jump.stop()
+                launchTimer.stop()
+                win.jumping = false
+                win.jumpT = 0
+                ServiceVideoWall.wallpaperSettled()
             }
 
             function finish() {
                 win.aFront = !win.aFront
                 win.progress = 0
                 win.backImg.source = ""
+                ServiceVideoWall.wallpaperSettled()
             }
 
-            NumberAnimation {
+            FrameAnimation {
                 id: swap
-                target: win
-                property: "progress"
-                from: 0
-                to: 1
-                onFinished: win.finish()
+                property int duration: 1000
+                property bool warm: false
+                onTriggered: {
+                    if (!swap.warm) {
+                        swap.warm = true
+                        return
+                    }
+                    win.progress = Math.min(1, win.progress + Math.min(swap.frameTime, 0.034) * 1000 / swap.duration)
+                    if (win.progress >= 1) {
+                        swap.stop()
+                        win.finish()
+                    }
+                }
             }
+
+            FrameAnimation {
+                id: jump
+                property int duration: 1000
+                property bool warm: false
+                onTriggered: {
+                    if (!jump.warm) {
+                        jump.warm = true
+                        return
+                    }
+                    win.jumpT = Math.min(jump.duration, win.jumpT + Math.min(jump.frameTime, 0.034) * 1000)
+                    if (win.jumpT >= jump.duration) {
+                        win.endJump()
+                        win.finish()
+                    }
+                }
+            }
+
+            Timer {
+                id: launchTimer
+                interval: 350
+                onTriggered: win.launch()
+            }
+
+            Image {
+                id: depthImg
+                visible: false
+                source: WallpaperTheme.wallpaperDepth !== "" ? "file://" + WallpaperTheme.wallpaperDepth : ""
+                asynchronous: true
+                cache: false
+            }
+
+            readonly property var arr: ServiceArrival.idle ? null : ServiceArrival.scene()
+            readonly property bool arrFx: !ServiceArrival.idle && !ServiceArrival.soft
+                && (ServiceArrival.pending === "focus" || ServiceArrival.lead)
+
+            Item {
+                id: scene
+                anchors.fill: parent
+                visible: !arrivalFx.active
+                layer.enabled: win.cam > 0.001
+                layer.smooth: true
+                layer.effect: ShaderEffect {
+                    property vector4d view: win.viewFor(win.frontImg)
+                    property vector2d aim: Qt.vector2d(win.camFx, win.camFy)
+                    property vector2d shift: Qt.vector2d(win.camSx * win.camShift * win.height / Math.max(1, win.width),
+                                                         win.camSy * win.camShift)
+                    property real zoom: win.camZoom
+                    property real depthMix: win.depthMix
+                    property var depthTex: depthImg.status === Image.Ready ? depthImg : win.frontImg
+                    fragmentShader: Qt.resolvedUrl("../../../shaders/qsb/wallcam.frag.qsb")
+                }
 
             Image {
                 id: imgA
                 x: win.imgX
                 width: win.imgWidth
                 height: win.height
-                visible: win.frontImg === imgA && !swap.running
+                visible: win.frontImg === imgA && !swap.running && !win.jumping
                 fillMode: root.fillMode
                 asynchronous: true
                 cache: false
@@ -184,7 +518,7 @@ Scope {
                 x: win.imgX
                 width: win.imgWidth
                 height: win.height
-                visible: win.frontImg === imgB && !swap.running
+                visible: win.frontImg === imgB && !swap.running && !win.jumping
                 fillMode: root.fillMode
                 asynchronous: true
                 cache: false
@@ -209,6 +543,124 @@ Scope {
                 property var fromTex: win.frontImg
                 property var toTex: win.backImg
                 fragmentShader: Qt.resolvedUrl("../../../shaders/qsb/wallswap.frag.qsb")
+            }
+
+            ShaderEffect {
+                anchors.fill: parent
+                visible: win.jumping
+                property vector2d itemSize: Qt.vector2d(width, height)
+                property vector4d card: win.jf && win.jf.under ? Qt.vector4d(win.jf.x, win.jf.y, win.jf.w, win.jf.h)
+                                                               : Qt.vector4d(0, 0, 0, 0)
+                property real radius: win.jf ? win.jf.r : 0
+                property real dim: win.jf ? win.jf.dim : 0
+                property real shadow: win.jf ? win.jf.sh : 0
+                property vector4d fromView: win.viewFor(win.frontImg)
+                property vector4d view: win.jumpView
+                property var fromTex: win.frontImg
+                property var toTex: win.backImg
+                fragmentShader: Qt.resolvedUrl("../../../shaders/qsb/walljump.frag.qsb")
+            }
+            }
+
+            Loader {
+                id: arrivalFx
+                anchors.fill: parent
+                active: win.arrFx
+                sourceComponent: MultiEffect {
+                    source: scene
+                    autoPaddingEnabled: false
+                    blurEnabled: true
+                    blurMax: 48
+                    blur: win.arr ? win.arr.blur : 0
+                    transform: Scale {
+                        origin.x: win.width / 2
+                        origin.y: win.height / 2
+                        xScale: win.arr ? win.arr.zoom : 1
+                        yScale: win.arr ? win.arr.zoom : 1
+                    }
+                }
+            }
+
+            Rectangle {
+                readonly property real band: Math.hypot(win.width, win.height)
+                readonly property real hole: (win.arr ? win.arr.circle : 1) * (band / 2 + 24)
+                visible: win.arr !== null && !ServiceArrival.soft && ServiceArrival.pending === "seeds" && win.arr.circle < 1
+                width: (hole + band) * 2
+                height: width
+                radius: width / 2
+                x: win.width / 2 - width / 2
+                y: win.height / 2 - height / 2
+                color: "transparent"
+                border.color: "black"
+                border.width: band
+                antialiasing: true
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                color: "black"
+                visible: opacity > 0.001
+                opacity: win.arr ? win.arr.dark : 0
+            }
+
+            Loader {
+                active: win.jumping
+                sourceComponent: PanelWindow {
+                    screen: win.modelData
+                    anchors { top: true; left: true; right: true; bottom: true }
+                    color: "transparent"
+                    exclusionMode: ExclusionMode.Ignore
+                    mask: Region {}
+                    WlrLayershell.layer: WlrLayer.Overlay
+                    WlrLayershell.namespace: "quickshell:walljump"
+                    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+                    Item {
+                        anchors.fill: parent
+                        transform: Scale {
+                            origin.x: win.camFx * win.width
+                            origin.y: win.camFy * win.height
+                            xScale: 1 + (win.camZoom - 1) * (win.jf ? win.jf.z : 1)
+                            yScale: 1 + (win.camZoom - 1) * (win.jf ? win.jf.z : 1)
+                        }
+
+                    Item {
+                        id: flyer
+                        readonly property var f: win.jf
+                        visible: !!flyer.f && flyer.f.over
+                        x: flyer.f ? flyer.f.x : 0
+                        y: flyer.f ? flyer.f.y : 0
+                        width: flyer.f ? flyer.f.w : 0
+                        height: flyer.f ? flyer.f.h : 0
+                        rotation: flyer.f ? flyer.f.rot : 0
+
+                        RectangularShadow {
+                            anchors.fill: parent
+                            radius: face.radius
+                            offset.y: 22 * (flyer.f ? flyer.f.sh : 0)
+                            blur: 60 * (flyer.f ? flyer.f.sh : 0)
+                            color: Qt.rgba(0, 0, 0, 0.55 * (flyer.f ? flyer.f.sh : 0))
+                        }
+
+                        ClippingRectangle {
+                            id: face
+                            anchors.fill: parent
+                            radius: flyer.f ? Math.min(flyer.f.r, height / 2) : 0
+                            color: Colors.surfaceContainer
+
+                            Image {
+                                anchors.fill: parent
+                                source: win.wanted
+                                sourceSize.width: Math.round(win.width * 0.3)
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                onStatusChanged: if (status === Image.Ready || status === Image.Error) win.launch()
+                                Component.onCompleted: if (status === Image.Ready) win.launch()
+                            }
+                        }
+                    }
+                    }
+                }
             }
 
             Rectangle {

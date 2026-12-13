@@ -10,7 +10,10 @@ Scope {
     Timer {
         id: osdTimer
         interval: 3000
-        onTriggered: GlobalStates.osdOpen = false
+        onTriggered: {
+            if (!GlobalStates.osdHeld)
+                GlobalStates.osdOpen = false
+        }
     }
 
     property bool armed: false
@@ -54,6 +57,14 @@ Scope {
 
     Connections {
         target: GlobalStates
+        function onOsdHeldChanged() {
+            if (!GlobalStates.osdHeld && GlobalStates.osdOpen)
+                osdTimer.restart()
+        }
+        function onOsdOpenChanged() {
+            if (!GlobalStates.osdOpen)
+                GlobalStates.osdHeld = false
+        }
         function onBarEditModeChanged() {
             if (!GlobalStates.barEditMode)
                 return

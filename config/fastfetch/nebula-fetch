@@ -179,7 +179,10 @@ def main():
     root = next((x for x in d.get("Disk", []) if x.get("mountpoint") == "/"), None)
     if root:
         b = root["bytes"]
-        stats.append(f"{DIM}disk {V}{round(100 * b['used'] / b['total'])}%")
+        total = b.get("total") or 0
+        used = b["used"] if "used" in b else total - (b.get("free") or 0)
+        if total > 0:
+            stats.append(f"{DIM}disk {V}{round(100 * used / total)}%")
     stats_line = sep.join(stats) + R
 
     body = [greet, ""] if kitty else [greet]

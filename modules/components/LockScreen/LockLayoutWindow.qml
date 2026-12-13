@@ -10,6 +10,7 @@ import qs.modules.settings
 import qs.modules.services
 import qs.modules.customComponents
 import qs.modules.components.Widgets
+import "../../utils/Bezier.js" as Bezier
 
 Item {
     id: root
@@ -66,20 +67,7 @@ Item {
     }
 
     function bezAt(x1, y1, x2, y2, x) {
-        if (x <= 0)
-            return 0
-        if (x >= 1)
-            return 1
-        let lo = 0, hi = 1, t = x
-        for (let i = 0; i < 18; i++) {
-            const bx = 3 * (1 - t) * (1 - t) * t * x1 + 3 * (1 - t) * t * t * x2 + t * t * t
-            if (bx < x)
-                lo = t
-            else
-                hi = t
-            t = (lo + hi) / 2
-        }
-        return 3 * (1 - t) * (1 - t) * t * y1 + 3 * (1 - t) * t * t * y2 + t * t * t
+        return Bezier.at(x1, y1, x2, y2, x)
     }
 
     readonly property real gateTravel: root.bezAt(0.38, 1.21, 0.22, 1.0, Math.min(1, root.gateT / 0.6))

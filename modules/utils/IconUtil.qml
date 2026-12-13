@@ -43,8 +43,8 @@ Item {
     }
 
     FileView {
-        path: iconStart.theme.startsWith("gowall-") && iconStart.theme.endsWith("-kindle")
-            ? Quickshell.env("HOME") + "/.cache/quickshell/gowall/assets-kindle/source-index.json" : ""
+        path: iconStart.theme.startsWith("nebula-grey-")
+            ? Quickshell.env("HOME") + "/.cache/quickshell/grey-icons/assets/source-index.json" : ""
         watchChanges: true
         onFileChanged: reload()
         onLoaded: {

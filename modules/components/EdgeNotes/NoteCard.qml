@@ -224,6 +224,43 @@ Item {
                         color: Qt.alpha(card.ink, item.modelData[1] ? 0.5 : 0.92)
                         wrapMode: Text.WordWrap
                     }
+                    Rectangle {
+                        id: when
+                        readonly property real at: item.modelData[2] ?? 0
+                        readonly property bool due: when.at > 0 && when.at <= ServiceNotes.now && !item.modelData[1]
+                        visible: when.at > 0
+                        Layout.alignment: Qt.AlignTop
+                        Layout.preferredWidth: whenRow.implicitWidth + 12
+                        Layout.preferredHeight: 20
+                        radius: 10
+                        color: when.due ? Qt.alpha(card.ink, 0.8) : "transparent"
+                        border.width: 1.2
+                        border.color: Qt.alpha(card.ink, item.modelData[1] ? 0.25 : 0.5)
+                        Row {
+                            id: whenRow
+                            anchors.centerIn: parent
+                            spacing: 3
+                            MaterialIconSymbol {
+                                anchors.verticalCenter: parent.verticalCenter
+                                content: when.due ? "notifications_active" : "alarm"
+                                iconSize: 12
+                                customColor: when.due ? card.paper : Qt.alpha(card.ink, 0.7)
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: ServiceNotes.whenText(when.at)
+                                font.family: "Rubik"
+                                font.pixelSize: 11
+                                font.weight: Font.Medium
+                                color: when.due ? card.paper : Qt.alpha(card.ink, 0.75)
+                            }
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: ServiceNotes.setRemind(card.note.id, item.index, 0)
+                        }
+                    }
                     MaterialIconSymbol {
                         visible: rowHover.hovered
                         content: "close"
@@ -270,7 +307,7 @@ Item {
                     }
                     Text {
                         visible: todoIn.text === "" && !todoIn.activeFocus
-                        text: "Add a to-do"
+                        text: "Add a to-do · @18:30 to be reminded"
                         font.family: "Rubik"
                         font.pixelSize: 14
                         color: Qt.alpha(card.ink, 0.42)

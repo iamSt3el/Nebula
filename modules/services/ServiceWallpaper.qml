@@ -28,54 +28,16 @@ Singleton {
     readonly property string cli: Quickshell.shellDir + "/bin/nebula"
     property string scheme: SettingsConfig.theme.matugenScheme
     property string theme: SettingsConfig.theme.matugenTheme
-    property string gowallTheme: SettingsConfig.theme.gowallTheme ?? "off"
-    property bool gowallIcons: SettingsConfig.theme.gowallIcons ?? false
-    property bool gowallInvert: SettingsConfig.theme.gowallInvert ?? false
-    property bool gowallShell: SettingsConfig.theme.gowallShell ?? false
-    readonly property bool gowallActive: {
-        const t = (root.gowallTheme ?? "").toLowerCase()
-        return t !== "" && t !== "off"
-    }
-
-    // `gowall list` reports the built-ins plus anything in ~/.config/gowall/config.yml,
-    // so the picker never goes stale against the installed binary. Queried lazily —
-    // nothing spawns until a settings page actually asks.
-    property var gowallThemes: []
-    property bool gowallAvailable: false
-    property bool gowallChecked: false
-
-    // CustomListNew renders modelData.name, so the picker needs objects.
-    readonly property var gowallOptions: [{ name: "off" }, { name: "match" }]
-        .concat(root.gowallThemes.map(t => ({ name: t })))
-
-    // ── Icon theme recoloring ──────────────────────────────────────────────
-    // The whole icon theme is copied and recolored (~80k files, ~10s), so this
-    // runs as a tracked Process rather than fire-and-forget — the settings page
-    // shows its progress.
     readonly property bool iconBusy: iconProc.running
     property real iconProgress: 0
     property string iconThemeName: ""
     property string iconStatus: ""
 
-    function buildGowallIcons(force) {
-        if (iconProc.running) return
-        if (!root.gowallActive) {
-            console.warn("[ServiceWallpaper] buildGowallIcons: no palette selected")
-            return
-        }
-        root.iconProgress = 0
-        root.iconStatus = "Recoloring icons…"
-        iconProc.command = force
-            ? [root.cli, "gowall-icons", root.gowallTheme, "--apply", "--force"]
-            : [root.cli, "gowall-icons", root.gowallTheme, "--apply"]
-        iconProc.running = true
-    }
-
     function restoreIconTheme() {
         if (iconProc.running) return
         root.iconProgress = 0
         root.iconStatus = "Restoring icon theme…"
-        iconProc.command = [root.cli, "gowall-icons", "--restore"]
+        iconProc.command = [root.cli, "grey-icons", "--restore"]
         iconProc.running = true
     }
 
@@ -94,10 +56,8 @@ Singleton {
         if (root.kindleIcons) {
             root.iconProgress = 0
             root.iconStatus = "Making grey icons…"
-            iconProc.command = [root.cli, "gowall-icons", KindleMode.iconTheme, "--apply"]
+            iconProc.command = [root.cli, "grey-icons", "--apply"]
             iconProc.running = true
-        } else if (root.gowallIcons && root.gowallActive) {
-            root.buildGowallIcons(false)
         } else {
             root.restoreIconTheme()
         }
@@ -116,7 +76,7 @@ Singleton {
                 } else if (t.startsWith("theme=")) {
                     root.iconThemeName = t.substring(6)
                 } else if (t.startsWith("assets=")) {
-                    KindleMode.iconAssets = KindleMode.iconTheme !== "" && t.endsWith("/assets-" + KindleMode.iconTheme) ? t.substring(7) : ""
+                    KindleMode.iconAssets = KindleMode.iconTheme !== "" && t.endsWith("/grey-icons/assets") ? t.substring(7) : ""
                 }
             }
         }
@@ -125,7 +85,7 @@ Singleton {
             onRead: line => {
                 const t = line.trim()
                 if (t === "") return
-                root.iconStatus = t.replace("[gowall_icons] ", "")
+                root.iconStatus = t.replace("[grey_icons] ", "")
                 console.log("[ServiceWallpaper]", t)
             }
         }
@@ -137,78 +97,6 @@ Singleton {
                 root.iconPending = false
                 root.syncKindleIcons()
             }
-        }
-    }
-
-    // A six-icon before/after sample, so a palette can be judged without
-    // committing to a full rebuild. ~0.2s.
-    property var iconPreview: []
-    property string iconPreviewTheme: ""
-
-    function refreshIconPreview(theme) {
-        const t = (theme ?? "").toLowerCase()
-        if (t === "" || t === "off") {
-            root.iconPreview = []
-            root.iconPreviewTheme = ""
-            return
-        }
-        if (previewProc.running) return
-        if (root.iconPreviewTheme === theme && root.iconPreview.length > 0) return
-        previewProc.found = []
-        previewProc.wanted = theme
-        previewProc.command = [root.cli, "gowall-icons", theme, "--preview"]
-        previewProc.running = true
-    }
-
-    Process {
-        id: previewProc
-        property var found: []
-        property string wanted: ""
-
-        stdout: SplitParser {
-            onRead: line => {
-                const t = line.trim()
-                if (!t.startsWith("preview=")) return
-                const parts = t.substring(8).split("|")
-                if (parts.length === 2)
-                    previewProc.found.push({ before: parts[0], after: parts[1] })
-            }
-        }
-
-        onExited: code => {
-            if (code === 0 && previewProc.found.length > 0) {
-                root.iconPreview = previewProc.found
-                root.iconPreviewTheme = previewProc.wanted
-            } else {
-                root.iconPreview = []
-            }
-        }
-    }
-
-    function refreshGowallThemes(force) {
-        if (gowallListProc.running) return
-        if (root.gowallChecked && !force) return
-        gowallListProc.found = []
-        gowallListProc.running = true
-    }
-
-    Process {
-        id: gowallListProc
-        property var found: []
-        command: ["gowall", "list"]
-
-        stdout: SplitParser {
-            onRead: line => {
-                const t = line.replace(/\x1b\[[0-9;]*m/g, "").trim()
-                if (t.length > 0) gowallListProc.found.push(t)
-            }
-        }
-
-        onExited: code => {
-            root.gowallChecked = true
-            root.gowallAvailable = code === 0 && gowallListProc.found.length > 0
-            root.gowallThemes = root.gowallAvailable ? gowallListProc.found : []
-            console.log("[ServiceWallpaper] gowall list →", root.gowallThemes.length, "themes (exit", code + ")")
         }
     }
 
@@ -248,14 +136,10 @@ Singleton {
         _pendingPath = ""
         _applyStartedAt = Date.now()
         console.log("[ServiceWallpaper] _startApply →", path, "| mode:", root.theme, "| t=0ms")
-        if (!root.gowallActive && !root.gowallInvert)
+        if (!ServiceVideoWall.isVideo(path))
             WallpaperTheme.showNow(path)
         applyProc.command = [root.cli, "wallpaper", "set", path,
-                             "--scheme", root.scheme, "--mode", root.theme,
-                             "--gowall", root.gowallTheme,
-                             "--gowall-icons", root.gowallIcons && !root.kindleIcons ? "on" : "off",
-                             "--invert", root.gowallInvert ? "on" : "off",
-                             "--gowall-shell", root.gowallShell ? "on" : "off"]
+                             "--scheme", root.scheme, "--mode", root.theme]
         applyProc.running = true
         applyWatchdog.restart()
     }
@@ -270,13 +154,11 @@ Singleton {
         }
     }
 
-    // The untouched wallpaper — with gowall on, WallpaperTheme.wallpaper is the
-    // recolored copy in the cache, and feeding that back in would convert a
-    // converted image.
+    // The untouched wallpaper: for a video, WallpaperTheme.wallpaper is its still frame.
     readonly property string currentSource: WallpaperTheme.sourceWallpaper || WallpaperTheme.wallpaper
 
     // Re-runs the whole pipeline for the wallpaper that is already set. Used by
-    // the settings pages after a scheme/palette change.
+    // the settings pages after a scheme change.
     function reapply() {
         const wp = root.currentSource
         if (!wp || wp.length === 0) {
@@ -288,17 +170,10 @@ Singleton {
 
     // Re-generates colors for the current wallpaper in the new mode.
     // gen_colors.py: ~615ms cold, ~44ms score-cached, ~2ms fully-cached.
-    // A gowall palette is the exception: the recolor depends on the mode, so
-    // the full pipeline has to run and repaint the desktop.
     function applyTheme() {
         const wp = root.currentSource
         if (!wp || wp.length === 0) {
             console.warn("[ServiceWallpaper] applyTheme: no wallpaper loaded yet")
-            return
-        }
-        if (root.gowallActive) {
-            console.log("[ServiceWallpaper] applyTheme → gowall", root.gowallTheme, "— full pipeline")
-            _enqueue(wp)
             return
         }
         console.log("[ServiceWallpaper] applyTheme → mode:", root.theme, "wallpaper:", wp)
@@ -369,7 +244,13 @@ Singleton {
         favoritedWallpapers = favList
     }
 
+    property bool _favAgain: false
+
     function saveFavorites() {
+        if (favSaver.running) {
+            root._favAgain = true
+            return
+        }
         const data = JSON.stringify(Object.keys(favorites))
         favSaver.command = [
             "python3", "-c",
@@ -420,6 +301,7 @@ Singleton {
     property var failedIds: []
     property string _applyId: ""
     readonly property string applyId: _applyId
+    signal downloadApplying(string id)
     property var _thumbQueue: []
 
     readonly property var wallhavenColors: [
@@ -722,6 +604,7 @@ Singleton {
     readonly property string onlineThumbDir: StandardPaths.writableLocation(StandardPaths.CacheLocation).toString().replace("file://", "") + "/wallhaven-thumbs"
 
     function onlinePreviewFor(item) {
+        if (!root.previewUsable) return null
         if (!item || typeof item !== "object" || !item.id) return null
         const p = onlineThumbs[item.id]
         return p ? previewFor(p) : null
@@ -824,6 +707,7 @@ Singleton {
             }
             if (_applyId === next.id) {
                 _applyId = ""
+                root.downloadApplying(next.id)
                 applyFile(local)
             }
         }
@@ -920,7 +804,8 @@ Singleton {
 
     FolderListModel {
         id: folderModel
-        nameFilters: ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.bmp", "*.PNG", "*.JPG", "*.JPEG"]
+        nameFilters: ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.bmp", "*.PNG", "*.JPG", "*.JPEG",
+            "*.mp4", "*.webm", "*.mkv", "*.mov", "*.m4v", "*.MP4"]
         showDirs: false
         showFiles: true
         showDotAndDotDot: false
@@ -1041,15 +926,13 @@ Singleton {
 
         thumbGenerator.originalPath = job.originalPath
         thumbGenerator.thumbPath = job.thumbPath
-        thumbGenerator.command = [
-            "convert",
-            job.originalPath,
-            "-resize", root.thumbSize + "x" + root.thumbSize + "^",
-            "-gravity", "center",
-            "-extent", root.thumbSize + "x" + root.thumbSize,
-            "-quality", "85",
-            job.thumbPath
-        ]
+        const t = root.thumbSize
+        thumbGenerator.command = ServiceVideoWall.isVideo(job.originalPath)
+            ? ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", job.originalPath, "-frames:v", "1",
+               "-vf", "scale=" + t + ":" + t + ":force_original_aspect_ratio=increase,crop=" + t + ":" + t,
+               "-q:v", "4", job.thumbPath]
+            : ["convert", job.originalPath, "-resize", t + "x" + t + "^", "-gravity", "center",
+               "-extent", t + "x" + t, "-quality", "85", job.thumbPath]
         thumbGenerator.running = true
     }
 
@@ -1183,6 +1066,7 @@ Singleton {
                 root._runThumbJob()
                 if (root._applyId === id) {
                     root._applyId = ""
+                    root.downloadApplying(id)
                     root._enqueue(savePath)
                 }
             } else {
@@ -1386,14 +1270,31 @@ Singleton {
         onExited: (exitCode) => {
             if (exitCode !== 0)
                 console.error("[ServiceWallpaper] Failed to save favorites, exit:", exitCode)
+            if (root._favAgain) {
+                root._favAgain = false
+                Qt.callLater(root.saveFavorites)
+            }
         }
     }
     // ── End Favorites processes ─────────────────────────────────────────────
 
     // ── File management ─────────────────────────────────────────────────────
+    property var _deleteQueue: []
+
     function deleteWallpaper(cachePath) {
+        if (fileDeleter.running) {
+            if (fileDeleter._cachePath !== cachePath && root._deleteQueue.indexOf(cachePath) < 0)
+                root._deleteQueue.push(cachePath)
+            return
+        }
         const orig = getOriginalPath(cachePath)
-        if (!orig) return
+        if (!orig) {
+            if (root._deleteQueue.length > 0) {
+                const next = root._deleteQueue.shift()
+                Qt.callLater(() => root.deleteWallpaper(next))
+            }
+            return
+        }
         fileDeleter._cachePath = cachePath
         fileDeleter._origPath  = orig
         fileDeleter.command = ["rm", "-f", orig, cachePath]
@@ -1410,8 +1311,19 @@ Singleton {
                 delete root.wallpaperMap[_cachePath]
                 delete root.processedFiles[_origPath]
                 root.wallpapers = root.wallpapers.filter(w => w !== _cachePath)
+                if (root.favorites[_origPath]) {
+                    const copy = Object.assign({}, root.favorites)
+                    delete copy[_origPath]
+                    root.favorites = copy
+                    root.saveFavorites()
+                }
+                root._updateFavoritedWallpapers()
             } else {
                 console.error("[ServiceWallpaper] Delete failed for:", _origPath)
+            }
+            if (root._deleteQueue.length > 0) {
+                const next = root._deleteQueue.shift()
+                Qt.callLater(() => root.deleteWallpaper(next))
             }
         }
     }
@@ -1517,7 +1429,9 @@ Singleton {
             return
         }
         infoProc.target = path
-        infoProc.command = ["sh", "-c", "magick identify -ping -format '%w %h\\n' \"$1[0]\"; stat -c %s \"$1\"", "_", path]
+        infoProc.command = ServiceVideoWall.isVideo(path)
+            ? ["sh", "-c", "ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=' ':p=0 \"$1\"; stat -c %s \"$1\"", "_", path]
+            : ["sh", "-c", "magick identify -ping -format '%w %h\\n' \"$1[0]\"; stat -c %s \"$1\"", "_", path]
         infoProc.running = true
     }
 
@@ -1547,8 +1461,9 @@ Singleton {
         }
     }
 
-    readonly property bool previewUsable: !(root.gowallActive && root.gowallShell
-                                            && (root.gowallTheme ?? "").toLowerCase() !== "match")
+    readonly property bool presetTheme: (SettingsConfig.theme.colorSource ?? "") === "preset"
+    readonly property bool previewUsable: !root.presetTheme
+    readonly property string previewBlockedText: "Your colour theme stays as it is"
     property var previewColors: ({})
     property var _previewQueue: []
 

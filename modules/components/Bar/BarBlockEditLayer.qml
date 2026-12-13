@@ -51,6 +51,7 @@ Item {
         property string pressApp: ""
         property bool pressAppPinned: false
         property real pressAppW: 0
+        property bool began: false
 
         function clearPress() {
             editArea.pressId = ""
@@ -79,6 +80,7 @@ Item {
             }
             editArea.pressX = mouse.x
             editArea.pressY = mouse.y
+            editArea.began = false
             const ed = edits.block.editor
             if (ed) {
                 ed.liftUrl = ""
@@ -102,7 +104,8 @@ Item {
             if (!editArea.pressed)
                 return
             const e = edits.block.editor
-            if (e.mode === "" && Math.hypot(mouse.x - editArea.pressX, mouse.y - editArea.pressY) > 4) {
+            if (!editArea.began && e.mode === "" && Math.hypot(mouse.x - editArea.pressX, mouse.y - editArea.pressY) > 4) {
+                editArea.began = editArea.pressApp !== "" || editArea.pressList >= 0
                 if (editArea.pressApp !== "")
                     e.beginApp(editArea.pressApp, editArea.pressAppPinned, editArea.pressAppW)
                 else if (editArea.pressList >= 0) {
@@ -125,9 +128,13 @@ Item {
             const id = editArea.pressId
             const app = editArea.pressApp
             const pinned = editArea.pressAppPinned
+            const began = editArea.began
+            editArea.began = false
             editArea.clearPress()
             if (edits.block.editor.mode !== "")
                 edits.block.editor.finish()
+            else if (began)
+                return
             else if (app !== "" && !pinned)
                 Qt.callLater(() => ServiceApps.pinById(app))
             else if (BarLayout.isMore(edits.block.blockId)) {

@@ -13,6 +13,12 @@ import qs.modules.customComponents
 
 PanelWindow{
     id: widgetScreen
+
+    component WidgetSlot: Loader {
+        property string show: ""
+        active: show !== "" && Features.widgetOn(show) && (SettingsConfig.widgets[show] ?? false)
+        visible: active
+    }
     anchors.left: true
     anchors.right: true
     anchors.top: true
@@ -70,19 +76,80 @@ PanelWindow{
         height: 0
         clip: true
 
-        Image {
+        Item {
             id: backdropRaw
             width: widgetScreen.width
             height: widgetScreen.height
-            source: WallpaperTheme.wallpaperScreen !== "" ? "file://" + WallpaperTheme.wallpaperScreen : ""
-            fillMode: Image.PreserveAspectCrop
-            sourceSize.width: 1280
-            sourceSize.height: 720
-            asynchronous: true
-            cache: false
+
+            readonly property string wanted: WallpaperTheme.wallpaperScreen !== "" ? "file://" + WallpaperTheme.wallpaperScreen : ""
+            property bool aTop: true
+            readonly property Image shown: backdropRaw.aTop ? backA : backB
+            readonly property Image spare: backdropRaw.aTop ? backB : backA
+            onWantedChanged: backdropRaw.load()
+            Component.onCompleted: backdropRaw.load()
+
+            function load() {
+                if (backdropRaw.shown.source.toString() === backdropRaw.wanted)
+                    return
+                if (backdropRaw.shown.status !== Image.Ready) {
+                    backdropRaw.shown.source = backdropRaw.wanted
+                    return
+                }
+                backFade.stop()
+                backdropRaw.spare.opacity = 0
+                backdropRaw.spare.source = backdropRaw.wanted
+                if (backdropRaw.spare.status === Image.Ready)
+                    backdropRaw.reveal(backdropRaw.spare)
+            }
+
+            function reveal(img) {
+                if (img !== backdropRaw.spare || img.source.toString() !== backdropRaw.wanted)
+                    return
+                img.z = 1
+                backdropRaw.shown.z = 0
+                backFade.target = img
+                backFade.restart()
+            }
+
+            NumberAnimation {
+                id: backFade
+                property: "opacity"
+                from: 0
+                to: 1
+                duration: 900
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
+                onFinished: {
+                    backdropRaw.shown.source = ""
+                    backdropRaw.aTop = !backdropRaw.aTop
+                }
+            }
+
+            Image {
+                id: backA
+                anchors.fill: parent
+                fillMode: Image.PreserveAspectCrop
+                sourceSize.width: 1280
+                sourceSize.height: 720
+                asynchronous: true
+                cache: false
+                onStatusChanged: if (status === Image.Ready) backdropRaw.reveal(backA)
+            }
+
+            Image {
+                id: backB
+                anchors.fill: parent
+                fillMode: Image.PreserveAspectCrop
+                sourceSize.width: 1280
+                sourceSize.height: 720
+                asynchronous: true
+                cache: false
+                onStatusChanged: if (status === Image.Ready) backdropRaw.reveal(backB)
+            }
 
             Rectangle {
                 anchors.fill: parent
+                z: 2
                 visible: KindleMode.wallpaper === "blank"
                 color: Colors.surfaceContainer
             }
@@ -499,12 +566,30 @@ PanelWindow{
         }
     }
 
+    Connections {
+        target: ServiceArrival
+        function onCollect() {
+            const name = widgetScreen.screen?.name ?? ""
+            const W = stage.width, H = stage.height
+            const list = []
+            for (const c of stage.children) {
+                const it = c.item ?? c
+                if (!it || it.configKey === undefined || !it.visible || it.width < 8 || it.height < 8)
+                    continue
+                const p = it.mapToItem(stage, it.width / 2, it.height / 2)
+                list.push({ cx: p.x, cy: p.y, ar: ServiceArrival.angleRank(p.x, p.y, W, H) })
+            }
+            if (name !== "")
+                ServiceArrival.setTargets(name, "widgets", list)
+        }
+    }
+
     Item {
         id: stage
         width: GlobalStates.widgetScreenSize.x
         height: GlobalStates.widgetScreenSize.y
-        opacity: GlobalStates.barEditMode && !EditSession.peek ? 0.4 : 1
-        Behavior on opacity { EffectsAnim { speed: "default" } }
+        opacity: ServiceArrival.waiting ? 0 : GlobalStates.barEditMode && !EditSession.peek ? 0.4 : 1
+        Behavior on opacity { enabled: ServiceArrival.idle; EffectsAnim { speed: "default" } }
 
         layer.enabled: studio.studioT > 0.01 && studio.stageScale < 0.999
         layer.smooth: true
@@ -522,9 +607,8 @@ PanelWindow{
             }
         ]
 
-        Loader {
-            active: SettingsConfig.widgets.showClock ?? false
-            visible: active
+        WidgetSlot {
+            show: "showClock"
             sourceComponent: {
                 switch (SettingsConfig.widgets.digitalClockStyle ?? "veil") {
                 case "bloom":
@@ -548,9 +632,8 @@ PanelWindow{
         Component { id: clockCondensed; ClockCondensed {} }
         Component { id: clockDisplay;   ClockDisplay   {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showAnalogClock ?? false
-            visible: active
+        WidgetSlot {
+            show: "showAnalogClock"
             sourceComponent: {
                 var style = SettingsConfig.widgets.analogClockStyle ?? "classic"
                 if (style === "minimal") return analogMinimal
@@ -563,311 +646,130 @@ PanelWindow{
         Component { id: analogMinimal; AnalogClockMinimal {} }
         Component { id: analogShape;   AnalogClockShape   {} }
 
-        Loader {
-            active: Features.widgetOn("showWeatherHourly") && (SettingsConfig.widgets.showWeatherHourly ?? false)
-            visible: active
-            sourceComponent: WeatherHourlyWidget {}
-        }
+        WidgetSlot { show: "showWeatherHourly"; sourceComponent: WeatherHourlyWidget {} }
 
-        Loader {
-            active: Features.widgetOn("showWeatherPoster") && (SettingsConfig.widgets.showWeatherPoster ?? false)
-            visible: active
-            sourceComponent: WeatherPosterWidget {}
-        }
+        WidgetSlot { show: "showWeatherPoster"; sourceComponent: WeatherPosterWidget {} }
 
-        Loader {
-            active: Features.widgetOn("showWeatherHours") && (SettingsConfig.widgets.showWeatherHours ?? false)
-            visible: active
-            sourceComponent: WeatherHoursWidget {}
-        }
+        WidgetSlot { show: "showWeatherTileHourly"; sourceComponent: WeatherTileHourly {} }
 
-        Loader {
-            active: Features.widgetOn("showWeatherDayClock") && (SettingsConfig.widgets.showWeatherDayClock ?? false)
-            visible: active
-            sourceComponent: WeatherDayClockWidget {}
-        }
+        WidgetSlot { show: "showWeatherToolbar"; sourceComponent: WeatherToolbarWidget {} }
 
-        Loader {
-            active: Features.widgetOn("showWeatherWind") && (SettingsConfig.widgets.showWeatherWind ?? false)
-            visible: active
-            sourceComponent: WeatherWindWidget {}
-        }
+        WidgetSlot { show: "showWeatherRange"; sourceComponent: WeatherRangeWidget {} }
 
-        Loader {
-            active: Features.widgetOn("showWeatherTileHourly") && (SettingsConfig.widgets.showWeatherTileHourly ?? false)
-            visible: active
-            sourceComponent: WeatherTileHourly {}
-        }
+        WidgetSlot { show: "showWeatherHiLo"; sourceComponent: WeatherHiLoWidget {} }
 
-        Loader {
-            active: Features.widgetOn("showWeatherTileThermo") && (SettingsConfig.widgets.showWeatherTileThermo ?? false)
-            visible: active
-            sourceComponent: WeatherTileThermo {}
-        }
+        WidgetSlot { show: "showWeatherDaylight"; sourceComponent: WeatherDaylightWidget {} }
 
-        Loader {
-            active: Features.widgetOn("showWeatherTileDays") && (SettingsConfig.widgets.showWeatherTileDays ?? false)
-            visible: active
-            sourceComponent: WeatherTileDays {}
-        }
+        WidgetSlot { show: "showWeatherTonight"; sourceComponent: WeatherTonightWidget {} }
 
-        Loader {
-            active: Features.widgetOn("showWeatherTileWeek") && (SettingsConfig.widgets.showWeatherTileWeek ?? false)
-            visible: active
-            sourceComponent: WeatherTileWeek {}
-        }
+        WidgetSlot { show: "showWeatherSlots"; sourceComponent: WeatherSlotsWidget {} }
 
-        Loader {
-            active: Features.widgetOn("showWeatherTileStats") && (SettingsConfig.widgets.showWeatherTileStats ?? false)
-            visible: active
-            sourceComponent: WeatherTileStats {}
-        }
+        WidgetSlot { show: "showWeatherDayParts"; sourceComponent: WeatherDayPartsWidget {} }
 
-        Loader {
-            active: Features.widgetOn("showWeatherTileMini") && (SettingsConfig.widgets.showWeatherTileMini ?? false)
-            visible: active
-            sourceComponent: WeatherTileMini {}
-        }
+        WidgetSlot { show: "showCalendarToolbar"; sourceComponent: CalendarToolbarWidget {} }
 
-        Loader {
-            active: Features.widgetOn("showWeatherTileSky") && (SettingsConfig.widgets.showWeatherTileSky ?? false)
-            visible: active
-            sourceComponent: WeatherTileSky {}
-        }
+        WidgetSlot { show: "showCalendarShape"; sourceComponent: CalendarShapeWidget {} }
 
-        Loader {
-            active: Features.widgetOn("showWeatherTileList") && (SettingsConfig.widgets.showWeatherTileList ?? false)
-            visible: active
-            sourceComponent: WeatherTileList {}
-        }
+        WidgetSlot { show: "showCalendarFlip"; sourceComponent: CalendarFlipWidget {} }
 
-        Loader {
-            active: Features.widgetOn("showClaudeCode") && (SettingsConfig.widgets.showClaudeCode ?? false)
-            visible: active
-            sourceComponent: ClaudeCodeWidget {}
-        }
+        WidgetSlot { show: "showCalendarYearBar"; sourceComponent: CalendarYearBarWidget {} }
 
-        Loader {
-            active: Features.widgetOn("showSunArc") && (SettingsConfig.widgets.showSunArc ?? false)
-            visible: active
-            sourceComponent: SunArcWidget {}
-        }
+        WidgetSlot { show: "showCalendarMonth"; sourceComponent: CalendarMonthWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showCalendarMini ?? false
-            visible: active
-            sourceComponent: CalendarMiniWidget {}
-        }
+        WidgetSlot { show: "showCalendarWeek"; sourceComponent: CalendarWeekWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showCalendarYarn ?? false
-            visible: active
-            sourceComponent: CalendarYarnWidget {}
-        }
+        WidgetSlot { show: "showCalendarCountdown"; sourceComponent: CalendarCountdownWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showCalendarAlmanac ?? false
-            visible: active
-            sourceComponent: CalendarAlmanacWidget {}
-        }
+        WidgetSlot { show: "showCalendarMonthRing"; sourceComponent: CalendarMonthRingWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showCalendarWindows ?? false
-            visible: active
-            sourceComponent: CalendarWindowsWidget {}
-        }
+        WidgetSlot { show: "showClaudeCode"; sourceComponent: ClaudeCodeWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showCalendarYear ?? false
-            visible: active
-            sourceComponent: CalendarYearWidget {}
-        }
+        WidgetSlot { show: "showPomodoro"; sourceComponent: PomodoroWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showCalendarMoon ?? false
-            visible: active
-            sourceComponent: CalendarMoonWidget {}
-        }
+        WidgetSlot { show: "showSystemMonitor"; sourceComponent: SystemMonitorPulse {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showPomodoro ?? false
-            visible: active
-            sourceComponent: PomodoroWidget {}
-        }
+        WidgetSlot { show: "showSysChrono"; sourceComponent: SysChronoWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showSystemMonitor ?? false
-            visible: active
-            sourceComponent: SystemMonitorPulse {}
-        }
+        WidgetSlot { show: "showSysToolbar"; sourceComponent: SysToolbarWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showSysCores ?? false
-            visible: active
-            sourceComponent: SysCoresWidget {}
-        }
+        WidgetSlot { show: "showSysRing"; sourceComponent: SysRingWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showSysQuad ?? false
-            visible: active
-            sourceComponent: SysQuadWidget {}
-        }
+        WidgetSlot { show: "showSysDuo"; sourceComponent: SysDuoWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showSysChrono ?? false
-            visible: active
-            sourceComponent: SysChronoWidget {}
-        }
+        WidgetSlot { show: "showSysCells"; sourceComponent: SysCellsWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showSysSilhouette ?? false
-            visible: active
-            sourceComponent: SysSilhouetteWidget {}
-        }
+        WidgetSlot { show: "showSysTabs"; sourceComponent: SysTabsWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showSysMemory ?? false
-            visible: active
-            sourceComponent: SysMemoryWidget {}
-        }
+        WidgetSlot { show: "showSysDisk"; sourceComponent: SysDiskWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showSysBattery ?? false
-            visible: active
-            sourceComponent: SysBatteryWidget {}
-        }
+        WidgetSlot { show: "showSysNetPair"; sourceComponent: SysNetPairWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showSysThermals ?? false
-            visible: active
-            sourceComponent: SysThermalsWidget {}
-        }
+        WidgetSlot { show: "showSysStack"; sourceComponent: SysStackWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showSysNet ?? false
-            visible: active
-            sourceComponent: SysNetWidget {}
-        }
+        WidgetSlot { show: "showSysTemp"; sourceComponent: SysTempWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showSysOrbit ?? false
-            visible: active
-            sourceComponent: SysOrbitWidget {}
-        }
+        WidgetSlot { show: "showSysTimeline"; sourceComponent: SysTimelineWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showProfileBadge ?? false
-            visible: active
-            sourceComponent: ProfileBadgeWidget {}
-        }
+        WidgetSlot { show: "showSysNetMirror"; sourceComponent: SysNetMirrorWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showProfileDay ?? false
-            visible: active
-            sourceComponent: ProfileDayWidget {}
-        }
+        WidgetSlot { show: "showSysDiskSplit"; sourceComponent: SysDiskSplitWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showProfileStatus ?? false
-            visible: active
-            sourceComponent: ProfileStatusWidget {}
-        }
+        WidgetSlot { show: "showSysMixer"; sourceComponent: SysMixerWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showProfileMachine ?? false
-            visible: active
-            sourceComponent: ProfileMachineWidget {}
-        }
+        WidgetSlot { show: "showSysHeat"; sourceComponent: SysHeatWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showProfileShape ?? false
-            visible: active
-            sourceComponent: ProfileShapeWidget {}
-        }
+        WidgetSlot { show: "showSysPoster"; sourceComponent: SysPosterWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showProfileRings ?? false
-            visible: active
-            sourceComponent: ProfileRingsWidget {}
-        }
+        WidgetSlot { show: "showSysGauge"; sourceComponent: SysGaugeWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showStickyNote ?? false
-            visible: active
-            sourceComponent: StickyNoteWidget {}
-        }
+        WidgetSlot { show: "showSysBubbles"; sourceComponent: SysBubblesWidget {} }
 
-        Loader {
-            active: Features.widgetOn("showHeadlines") && (SettingsConfig.widgets.showHeadlines ?? false)
-            visible: active
-            sourceComponent: HeadlinesWidget {}
-        }
+        WidgetSlot { show: "showSysTopApps"; sourceComponent: SysTopAppsWidget {} }
 
-        Loader {
-            active: Features.widgetOn("showYearAgo") && (SettingsConfig.widgets.showYearAgo ?? false)
-            visible: active
-            sourceComponent: YearAgoWidget {}
-        }
+        WidgetSlot { show: "showProfileBadge"; sourceComponent: ProfileBadgeWidget {} }
 
-        Loader {
-            active: Features.widgetOn("showPhone") && (SettingsConfig.widgets.showPhone ?? false)
-            visible: active
-            sourceComponent: PhoneWidget {}
-        }
+        WidgetSlot { show: "showProfileDay"; sourceComponent: ProfileDayWidget {} }
 
-        Loader {
-            active: Features.widgetOn("showCountdowns") && (SettingsConfig.widgets.showCountdowns ?? false)
-            visible: active
-            sourceComponent: CountdownsWidget {}
-        }
+        WidgetSlot { show: "showProfileStatus"; sourceComponent: ProfileStatusWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showMusicExpressive ?? false
-            visible: active
-            sourceComponent: MusicExpressiveWidget {}
-        }
+        WidgetSlot { show: "showProfileMachine"; sourceComponent: ProfileMachineWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showMusicTicket ?? false
-            visible: active
-            sourceComponent: MusicTicketWidget {}
-        }
+        WidgetSlot { show: "showProfileShape"; sourceComponent: ProfileShapeWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showMusicDisc ?? false
-            visible: active
-            sourceComponent: MusicDiscWidget {}
-        }
+        WidgetSlot { show: "showProfileRings"; sourceComponent: ProfileRingsWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showMusicDeck ?? false
-            visible: active
-            sourceComponent: MusicDeckWidget {}
-        }
+        WidgetSlot { show: "showStickyNote"; sourceComponent: StickyNoteWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showMusicRail ?? false
-            visible: active
-            sourceComponent: MusicRailWidget {}
-        }
+        WidgetSlot { show: "showHeadlines"; sourceComponent: HeadlinesWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showMusicPulse ?? false
-            visible: active
-            sourceComponent: MusicPulseWidget {}
-        }
+        WidgetSlot { show: "showWordOfDay"; sourceComponent: WordOfDayWidget {} }
 
-        Loader {
-            active: SettingsConfig.widgets.showWorldClock ?? false
-            visible: active
-            sourceComponent: WorldClockWidget {}
-        }
 
-        Loader {
-            active: SettingsConfig.widgets.showPhotoFrame ?? false
-            visible: active
-            sourceComponent: PhotoFrameWidget {}
-        }
+        WidgetSlot { show: "showYearAgo"; sourceComponent: YearAgoWidget {} }
+
+        WidgetSlot { show: "showPhone"; sourceComponent: PhoneWidget {} }
+
+        WidgetSlot { show: "showCountdowns"; sourceComponent: CountdownsWidget {} }
+
+        WidgetSlot { show: "showMusicExpressive"; sourceComponent: MusicExpressiveWidget {} }
+
+        WidgetSlot { show: "showMusicTicket"; sourceComponent: MusicTicketWidget {} }
+
+        WidgetSlot { show: "showMusicSplit"; sourceComponent: MusicSplitWidget {} }
+
+        WidgetSlot { show: "showMusicDisc"; sourceComponent: MusicDiscWidget {} }
+
+        WidgetSlot { show: "showMusicDeck"; sourceComponent: MusicDeckWidget {} }
+
+        WidgetSlot { show: "showMusicRail"; sourceComponent: MusicRailWidget {} }
+
+        WidgetSlot { show: "showMusicPulse"; sourceComponent: MusicPulseWidget {} }
+
+        WidgetSlot { show: "showClusterListening"; sourceComponent: ClusterListeningWidget {} }
+
+        WidgetSlot { show: "showWorldClock"; sourceComponent: WorldClockWidget {} }
+
+        WidgetSlot { show: "showPhotoFrame"; sourceComponent: PhotoFrameWidget {} }
     }
 
     WidgetFlight {

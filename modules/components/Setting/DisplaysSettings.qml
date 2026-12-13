@@ -62,9 +62,9 @@ Item {
             + (Math.abs(m.scale - 1) > 0.01 ? " · " + Math.round(m.scale * 100) + "%" : "")
     }
 
-    function open(m) {
+    function open(m, origin) {
         root.selected = m.name
-        stages.push("display")
+        stages.push("display", origin ?? null)
     }
 
     function snapPosition(m, gx, gy) {
@@ -182,7 +182,7 @@ Item {
                             drag.target: root.mons.length > 1 ? mon : null
                             drag.threshold: 6
                             onPressed: root.selected = mon.modelData.name
-                            onClicked: root.open(mon.modelData)
+                            onClicked: root.open(mon.modelData, mon)
                             onReleased: {
                                 if (!drag.active)
                                     return
@@ -202,13 +202,14 @@ Item {
                 model: root.mons
 
                 StageNavRow {
+                    id: monRow
                     required property var modelData
                     icon: /^eDP|^LVDS|^DSI/.test(modelData.name) ? "laptop_chromebook" : "desktop_windows"
                     tonal: modelData.name === (SettingsConfig.general.primaryMonitor ?? "")
                     title: root.nameOf(modelData)
                     subtitle: root.summaryOf(modelData)
                     value: tonal ? "Main" : ""
-                    onClicked: root.open(modelData)
+                    onClicked: root.open(modelData, monRow)
                 }
             }
 

@@ -22,8 +22,12 @@ Rectangle {
     readonly property real labelPx: BarLayout.scaleFor(root.iconPx, 18, 13, 8)
     readonly property real gapPx: BarLayout.scaleFor(root.iconPx, 18, 4, 2)
     readonly property real padPx: root.plate - root.iconPx
-    readonly property bool low: ServiceUPower.powerLevel < 0.2 && !ServiceUPower.isCharging
+    readonly property bool low: root.pLevel < 0.2 && !root.pCharging
     readonly property string style: BarLayout.opt(root.itemId, "style") ?? "icon"
+    readonly property string pv: BarLayout.previewOf(root.itemId)
+    readonly property real pLevel: root.pv === "critical" ? 0.08 : root.pv === "low" ? 0.18 : root.pv === "full" ? 1
+        : root.pv === "charging" ? 0.6 : ServiceUPower.powerLevel
+    readonly property bool pCharging: root.pv === "charging" || (root.pv === "" && ServiceUPower.isCharging)
     readonly property bool shaped: root.style === "fill" || root.style === "shape" || root.style === "sweep"
     readonly property bool showPercent: BarLayout.opt(root.itemId, "showPercent") === true
         && root.style !== "pill" && !root.shaped
@@ -34,8 +38,8 @@ Rectangle {
     readonly property real plateInset: root.bigCookie && root.style === "shape" ? battMeter.ring : 0
     readonly property color plateTone: root.bigCookie ? (root.host.plateFill ?? Colors.surface) : Colors.surface
     readonly property string iconName: {
-        if (ServiceUPower.isCharging) return "battery_android_bolt"
-        const l = ServiceUPower.powerLevel
+        if (root.pCharging) return "battery_android_bolt"
+        const l = root.pLevel
         if (l === 1)  return "battery_android_full"
         if (l > 0.9)  return "battery_android_6"
         if (l > 0.7)  return "battery_android_5"
@@ -56,7 +60,7 @@ Rectangle {
     readonly property bool vertical: root.onSide
     readonly property bool sideNum: root.vertical && !root.sideCompact && root.showPercent
     readonly property bool verticalReady: root.vertical
-    readonly property bool critical: ServiceUPower.powerLevel > 0 && ServiceUPower.powerLevel <= 0.15 && !ServiceUPower.isCharging
+    readonly property bool critical: root.pLevel > 0 && root.pLevel <= 0.15 && !root.pCharging
 
     onCriticalChanged: if (!root.critical) root.opacity = 1
 
@@ -92,7 +96,7 @@ Rectangle {
             visible: root.shaped
             width: root.bigCookie ? BarLayout.plateH(root.itemId, root.host.barH) : Math.round(root.iconPx * 1.45)
             height: width
-            value: ServiceUPower.powerLevel
+            value: root.pLevel
             shape: BarLayout.opt(root.itemId, "shape") ?? "cookie9"
             thickness: BarLayout.opt(root.itemId, "thickness") ?? -1
             filled: root.style === "fill"
@@ -112,11 +116,12 @@ Rectangle {
             visible: root.glyph
             kind: root.glyph ? root.style : "cell"
             size: root.glyphSize
-            level: ServiceUPower.powerLevel
-            charging: ServiceUPower.isCharging
-            plugged: !ServiceUPower.isCharging && !UPower.onBattery && UPower.displayDevice.isPresent
-            saver: ServiceUPower.powerProfile === 0
-            missing: !UPower.displayDevice.isPresent
+            level: root.pLevel
+            charging: root.pCharging
+            plugged: root.pv !== "" ? root.pv === "full"
+                : !root.pCharging && !UPower.onBattery && UPower.displayDevice.isPresent
+            saver: root.pv === "" && ServiceUPower.powerProfile === 0
+            missing: root.pv === "" && !UPower.displayDevice.isPresent
             showNumber: root.style === "pill"
             mono: hov.containsMouse
             ink: hov.containsMouse ? Colors.primaryContainerText : Colors.surfaceText
@@ -132,7 +137,7 @@ Rectangle {
 
         CustomText {
             visible: root.showPercent && !root.vertical
-            content: Math.round(ServiceUPower.powerLevel * 100) + (root.vertical ? "" : "%")
+            content: Math.round(root.pLevel * 100) + (root.vertical ? "" : "%")
             size: root.vertical ? root.labelPx - 2 : root.labelPx
             weight: 700
             customColor: root.ink
@@ -140,7 +145,7 @@ Rectangle {
 
         BarSideNumber {
             visible: root.sideNum
-            value: Math.round(ServiceUPower.powerLevel * 100) + ""
+            value: Math.round(root.pLevel * 100) + ""
             maxWidth: (root.host ? root.host.barH : 40) - 10
             ink: root.ink
             size: root.labelPx - 1
@@ -158,9 +163,9 @@ Rectangle {
     }
 
     CustomToolTip {
-        content: (ServiceUPower.isCharging ? "Charging · " : "")
-               + Math.round(ServiceUPower.powerLevel * 100) + "%"
-        detail: ServiceUPower.isCharging && ServiceUPower.timeToFull !== "0m" ? "Full in " + ServiceUPower.timeToFull : ""
+        content: (root.pCharging ? "Charging · " : "")
+               + Math.round(root.pLevel * 100) + "%"
+        detail: root.pCharging && ServiceUPower.timeToFull !== "0m" ? "Full in " + ServiceUPower.timeToFull : ""
         visible: hov.containsMouse && !(root.host && root.host.panelKind === "battery")
     }
 }

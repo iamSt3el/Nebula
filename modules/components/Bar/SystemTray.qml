@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.modules.customComponents
 import qs.modules.services
+import qs.modules.settings
 import qs.modules.utils
 
 Item {
@@ -27,6 +28,12 @@ Item {
     implicitWidth: grid.implicitWidth
     implicitHeight: grid.implicitHeight
 
+    GlideHover {
+        id: trayGlide
+        track: grid.width + grid.height + root.offset
+        enabledGlide: Settings.hoverGlide && !GlobalStates.barEditMode
+    }
+
     GridLayout {
         id: grid
         anchors.centerIn: parent
@@ -46,7 +53,8 @@ Item {
                 implicitWidth: root.plate
                 implicitHeight: root.plate
                 radius: root.plate / 2
-                color: iconArea.containsMouse ? Colors.primaryContainer : Qt.alpha(Colors.primaryContainer, 0)
+                color: iconArea.containsMouse && !trayGlide.enabledGlide ? Colors.primaryContainer : Qt.alpha(Colors.primaryContainer, 0)
+                Component.onDestruction: trayGlide.hover(trayItem, false)
                 Behavior on color { ColorAnimation { duration: 150 } }
 
                 CustomIconImage {
@@ -67,6 +75,7 @@ Item {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     acceptedButtons: Qt.RightButton | Qt.LeftButton | Qt.MiddleButton
+                    onContainsMouseChanged: trayGlide.hover(trayItem, iconArea.containsMouse)
 
                     onClicked: event => {
                         const it = trayItem.modelData

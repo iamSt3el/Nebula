@@ -105,13 +105,134 @@ Singleton {
         })
     }
 
-    function addTodo(id, text) {
-        if (text.trim() === "")
+    function parseWhen(text) {
+        const m = /\s*@\s*(tomorrow\s+|tmrw\s+)?(\d{1,2})(?::|\.)?(\d{2})?\s*(am|pm)?\s*$/i.exec(text)
+        if (!m)
+            return { text: text.trim(), at: 0 }
+        let h = Number(m[2])
+        const min = Number(m[3] ?? 0)
+        const ap = (m[4] ?? "").toLowerCase()
+        if (ap === "pm" && h < 12)
+            h += 12
+        if (ap === "am" && h === 12)
+            h = 0
+        if (h > 23 || min > 59)
+            return { text: text.trim(), at: 0 }
+        const d = new Date()
+        d.setHours(h, min, 0, 0)
+        if (m[1] || d.getTime() <= Date.now())
+            d.setDate(d.getDate() + 1)
+        return { text: text.slice(0, m.index).trim(), at: d.getTime() }
+    }
+
+    function addTodo(id, text, at) {
+        if (String(text ?? "").trim() === "")
+            return
+        const w = at ? { text: String(text).trim(), at: at } : root.parseWhen(String(text))
+        if (w.text === "")
             return
         root.mutate(id, n => {
-            n.todo = n.todo.concat([[text.trim(), false]])
+            n.todo = n.todo.concat([w.at ? [w.text, false, w.at, false] : [w.text, false]])
             n.at = Date.now()
         })
+    }
+
+    function setRemind(id, index, at) {
+        root.mutate(id, n => {
+            const t = n.todo[index]
+            if (!t)
+                return
+            n.todo[index] = at ? [t[0], t[1], at, false] : [t[0], t[1]]
+        })
+    }
+
+    function noteByTitle(title) {
+        const want = String(title ?? "").trim().toLowerCase()
+        return root.notes.find(n => String(n.title ?? "").trim().toLowerCase() === want) ?? null
+    }
+
+    property var pendingTasks: []
+
+    function addTask(text, noteTitle, at) {
+        const title = String(noteTitle ?? "").trim() || "Today"
+        if (!root.loaded) {
+            root.pendingTasks = root.pendingTasks.concat([{ text: text, note: title, at: at }])
+            return { id: "", title: title }
+        }
+        let n = root.noteByTitle(title)
+        let id = n?.id ?? ""
+        if (!id) {
+            id = root.add()
+            root.update(id, { title: title })
+        }
+        root.addTodo(id, text, at)
+        return { id: id, title: title }
+    }
+
+    function flushPending() {
+        const list = root.pendingTasks
+        root.pendingTasks = []
+        for (const t of list)
+            root.addTask(t.text, t.note, t.at)
+    }
+
+    function openTasks() {
+        const out = []
+        for (const n of root.notes)
+            n.todo.forEach((t, i) => {
+                if (!t[1])
+                    out.push({ note: n.title, text: t[0], at: t[2] ?? 0 })
+            })
+        return out
+    }
+
+    function whenText(ms) {
+        if (!ms)
+            return ""
+        const d = new Date(ms), now = new Date()
+        const t = Qt.formatTime(d, "HH:mm")
+        if (d.toDateString() === now.toDateString())
+            return t
+        const tm = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+        if (d.toDateString() === tm.toDateString())
+            return "Tomorrow " + t
+        return Qt.formatDate(d, "ddd d MMM") + " " + t
+    }
+
+    property real now: Date.now()
+
+    function checkReminders() {
+        root.now = Date.now()
+        const due = []
+        for (const n of root.notes)
+            n.todo.forEach((t, i) => {
+                if (!t[1] && t[2] && !t[3] && t[2] <= root.now)
+                    due.push({ id: n.id, i: i, text: t[0], note: n.title })
+            })
+        if (due.length === 0)
+            return
+        for (const d of due)
+            ServiceNotification.sendNotification("Reminder · " + d.note, d.text, "Sticky notes", "alarm")
+        const ids = due.map(d => d.id + ":" + d.i)
+        root.notes = root.notes.map(n => {
+            if (!due.some(d => d.id === n.id))
+                return n
+            const c = root.copy(n)
+            c.todo.forEach((t, i) => {
+                if (ids.indexOf(n.id + ":" + i) >= 0)
+                    t[3] = true
+            })
+            return c
+        })
+        save.restart()
+    }
+
+    Timer {
+        interval: 15000
+        repeat: true
+        running: root.loaded
+        triggeredOnStart: true
+        onTriggered: root.checkReminders()
     }
 
     function removeTodo(id, index) {
@@ -132,7 +253,13 @@ Singleton {
     Timer {
         id: save
         interval: 600
-        onTriggered: store.setText(JSON.stringify({ v: 1, notes: root.notes }, null, 1))
+        onTriggered: {
+            if (!root.loaded) {
+                save.restart()
+                return
+            }
+            store.setText(JSON.stringify({ v: 1, notes: root.notes }, null, 1))
+        }
     }
 
     FileView {
@@ -142,17 +269,22 @@ Singleton {
         onLoaded: {
             if (root.loaded)
                 return
+            let disk = []
             try {
                 const d = JSON.parse(text())
-                root.notes = Array.isArray(d.notes) ? d.notes : []
+                disk = Array.isArray(d.notes) ? d.notes : []
             } catch (e) {
-                root.notes = []
             }
+            const early = root.notes.filter(n => !disk.some(f => f.id === n.id))
+            root.notes = disk.concat(early)
             root.loaded = true
+            root.flushPending()
+            if (early.length)
+                save.restart()
         }
         onLoadFailed: {
-            root.notes = []
             root.loaded = true
+            root.flushPending()
         }
     }
 

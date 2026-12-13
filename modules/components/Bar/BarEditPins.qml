@@ -258,7 +258,7 @@ Item {
                                 if (!pinArea.pressed)
                                     return
                                 const sp = pinArea.mapToItem(null, mouse.x, mouse.y)
-                                if (!pins.dragging && Math.hypot(mouse.x - pinArea.sx, mouse.y - pinArea.sy) > 6) {
+                                if (!group.pinDragActive && !pins.dragging && Math.hypot(mouse.x - pinArea.sx, mouse.y - pinArea.sy) > 6) {
                                     group.pinDragActive = true
                                     pins.startDrag(pin.p, sp.x, sp.y, 28)
                                 } else if (pins.dragging) {
@@ -282,7 +282,7 @@ Item {
                         }
 
                         CustomToolTip {
-                            content: pin.p.tag ? pin.p.label + " appear here · click for options, drag to move"
+                            content: pin.p.tag ? pin.p.label + (pin.p.kind === "osd" ? " appears" : " appear") + " here · click for options, drag to move"
                                                : "Click to preview · drag onto a block to open it from there"
                             visible: pinArea.containsMouse && !pinArea.pressed
                         }

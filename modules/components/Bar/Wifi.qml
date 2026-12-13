@@ -323,79 +323,6 @@ Item {
         Behavior on color { EffectsColorAnim {} }
     }
 
-    component SplitButton: RowLayout {
-        id: sb
-        property string label: ""
-        property bool open: false
-        signal pressed()
-        signal toggled()
-
-        spacing: 2
-
-        Rectangle {
-            Layout.preferredHeight: 40
-            Layout.preferredWidth: sbText.implicitWidth + 28
-            topLeftRadius: 20
-            bottomLeftRadius: 20
-            topRightRadius: 4
-            bottomRightRadius: 4
-            color: Colors.primary
-
-            CustomText {
-                id: sbText
-                anchors.centerIn: parent
-                anchors.horizontalCenterOffset: 1
-                content: sb.label
-                size: 13
-                weight: 700
-                customColor: Colors.primaryText
-            }
-
-            RippleEffect {
-                anchors.fill: parent
-                topLeftRadius: 20
-                bottomLeftRadius: 20
-                topRightRadius: 4
-                bottomRightRadius: 4
-                hoverColor: Qt.alpha(Colors.primaryText, 0.08)
-                rippleColor: Qt.alpha(Colors.primaryText, 0.18)
-                onClicked: sb.pressed()
-            }
-        }
-
-        Rectangle {
-            id: sbArrow
-            Layout.preferredHeight: 40
-            Layout.preferredWidth: 36
-            topLeftRadius: sb.open ? 20 : 4
-            bottomLeftRadius: sb.open ? 20 : 4
-            topRightRadius: 20
-            bottomRightRadius: 20
-            color: Colors.primary
-            Behavior on topLeftRadius { SpatialAnim { speed: "fast" } }
-            Behavior on bottomLeftRadius { SpatialAnim { speed: "fast" } }
-
-            MaterialIconSymbol {
-                anchors.centerIn: parent
-                content: "keyboard_arrow_down"
-                iconSize: 20
-                customColor: Colors.primaryText
-                rotation: sb.open ? 180 : 0
-                Behavior on rotation { SpatialAnim { speed: "fast" } }
-            }
-
-            RippleEffect {
-                anchors.fill: parent
-                topLeftRadius: sbArrow.topLeftRadius
-                bottomLeftRadius: sbArrow.bottomLeftRadius
-                topRightRadius: 20
-                bottomRightRadius: 20
-                hoverColor: Qt.alpha(Colors.primaryText, 0.08)
-                rippleColor: Qt.alpha(Colors.primaryText, 0.18)
-                onClicked: sb.toggled()
-            }
-        }
-    }
 
     component DetailLine: RowLayout {
         id: dl
@@ -513,6 +440,13 @@ Item {
                 clip: true
                 ScrollBar.vertical: CustomScrollBar {}
 
+                GlideHover {
+                    id: listGlide
+                    z: 10
+                    color: Qt.alpha(Colors.primary, 0.1)
+                    track: body.implicitHeight + flick.width
+                }
+
                 ColumnLayout {
                     id: body
                     width: flick.width
@@ -622,7 +556,7 @@ Item {
                                 }
                             }
 
-                            SplitButton {
+                            M3SplitButton {
                                 label: "Disconnect"
                                 open: root.detailsOpen
                                 onPressed: root.current?.disconnect()
@@ -951,6 +885,7 @@ Item {
                             RippleEffect {
                                 id: netRipple
                                 anchors.fill: parent
+                                glide: listGlide
                                 topLeftRadius: net.topLeftRadius
                                 topRightRadius: net.topRightRadius
                                 bottomLeftRadius: net.bottomLeftRadius

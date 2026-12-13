@@ -25,7 +25,7 @@ BlobField {
     })
 
     frame: {
-        if (!ServiceGaps.borderOn)
+        if (!ServiceGaps.borderOn || ServiceArrival.waiting)
             return { on: 0 }
         const t = ServiceGaps.borderFor("top")
         const r = ServiceGaps.borderFor("right")

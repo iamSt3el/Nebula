@@ -548,6 +548,7 @@ Item {
             handoffDate: root.handing && root._hasDate
             sources: root.carry
             desk: root.desk
+            bar: root.primary ? root.bar : ""
             onLoaded: Qt.callLater(() => {
                 root.focusInput()
                 root.flushPending()

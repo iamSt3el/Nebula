@@ -14,8 +14,8 @@ Item {
     readonly property var genieInfo: Features.byId.genie
     readonly property bool genieOpenOn: root.general.genieOpen ?? true
     readonly property bool genieCloseOn: root.general.genieClose ?? true
-    readonly property int genieOpenMs: root.general.genieOpenMs ?? 600
-    readonly property int genieCloseMs: root.general.genieCloseMs ?? 520
+    readonly property int genieOpenMs: root.general.genieOpenMs ?? 520
+    readonly property int genieCloseMs: root.general.genieCloseMs ?? 360
     readonly property bool genieWsOn: root.general.genieWorkspace ?? true
     readonly property string genieWsStyle: ["glide", "carousel"].includes(root.general.genieWorkspaceStyle) ? root.general.genieWorkspaceStyle : "dot"
     readonly property bool geniePluginMissing: Features.genie && ServiceGenie.missing
@@ -101,13 +101,13 @@ Item {
 
             StagePage {
                 stageId: "genie"
-                title: "Dock genie"
+                title: "Window motion"
 
                 StageHero {
                     tone: Features.genie ? "primary" : "plain"
                     icon: "auto_awesome"
-                    title: Features.genie ? "Dock genie is on" : "Dock genie is off"
-                    subtitle: "Apps pour out of their dock icon when they open and back into it when they close"
+                    title: Features.genie ? "Window motion is on" : "Window motion is off"
+                    subtitle: "Windows open out of what you clicked and close back into the dock"
 
                     M3Button {
                         icon: Features.genie ? "stop" : "play_arrow"
@@ -118,15 +118,32 @@ Item {
 
                 StageNote {
                     visible: root.geniePluginMissing
-                    content: "The genie Hyprland plugin is not installed. Build it with plugins/HyprGenie/build.sh, then turn Dock genie off and on again."
+                    content: "The Hyprland plugin is not installed. Build it with plugins/HyprGenie/build.sh, then turn Window motion off and on again."
                 }
 
                 StageChoiceRow {
                     enabled: Features.genie
                     title: "Style"
-                    options: [{ value: "genie", label: "Genie", icon: "water_drop" }, { value: "shape", label: "Shape morph", icon: "interests" }]
-                    current: root.general.genieStyle ?? "genie"
+                    options: [{ value: "genie", label: "Genie", icon: "water_drop" }, { value: "shape", label: "Shape morph", icon: "interests" }, { value: "handoff", label: "Handoff", icon: "open_in_full" }, { value: "beam", label: "Beam", icon: "flashlight_on" }]
+                    current: ServiceGenie.style
                     onPicked: v => root.patchGeneral({ genieStyle: v })
+                }
+
+                StageNote {
+                    visible: Features.genie
+                    content: ServiceGenie.style === "shape" ? "A scalloped shape leaves the icon, travels to the middle of the window's place and squares out into the window."
+                        : ServiceGenie.style === "handoff" ? "What you clicked grows into the window. From the launcher the whole panel becomes the app."
+                        : ServiceGenie.style === "beam" ? "The icon projects the window: a cone of light sweeps across and the window prints in behind the scan line."
+                        : "The window pours through a funnel out of the icon and back into it."
+                }
+
+                StageSwitchRow {
+                    enabled: Features.genie
+                    icon: "touch_app"
+                    title: "Dock icon reacts"
+                    subtitle: "The icon dips and hops when it launches an app and bounces when a window lands back in it"
+                    checked: root.general.genieIconReact ?? true
+                    onToggled: on => root.patchGeneral({ genieIconReact: on })
                 }
 
                 StageHeading { text: "Opening" }
@@ -135,7 +152,7 @@ Item {
                     enabled: Features.genie
                     icon: "open_in_new"
                     title: "Open from the dock"
-                    subtitle: "Apps you start from the dock pour out of their icon"
+                    subtitle: "Apps you start from the dock come out of their icon"
                     checked: root.genieOpenOn
                     onToggled: on => root.patchGeneral({ genieOpen: on })
                 }
@@ -152,7 +169,7 @@ Item {
                 StageSliderRow {
                     enabled: Features.genie && root.genieOpenOn
                     title: "Opening time"
-                    subtitle: "How long the pour out of the icon takes"
+                    subtitle: "How long a window takes to open"
                     from: 200
                     to: 1500
                     step: 50
@@ -182,7 +199,7 @@ Item {
 
                 StageNote {
                     visible: root.genieWsStyle === "dot"
-                    content: "Windows pour into the old workspace dot and out of the new one in your genie style. This needs a workspaces item in the bar."
+                    content: "Windows go into the old workspace dot and come out of the new one in your style. This needs a workspaces item in the bar."
                 }
 
                 StageNote {
@@ -267,7 +284,7 @@ Item {
                     enabled: Features.genie
                     icon: "minimize"
                     title: "Minimize into the dock"
-                    subtitle: "Minimized windows pour into their dock icon and back out when you click it"
+                    subtitle: "Minimized windows go into their dock icon and come back out when you click it"
                     checked: root.general.genieMinimize ?? true
                     onToggled: on => root.patchGeneral({ genieMinimize: on })
                 }
@@ -292,7 +309,7 @@ Item {
                     icon: "overview"
                     title: "Fly windows into the overview"
                     subtitle: "Your windows shrink into the overview's preview when it opens and fly back out when it closes"
-                    checked: root.general.genieOverview ?? true
+                    checked: root.general.genieOverview ?? false
                     onToggled: on => root.patchGeneral({ genieOverview: on })
                 }
 
@@ -311,7 +328,7 @@ Item {
                     enabled: Features.genie
                     icon: "move_to_inbox"
                     title: "Close into the dock"
-                    subtitle: "Closing an app's window pours it back into its dock icon"
+                    subtitle: "Closing an app's window sends it back into its dock icon"
                     checked: root.genieCloseOn
                     onToggled: on => root.patchGeneral({ genieClose: on })
                 }
@@ -319,7 +336,7 @@ Item {
                 StageSliderRow {
                     enabled: Features.genie && root.genieCloseOn
                     title: "Closing time"
-                    subtitle: "How long the pour back into the icon takes"
+                    subtitle: "How long a window takes to close"
                     from: 200
                     to: 1500
                     step: 50

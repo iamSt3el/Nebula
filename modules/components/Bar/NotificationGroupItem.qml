@@ -37,6 +37,9 @@ Item {
     readonly property int pad: 12
     readonly property int vPad: 10
     readonly property int outerRadius: 20
+    property real topR: root.outerRadius
+    property real bottomR: root.outerRadius
+    readonly property bool opened: root.expanded || (!root.multiple && loneRow.isExtended)
     readonly property int innerRadius: 0
     readonly property int childIndent: root.pad + 36 + 10
     readonly property int seam: 3
@@ -237,7 +240,10 @@ Item {
             anchors.right: parent.right
             anchors.top: parent.top
             height: root.cardHeight
-            radius: root.outerRadius
+            topLeftRadius: root.topR
+            topRightRadius: root.topR
+            bottomLeftRadius: root.bottomR
+            bottomRightRadius: root.bottomR
             color: Colors.surfaceContainerHigh
             visible: !root.seamsOpen
         }
@@ -285,8 +291,8 @@ Item {
                 readonly property real bottomR: (root.childDragActive && root.childDragIndex === 0)
                     ? root.outerRadius : root.innerRadius
 
-                topLeftRadius: root.outerRadius
-                topRightRadius: root.outerRadius
+                topLeftRadius: root.topR
+                topRightRadius: root.topR
                 bottomLeftRadius: headerSeg.bottomR
                 bottomRightRadius: headerSeg.bottomR
                 Behavior on bottomLeftRadius { NumberAnimation { duration: M3Motion.effects.fastDuration } }
@@ -416,14 +422,11 @@ Item {
                     readonly property bool isLast: childSlot.index === childRepeater.count - 1
                     readonly property bool overflow: childSlot.index >= root.collapsedChildren
 
-                    readonly property real fullHeight: childRow.implicitHeight + 2 * root.vPad
-                    readonly property real collapsedHeight: childSlot.overflow
-                        ? 0 : compactRow.implicitHeight
+                    readonly property real rowHeight: childRow.implicitHeight + 2 * root.vPad * root.unfold
 
                     Layout.fillWidth: true
                     Layout.topMargin: Math.round(root.seam * (childSlot.overflow ? root.unfold : 1))
-                    Layout.preferredHeight: Math.round(childSlot.collapsedHeight
-                        + (childSlot.fullHeight - childSlot.collapsedHeight) * root.unfold)
+                    Layout.preferredHeight: Math.round(childSlot.overflow ? childSlot.rowHeight * root.unfold : childSlot.rowHeight)
 
                     readonly property bool isDragged: root.childDragActive
                         && root.childDragIndex === childSlot.index
@@ -449,8 +452,8 @@ Item {
                     readonly property real cornerTop:
                         (childSlot.isDragged || childSlot.draggedAbove) ? root.outerRadius : root.innerRadius
                     readonly property real cornerBottom:
-                        (childSlot.isLast || childSlot.isDragged || childSlot.draggedBelow)
-                            ? root.outerRadius : root.innerRadius
+                        (childSlot.isDragged || childSlot.draggedBelow) ? root.outerRadius
+                            : childSlot.isLast ? root.bottomR : root.innerRadius
 
                     MouseArea {
                         id: childDragArea
@@ -531,33 +534,6 @@ Item {
 
                         opacity: 1 - Math.min(1, Math.abs(childBg.x) / (root.width || 1))
 
-                        RowLayout {
-                            id: compactRow
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            anchors.leftMargin: root.childIndent
-                            anchors.rightMargin: root.pad
-                            spacing: 5
-                            visible: !childSlot.overflow
-                            opacity: 1 - root.unfold
-
-                            CustomText {
-                                content: childSlot.modelData?.summary ?? ""
-                                size: 12
-                                weight: 700
-                                elide: Text.ElideRight
-                            }
-
-                            CustomText {
-                                Layout.fillWidth: true
-                                content: (childSlot.modelData?.body ?? "").replace(/\s+/g, " ")
-                                size: 12
-                                customColor: Colors.outline
-                                elide: Text.ElideRight
-                            }
-                        }
-
                         NotificationRow {
                             id: childRow
                             anchors.left: parent.left
@@ -565,9 +541,10 @@ Item {
                             anchors.top: parent.top
                             anchors.leftMargin: root.pad
                             anchors.rightMargin: root.pad
-                            anchors.topMargin: root.vPad
+                            anchors.topMargin: root.vPad * root.unfold
                             enabled: root.seamsOpen
-                            opacity: root.unfold
+                            opacity: childSlot.overflow ? root.unfold : 1
+                            lineT: 1 - root.unfold
                             notifData: childSlot.modelData
                             showIcon: false
                             reserveIconColumn: true

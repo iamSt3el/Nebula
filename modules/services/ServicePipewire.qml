@@ -17,7 +17,7 @@ Singleton{
     }
 
     readonly property var nodes: Pipewire.nodes.values.reduce((acc, node) => {
-        if (root.isEffectsNode(node))
+        if (root.isEffectsNode(node) || node?.name === "nebula-ticks")
             return acc;
         if(!node.isStream){
             if(node.isSink)
@@ -53,6 +53,8 @@ Singleton{
             if (p["media.class"] !== "Stream/Input/Audio" || String(p["stream.capture.sink"]) === "true")
                 continue
             const name = p["application.name"] ?? n.name ?? ""
+            if (/^quickshell/i.test(name) || /^quickshell/i.test(n.name ?? ""))
+                continue
             if (name !== "" && out.indexOf(name) < 0)
                 out.push(name)
         }

@@ -18,17 +18,12 @@ Singleton {
         { id: "wiz", name: "Smart light", icon: "lightbulb", group: "Connect", fresh: false,
           description: "Controls a WiZ bulb on your network and can follow your music",
           bar: ["wiz"], widgets: [] },
-        { id: "kindle", name: "Kindle dashboard", icon: "tablet", group: "Connect", fresh: false,
-          description: "Serves an e-ink dashboard page to a jailbroken Kindle",
-          bar: ["kindle"], widgets: [] },
 
         { id: "weather", name: "Weather", icon: "partly_cloudy_day", group: "Information", fresh: true,
           description: "Forecast in the bar, on the lock screen and in weather widgets",
           bar: ["weather", "sun"],
-          widgets: ["showWeatherHourly", "showSunArc", "showWeatherPoster", "showWeatherHours",
-                    "showWeatherDayClock", "showWeatherWind",
-                    "showWeatherTileHourly", "showWeatherTileThermo", "showWeatherTileDays", "showWeatherTileWeek",
-                    "showWeatherTileStats", "showWeatherTileMini", "showWeatherTileSky", "showWeatherTileList"] },
+          widgets: ["showWeatherHourly", "showWeatherPoster", "showWeatherTileHourly", "showWeatherToolbar", "showWeatherRange",
+                    "showWeatherHiLo", "showWeatherDaylight", "showWeatherTonight", "showWeatherSlots", "showWeatherDayParts"] },
         { id: "events", name: "Calendar events", icon: "event", group: "Information", fresh: true,
           description: "Events from your online calendars in the calendar and dashboard",
           bar: [], widgets: [] },
@@ -48,6 +43,9 @@ Singleton {
         { id: "books", name: "Book shelf", icon: "auto_stories", group: "Reading and sound", fresh: false,
           description: "Find, download and read books in a reader panel",
           bar: [], widgets: [] },
+        { id: "wordLens", name: "Word lens", icon: "dictionary", group: "Reading and sound", fresh: false,
+          description: "Select text and press Super + D for its meaning, a better word, or an essay check",
+          bar: [], widgets: ["showWordOfDay"] },
         { id: "reading", name: "Reading filter", icon: "eyeglasses", group: "Reading and sound", fresh: false,
           description: "Warm, sepia and e-ink screen filters for long reading",
           bar: [], widgets: [] },
@@ -83,8 +81,8 @@ Singleton {
         { id: "scenes", name: "Desk scenes", icon: "view_quilt", group: "Desktop", fresh: false,
           description: "Save and restore which apps are open and where they sit",
           bar: ["scenes"], widgets: [] },
-        { id: "genie", name: "Dock genie", icon: "auto_awesome", group: "Desktop", fresh: false, optIn: true,
-          description: "Apps pour out of their dock icon when they open and back into it when they close. Loads the genie Hyprland plugin",
+        { id: "genie", name: "Window motion", icon: "auto_awesome", group: "Desktop", fresh: false, optIn: true,
+          description: "Windows open out of the dock icon or launcher result you clicked and close back into the dock, with matching workspace switches and window moves. Loads a Hyprland plugin",
           bar: [], widgets: [] }
     ]
 
@@ -140,7 +138,6 @@ Singleton {
     readonly property bool phone: root.states.phone
     readonly property bool clipboard: root.states.clipboard
     readonly property bool wiz: root.states.wiz
-    readonly property bool kindle: root.states.kindle
     readonly property bool weather: root.states.weather
     readonly property bool events: root.states.events
     readonly property bool headlines: root.states.headlines
@@ -149,6 +146,7 @@ Singleton {
     readonly property bool screenTime: root.states.screenTime
     readonly property bool books: root.states.books
     readonly property bool reading: root.states.reading
+    readonly property bool wordLens: root.states.wordLens
     readonly property bool visualiser: root.states.visualiser
     readonly property bool soundFx: root.states.soundFx
     readonly property bool soundscape: root.states.soundscape

@@ -106,6 +106,13 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
+        GlideHover {
+            id: trayMenuGlide
+            z: 10
+            color: Qt.alpha(Colors.surfaceText, 0.09)
+            track: col.implicitHeight + col.width
+        }
+
         Column {
             id: col
             width: parent.width
@@ -190,7 +197,8 @@ Item {
                                 width: groupCol.width
                                 height: 34
                                 radius: 10
-                                color: rowArea.containsMouse && row.live ? Colors.surfaceContainerHighest : "transparent"
+                                color: rowArea.containsMouse && row.live && !trayMenuGlide.enabledGlide ? Colors.surfaceContainerHighest : "transparent"
+                                Component.onDestruction: trayMenuGlide.hover(row, false)
                                 opacity: row.live ? 1 : 0.45
 
                                 RowLayout {
@@ -245,6 +253,7 @@ Item {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: row.live ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onContainsMouseChanged: trayMenuGlide.hover(row, rowArea.containsMouse && row.live)
                                     onClicked: root.pick(row.entry)
                                 }
                             }

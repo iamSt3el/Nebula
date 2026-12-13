@@ -19,6 +19,10 @@ Item {
     readonly property var kinds: GlobalStates.osdKinds.length > 0 ? GlobalStates.osdKinds : [GlobalStates.osdKind]
     readonly property bool expressive: (BarLayout.opt("osd", "style") ?? "expressive") !== "fill"
 
+    HoverHandler {
+        onHoveredChanged: GlobalStates.osdHeld = hovered
+    }
+
     opacity: 0
     NumberAnimation on opacity { from: 0; to: 1; duration: 220; running: true; easing.type: Easing.OutCubic }
 
@@ -60,9 +64,10 @@ Item {
         id: ex
         property string kind: "volume"
         readonly property bool bright: ex.kind === "brightness"
+        readonly property var monitor: ServiceBrightness.changedMonitor
         readonly property bool muted: !ex.bright && ServicePipewire.muted
         readonly property real level: ex.bright
-            ? Math.max(0, Math.min(1, ServiceBrightness.changedMonitor?.brightness ?? 0))
+            ? Math.max(0, Math.min(1, ex.monitor?.brightness ?? 0))
             : Math.max(0, Math.min(1, ServicePipewire.volume))
         readonly property string glyph: ex.bright
             ? (ex.level > 0.66 ? "brightness_7" : ex.level > 0.33 ? "brightness_6" : "brightness_5")
@@ -70,120 +75,104 @@ Item {
             : ex.level > 0.6 ? "volume_up"
             : ex.level > 0.2 ? "volume_down"
             : "volume_mute"
+        readonly property string topGlyph: ex.bright ? "light_mode" : ex.muted ? "volume_off" : "volume_up"
         readonly property bool vert: osdRoot.vertical
 
-        readonly property color activeColor: ex.muted ? Qt.alpha(Colors.surfaceText, 0.38) : ex.bright ? Colors.tertiary : Colors.primary
-        readonly property color onActive: ex.muted ? Qt.alpha(Colors.surfaceText, 0.38) : ex.bright ? Colors.tertiaryText : Colors.primaryText
-        readonly property color inactiveColor: ex.muted ? Qt.alpha(Colors.surfaceText, 0.12) : Colors.secondaryContainer
-        readonly property color onInactive: ex.muted ? Qt.alpha(Colors.surfaceText, 0.38) : Colors.secondaryContainerText
-
-        property real shown: ex.level
-        Behavior on shown { SpatialAnim { speed: "fast" } }
-
-        readonly property real labelSpan: ex.vert ? 30 : 46
         readonly property real cross: ex.vert ? ex.width : ex.height
-        readonly property real along: Math.max(0, (ex.vert ? ex.height : ex.width) - ex.labelSpan)
-        readonly property real trackH: Math.min(40, ex.cross - 4)
-        readonly property real handleH: Math.min(44, ex.cross)
-        readonly property real handleW: 4
-        readonly property real gap: 6
-        readonly property real corner: Math.min(12, ex.trackH / 2)
-        readonly property real inside: 2
-        readonly property real iconSize: Math.min(24, Math.max(12, ex.trackH - 16))
-        readonly property real iconPad: 10
-        readonly property real trackStart: ex.handleW / 2
-        readonly property real trackLen: Math.max(0, ex.along - ex.handleW)
-        readonly property real valueAt: Math.max(0, Math.min(1, ex.shown)) * ex.trackLen
-        readonly property real handleAt: ex.trackStart + ex.valueAt
-        readonly property real endGap: ex.handleW / 2 + ex.gap
-        readonly property real activeLen: Math.max(0, ex.valueAt - ex.endGap)
-        readonly property bool activeShown: ex.activeLen > ex.corner
-        readonly property real inactiveStart: ex.handleAt + ex.endGap
-        readonly property real inactiveLen: Math.max(0, ex.trackStart + ex.trackLen - ex.inactiveStart)
-        readonly property bool inactiveShown: ex.inactiveLen > ex.corner
-        readonly property real startCorner: ex.corner
-        readonly property real endCorner: ex.corner
-        readonly property bool iconInActive: ex.activeShown && ex.activeLen >= ex.iconSize + 2 * ex.iconPad
-        readonly property bool iconInInactive: !ex.iconInActive && ex.inactiveShown && ex.inactiveLen >= ex.iconSize + 2 * ex.iconPad
-        readonly property real stopAt: ex.trackStart + ex.trackLen - ex.corner
-        readonly property bool stopShown: ex.inactiveShown && ex.stopAt - ex.handleAt > ex.endGap
+        readonly property real along: ex.vert ? ex.height : ex.width
+        readonly property real btnSize: ex.cross
+        readonly property real btnGap: Math.round(ex.cross / 4)
+        readonly property real footSize: Math.round(ex.cross / 2)
+        readonly property real footGap: Math.round(ex.cross / 6)
+        readonly property real trackStart: ex.btnSize + ex.btnGap
+        readonly property real trackLen: Math.max(0, ex.along - ex.trackStart - ex.footGap - ex.footSize)
 
-        Item {
-            width: ex.width
-            height: ex.height
+        function setLevel(v) {
+            const c = Math.max(0, Math.min(1, v))
+            if (ex.bright)
+                ex.monitor?.setBrightness(c)
+            else
+                ServicePipewire.setVolume(c)
+        }
 
-            Rectangle {
-                visible: ex.activeShown
-                x: ex.vert ? (ex.width - ex.trackH) / 2 : ex.trackStart
-                y: ex.vert ? ex.height - ex.trackStart - ex.activeLen : (ex.height - ex.trackH) / 2
-                width: ex.vert ? ex.trackH : ex.activeLen
-                height: ex.vert ? ex.activeLen : ex.trackH
-                color: ex.activeColor
-                topLeftRadius: ex.vert ? ex.inside : ex.startCorner
-                bottomLeftRadius: ex.startCorner
-                topRightRadius: ex.inside
-                bottomRightRadius: ex.vert ? ex.startCorner : ex.inside
-            }
-
-            Rectangle {
-                visible: ex.inactiveShown
-                x: ex.vert ? (ex.width - ex.trackH) / 2 : ex.inactiveStart
-                y: ex.vert ? ex.height - ex.inactiveStart - ex.inactiveLen : (ex.height - ex.trackH) / 2
-                width: ex.vert ? ex.trackH : ex.inactiveLen
-                height: ex.vert ? ex.inactiveLen : ex.trackH
-                color: ex.inactiveColor
-                topLeftRadius: ex.vert ? ex.endCorner : ex.inside
-                bottomLeftRadius: ex.inside
-                topRightRadius: ex.endCorner
-                bottomRightRadius: ex.vert ? ex.inside : ex.endCorner
-            }
-
-            Rectangle {
-                x: ex.vert ? (ex.width - ex.handleH) / 2 : ex.handleAt - ex.handleW / 2
-                y: ex.vert ? ex.height - ex.handleAt - ex.handleW / 2 : (ex.height - ex.handleH) / 2
-                width: ex.vert ? ex.handleH : ex.handleW
-                height: ex.vert ? ex.handleW : ex.handleH
-                radius: ex.handleW / 2
-                color: ex.activeColor
-            }
-
-            Rectangle {
-                visible: ex.stopShown
-                width: 4
-                height: 4
-                radius: 2
-                x: ex.vert ? ex.width / 2 - 2 : ex.stopAt - 2
-                y: ex.vert ? ex.height - ex.stopAt - 2 : ex.height / 2 - 2
-                color: ex.onInactive
-            }
+        Rectangle {
+            id: topBtn
+            x: ex.vert ? (ex.width - ex.btnSize) / 2 : 0
+            y: ex.vert ? 0 : (ex.height - ex.btnSize) / 2
+            width: ex.btnSize
+            height: ex.btnSize
+            radius: topArea.containsMouse && !ex.bright ? ex.btnSize * 0.3 : ex.btnSize / 2
+            color: ex.muted ? Colors.surfaceContainerHighest : ex.bright ? Colors.tertiary : Colors.primary
+            Behavior on radius { SpatialAnim { speed: "fast" } }
+            Behavior on color { ColorAnimation { duration: 160 } }
 
             MaterialIconSymbol {
-                visible: ex.iconInActive || ex.iconInInactive
-                width: ex.iconSize
-                height: ex.iconSize
-                horizontalAlignment: Text.AlignHCenter
-                content: ex.glyph
-                iconSize: ex.iconSize
-                customColor: ex.iconInActive ? ex.onActive : ex.onInactive
-                readonly property real at: ex.iconInActive ? ex.trackStart + ex.iconPad : ex.inactiveStart + ex.iconPad
-                x: ex.vert ? (ex.width - ex.iconSize) / 2 : at
-                y: ex.vert ? ex.height - at - ex.iconSize : (ex.height - ex.iconSize) / 2
+                anchors.centerIn: parent
+                content: ex.topGlyph
+                iconSize: Math.round(ex.btnSize / 2)
+                fill: 1
+                customColor: ex.muted ? Colors.surfaceText : ex.bright ? Colors.tertiaryText : Colors.primaryText
+            }
+
+            MouseArea {
+                id: topArea
+                anchors.fill: parent
+                hoverEnabled: true
+                enabled: !ex.bright
+                cursorShape: Qt.PointingHandCursor
+                onClicked: ServicePipewire.toggleMute()
             }
         }
 
-        CustomText {
-            x: ex.vert ? 0 : ex.along
-            y: 0
-            width: ex.vert ? ex.width : ex.labelSpan
-            height: ex.vert ? ex.labelSpan : ex.height
-            horizontalAlignment: Text.AlignHCenter
-            content: String(Math.round(ex.level * 100))
-            family: SettingsConfig.general.displayFont ?? "Titan One"
-            renderType: Text.QtRendering
-            size: ex.vert ? 14 : 17
-            weight: 400
-            customColor: ex.muted ? Colors.outline : Colors.surfaceText
-            elide: Text.ElideNone
+        ExpressiveSlider {
+            x: ex.vert ? 0 : ex.trackStart
+            y: ex.vert ? ex.trackStart : 0
+            width: ex.vert ? ex.width : ex.trackLen
+            height: ex.vert ? ex.trackLen : ex.height
+            vertical: ex.vert
+            value: ex.level
+            muted: ex.muted
+            glyph: ex.glyph
+            accent: ex.bright ? Colors.tertiary : Colors.primary
+            onAccent: ex.bright ? Colors.tertiaryText : Colors.primaryText
+            onMoved: v => ex.setLevel(v)
+        }
+
+        Item {
+            x: ex.vert ? (ex.width - ex.footSize) / 2 : ex.along - ex.footSize
+            y: ex.vert ? ex.along - ex.footSize : (ex.height - ex.footSize) / 2
+            width: ex.footSize
+            height: ex.footSize
+
+            Rectangle {
+                anchors.fill: parent
+                radius: width / 2
+                color: Qt.alpha(Colors.surfaceText, footArea.containsMouse ? 0.1 : 0)
+                Behavior on color { ColorAnimation { duration: 140 } }
+            }
+
+            Rectangle {
+                anchors.centerIn: parent
+                width: ex.vert ? Math.round(ex.footSize * 0.6) : 4
+                height: ex.vert ? 4 : Math.round(ex.footSize * 0.6)
+                radius: 2
+                color: footArea.containsMouse ? Colors.surfaceText : Colors.outline
+                Behavior on color { ColorAnimation { duration: 140 } }
+            }
+
+            MouseArea {
+                id: footArea
+                anchors.fill: parent
+                anchors.margins: -4
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    const target = ex.bright ? "brightness" : "sound"
+                    GlobalStates.osdHeld = false
+                    GlobalStates.osdOpen = false
+                    GlobalStates.openPanel(target)
+                }
+            }
         }
     }
 

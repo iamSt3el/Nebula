@@ -179,33 +179,34 @@ Item {
         drawer.height = drawer.liveHeight
     }
 
+    property rect fromAbs: Qt.rect(0, 0, 0, 0)
+
+    function takeFrom() {
+        const f = drawer.editor ? drawer.editor.drawerFrom : Qt.rect(0, 0, 0, 0)
+        if (f.width <= 0 || !drawer.parent)
+            return false
+        drawer.fromAbs = f
+        drawer.editor.drawerFrom = Qt.rect(0, 0, 0, 0)
+        return true
+    }
+
     function open() {
-        if (!morph.opened) {
-            const f = drawer.editor ? drawer.editor.drawerFrom : Qt.rect(0, 0, 0, 0)
-            morph.instant = true
-            if (f.width > 0 && drawer.parent) {
-                const p = drawer.parent.mapToItem(drawer, f.x, f.y)
-                morph.srcWidth = f.width
-                morph.srcHeight = f.height
-                morph.srcRadius = f.height / 2
-                morph.srcX = p.x
-                morph.srcY = p.y
-            } else {
-                morph.srcWidth = 140
-                morph.srcHeight = 32
-                morph.srcRadius = 16
-                morph.srcX = (drawer.width - 140) / 2
-                morph.srcY = 0
-            }
-            morph.instant = false
-            if (drawer.editor)
-                drawer.editor.drawerFrom = Qt.rect(0, 0, 0, 0)
-        }
+        if (!drawer.takeFrom() && !morph.opened)
+            drawer.fromAbs = Qt.rect(drawer.x + (drawer.width - 140) / 2, drawer.y, 140, 32)
         drawer.closing = false
         drawer.pendingClose = false
         drawer.selected = drawer.liveSelected
         drawer.alive = true
-        Qt.callLater(morph.open)
+        morph.open()
+    }
+
+    Connections {
+        target: drawer.editor
+        ignoreUnknownSignals: true
+        function onDrawerFromChanged() {
+            if (drawer.alive && !drawer.closing && morph.opened)
+                drawer.takeFrom()
+        }
     }
 
     function close() {
@@ -361,9 +362,11 @@ Item {
     MorphCard {
         id: morph
         anchors.fill: parent
-        srcWidth: 140
-        srcHeight: 32
-        srcRadius: 16
+        srcWidth: drawer.fromAbs.width
+        srcHeight: drawer.fromAbs.height
+        srcRadius: drawer.fromAbs.height / 2
+        srcX: drawer.fromAbs.x - drawer.x
+        srcY: drawer.fromAbs.y - drawer.y
         contentHeight: drawer.height
         cardRadius: 24
         cardColor: Colors.surfaceContainer

@@ -11,6 +11,7 @@ Loader {
     property bool keep: false
 
     anchors.fill: parent
+    z: lazy.item ? lazy.item.z : 0
     active: lazy.wanted || lazy.keep
     sourceComponent: lazy.page
 

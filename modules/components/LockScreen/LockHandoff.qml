@@ -6,6 +6,7 @@ import Quickshell.Hyprland
 import qs.modules.utils
 import qs.modules.settings
 import qs.modules.services
+import "../../utils/WindowRects.js" as WindowRects
 
 QtObject {
     id: root
@@ -23,21 +24,10 @@ QtObject {
     function covered(mon, box) {
         if (!mon)
             return false
-        const ids = [mon.activeWorkspace?.id ?? 0]
-        const special = mon.lastIpcObject?.specialWorkspace?.id ?? 0
-        if (special !== 0)
-            ids.push(special)
-        for (const tl of Hyprland.toplevels.values) {
-            const g = tl.lastIpcObject
-            if (!g || !g.at || !g.size || g.hidden === true || g.mapped === false)
-                continue
-            const ws = tl.workspace?.id ?? g.workspace?.id ?? 0
-            if (ids.indexOf(ws) < 0)
-                continue
-            if (root.overlaps(Qt.rect(g.at[0] - mon.x, g.at[1] - mon.y, g.size[0], g.size[1]), box))
-                return true
-        }
-        return false
+        const scr = root.shellScreen
+        const wins = WindowRects.onMonitor(Hyprland.toplevels.values, mon, scr ? scr.width : 1e6, scr ? scr.height : 1e6,
+                                           WindowRects.workspaceIds(mon, true), 0, 0)
+        return wins.some(r => root.overlaps(Qt.rect(r.x, r.y, r.w, r.h), box))
     }
 
     function wallFor(mon, width) {
@@ -124,9 +114,18 @@ QtObject {
         if (!scr || KindleMode.wallpaper === "blank")
             return {}
         const mon = Hyprland.monitorFor(scr)
-        const ws = mon?.activeWorkspace ?? null
+        const active = Hyprland.activeToplevel
+        const rects = WindowRects.onMonitor(Hyprland.toplevels.values, mon, scr.width, scr.height,
+                                            WindowRects.workspaceIds(mon, true), 80, 60).map(r => ({
+            x: r.x, y: r.y, w: r.w, h: r.h,
+            cls: r.ipc.class ?? "", title: r.ipc.title ?? "",
+            focused: r.toplevel === active, floating: r.ipc.floating === true
+        }))
+        rects.sort((a, b) => b.w * b.h - a.w * a.h)
         return {
-            windows: ws ? (ws.toplevels?.values ?? []).length : 0
+            windows: (mon?.activeWorkspace?.toplevels?.values ?? []).length,
+            rects: rects,
+            wall: root.wallFor(mon, scr.width)
         }
     }
 }

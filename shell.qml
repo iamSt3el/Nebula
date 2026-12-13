@@ -29,6 +29,7 @@ import qs.modules.components.Wallpaper
 import qs.modules.components.EdgeNotes
 import qs.modules.components.Tuck
 import qs.modules.components.Spotlight
+import qs.modules.components.WordLens
 import qs.modules.customComponents
 import qs.modules.services
 import qs.modules.settings
@@ -36,6 +37,8 @@ import qs.modules.settings
 ShellRoot{
     readonly property bool soundFxOn: Features.soundFx && ServiceSoundFx.enabled
     readonly property bool genieOn: Features.genie && ServiceGenie.ready
+    readonly property bool ticksOn: ServiceTicks.enabled
+    readonly property bool videoWallOn: ServiceVideoWall.running
 
     DockServices{}
 
@@ -62,6 +65,7 @@ ShellRoot{
     }
 
     LazyLoader { active: Features.books; BooksPanel {} }
+    LazyLoader { active: Features.wordLens; WordLens {} }
 
     AppLauncher{}
     LazyLoader { active: Features.clipboard; ClipboardPocket {} }
@@ -118,10 +122,11 @@ ShellRoot{
 
     EdgeLight {}
     ThemeFlip {}
+    Farewell {}
+    Arrival {}
     CenterPanels {}
 
     WallpaperLayer {}
-    SplashCue {}
 
     LazyLoader { active: Features.notes; EdgeNotes {} }
 

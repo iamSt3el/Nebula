@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import qs.modules.utils
+import qs.modules.settings
 
 Singleton {
     id: root
@@ -99,7 +100,7 @@ Singleton {
         if (!e)
             return
         textProc.entryId = root.getEntryId(e)
-        textProc.command = ["bash", "-c", `printf '%s' '${e.replace(/'/g, "'\\''")}' | cliphist decode`]
+        textProc.command = ["bash", "-c", 'printf "%s" "$1" | cliphist decode', "_", e]
         textProc.running = true
     }
 
@@ -168,26 +169,53 @@ Singleton {
     }
 
     // Refresh clipboard history
+    property bool _refreshAgain: false
+
     function refresh() {
+        if (readProc.running) {
+            root._refreshAgain = true
+            return
+        }
         readProc.buffer = []
         readProc.running = true
     }
 
+    Connections {
+        target: GlobalStates
+        function onClipboardOpenChanged() {
+            if (GlobalStates.clipboardOpen)
+                root.refresh()
+        }
+    }
+
     // Copy entry to clipboard
     function copy(entry) {
-        // Escape single quotes for shell
-        const escaped = entry.replace(/'/g, "'\\''")
-        Quickshell.execDetached(["bash", "-c", `printf '%s' '${escaped}' | cliphist decode | wl-copy`])
+        Quickshell.execDetached(["bash", "-c", 'printf "%s" "$1" | cliphist decode | wl-copy', "_", entry])
     }
 
     // Delete entry from history
+    property var _deleteQueue: []
+
     function deleteEntry(entry) {
-        deleteProc.entry = entry
+        if (!entry || root._deleteQueue.indexOf(entry) >= 0 || deleteProc.entry === entry)
+            return
+        root._deleteQueue.push(entry)
+        root._nextDelete()
+    }
+
+    function _nextDelete() {
+        if (deleteProc.running || root._deleteQueue.length === 0)
+            return
+        deleteProc.entry = root._deleteQueue.shift()
         deleteProc.running = true
-    } 
+    }
 
     // Wipe all clipboard history
     function wipe() {
+        root._deleteQueue = []
+        root._textCache = ({})
+        root._textOrder = []
+        root.cleanupAllImages()
         wipeProc.running = true
     }
 
@@ -224,6 +252,10 @@ Singleton {
             if (exitCode === 0) {
                 root.entries = readProc.buffer
             }
+            if (root._refreshAgain) {
+                root._refreshAgain = false
+                Qt.callLater(root.refresh)
+            }
         }
     }
 
@@ -231,11 +263,19 @@ Singleton {
     Process {
         id: deleteProc
         property string entry: ""
-        command: ["bash", "-c", `echo '${deleteProc.entry.replace(/'/g, "'\\''")}' | cliphist delete`]
+        command: ["bash", "-c", 'printf "%s\\n" "$1" | cliphist delete', "_", deleteProc.entry]
 
         onExited: (exitCode, exitStatus) => {
+            const id = root.getEntryId(deleteProc.entry)
+            if (id) {
+                delete root._textCache[id]
+                root.cleanupImage(deleteProc.entry)
+            }
             deleteProc.entry = ""
-            root.refresh()
+            if (root._deleteQueue.length > 0)
+                Qt.callLater(root._nextDelete)
+            else
+                root.refresh()
         }
     }
 

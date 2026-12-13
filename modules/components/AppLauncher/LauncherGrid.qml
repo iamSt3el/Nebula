@@ -3,7 +3,9 @@ import QtQuick
 import QtQuick.Layouts
 import qs.modules.utils
 import qs.modules.services
+import qs.modules.settings
 import qs.modules.customComponents
+import "../../customComponents/HoverIntent.js" as HoverIntent
 
 GridView {
     id: grid
@@ -25,6 +27,30 @@ GridView {
         grid.launcher.launch(grid.apps[i], grid.itemAtIndex(i))
     }
 
+    property point hoverAt: Qt.point(-1, -1)
+
+    function hoverSelect(item, x, y, index) {
+        HoverIntent.select(grid, grid, item, x, y, index)
+    }
+
+    readonly property real minY: grid.originY
+    readonly property real maxY: grid.originY + Math.max(0, grid.contentHeight - grid.height)
+    onMovementStarted: gridGlide.stop()
+
+    WheelGlide {
+        id: gridGlide
+        flick: grid
+        minY: grid.minY
+        maxY: grid.maxY
+        step: grid.cellHeight
+    }
+
+    WheelHandler {
+        target: null
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: event => gridGlide.wheel(event)
+    }
+
     onAppsChanged: Qt.callLater(() => {
         if (grid.activeIndex === 0)
             grid.positionViewAtBeginning()
@@ -38,6 +64,13 @@ GridView {
     model: ScriptModel {
         values: grid.apps
         onValuesChanged: grid.animationsEnabled = true
+    }
+
+    GlideHover {
+        id: activePill
+        z: 0
+        clearDelay: 0
+        track: grid.count + grid.cellWidth + grid.cellHeight
     }
 
     add: Transition {
@@ -55,15 +88,19 @@ GridView {
 
         width: grid.cellWidth
         height: grid.cellHeight
+        z: 1
+
+        onActiveChanged: activePill.hover(cellBg, cell.active)
+        Component.onCompleted: if (cell.active) activePill.hover(cellBg, true)
+        Component.onDestruction: activePill.hover(cellBg, false)
 
         Rectangle {
+            id: cellBg
             anchors.fill: parent
             anchors.margins: 3
             radius: 16
-            color: cell.active ? Colors.primaryContainer
+            color: cell.active ? (activePill.enabledGlide ? "transparent" : Colors.primaryContainer)
                  : area.containsMouse ? Qt.alpha(Colors.primary, 0.08) : "transparent"
-            border.width: cell.active ? 2 : 0
-            border.color: Colors.primary
             Behavior on color { ColorAnimation { duration: 100 } }
         }
 
@@ -120,7 +157,8 @@ GridView {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onEntered: grid.activeIndex = cell.index
+            onEntered: grid.hoverSelect(area, area.mouseX, area.mouseY, cell.index)
+            onPositionChanged: mouse => grid.hoverSelect(area, mouse.x, mouse.y, cell.index)
             onClicked: event => {
                 if (event.button === Qt.RightButton)
                     grid.launcher.openMenu(area, event.x, event.y, cell.modelData)

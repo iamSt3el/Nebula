@@ -16,11 +16,10 @@ Item {
     readonly property var theme: SettingsConfig.theme ?? ({})
     readonly property string scheme: root.theme.matugenScheme ?? "scheme-content"
     readonly property string schemeLabel: root.prettyScheme(root.scheme)
-    readonly property string palette: root.theme.gowallTheme ?? "off"
-    readonly property bool gowallOn: root.palette !== "off"
-    readonly property bool iconsOn: root.theme.gowallIcons ?? false
-    readonly property bool inverted: root.theme.gowallInvert ?? false
-    readonly property bool shellOn: root.theme.gowallShell ?? false
+    readonly property bool presetOn: root.theme.colorSource === "preset"
+    readonly property string presetName: ({ catppuccin: "Catppuccin", dracula: "Dracula", nord: "Nord", gruvbox: "Gruvbox",
+        tokyonight: "Tokyo Night", rosepine: "Rosé Pine", everforest: "Everforest", kanagawa: "Kanagawa", onedark: "One",
+        solarized: "Solarized" })[root.theme.preset ?? "catppuccin"] ?? "Catppuccin"
     readonly property string wallpaperDir: SettingsConfig.general.wallpaperDir ?? (Quickshell.env("HOME") + "/wallpaper")
     readonly property string fill: Settings.wallpaperFillOrDefault(SettingsConfig.general.wallpaperFill)
     readonly property var appNames: ({
@@ -46,6 +45,29 @@ Item {
         SettingsConfig.general = Object.assign({}, SettingsConfig.general, p)
     }
 
+    readonly property string videoStatus: {
+        const v = ServiceVideoWall
+        if (!v.sourceIsVideo)
+            return "The wallpaper is an image"
+        if (v.errorText !== "")
+            return v.errorText
+        if (!v.enabled)
+            return "Showing the still frame"
+        if (v.engineState === "playing")
+            return v.converting ? "Playing · converting in the background" : "Playing"
+        if (v.engineState === "asleep")
+            return (v.pauseReason || "Paused") + " · memory freed"
+        if (v.engineState === "paused")
+            return v.pauseReason || "Paused"
+        return "Starting…"
+    }
+    readonly property string videoCost: {
+        const v = ServiceVideoWall
+        const ram = (v.resolution === "720" ? 30 : 32) + (v.fps === 60 ? 5 : 0)
+        const cpu = v.fps === 60 ? 3.6 : v.fps === 24 ? 1.7 : 2.1
+        return "about " + ram + " MB · " + cpu + "% CPU"
+    }
+
     function setKindle(on) {
         if (on === KindleMode.active)
             return
@@ -55,16 +77,6 @@ Item {
         ServiceWallpaper.reapply()
     }
 
-    function setPalette(name) {
-        if (!name || name === root.palette)
-            return
-        const turningOff = name === "off"
-        root.patchTheme({ gowallTheme: name, gowallIcons: turningOff ? false : root.iconsOn })
-        if (turningOff && root.iconsOn)
-            ServiceWallpaper.restoreIconTheme()
-        ServiceWallpaper.refreshIconPreview(name)
-        ServiceWallpaper.reapply()
-    }
 
     component SchemeChip: Rectangle {
         id: chip
@@ -168,7 +180,7 @@ Item {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: stages.push(pin.target)
+            onClicked: stages.push(pin.target, pin)
         }
     }
 
@@ -439,7 +451,7 @@ Item {
                 icon: "wallpaper"
                 badge: "1"
                 title: "Wallpaper"
-                subtitle: preview.wpName + " · " + root.fill + " · " + Settings.transitionOrDefault(root.theme.transitionType)
+                subtitle: preview.wpName + " · " + (ServiceVideoWall.wanted ? "video" : root.fill) + " · " + Settings.transitionOrDefault(root.theme.transitionType)
                 target: "wallpaper"
             }
 
@@ -451,21 +463,25 @@ Item {
                 target: "wallhaven"
             }
 
-            StageNavRow {
-                icon: "format_paint"
-                title: "Gowall"
-                subtitle: "Repaint the wallpaper and icons with a fixed palette"
-                value: root.gowallOn ? root.palette : "Off"
-                target: "gowall"
-            }
 
             StageHeading { text: "Colour" }
+
+            StageNavRow {
+                icon: "style"
+                title: "Theme"
+                subtitle: KindleMode.active && root.presetOn ? "Paused while Kindle mode is on"
+                    : root.presetOn ? "Shell and apps use " + root.presetName + " instead of the wallpaper"
+                    : "Catppuccin, Dracula, Nord, Gruvbox and more"
+                value: root.presetOn ? root.presetName : "Off"
+                target: "presets"
+            }
 
             StageNavRow {
                 icon: "palette"
                 badge: "5"
                 title: "Colours"
                 subtitle: KindleMode.active ? "Kindle greys"
+                    : root.presetOn ? root.presetName + " theme · " + (Array.isArray(root.theme.themeApps) ? root.followers.length + " apps follow it" : "every app follows it")
                     : root.schemeLabel + " scheme · " + (Array.isArray(root.theme.themeApps) ? root.followers.length + " apps follow it" : "every app follows it")
                 target: "colours"
             }
@@ -507,6 +523,17 @@ Item {
                 subtitle: (root.general.workspaceCount ?? 10) + ((root.general.perMonitorWorkspaces ?? false) ? " · each screen has its own" : " · shared by every screen")
                 target: "workspaces"
             }
+
+            StageHeading { text: "Motion" }
+
+            StageNavRow {
+                icon: "animation"
+                title: "Animations"
+                subtitle: ((root.general.motionScheme ?? "expressive") === "standard" ? "Standard" : "Expressive")
+                    + " · " + ({ relaxed: "relaxed", normal: "normal speed", quick: "quick", off: "off" })[root.general.motionSpeed ?? "normal"]
+                    + " · panels " + ((root.general.panelMorph ?? "default") === "shared" ? "morph" : "grow")
+                target: "motion"
+            }
         }
 
         StageLazy {
@@ -540,7 +567,9 @@ Item {
 
                 StageChoiceRow {
                     title: "Fit"
-                    subtitle: root.fill === "fill" ? "Stretched to the screen edges"
+                    locked: ServiceVideoWall.wanted
+                    subtitle: ServiceVideoWall.wanted ? "Not used while a video plays: videos always cover the screen"
+                        : root.fill === "fill" ? "Stretched to the screen edges"
                         : root.fill === "full" ? "The whole image, with bars where it doesn't reach"
                         : "Covers the screen, trimming what doesn't fit"
                     options: Settings.wallpaperFills
@@ -550,9 +579,143 @@ Item {
 
                 StageSwitchRow {
                     title: "Workspace glide"
-                    subtitle: root.fill === "full" ? "Off while the whole wallpaper is shown" : "The wallpaper slides a little when you switch workspace"
+                    subtitle: root.fill === "full" && !ServiceVideoWall.wanted ? "Off while the whole wallpaper is shown"
+                        : "The wallpaper slides a little when you switch workspace"
                     checked: SettingsConfig.general.wallpaperGlide ?? true
                     onToggled: on => root.patchGeneral({ wallpaperGlide: on })
+                }
+
+                StageSwitchRow {
+                    title: "Depth camera"
+                    locked: ServiceVideoWall.wanted
+                    subtitle: ServiceVideoWall.wanted ? "Not used while a video plays"
+                        : "The wallpaper moves in 3D when a panel or Settings opens"
+                    checked: SettingsConfig.general.wallpaperCamera ?? true
+                    onToggled: on => root.patchGeneral({ wallpaperCamera: on })
+                }
+
+                StageGap {}
+
+                StageNavRow {
+                    icon: "movie"
+                    title: "Video wallpaper"
+                    subtitle: ServiceVideoWall.sourceIsVideo ? root.videoStatus : "Pick a video in the wallpaper panel to play it"
+                    target: "videowall"
+                }
+            }
+        }
+
+        StageLazy {
+            stageId: "videowall"
+
+            StagePage {
+                stageId: "videowall"
+                title: "Video wallpaper"
+
+                StageHero {
+                    tone: ServiceVideoWall.playing ? "primary" : "plain"
+                    icon: ServiceVideoWall.playing ? "play_circle" : ServiceVideoWall.engineState === "asleep" ? "bedtime" : "movie"
+                    title: ServiceVideoWall.sourceIsVideo ? ServiceVideoWall.source.split("/").pop() : "No video in use"
+                    subtitle: root.videoStatus
+
+                    M3Button {
+                        visible: ServiceVideoWall.sourceIsVideo
+                        icon: ServiceVideoWall.enabled && ServiceVideoWall.playing ? "pause" : "play_arrow"
+                        label: ServiceVideoWall.enabled && ServiceVideoWall.playing ? "Pause" : "Play"
+                        onClicked: ServiceVideoWall.togglePlay()
+                    }
+
+                    M3Button {
+                        variant: "tonal"
+                        icon: "swap_horiz"
+                        label: "Change"
+                        onClicked: GlobalStates.wallpaperOpen = true
+                    }
+                }
+
+                StageHeading { text: "Playback" }
+
+                StageSwitchRow {
+                    title: "Play video"
+                    subtitle: "Off shows the still frame, which also sets your colours"
+                    checked: ServiceVideoWall.enabled
+                    onToggled: on => root.patchGeneral({ videoWallpaper: on })
+                }
+
+                StageChoiceRow {
+                    title: "Pause when"
+                    subtitle: "Always paused while locked and in game mode"
+                    dropdownWidth: 210
+                    options: [
+                        { value: "never", label: "Never" },
+                        { value: "fullscreen", label: "A window is fullscreen" },
+                        { value: "windows", label: "Any window is open" }
+                    ]
+                    current: ServiceVideoWall.pauseWhen
+                    onPicked: v => root.patchGeneral({ videoPauseWhen: v })
+                }
+
+                StageSwitchRow {
+                    title: "Pause on battery"
+                    subtitle: "Plays again when you plug in"
+                    checked: ServiceVideoWall.pauseOnBattery
+                    onToggled: on => root.patchGeneral({ videoPauseBattery: on })
+                }
+
+                StageSpinRow {
+                    title: "Free memory after"
+                    subtitle: "Seconds paused before the engine lets go of its video memory, keeping the frame on screen. 0 keeps it"
+                    from: 0
+                    to: 300
+                    step: 5
+                    suffix: " s"
+                    current: ServiceVideoWall.sleepAfter
+                    onStepped: v => root.patchGeneral({ videoSleepAfter: v })
+                }
+
+                StageHeading { text: "Quality"; aside: root.videoCost }
+
+                StageChoiceRow {
+                    title: "Frame rate"
+                    subtitle: "60 fps costs about 3.6% CPU, 30 about 2%"
+                    options: [{ value: 24, label: "24 fps" }, { value: 30, label: "30 fps" }, { value: 60, label: "60 fps" }]
+                    current: ServiceVideoWall.fps
+                    onPicked: v => root.patchGeneral({ videoFps: Number(v) })
+                }
+
+                StageChoiceRow {
+                    title: "Resolution"
+                    subtitle: "720p halves the video memory and looks soft on big screens"
+                    options: [{ value: "screen", label: "Screen" }, { value: "720", label: "720p" }]
+                    current: ServiceVideoWall.resolution
+                    onPicked: v => root.patchGeneral({ videoResolution: v })
+                }
+
+                StageChoiceRow {
+                    title: "Speed"
+                    subtitle: "Slower clips look calmer behind windows"
+                    options: [{ value: 0.5, label: "0.5×" }, { value: 0.75, label: "0.75×" }, { value: 1, label: "1×" }]
+                    current: ServiceVideoWall.speed
+                    onPicked: v => root.patchGeneral({ videoSpeed: Number(v) })
+                }
+
+                StageSwitchRow {
+                    title: "Convert videos"
+                    subtitle: "Re-encode on the GPU to the frame rate and size above, once per video. Makes resuming fast"
+                    checked: ServiceVideoWall.convert
+                    onToggled: on => root.patchGeneral({ videoConvert: on })
+                }
+
+                StageHeading { text: "Engine"; aside: "separate process" }
+
+                StageInfoRow {
+                    title: "Engine"
+                    value: "nebula-videowall · zero-copy VA-API"
+                }
+
+                StageInfoRow {
+                    title: "Playing from"
+                    value: ServiceVideoWall.running ? ServiceVideoWall.playable.split("/").pop() : "—"
                 }
             }
         }
@@ -566,7 +729,7 @@ Item {
 
                 CustomCard {
                     autoRadius: false; topRadius: 20; bottomRadius: 5
-                    visible: !ServiceWallpaper.gowallActive && !KindleMode.active
+                    visible: !KindleMode.active
 
                     RowLayout {
                         Layout.fillWidth: true
@@ -593,7 +756,7 @@ Item {
 
                 CustomCard {
                     autoRadius: false
-                    topRadius: !ServiceWallpaper.gowallActive && !KindleMode.active ? 5 : 20
+                    topRadius: !KindleMode.active ? 5 : 20
                     bottomRadius: 20
 
                     ColumnLayout {
@@ -651,8 +814,7 @@ Item {
                     subtitle: {
                         const w = root.theme.kindleWallpaper ?? "blank"
                         if (w === "eink")
-                            return ServiceWallpaper.gowallAvailable ? "Your wallpaper in the Kindle's 16 greys, through gowall"
-                                                                    : "gowall isn't installed, so this falls back to greyscale"
+                            return "Your wallpaper in the Kindle's 16 greys"
                         if (w === "grey")
                             return "Your wallpaper, in greys"
                         if (w === "keep")
@@ -719,126 +881,13 @@ Item {
         }
 
         StageLazy {
-            stageId: "gowall"
+            stageId: "presets"
 
             StagePage {
-                stageId: "gowall"
-                title: "Gowall"
+                stageId: "presets"
+                title: "Theme"
 
-                StageDropdownRow {
-                    icon: "format_paint"
-                    title: "Palette"
-                    subtitle: {
-                        if (!ServiceWallpaper.gowallChecked)
-                            return "Checking for gowall…"
-                        if (!ServiceWallpaper.gowallAvailable)
-                            return "gowall is not installed"
-                        if (root.palette === "match")
-                            return "Follows the colours the shell already uses"
-                        if (root.gowallOn)
-                            return "Wallpaper and colours follow the " + root.palette + " palette"
-                        return "Off; the wallpaper keeps its own colours"
-                    }
-                    options: ServiceWallpaper.gowallOptions
-                    current: root.palette
-                    Component.onCompleted: {
-                        ServiceWallpaper.refreshGowallThemes(false)
-                        ServiceWallpaper.refreshIconPreview(root.palette)
-                    }
-                    onPicked: name => root.setPalette(name)
-                }
-
-                StageSwitchRow {
-                    title: "Invert colours"
-                    subtitle: root.inverted ? (root.gowallOn ? "Wallpaper is flipped, then repainted" : "Wallpaper is flipped, so daylight reads as night")
-                                            : "Flip the wallpaper's colours; a day scene becomes night"
-                    checked: root.inverted
-                    onToggled: on => {
-                        root.patchTheme({ gowallInvert: on })
-                        ServiceWallpaper.reapply()
-                    }
-                }
-
-                StageSwitchRow {
-                    visible: root.gowallOn
-                    title: "Use the palette for the shell"
-                    subtitle: root.palette === "match" ? "match already is the shell's palette"
-                        : root.shellOn ? "Interface colours come from " + root.palette + ", not the wallpaper"
-                        : "Colour the interface from the palette instead of the wallpaper"
-                    checked: root.shellOn
-                    onToggled: on => {
-                        root.patchTheme({ gowallShell: on })
-                        ServiceWallpaper.reapply()
-                    }
-                }
-
-                StageSwitchRow {
-                    visible: root.gowallOn
-                    title: "Recolour icons"
-                    subtitle: ServiceWallpaper.iconBusy ? ServiceWallpaper.iconStatus
-                        : !root.iconsOn ? "Rebuild your icon theme in this palette (takes about 10 s)"
-                        : ServiceWallpaper.iconThemeName.length > 0 ? "Using " + ServiceWallpaper.iconThemeName
-                        : "Icon theme follows the palette"
-                    checked: root.iconsOn
-                    onToggled: on => {
-                        root.patchTheme({ gowallIcons: on })
-                        if (on)
-                            ServiceWallpaper.buildGowallIcons(false)
-                        else
-                            ServiceWallpaper.restoreIconTheme()
-                    }
-
-                    below: [
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 6
-                            visible: ServiceWallpaper.iconPreview.length > 0
-
-                            Repeater {
-                                model: [{ label: "Original", key: "before" }, { label: root.palette, key: "after" }]
-
-                                RowLayout {
-                                    id: previewRow
-                                    required property var modelData
-                                    Layout.fillWidth: true
-                                    spacing: 8
-
-                                    CustomText {
-                                        Layout.preferredWidth: 64
-                                        content: previewRow.modelData.label
-                                        size: 11
-                                        customColor: Colors.outline
-                                        elide: Text.ElideRight
-                                    }
-
-                                    Repeater {
-                                        model: ServiceWallpaper.iconPreview
-
-                                        Image {
-                                            required property var modelData
-                                            Layout.preferredWidth: 34
-                                            Layout.preferredHeight: 34
-                                            source: "file://" + modelData[previewRow.modelData.key]
-                                            sourceSize: Qt.size(68, 68)
-                                            asynchronous: true
-                                            smooth: true
-                                            fillMode: Image.PreserveAspectFit
-                                        }
-                                    }
-
-                                    Item { Layout.fillWidth: true }
-                                }
-                            }
-                        },
-                        M3WavyProgressBar {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 12
-                            visible: ServiceWallpaper.iconBusy
-                            progress: ServiceWallpaper.iconProgress
-                            indeterminate: ServiceWallpaper.iconProgress <= 0
-                        }
-                    ]
-                }
+                ThemePresets {}
             }
         }
 
@@ -904,6 +953,161 @@ Item {
                     options: root.weights.map(w => w.label)
                     current: root.weights.find(w => w.value === root.fontWeight)?.label ?? ""
                     onPicked: name => root.patch({ fontWeight: root.weights.find(w => w.label === name).value })
+                }
+            }
+        }
+
+        StageLazy {
+            stageId: "motion"
+
+            StagePage {
+                stageId: "motion"
+                title: "Animations"
+
+                StageChoiceRow {
+                    title: "Motion style"
+                    subtitle: (root.general.motionScheme ?? "expressive") === "standard"
+                        ? "Smooth curves that settle without bouncing"
+                        : "Springy curves with a little overshoot, like Material 3 Expressive"
+                    options: [
+                        { value: "expressive", label: "Expressive", icon: "airwave" },
+                        { value: "standard", label: "Standard", icon: "trending_flat" }
+                    ]
+                    current: root.general.motionScheme ?? "expressive"
+                    onPicked: v => root.patch({ motionScheme: v })
+                }
+
+                StageChoiceRow {
+                    title: "Speed"
+                    subtitle: (root.general.motionSpeed ?? "normal") === "off"
+                        ? "Everything jumps straight to its end state"
+                        : "Applies to every animation in the shell"
+                    options: [
+                        { value: "relaxed", label: "Relaxed", icon: "slow_motion_video" },
+                        { value: "normal", label: "Normal", icon: "speed" },
+                        { value: "quick", label: "Quick", icon: "bolt" },
+                        { value: "off", label: "Off", icon: "motion_photos_off" }
+                    ]
+                    current: root.general.motionSpeed ?? "normal"
+                    onPicked: v => root.patch({ motionSpeed: v })
+                }
+
+                StageHeading { text: "Startup and shutdown" }
+
+                StageChoiceRow {
+                    title: "Opening animation"
+                    subtitle: ({
+                        unroll: "Each block and widget opens from its own centre, right where it sits",
+                        seeds: "Dots fly out from the middle of the screen and grow into each block and widget",
+                        focus: "The wallpaper comes into focus, blocks spring in from the edge and widgets sharpen",
+                        off: "The shell appears without an animation"
+                    })[ServiceArrival.chosen]
+                    options: [
+                        { value: "unroll", label: "Unroll", icon: "unfold_more_double" },
+                        { value: "seeds", label: "Seeds", icon: "scatter_plot" },
+                        { value: "focus", label: "Focus pull", icon: "center_focus_strong" },
+                        { value: "off", label: "Off", icon: "block" }
+                    ]
+                    current: ServiceArrival.chosen
+                    onPicked: v => root.patch(v === "off" ? { startupAnimation: false } : { startupAnimation: true, startupStyle: v })
+                }
+
+                StageRow {
+                    title: "Preview"
+                    subtitle: "Plays the opening animation now, as it looks after you log in"
+                    locked: ServiceArrival.chosen === "off"
+
+                    M3Button {
+                        variant: "tonal"
+                        icon: "play_arrow"
+                        label: "Play"
+                        onClicked: ServiceArrival.preview(false)
+                    }
+                }
+
+                StageSwitchRow {
+                    icon: "power_settings_new"
+                    title: "Shutdown animation"
+                    subtitle: (root.general.shutdownAnimation ?? true)
+                        ? "The bar folds into a small pill before the screen goes dark"
+                        : "Shutting down and restarting happen straight away"
+                    checked: root.general.shutdownAnimation ?? true
+                    onToggled: on => root.patch({ shutdownAnimation: on })
+                }
+
+                StageHeading { text: "Bar panels" }
+
+                StageChoiceRow {
+                    title: "Panel opening"
+                    subtitle: (root.general.panelMorph ?? "default") === "shared"
+                        ? "The item you click turns into its panel, and its icon flies into place"
+                        : "Panels grow out of the bar from the item you click"
+                    options: [
+                        { value: "default", label: "Grow", icon: "expand_content" },
+                        { value: "shared", label: "Shared elements", icon: "join" }
+                    ]
+                    current: root.general.panelMorph ?? "default"
+                    onPicked: v => root.patch({ panelMorph: v })
+                }
+
+                StageChoiceRow {
+                    title: "Attached panels"
+                    subtitle: Settings.panelAttachedMotion === "unfold"
+                        ? "A thin lip runs along the bar, then the panel drops down from it"
+                        : Settings.panelAttachedMotion === "slide"
+                        ? "Panels open at full width and slide out of the bar"
+                        : "Panels grow in width and height from the item"
+                    options: [
+                        { value: "unfold", label: "Unfold", icon: "unfold_more" },
+                        { value: "grow", label: "Grow", icon: "open_in_full" },
+                        { value: "slide", label: "Slide out", icon: "vertical_align_bottom" }
+                    ]
+                    current: Settings.panelAttachedMotion
+                    onPicked: v => root.patch({ panelAttachedMotion: v })
+                }
+
+                StageChoiceRow {
+                    title: "Joined panels"
+                    subtitle: Settings.panelJoinedMotion === "stretch"
+                        ? "The block stretches down at its own width, then widens into the panel"
+                        : "Panels grow from the block with a little bounce"
+                    options: [
+                        { value: "stretch", label: "Stretch", icon: "expand" },
+                        { value: "grow", label: "Grow", icon: "open_in_full" }
+                    ]
+                    current: Settings.panelJoinedMotion
+                    onPicked: v => root.patch({ panelJoinedMotion: v })
+                }
+
+                StageSwitchRow {
+                    icon: "swap_horiz"
+                    title: "Slide between panels"
+                    subtitle: Settings.panelSwapSlide
+                        ? "Moving from one panel to the next slides the content toward the new item"
+                        : "The next panel fades in where the last one was"
+                    checked: Settings.panelSwapSlide
+                    onToggled: on => root.patch({ panelSwapSlide: on })
+                }
+
+                StageSwitchRow {
+                    icon: "swipe_right_alt"
+                    title: "Gliding hover"
+                    subtitle: Settings.hoverGlide ? "One highlight slides from item to item in the bar, dock, launcher, menus and lists"
+                        : "Each item lights up on its own"
+                    checked: Settings.hoverGlide
+                    onToggled: on => root.patch({ hoverGlide: on })
+                }
+
+                StageHeading { text: "Windows" }
+
+                StageSwitchRow {
+                    icon: "zoom_in_map"
+                    title: "Zoom in when opening"
+                    subtitle: Settings.panelZoom
+                        ? "Settings, centre panels, the cheat sheet and Tools grow in slightly as they fade in"
+                        : "They only fade in, which keeps text sharp the whole way"
+                    checked: Settings.panelZoom
+                    onToggled: on => root.patch({ panelZoom: on })
                 }
             }
         }

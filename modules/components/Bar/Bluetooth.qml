@@ -17,6 +17,7 @@ Item {
 
     signal backClicked
     property bool showBack: true
+    property Item listGlide: null
 
     property bool scanning: false
     property var pendingPair: null
@@ -175,82 +176,6 @@ Item {
         Behavior on color { EffectsColorAnim {} }
     }
 
-    component SplitButton: RowLayout {
-        id: sb
-        property string label: ""
-        property bool strong: false
-        property bool open: false
-        signal pressed()
-        signal toggled()
-
-        readonly property color fill: sb.strong ? Colors.primary : Colors.secondaryContainer
-        readonly property color ink: sb.strong ? Colors.primaryText : Colors.secondaryContainerText
-
-        spacing: 2
-
-        Rectangle {
-            Layout.preferredHeight: 40
-            Layout.preferredWidth: sbText.implicitWidth + 28
-            topLeftRadius: 20
-            bottomLeftRadius: 20
-            topRightRadius: 4
-            bottomRightRadius: 4
-            color: sb.fill
-
-            CustomText {
-                id: sbText
-                anchors.centerIn: parent
-                anchors.horizontalCenterOffset: 1
-                content: sb.label
-                size: 13
-                weight: 700
-                customColor: sb.ink
-            }
-
-            RippleEffect {
-                anchors.fill: parent
-                topLeftRadius: 20
-                bottomLeftRadius: 20
-                topRightRadius: 4
-                bottomRightRadius: 4
-                hoverColor: Qt.alpha(sb.ink, 0.08)
-                rippleColor: Qt.alpha(sb.ink, 0.18)
-                onClicked: sb.pressed()
-            }
-        }
-
-        Rectangle {
-            Layout.preferredHeight: 40
-            Layout.preferredWidth: 36
-            topLeftRadius: sb.open ? 20 : 4
-            bottomLeftRadius: sb.open ? 20 : 4
-            topRightRadius: 20
-            bottomRightRadius: 20
-            color: sb.fill
-            Behavior on topLeftRadius { SpatialAnim { speed: "fast" } }
-            Behavior on bottomLeftRadius { SpatialAnim { speed: "fast" } }
-
-            MaterialIconSymbol {
-                anchors.centerIn: parent
-                content: "keyboard_arrow_down"
-                iconSize: 20
-                customColor: sb.ink
-                rotation: sb.open ? 180 : 0
-                Behavior on rotation { SpatialAnim { speed: "fast" } }
-            }
-
-            RippleEffect {
-                anchors.fill: parent
-                topLeftRadius: parent.topLeftRadius
-                bottomLeftRadius: parent.bottomLeftRadius
-                topRightRadius: 20
-                bottomRightRadius: 20
-                hoverColor: Qt.alpha(sb.ink, 0.08)
-                rippleColor: Qt.alpha(sb.ink, 0.18)
-                onClicked: sb.toggled()
-            }
-        }
-    }
 
     component DeviceRow: Rectangle {
         id: dr
@@ -270,6 +195,12 @@ Item {
         bottomLeftRadius: dr.last ? 24 : 6
         bottomRightRadius: dr.last ? 24 : 6
         color: Colors.surfaceContainer
+
+        HoverHandler {
+            id: drHover
+            onHoveredChanged: if (root.listGlide) root.listGlide.hover(dr, drHover.hovered)
+        }
+        Component.onDestruction: if (root.listGlide) root.listGlide.hover(dr, false)
 
         RowLayout {
             x: 10
@@ -319,7 +250,7 @@ Item {
                 }
             }
 
-            SplitButton {
+            M3SplitButton {
                 visible: !dr.busy
                 label: dr.isConnected ? "Disconnect" : "Connect"
                 strong: dr.isConnected
@@ -493,6 +424,7 @@ Item {
         RippleEffect {
             id: nrRipple
             anchors.fill: parent
+            glide: root.listGlide
             topLeftRadius: nr.topLeftRadius
             topRightRadius: nr.topRightRadius
             bottomLeftRadius: nr.bottomLeftRadius
@@ -603,6 +535,14 @@ Item {
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true
                 ScrollBar.vertical: CustomScrollBar {}
+
+                GlideHover {
+                    id: btGlide
+                    z: 10
+                    color: Qt.alpha(Colors.primary, 0.1)
+                    track: body.implicitHeight + flick.width
+                    Component.onCompleted: root.listGlide = btGlide
+                }
 
                 ColumnLayout {
                     id: body

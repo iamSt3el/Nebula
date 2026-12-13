@@ -26,14 +26,14 @@ Rectangle {
     implicitWidth: 40
     implicitHeight: 40
 
-    radius: ripple.pressed ? pressedRadius : (square ? squareRadius : height / 2)
-    Behavior on radius {
-        NumberAnimation {
-            duration: M3Motion.container.radiusDuration
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: M3Motion.container.curve
-        }
+    readonly property real _radiusTarget: ripple.pressed ? pressedRadius : (square ? squareRadius : height / 2)
+    M3Spring {
+        id: radiusSpring
+        to: root._radiusTarget
+        speed: "effects"
+        epsilon: 0.01
     }
+    radius: radiusSpring.value
 
     color: ripple.containsMouse ? Colors.primary : Colors.surfaceContainerHighest
     Behavior on color { ColorAnimation { duration: M3Motion.effects.fastDuration } }

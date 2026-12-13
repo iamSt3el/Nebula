@@ -13,8 +13,6 @@ Item {
 
     property string tab: "colour"
 
-    readonly property bool gowallOn: (SettingsConfig.theme.gowallTheme ?? "off") !== "off"
-    readonly property string gowallPalette: SettingsConfig.theme.gowallTheme ?? "off"
 
     function nearest(vals, cur) {
         let best = 0
@@ -34,6 +32,7 @@ Item {
         property string title: ""
         property string sub: ""
         property Component trailing: null
+        property bool locked: false
         autoRadius: false
         topRadius: 5
         bottomRadius: 5
@@ -41,6 +40,10 @@ Item {
         RowLayout {
             Layout.fillWidth: true
             spacing: 10
+            enabled: !sc.locked
+            opacity: sc.locked ? 0.38 : 1
+
+            Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
             ColumnLayout {
                 Layout.fillWidth: true
@@ -127,8 +130,8 @@ Item {
             textSize: 11
             model: [
                 { value: "colour",   label: "Colour",   icon: "palette" },
-                { value: "gowall",   label: "Gowall",   icon: "format_paint" },
-                { value: "source",   label: "Source",   icon: "folder" }
+                { value: "source",   label: "Source",   icon: "folder" },
+                { value: "video",    label: "Video",    icon: "movie" }
             ]
             activeCheck: v => root.tab === v
             onSegmentClicked: v => root.tab = v
@@ -149,8 +152,8 @@ Item {
                 width: flick.width
                 implicitHeight: {
                     switch (root.tab) {
-                    case "gowall":   return gowallPage.implicitHeight
                     case "source":   return sourcePage.implicitHeight
+                    case "video":    return videoPage.implicitHeight
                     }
                     return colourPage.implicitHeight
                 }
@@ -207,7 +210,8 @@ Item {
 
                         CustomListNew {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 30
+                            expandsInline: true
+                            fieldHeight: 30
                             color: Colors.surfaceContainerHighest
                             list: Settings.matugen
                             currentVal: SettingsConfig.theme.matugenScheme
@@ -228,7 +232,8 @@ Item {
 
                         CustomListNew {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 30
+                            expandsInline: true
+                            fieldHeight: 30
                             color: Colors.surfaceContainerHighest
                             list: Settings.transitionTypes
                             currentVal: Settings.transitionOrDefault(SettingsConfig.theme.transitionType)
@@ -243,7 +248,7 @@ Item {
                     SettingCard {
                         bottomRadius: 5
                         title: "Workspace glide"
-                        sub: SettingsConfig.general.wallpaperFill === "full"
+                        sub: SettingsConfig.general.wallpaperFill === "full" && !ServiceVideoWall.wanted
                             ? "Off while the whole wallpaper is shown"
                             : "The wallpaper slides a little when you switch workspace"
                         trailing: CustomToogle {
@@ -255,9 +260,25 @@ Item {
                     }
 
                     SettingCard {
+                        bottomRadius: 5
+                        title: "Depth camera"
+                        locked: ServiceVideoWall.wanted
+                        sub: ServiceVideoWall.wanted ? "Not used while a video plays"
+                            : "The wallpaper moves in 3D when a panel or Settings opens"
+                        trailing: CustomToogle {
+                            isToggleOn: SettingsConfig.general.wallpaperCamera ?? true
+                            onToggled: state => {
+                                SettingsConfig.general = Object.assign({}, SettingsConfig.general, { wallpaperCamera: state })
+                            }
+                        }
+                    }
+
+                    SettingCard {
                         bottomRadius: 20
                         title: "Fit"
-                        sub: "Crop covers, Fill stretches, Full shows the whole image"
+                        locked: ServiceVideoWall.wanted
+                        sub: ServiceVideoWall.wanted ? "Not used while a video plays: videos always cover the screen"
+                            : "Crop covers, Fill stretches, Full shows the whole image"
                         trailing: M3ButtonGroup {
                             model: Settings.wallpaperFills
                             activeCheck: v => Settings.wallpaperFillOrDefault(SettingsConfig.general.wallpaperFill) === v
@@ -269,145 +290,134 @@ Item {
                 }
 
                 ColumnLayout {
-                    id: gowallPage
+                    id: videoPage
                     width: parent.width
-                    visible: root.tab === "gowall"
+                    visible: root.tab === "video"
                     spacing: 3
+
+                    readonly property var vw: ServiceVideoWall
+                    readonly property string status: {
+                        const v = videoPage.vw
+                        if (!v.sourceIsVideo) return "The wallpaper is an image. Pick one from Videos to play it"
+                        if (v.errorText !== "") return v.errorText
+                        if (!v.enabled) return "Showing the still frame"
+                        if (v.engineState === "playing") return v.converting ? "Playing · converting in the background" : "Playing"
+                        if (v.engineState === "asleep") return (v.pauseReason || "Paused") + " · memory freed"
+                        if (v.engineState === "paused") return v.pauseReason || "Paused"
+                        return "Starting…"
+                    }
+                    function patch(p) {
+                        SettingsConfig.general = Object.assign({}, SettingsConfig.general, p)
+                    }
 
                     SettingCard {
                         topRadius: 20
-                        title: "Palette"
-                        sub: {
-                            if (!ServiceWallpaper.gowallChecked) return "Checking for gowall…"
-                            if (!ServiceWallpaper.gowallAvailable) return "gowall is not installed"
-                            if (root.gowallPalette === "match") return "Follows the colours the shell already uses"
-                            if (root.gowallOn) return "Wallpaper follows the " + root.gowallPalette + " palette"
-                            return "Off: the wallpaper keeps its own colours"
+                        title: videoPage.vw.sourceIsVideo ? videoPage.vw.source.split("/").pop() : "No video in use"
+                        sub: videoPage.status
+                        trailing: M3IconButton {
+                            visible: videoPage.vw.sourceIsVideo
+                            implicitWidth: 40
+                            implicitHeight: 40
+                            icon: videoPage.vw.enabled && videoPage.vw.playing ? "pause" : "play_arrow"
+                            onClicked: videoPage.vw.togglePlay()
                         }
+                    }
+
+                    SettingCard {
+                        title: "Play video"
+                        sub: "Off shows the still frame, which also sets your colours"
+                        trailing: CustomToogle {
+                            isToggleOn: videoPage.vw.enabled
+                            onToggled: state => videoPage.patch({ videoWallpaper: state })
+                        }
+                    }
+
+                    SettingCard {
+                        title: "Pause when"
+                        sub: "Always paused while locked and in game mode"
 
                         CustomListNew {
+                            id: pauseList
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 30
+                            expandsInline: true
+                            fieldHeight: 30
                             color: Colors.surfaceContainerHighest
-                            list: ServiceWallpaper.gowallOptions
-                            currentVal: root.gowallPalette
-                            Component.onCompleted: {
-                                ServiceWallpaper.refreshGowallThemes(false)
-                                ServiceWallpaper.refreshIconPreview(currentVal)
-                            }
+                            readonly property var opts: [
+                                { name: "Never", value: "never" },
+                                { name: "A window is fullscreen", value: "fullscreen" },
+                                { name: "Any window is open", value: "windows" }
+                            ]
+                            list: pauseList.opts
+                            currentVal: (pauseList.opts.find(o => o.value === videoPage.vw.pauseWhen) ?? pauseList.opts[1]).name
                             onListChildClicked: child => {
-                                const currentVal = child.name
-                                if (!currentVal || currentVal === root.gowallPalette)
-                                    return
-                                const turningOff = currentVal === "off"
-                                const iconsOn = SettingsConfig.theme.gowallIcons ?? false
-                                root.setTheme({ gowallTheme: currentVal, gowallIcons: turningOff ? false : iconsOn })
-                                if (turningOff && iconsOn)
-                                    ServiceWallpaper.restoreIconTheme()
-                                ServiceWallpaper.refreshIconPreview(currentVal)
-                                ServiceWallpaper.reapply()
+                                const o = pauseList.opts.find(o => o.name === child?.name)
+                                if (o && o.value !== videoPage.vw.pauseWhen)
+                                    videoPage.patch({ videoPauseWhen: o.value })
                             }
                         }
                     }
 
                     SettingCard {
-                        bottomRadius: root.gowallOn ? 5 : 20
-                        title: "Invert colours"
-                        sub: (SettingsConfig.theme.gowallInvert ?? false)
-                             ? "Wallpaper is flipped, day reads as night"
-                             : "Flip the wallpaper's colours"
+                        title: "Pause on battery"
+                        sub: "Plays again when you plug in"
                         trailing: CustomToogle {
-                            isToggleOn: SettingsConfig.theme.gowallInvert ?? false
-                            onToggled: state => {
-                                root.setTheme({ gowallInvert: state })
-                                ServiceWallpaper.reapply()
-                            }
+                            isToggleOn: videoPage.vw.pauseOnBattery
+                            onToggled: state => videoPage.patch({ videoPauseBattery: state })
                         }
                     }
 
                     SettingCard {
-                        visible: root.gowallOn
-                        title: "Use palette for the shell"
-                        sub: root.gowallPalette === "match" ? "match already is the shell's palette"
-                             : "Interface colours come from the palette"
-                        trailing: CustomToogle {
-                            isToggleOn: SettingsConfig.theme.gowallShell ?? false
-                            onToggled: state => {
-                                root.setTheme({ gowallShell: state })
-                                ServiceWallpaper.reapply()
-                            }
+                        title: "Free memory after"
+                        sub: "Seconds paused before the video memory is let go. 0 keeps it"
+                        trailing: CustomSpinBox {
+                            value: videoPage.vw.sleepAfter
+                            min: 0
+                            limit: 300
+                            inc: 5
+                            suffix: " s"
+                            onValChanged: if (val !== videoPage.vw.sleepAfter) videoPage.patch({ videoSleepAfter: val })
                         }
                     }
 
                     SettingCard {
-                        visible: root.gowallOn
+                        title: "Frame rate"
+                        sub: "60 fps costs about 3.6% CPU, 30 about 2%"
+                        trailing: M3ButtonGroup {
+                            model: [{ value: 24, label: "24" }, { value: 30, label: "30" }, { value: 60, label: "60" }]
+                            activeCheck: v => videoPage.vw.fps === v
+                            onSegmentClicked: v => videoPage.patch({ videoFps: v })
+                        }
+                    }
+
+                    SettingCard {
+                        title: "Resolution"
+                        sub: "720p halves the video memory"
+                        trailing: M3ButtonGroup {
+                            model: [{ value: "screen", label: "Screen" }, { value: "720", label: "720p" }]
+                            activeCheck: v => videoPage.vw.resolution === v
+                            onSegmentClicked: v => videoPage.patch({ videoResolution: v })
+                        }
+                    }
+
+                    SettingCard {
+                        title: "Speed"
+                        trailing: M3ButtonGroup {
+                            model: [{ value: 0.5, label: "0.5×" }, { value: 0.75, label: "0.75×" }, { value: 1, label: "1×" }]
+                            activeCheck: v => videoPage.vw.speed === v
+                            onSegmentClicked: v => videoPage.patch({ videoSpeed: v })
+                        }
+                    }
+
+                    SettingCard {
                         bottomRadius: 20
-                        title: "Recolor icons"
-                        sub: {
-                            if (ServiceWallpaper.iconBusy) return ServiceWallpaper.iconStatus
-                            if (!(SettingsConfig.theme.gowallIcons ?? false)) return "Rebuild the icon theme in this palette (~10 s)"
-                            if (ServiceWallpaper.iconThemeName.length > 0) return "Using " + ServiceWallpaper.iconThemeName
-                            return "Icon theme follows the palette"
-                        }
+                        title: "Convert videos"
+                        sub: "Re-encode once on the GPU to the frame rate and size above, so resuming is fast"
                         trailing: CustomToogle {
-                            isToggleOn: SettingsConfig.theme.gowallIcons ?? false
-                            onToggled: state => {
-                                root.setTheme({ gowallIcons: state })
-                                if (state) ServiceWallpaper.buildGowallIcons(false)
-                                else ServiceWallpaper.restoreIconTheme()
-                            }
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 6
-                            visible: ServiceWallpaper.iconPreview.length > 0
-
-                            Repeater {
-                                model: [{ label: "Original", key: "before" }, { label: root.gowallPalette, key: "after" }]
-
-                                RowLayout {
-                                    id: previewRow
-                                    required property var modelData
-                                    Layout.fillWidth: true
-                                    spacing: 6
-
-                                    CustomText {
-                                        Layout.preferredWidth: 56
-                                        content: previewRow.modelData.label
-                                        size: 10
-                                        customColor: Colors.outline
-                                    }
-
-                                    Repeater {
-                                        model: ServiceWallpaper.iconPreview.slice(0, 6)
-
-                                        Image {
-                                            required property var modelData
-                                            Layout.preferredWidth: 30
-                                            Layout.preferredHeight: 30
-                                            source: "file://" + modelData[previewRow.modelData.key]
-                                            sourceSize: Qt.size(60, 60)
-                                            asynchronous: true
-                                            fillMode: Image.PreserveAspectFit
-                                        }
-                                    }
-
-                                    Item { Layout.fillWidth: true }
-                                }
-                            }
-                        }
-
-                        M3WavyProgressBar {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 12
-                            visible: ServiceWallpaper.iconBusy
-                            progress: ServiceWallpaper.iconProgress
-                            indeterminate: ServiceWallpaper.iconProgress <= 0
+                            isToggleOn: videoPage.vw.convert
+                            onToggled: state => videoPage.patch({ videoConvert: state })
                         }
                     }
                 }
-
 
                 ColumnLayout {
                     id: sourcePage

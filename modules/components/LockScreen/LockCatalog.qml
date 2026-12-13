@@ -12,14 +12,16 @@ QtObject {
         { value: "tessera",  label: "Tessera",  role: "Tiles",      blurb: "A mosaic of Material tone tiles",                      backdrop: "tessera" },
         { value: "window",   label: "Window",   role: "Shape",      blurb: "Your wallpaper gathers into a Material cookie",        backdrop: "window", deskBlur: false, clear: true, handoff: true, flight: "glide", flyDelay: 100, flyIn: 900, flyOut: 700, handBack: 0, clearBack: 440, deskFade: 700, deskBack: 0 },
         { value: "ring",     label: "Day ring", role: "Time",       blurb: "Your whole day on a 24-hour ring that closes in from the border", backdrop: "ring", deskBlur: false, clear: true, handoff: true, flight: "glide", flyDelay: 240, flyIn: 900, flyOut: 700, handBack: 0, clearBack: 440, deskFade: 900, deskBack: 0 },
-        { value: "snapshot", label: "Snapshot", role: "Desktop",    blurb: "Your desktop shrinks into a card of where you left off", backdrop: "carry", carry: true, deskBlur: false, deskFade: 360, deskBack: 560 }
+        { value: "layers",   label: "Layers",   role: "Desktop",    blurb: "Wallpaper, windows and bar lift apart into a stack", backdrop: "flat", carry: true, deskBlur: false, deskFade: 300, deskBack: 500 }
     ]
 
     readonly property string fallback: "veil"
 
     readonly property var _legacy: ({
         "aurora": "veil", "terminal": "veil", "marquee": "veil", "seijaku": "veil",
-        "orbit": "veil", "darkroom": "veil", "tear": "veil", "gather": "snapshot", "playing": "snapshot",
+        "takeover": "layers", "quartet": "layers", "shelf": "layers",
+        "orbit": "veil", "darkroom": "veil", "tear": "veil", "gather": "layers", "playing": "layers",
+        "snapshot": "layers", "folders": "layers", "charms": "bloom",
         "yakou": "veil", "kaisatsu": "veil", "broadsheet": "veil",
         "centered": "veil", "sheet": "veil", "card": "veil", "split": "veil",
         "panel": "veil", "frosted": "veil", "minimal": "veil", "halo": "veil"

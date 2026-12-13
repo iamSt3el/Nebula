@@ -4,6 +4,7 @@ import Quickshell
 import QtQuick
 import qs.modules.utils
 import qs.modules.services
+import "../../customComponents/HoverIntent.js" as HoverIntent
 
 // Emoji results as a grid — a list would waste the panel's width on 1500
 // single-glyph rows. Column count is derived from the panel width so this
@@ -17,6 +18,12 @@ GridView {
 
     property int activeIndex: 0
     readonly property int columns: Math.max(4, Math.floor(width / 58))
+
+    property point hoverAt: Qt.point(-1, -1)
+
+    function hoverSelect(item, x, y, index) {
+        HoverIntent.select(view, view, item, x, y, index)
+    }
 
     cellWidth: Math.floor(width / columns)
     cellHeight: cellWidth
@@ -65,7 +72,8 @@ GridView {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onEntered: view.activeIndex = cell.index
+            onEntered: view.hoverSelect(cellArea, cellArea.mouseX, cellArea.mouseY, cell.index)
+            onPositionChanged: mouse => view.hoverSelect(cellArea, mouse.x, mouse.y, cell.index)
             onClicked: view.activateIndex(cell.index)
         }
     }

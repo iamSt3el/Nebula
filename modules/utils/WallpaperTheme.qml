@@ -52,9 +52,9 @@ Singleton {
 
     property string wallpaper: Quickshell.shellDir + "/assets/wallpapers/nebula-default.jpg"
 
-    // The untouched file the palette came from. Differs from `wallpaper` only
-    // when gowall recolored the image — everything that re-applies or matches a
-    // wallpaper by path must use this, never the recolored copy in the cache.
+    // The file the user picked. Differs from `wallpaper` only for a video, where
+    // `wallpaper` is its still frame — everything that re-applies or matches a
+    // wallpaper by path must use this.
     property string sourceWallpaper: Quickshell.shellDir + "/assets/wallpapers/nebula-default.jpg"
 
     signal applied()
@@ -74,6 +74,53 @@ Singleton {
         }
         const over = (SettingsConfig.general.wallpaperGlide ?? true) && SettingsConfig.general.wallpaperFill !== "full" ? 1.25 : 1
         return Qt.size(Math.ceil((w || 1920) * over), h || 1080)
+    }
+
+    readonly property bool cameraOn: SettingsConfig.general.wallpaperCamera ?? true
+    readonly property string _depthDir: Quickshell.env("HOME") + "/.cache/quickshell/wallpaper-depth"
+    property string _depth: ""
+    property string _depthFor: ""
+    readonly property string wallpaperDepth: root._depthFor !== "" && root._depthFor === root.wallpaperScreen ? root._depth : ""
+    readonly property string wallpaperDepthFor: root.wallpaperDepth !== "" ? root._depthFor : ""
+
+    onWallpaperScreenChanged: depthDelay.restart()
+    onCameraOnChanged: Qt.callLater(root._makeDepth)
+
+    Timer {
+        id: depthDelay
+        interval: 3000
+        onTriggered: root._makeDepth()
+    }
+    function _makeDepth() {
+        const src = root.wallpaperScreen
+        if (src === "" || !root.cameraOn || root._depthFor === src)
+            return
+        if (depthProc.running) {
+            depthProc.pending = true
+            return
+        }
+        depthProc.target = src
+        depthProc.command = ["nice", "-n", "15", root._cli, "wallpaper", "depth", src,
+            root._depthDir + "/" + Qt.md5(src) + ".png"]
+        depthProc.running = true
+    }
+
+    Process {
+        id: depthProc
+        property string target: ""
+        property bool pending: false
+        stdout: StdioCollector { id: depthOut }
+        onExited: code => {
+            const out = depthOut.text.trim()
+            if (code === 0 && out !== "") {
+                root._depth = out
+                root._depthFor = depthProc.target
+            }
+            if (depthProc.pending) {
+                depthProc.pending = false
+                Qt.callLater(root._makeDepth)
+            }
+        }
     }
 
     readonly property string _tone: KindleMode.wallpaper === "keep" ? "" : KindleMode.wallpaper === "eink" ? "eink" : "grey"

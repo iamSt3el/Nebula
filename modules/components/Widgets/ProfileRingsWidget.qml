@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Shapes
+import Quickshell.Widgets
 import qs.modules.utils
 import qs.modules.services
 import qs.modules.settings
@@ -8,116 +8,114 @@ import qs.modules.customComponents
 
 WidgetHost {
     id: root
+
     configKey: "profileRings"
     tile: WidgetSizes.wide
     defaultPos: Qt.point(585, 620)
 
     readonly property real screenGoal: 4 * 3600000
     readonly property int commitGoal: 5
-
-    readonly property var rings: [
-        { label: "screen time", color: Colors.primary, r: 74,
-          frac: ServiceProfile.screenMs / root.screenGoal,
-          value: ServiceProfile.span(ServiceProfile.screenMs), goal: " / 4 h" },
-        { label: "commits", color: Colors.tertiary, r: 58,
-          frac: ServiceProfile.commitsToday / root.commitGoal,
-          value: String(ServiceProfile.commitsToday),
-          goal: " / " + root.commitGoal + (ServiceProfile.commitsToday >= root.commitGoal ? " · done" : "") },
-        { label: "focus sessions", color: Colors.secondary, r: 42,
-          frac: ServiceFocus.done / ServiceFocus.rounds,
-          value: String(ServiceFocus.done), goal: " / " + ServiceFocus.rounds }
+    readonly property string display: SettingsConfig.general?.displayFont || "Titan One"
+    readonly property var goals: [
+        { label: "screen of 4 h", frac: ServiceProfile.screenMs / root.screenGoal,
+          value: ServiceProfile.span(ServiceProfile.screenMs) },
+        { label: "commits of " + root.commitGoal, frac: ServiceProfile.commitsToday / root.commitGoal,
+          value: String(ServiceProfile.commitsToday) },
+        { label: "focus of " + ServiceFocus.rounds, frac: ServiceFocus.done / ServiceFocus.rounds,
+          value: String(ServiceFocus.done) }
     ]
 
     WidgetCard {
         id: card
         anchors.fill: parent
 
-        RowLayout {
+        ColumnLayout {
             anchors.fill: parent
             anchors.margins: card.pad
-            spacing: 14
+            anchors.topMargin: 16
+            anchors.bottomMargin: 16
+            spacing: 6
 
-            Item {
-                Layout.alignment: Qt.AlignVCenter
-                implicitWidth: 160
-                implicitHeight: 160
-
-                Repeater {
-                    model: root.rings
-
-                    delegate: Item {
-                        id: ring
-                        required property var modelData
-                        readonly property real frac: Math.max(0, Math.min(1, ring.modelData.frac))
-                        anchors.fill: parent
-
-                        Shape {
-                            anchors.fill: parent
-                            preferredRendererType: Shape.CurveRenderer
-
-                            ShapePath {
-                                fillColor: "transparent"
-                                strokeColor: Colors.surfaceContainerHigh
-                                strokeWidth: 12
-                                PathAngleArc { centerX: 80; centerY: 80; radiusX: ring.modelData.r; radiusY: ring.modelData.r; startAngle: 0; sweepAngle: 360 }
-                            }
-
-                            ShapePath {
-                                fillColor: "transparent"
-                                strokeColor: ring.modelData.color
-                                strokeWidth: ring.frac > 0 ? 12 : 0
-                                capStyle: ShapePath.RoundCap
-                                PathAngleArc { centerX: 80; centerY: 80; radiusX: ring.modelData.r; radiusY: ring.modelData.r; startAngle: -90; sweepAngle: 360 * ring.frac }
-                            }
-                        }
-                    }
-                }
-
-                ProfileAvatar {
-                    anchors.centerIn: parent
-                    width: 58
-                    height: 58
-                    radius: 29
-                }
+            CustomText {
+                content: "Today’s goals"
+                size: 12
+                weight: 600
+                customColor: Colors.surfaceVariantText
             }
 
-            ColumnLayout {
+            Item { Layout.fillHeight: true }
+
+            Row {
+                id: goalsRow
                 Layout.fillWidth: true
-                Layout.alignment: Qt.AlignVCenter
-                spacing: 12
 
                 Repeater {
-                    model: root.rings
+                    model: root.goals
 
-                    delegate: RowLayout {
-                        id: legend
+                    delegate: Column {
+                        id: goal
+
                         required property var modelData
-                        Layout.fillWidth: true
-                        spacing: 8
+                        readonly property real frac: Math.max(0, Math.min(1, goal.modelData.frac))
+                        readonly property bool done: goal.frac >= 1
 
-                        Rectangle {
-                            implicitWidth: 4
-                            implicitHeight: 28
-                            radius: 2
-                            color: legend.modelData.color
+                        width: goalsRow.width / root.goals.length
+                        spacing: 5
+
+                        CustomText {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            content: goal.modelData.value
+                            size: 18
+                            weight: 400
+                            family: root.display
+                            renderType: Text.QtRendering
                         }
 
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 0
-                            CustomText {
-                                Layout.fillWidth: true
-                                content: legend.modelData.value + legend.modelData.goal
-                                size: 13
-                                weight: 800
-                                elide: Text.ElideRight
+                        Rectangle {
+                            id: meter
+
+                            readonly property real inset: 4
+
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: 52
+                            height: 76
+                            radius: 26
+                            color: Colors.surfaceContainerHighest
+
+                            ClippingRectangle {
+                                id: well
+                                anchors.fill: parent
+                                anchors.margins: meter.inset
+                                radius: meter.radius - meter.inset
+                                color: "transparent"
+
+                                Rectangle {
+                                    anchors.bottom: parent.bottom
+                                    width: parent.width
+                                    height: well.height * goal.frac
+                                    topLeftRadius: goal.done ? 0 : 8
+                                    topRightRadius: goal.done ? 0 : 8
+                                    color: Colors.primary
+
+                                    Behavior on height { SpatialAnim { speed: "slow" } }
+                                }
+
+                                MaterialIconSymbol {
+                                    anchors.centerIn: parent
+                                    visible: goal.done
+                                    content: "check"
+                                    iconSize: 22
+                                    customColor: Colors.primaryText
+                                }
                             }
-                            CustomText {
-                                content: legend.modelData.label
-                                size: 10
-                                weight: 600
-                                customColor: Colors.surfaceVariantText
-                            }
+                        }
+
+                        CustomText {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            content: goal.modelData.label
+                            size: 11
+                            weight: 600
+                            customColor: Colors.surfaceVariantText
                         }
                     }
                 }

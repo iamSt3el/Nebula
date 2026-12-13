@@ -50,48 +50,59 @@ Singleton {
     readonly property Component cAnalogShape:   Component { AnalogClockShape       { preview: true } }
     readonly property Component cWeatherHourly: Component { WeatherHourlyWidget    { preview: true } }
     readonly property Component cWeatherPoster:   Component { WeatherPosterWidget   { preview: true } }
-    readonly property Component cWeatherHours:    Component { WeatherHoursWidget    { preview: true } }
-    readonly property Component cWeatherDayClock: Component { WeatherDayClockWidget { preview: true } }
-    readonly property Component cWeatherWind:     Component { WeatherWindWidget     { preview: true } }
     readonly property Component cWeatherTileHourly: Component { WeatherTileHourly { preview: true } }
-    readonly property Component cWeatherTileThermo: Component { WeatherTileThermo { preview: true } }
-    readonly property Component cWeatherTileDays: Component { WeatherTileDays { preview: true } }
-    readonly property Component cWeatherTileWeek: Component { WeatherTileWeek { preview: true } }
-    readonly property Component cWeatherTileStats: Component { WeatherTileStats { preview: true } }
-    readonly property Component cWeatherTileMini: Component { WeatherTileMini { preview: true } }
-    readonly property Component cWeatherTileSky: Component { WeatherTileSky { preview: true } }
-    readonly property Component cWeatherTileList: Component { WeatherTileList { preview: true } }
-    readonly property Component cSunArc:        Component { SunArcWidget           { preview: true } }
+    readonly property Component cWeatherToolbar: Component { WeatherToolbarWidget { preview: true } }
+    readonly property Component cWeatherRange: Component { WeatherRangeWidget { preview: true } }
+    readonly property Component cWeatherHiLo: Component { WeatherHiLoWidget { preview: true } }
+    readonly property Component cWeatherDaylight: Component { WeatherDaylightWidget { preview: true } }
+    readonly property Component cWeatherTonight: Component { WeatherTonightWidget { preview: true } }
+    readonly property Component cWeatherSlots: Component { WeatherSlotsWidget { preview: true } }
+    readonly property Component cWeatherDayParts: Component { WeatherDayPartsWidget { preview: true } }
+    readonly property Component cCalendarToolbar: Component { CalendarToolbarWidget { preview: true } }
+    readonly property Component cCalendarShape: Component { CalendarShapeWidget { preview: true } }
+    readonly property Component cCalendarFlip: Component { CalendarFlipWidget { preview: true } }
+    readonly property Component cCalendarYearBar: Component { CalendarYearBarWidget { preview: true } }
+    readonly property Component cCalendarMonth: Component { CalendarMonthWidget { preview: true } }
+    readonly property Component cCalendarWeek: Component { CalendarWeekWidget { preview: true } }
+    readonly property Component cCalendarCountdown: Component { CalendarCountdownWidget { preview: true } }
+    readonly property Component cCalendarMonthRing: Component { CalendarMonthRingWidget { preview: true } }
     readonly property Component cClaudeCode:    Component { ClaudeCodeWidget       { preview: true } }
     readonly property Component cYearAgo: Component { YearAgoWidget { preview: true } }
     readonly property Component cPhone: Component { PhoneWidget { preview: true } }
     readonly property Component cCountdowns: Component { CountdownsWidget { preview: true } }
     readonly property Component cMusicExpressive: Component { MusicExpressiveWidget { preview: true } }
     readonly property Component cMusicTicket: Component { MusicTicketWidget { preview: true } }
+    readonly property Component cMusicSplit: Component { MusicSplitWidget { preview: true } }
     readonly property Component cMusicDisc: Component { MusicDiscWidget { preview: true } }
     readonly property Component cMusicDeck: Component { MusicDeckWidget { preview: true } }
     readonly property Component cMusicRail: Component { MusicRailWidget { preview: true } }
     readonly property Component cMusicPulse: Component { MusicPulseWidget { preview: true } }
+    readonly property Component cClusterListening: Component { ClusterListeningWidget { preview: true } }
     readonly property Component cStickyNote:    Component { StickyNoteWidget       { preview: true } }
-    readonly property Component cCalendarMini:  Component { CalendarMiniWidget    { preview: true } }
-    readonly property Component cCalendarYarn:  Component { CalendarYarnWidget    { preview: true } }
-    readonly property Component cCalendarAlm:   Component { CalendarAlmanacWidget { preview: true } }
-    readonly property Component cCalendarWindows: Component { CalendarWindowsWidget { preview: true } }
-    readonly property Component cCalendarYear: Component { CalendarYearWidget { preview: true } }
-    readonly property Component cCalendarMoon: Component { CalendarMoonWidget { preview: true } }
     readonly property Component cPomodoro:      Component { PomodoroWidget         { preview: true } }
     readonly property Component cWorldClock:    Component { WorldClockWidget       { preview: true } }
     readonly property Component cHeadlines:     Component { HeadlinesWidget        { preview: true } }
+    readonly property Component cWordOfDay:     Component { WordOfDayWidget        { preview: true } }
     readonly property Component cSysPulse:      Component { SystemMonitorPulse     { preview: true } }
-    readonly property Component cSysCores: Component { SysCoresWidget { preview: true } }
-    readonly property Component cSysQuad: Component { SysQuadWidget { preview: true } }
     readonly property Component cSysChrono: Component { SysChronoWidget { preview: true } }
-    readonly property Component cSysSilhouette: Component { SysSilhouetteWidget { preview: true } }
-    readonly property Component cSysMemory: Component { SysMemoryWidget { preview: true } }
-    readonly property Component cSysBattery: Component { SysBatteryWidget { preview: true } }
-    readonly property Component cSysThermals: Component { SysThermalsWidget { preview: true } }
-    readonly property Component cSysNet: Component { SysNetWidget { preview: true } }
-    readonly property Component cSysOrbit: Component { SysOrbitWidget { preview: true } }
+    readonly property Component cSysToolbar: Component { SysToolbarWidget { preview: true } }
+    readonly property Component cSysRing: Component { SysRingWidget { preview: true } }
+    readonly property Component cSysDuo: Component { SysDuoWidget { preview: true } }
+    readonly property Component cSysCells: Component { SysCellsWidget { preview: true } }
+    readonly property Component cSysTabs: Component { SysTabsWidget { preview: true } }
+    readonly property Component cSysDisk: Component { SysDiskWidget { preview: true } }
+    readonly property Component cSysNetPair: Component { SysNetPairWidget { preview: true } }
+    readonly property Component cSysStack: Component { SysStackWidget { preview: true } }
+    readonly property Component cSysTemp: Component { SysTempWidget { preview: true } }
+    readonly property Component cSysTimeline: Component { SysTimelineWidget { preview: true } }
+    readonly property Component cSysNetMirror: Component { SysNetMirrorWidget { preview: true } }
+    readonly property Component cSysDiskSplit: Component { SysDiskSplitWidget { preview: true } }
+    readonly property Component cSysMixer: Component { SysMixerWidget { preview: true } }
+    readonly property Component cSysHeat: Component { SysHeatWidget { preview: true } }
+    readonly property Component cSysPoster: Component { SysPosterWidget { preview: true } }
+    readonly property Component cSysGauge: Component { SysGaugeWidget { preview: true } }
+    readonly property Component cSysBubbles: Component { SysBubblesWidget { preview: true } }
+    readonly property Component cSysTopApps: Component { SysTopAppsWidget { preview: true } }
 
     // show      — the SettingsConfig.widgets key that turns the family on
     // styleKey  — the key holding which variant is active (omitted if only one)
@@ -114,9 +125,13 @@ Singleton {
             { label: "Phone", key: "phone", comp: root.cPhone, show: "showPhone" },
             { label: "Countdowns", key: "countdowns", comp: root.cCountdowns, show: "showCountdowns" }
         ]},
+        { section: "Clusters", icon: "dashboard", items: [
+            { label: "Listening", key: "clusterListening", comp: root.cClusterListening, show: "showClusterListening" }
+        ]},
         { section: "Music", icon: "music_note", items: [
             { label: "Expressive", key: "musicExpressive", comp: root.cMusicExpressive, show: "showMusicExpressive" },
             { label: "Ticket", key: "musicTicket", comp: root.cMusicTicket, show: "showMusicTicket" },
+            { label: "Split", key: "musicSplit", comp: root.cMusicSplit, show: "showMusicSplit" },
             { label: "Morph Disc", key: "musicDisc", comp: root.cMusicDisc, show: "showMusicDisc" },
             { label: "Button Deck", key: "musicDeck", comp: root.cMusicDeck, show: "showMusicDeck" },
             { label: "Rail", key: "musicRail", comp: root.cMusicRail, show: "showMusicRail" },
@@ -138,32 +153,31 @@ Singleton {
         ]},
         { section: "Weather", icon: "partly_cloudy_day", items: [
             { label: "Hourly",   key: "weatherHourly",    comp: root.cWeatherHourly, show: "showWeatherHourly" },
-            { label: "Sun Arc",  key: "sunArc",           comp: root.cSunArc,        show: "showSunArc" },
             { label: "Poster",   key: "weatherPoster",    comp: root.cWeatherPoster, show: "showWeatherPoster" },
-            { label: "Hours",    key: "weatherHours",     comp: root.cWeatherHours,  show: "showWeatherHours" },
-            { label: "Day Clock", key: "weatherDayClock", comp: root.cWeatherDayClock, show: "showWeatherDayClock" },
-            { label: "Wind",     key: "weatherWind",      comp: root.cWeatherWind,   show: "showWeatherWind" },
             { label: "Tiles: hourly", key: "weatherTileHourly", comp: root.cWeatherTileHourly, show: "showWeatherTileHourly" },
-            { label: "Tiles: thermometer", key: "weatherTileThermo", comp: root.cWeatherTileThermo, show: "showWeatherTileThermo" },
-            { label: "Tiles: 5 days", key: "weatherTileDays", comp: root.cWeatherTileDays, show: "showWeatherTileDays" },
-            { label: "Tiles: week", key: "weatherTileWeek", comp: root.cWeatherTileWeek, show: "showWeatherTileWeek" },
-            { label: "Tiles: conditions", key: "weatherTileStats", comp: root.cWeatherTileStats, show: "showWeatherTileStats" },
-            { label: "Tiles: mini", key: "weatherTileMini", comp: root.cWeatherTileMini, show: "showWeatherTileMini" },
-            { label: "Tiles: sun and sky", key: "weatherTileSky", comp: root.cWeatherTileSky, show: "showWeatherTileSky" },
-            { label: "Tiles: hourly list", key: "weatherTileList", comp: root.cWeatherTileList, show: "showWeatherTileList" }
+            { label: "Toolbar", key: "weatherToolbar", comp: root.cWeatherToolbar, show: "showWeatherToolbar" },
+            { label: "Range ring", key: "weatherRange", comp: root.cWeatherRange, show: "showWeatherRange" },
+            { label: "High and low", key: "weatherHiLo", comp: root.cWeatherHiLo, show: "showWeatherHiLo" },
+            { label: "Daylight", key: "weatherDaylight", comp: root.cWeatherDaylight, show: "showWeatherDaylight" },
+            { label: "Tonight", key: "weatherTonight", comp: root.cWeatherTonight, show: "showWeatherTonight" },
+            { label: "Now and next", key: "weatherSlots", comp: root.cWeatherSlots, show: "showWeatherSlots" },
+            { label: "Day parts", key: "weatherDayParts", comp: root.cWeatherDayParts, show: "showWeatherDayParts" }
         ]},
         { section: "Calendar", icon: "calendar_month", items: [
-            { label: "Mini",    key: "calendarMini",    comp: root.cCalendarMini, show: "showCalendarMini" },
-            { label: "Yarn",    key: "calendarYarn",    comp: root.cCalendarYarn, show: "showCalendarYarn" },
-            { label: "Almanac", key: "calendarAlmanac", comp: root.cCalendarAlm,  show: "showCalendarAlmanac" },
-            { label: "Windows", key: "calendarWindows", comp: root.cCalendarWindows, show: "showCalendarWindows" },
-            { label: "Year", key: "calendarYear", comp: root.cCalendarYear, show: "showCalendarYear" },
-            { label: "Moon", key: "calendarMoon", comp: root.cCalendarMoon, show: "showCalendarMoon" }
+            { label: "Toolbar", key: "calendarToolbar", comp: root.cCalendarToolbar, show: "showCalendarToolbar" },
+            { label: "Shape date", key: "calendarShape", comp: root.cCalendarShape, show: "showCalendarShape" },
+            { label: "Flip date", key: "calendarFlip", comp: root.cCalendarFlip, show: "showCalendarFlip" },
+            { label: "Year bar", key: "calendarYearBar", comp: root.cCalendarYearBar, show: "showCalendarYearBar" },
+            { label: "Month", key: "calendarMonth", comp: root.cCalendarMonth, show: "showCalendarMonth" },
+            { label: "Week", key: "calendarWeek", comp: root.cCalendarWeek, show: "showCalendarWeek" },
+            { label: "Countdown", key: "calendarCountdown", comp: root.cCalendarCountdown, show: "showCalendarCountdown" },
+            { label: "Month ring", key: "calendarMonthRing", comp: root.cCalendarMonthRing, show: "showCalendarMonthRing" }
         ]},
         { section: "Productivity", icon: "task_alt", items: [
             { label: "Claude Code", key: "claudeCode", comp: root.cClaudeCode, show: "showClaudeCode" },
             { label: "Note",        key: "stickyNote", comp: root.cStickyNote, show: "showStickyNote" },
             { label: "Pomodoro",    key: "pomodoro",   comp: root.cPomodoro,   show: "showPomodoro" },
+            { label: "Word of the day", key: "wordOfDay", comp: root.cWordOfDay, show: "showWordOfDay" },
             { label: "World Clock", key: "worldClock", comp: root.cWorldClock, show: "showWorldClock" }
         ]},
         { section: "News", icon: "newspaper", items: [
@@ -171,15 +185,25 @@ Singleton {
         ]},
         { section: "System", icon: "memory", items: [
             { label: "Pulse", key: "sysMonitor", comp: root.cSysPulse, show: "showSystemMonitor" },
-            { label: "Core Garden", key: "sysCores", comp: root.cSysCores, show: "showSysCores" },
-            { label: "Quad Shapes", key: "sysQuad", comp: root.cSysQuad, show: "showSysQuad" },
-            { label: "Memory Pill", key: "sysMemory", comp: root.cSysMemory, show: "showSysMemory" },
-            { label: "Battery Capsule", key: "sysBattery", comp: root.cSysBattery, show: "showSysBattery" },
-            { label: "Thermals", key: "sysThermals", comp: root.cSysThermals, show: "showSysThermals" },
-            { label: "Net Tide", key: "sysNet", comp: root.cSysNet, show: "showSysNet" },
-            { label: "Orbit", key: "sysOrbit", comp: root.cSysOrbit, show: "showSysOrbit" },
             { label: "Chrono", key: "sysChrono", comp: root.cSysChrono, show: "showSysChrono" },
-            { label: "Silhouette", key: "sysSilhouette", comp: root.cSysSilhouette, show: "showSysSilhouette" }
+            { label: "Toolbar", key: "sysToolbar", comp: root.cSysToolbar, show: "showSysToolbar" },
+            { label: "CPU ring", key: "sysRing", comp: root.cSysRing, show: "showSysRing" },
+            { label: "Memory and CPU", key: "sysDuo", comp: root.cSysDuo, show: "showSysDuo" },
+            { label: "Thread cells", key: "sysCells", comp: root.cSysCells, show: "showSysCells" },
+            { label: "CPU, memory, GPU", key: "sysTabs", comp: root.cSysTabs, show: "showSysTabs" },
+            { label: "Disk", key: "sysDisk", comp: root.cSysDisk, show: "showSysDisk" },
+            { label: "Network pair", key: "sysNetPair", comp: root.cSysNetPair, show: "showSysNetPair" },
+            { label: "Load stack", key: "sysStack", comp: root.cSysStack, show: "showSysStack" },
+            { label: "Temperature", key: "sysTemp", comp: root.cSysTemp, show: "showSysTemp" },
+            { label: "CPU timeline", key: "sysTimeline", comp: root.cSysTimeline, show: "showSysTimeline" },
+            { label: "Network mirror", key: "sysNetMirror", comp: root.cSysNetMirror, show: "showSysNetMirror" },
+            { label: "Disk split", key: "sysDiskSplit", comp: root.cSysDiskSplit, show: "showSysDiskSplit" },
+            { label: "Thread mixer", key: "sysMixer", comp: root.cSysMixer, show: "showSysMixer" },
+            { label: "Thread heat", key: "sysHeat", comp: root.cSysHeat, show: "showSysHeat" },
+            { label: "Poster", key: "sysPoster", comp: root.cSysPoster, show: "showSysPoster" },
+            { label: "Temperature gauge", key: "sysGauge", comp: root.cSysGauge, show: "showSysGauge" },
+            { label: "Memory bubbles", key: "sysBubbles", comp: root.cSysBubbles, show: "showSysBubbles" },
+            { label: "Top apps", key: "sysTopApps", comp: root.cSysTopApps, show: "showSysTopApps" }
         ]}
     ]
 

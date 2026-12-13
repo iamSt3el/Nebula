@@ -25,6 +25,7 @@ Item {
     property bool dndOpen: false
     property bool showAllOlder: false
     property bool ready: false
+    property int joinTick: 0
     property real now: Date.now()
     property int openSeq: 0
     property bool clearing: false
@@ -375,6 +376,9 @@ Item {
             }
 
             Repeater {
+                id: freshRep
+                onItemAdded: root.joinTick++
+                onItemRemoved: root.joinTick++
                 model: ScriptModel { values: root.fresh }
                 delegate: GroupRow {
                     section: "new"
@@ -389,6 +393,9 @@ Item {
             }
 
             Repeater {
+                id: olderRep
+                onItemAdded: root.joinTick++
+                onItemRemoved: root.joinTick++
                 model: ScriptModel { values: root.olderShown }
                 delegate: GroupRow {
                     section: "earlier"
@@ -489,7 +496,19 @@ Item {
         property real lift: 0
         property real fade: 1
 
+        readonly property bool opened: groupItem.opened
+        readonly property var rep: gr.section === "new" ? freshRep : olderRep
+        readonly property var prev: { root.joinTick; return gr.index > 0 ? gr.rep.itemAt(gr.index - 1) : null }
+        readonly property var next: { root.joinTick; return gr.rep.itemAt(gr.index + 1) }
+        readonly property bool joinUp: !!gr.prev && !gr.leaving && !gr.prev.leaving && (gr.opened || gr.prev.opened)
+        readonly property bool joinDown: !!gr.next && !gr.leaving && !gr.next.leaving && (gr.opened || gr.next.opened)
+        property real joinUpT: gr.joinUp ? 1 : 0
+        property real joinDownT: gr.joinDown ? 1 : 0
+        Behavior on joinUpT { NumberAnimation { duration: M3Motion.spatialDuration("default"); easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+        Behavior on joinDownT { NumberAnimation { duration: M3Motion.spatialDuration("default"); easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+
         Layout.fillWidth: true
+        Layout.topMargin: Math.round(-5 * gr.joinUpT)
         Layout.preferredHeight: groupItem.implicitHeight * gr.keep
         clip: gr.keep < 0.999
 
@@ -547,11 +566,15 @@ Item {
             opacity: gr.fade
             transform: Translate { y: gr.lift }
 
+            HeroTag { key: "notif:" + (gr.modelData?.appName ?? ""); item: groupItem; target: true }
+
             NotificationGroupItem {
                 id: groupItem
                 width: mover.width
                 group: gr.modelData
                 index: gr.index
+                topR: 20 - 14 * gr.joinUpT
+                bottomR: 20 - 14 * gr.joinDownT
                 listDragIndex: root.dragSection === gr.section ? root.dragIndex : -1
                 listDragDistance: root.dragDistance
                 dismissThreshold: root.dismissThreshold

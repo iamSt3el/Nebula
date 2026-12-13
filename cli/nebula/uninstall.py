@@ -1,6 +1,7 @@
 import os
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -11,6 +12,9 @@ CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "quicksh
 VENV_DIR = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local" / "state") / "quickshell" / ".venv"
 PLUGINS = [HOME / ".local/lib/qt6/qml/Nebula", HOME / ".local/lib/qt6/qml/WfRecorder"]
 LOCAL_BIN = HOME / ".local/bin/nebula"
+DATA_DIR = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")
+APP_FILES = (DATA_DIR / "applications/nebula-settings.desktop",
+             DATA_DIR / "icons/hicolor/scalable/apps/nebula-settings.svg")
 SYSTEM_BIN = Path("/usr/local/bin/nebula")
 RC_FILES = [HOME / ".bashrc", HOME / ".zshrc", HOME / ".profile",
             Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "fish" / "config.fish"]
@@ -122,6 +126,7 @@ def run(purge: bool = False, assume_yes: bool = False) -> int:
     restores = _restores()
     plugins = [p for p in PLUGINS if p.exists()]
     local_bin = LOCAL_BIN.is_symlink() and str(SHELL_DIR) in os.path.realpath(LOCAL_BIN)
+    app_files = [f for f in APP_FILES if f.exists()]
     purge_dirs = [d for d in (CONFIG_DIR, STATE_DIR, CACHE_DIR, VENV_DIR, hypr.HYPR / "nebula", SHELL_DIR)
                   if d.exists()] if purge else []
     keep_code = purge and _has_local_changes(SHELL_DIR)
@@ -140,6 +145,8 @@ def run(purge: bool = False, assume_yes: bool = False) -> int:
         print(f"  · delete {_short(p)}")
     if local_bin:
         print(f"  · delete {_short(LOCAL_BIN)}")
+    for f in app_files:
+        print(f"  · delete {_short(f)}")
     for d in purge_dirs:
         print(f"  · delete {_short(d)}")
     if keep_code:
@@ -168,6 +175,11 @@ def run(purge: bool = False, assume_yes: bool = False) -> int:
         shutil.rmtree(p, ignore_errors=True)
     if local_bin:
         LOCAL_BIN.unlink()
+    for f in app_files:
+        f.unlink(missing_ok=True)
+    if app_files and shutil.which("update-desktop-database"):
+        subprocess.run(["update-desktop-database", "-q", str(DATA_DIR / "applications")],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     for d in purge_dirs:
         shutil.rmtree(d, ignore_errors=True)
 

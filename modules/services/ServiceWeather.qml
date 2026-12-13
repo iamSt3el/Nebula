@@ -8,8 +8,13 @@ import qs.modules.settings
 Singleton {
     id: root
 
-    property string location: SettingsConfig.weather.location
+    readonly property bool fromFile: SettingsConfig.weather.locationMode === "file"
+    property string location: root.fromFile ? "auto" : (SettingsConfig.weather.location ?? "")
     onLocationChanged: Qt.callLater(root.fetchWeather)
+    readonly property string geoFile: (SettingsConfig.weather.geoFile ?? "").trim()
+    onGeoFileChanged: if (root.fromFile) Qt.callLater(root.fetchWeather)
+    readonly property string geoPath: (root.geoFile !== "" ? root.geoFile : "~/.cache/quickshell/geo")
+        .replace(/^~(?=\/|$)/, Quickshell.env("HOME"))
     property bool useMetric: SettingsConfig.weather.useMetric ?? true
     property int refreshInterval: Math.max(5, SettingsConfig.weather.refreshInterval ?? 15) * 60000
     property bool isLoading: false
@@ -161,7 +166,10 @@ Singleton {
         }
         root.isLoading = true
         root.hasError = false
-        weatherProcess.command = [root.cli, "weather", root.location]
+        const cmd = [root.cli, "weather", root.location]
+        if (root.fromFile && root.geoFile !== "")
+            cmd.push("--geo-file", root.geoFile)
+        weatherProcess.command = cmd
         weatherProcess.running = true
     }
 
@@ -179,6 +187,19 @@ Singleton {
             root.forecastDays = data.weather
             root.hourlyForecast = data.weather[0].hourly
         }
+    }
+
+    Timer {
+        id: geoSettle
+        interval: 1500
+        onTriggered: root.fetchWeather()
+    }
+
+    FileView {
+        path: root.fromFile ? root.geoPath : ""
+        watchChanges: root.fromFile
+        printErrors: false
+        onFileChanged: geoSettle.restart()
     }
 
     Timer {

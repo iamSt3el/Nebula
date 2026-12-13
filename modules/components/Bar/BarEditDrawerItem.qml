@@ -292,6 +292,47 @@ ColumnLayout {
         }
     }
 
+    EditHeading {
+        Layout.fillWidth: true
+        Layout.topMargin: 10
+        visible: stateFlow.visible
+        content: "Preview a state"
+        size: 13
+        customColor: Colors.primary
+    }
+    Flow {
+        id: stateFlow
+        readonly property var states: BarLayout.statesFor(host.selected)
+        Layout.fillWidth: true
+        visible: stateFlow.states.length > 0 && !host.loose
+        spacing: 6
+
+        EditKit.ChoiceChip {
+            label: "Live"
+            lit: BarLayout.previewOf(host.selected) === ""
+            onClicked: BarLayout.setPreview(host.selected, "")
+        }
+
+        Repeater {
+            model: stateFlow.states
+
+            delegate: EditKit.ChoiceChip {
+                required property var modelData
+                label: modelData.label
+                lit: BarLayout.previewOf(host.selected) === modelData.key
+                onClicked: BarLayout.setPreview(host.selected, modelData.key)
+            }
+        }
+    }
+    CustomText {
+        Layout.fillWidth: true
+        visible: stateFlow.visible
+        wrapMode: Text.WordWrap
+        content: "Shows how the item looks in that state. Nothing on your system changes, and it goes back to live when you pick another item or leave edit mode."
+        size: 11
+        customColor: Colors.outline
+    }
+
     BarEditDrawerPanel {
         host: selectedSection.host
     }

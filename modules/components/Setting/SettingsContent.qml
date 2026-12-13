@@ -39,6 +39,7 @@ Item {
         if (GlobalStates.settingsOpen) {
             root.currentPage = GlobalStates.settingsPage
             root.shownPage = root.currentPage
+            root.headPage = root.currentPage
         }
         root.t = Qt.binding(() => GlobalStates.settingsOpen ? 1 : 0)
     }
@@ -51,7 +52,7 @@ Item {
     }
 
     opacity: Math.min(1, root.t * 1.6)
-    scale: 0.92 + 0.08 * root.t
+    scale: Settings.panelZoom ? 0.92 + 0.08 * root.t : 1
     transform: Translate { y: (1 - root.t) * 28 }
 
     // Section → page-index mapping
@@ -147,8 +148,18 @@ Item {
         ServiceNotification.setDnd(m === "quiet")
     }
     readonly property bool islandWide: SettingsConfig.general.settingsRailWide ?? false
-    property real islandW: root.islandWide ? 204 : 62
-    Behavior on islandW { enabled: root.t > 0.5; SpatialAnim {} }
+    property Item railGlide: null
+    readonly property real islandW: islandSpring.value
+    readonly property real islandP: Math.max(0, Math.min(1, (root.islandW - 62) / 142))
+    readonly property real islandLab: Math.max(0, Math.min(1, (root.islandW - 66) / 24))
+    onIslandWideChanged: if (root.t <= 0.5) islandSpring.snap(root.islandWide ? 204 : 62)
+
+    M3Spring {
+        id: islandSpring
+        to: root.islandWide ? 204 : 62
+        speed: "default"
+        damping: root.islandWide ? -1 : 0.95
+    }
     readonly property string groupName: root.shownPage === 19 ? "You"
         : root.navSections.find(g => g.indices.indexOf(root.leadOf(root.shownPage)) >= 0)?.label ?? ""
     property point menuAt: Qt.point(0, 0)
@@ -178,6 +189,12 @@ Item {
         return ""
     }
     property int shownPage: firstPage
+    property int headPage: firstPage
+    property bool flying: false
+    property real flyT: 0
+    property var flySrc: null
+    property var flyGhost: null
+    property int flyPage: -1
     property int incomingPage: -1
     property int retiringPage: -1
     property int prefetchPage: -1
@@ -210,8 +227,14 @@ Item {
         if (root.prefetchPage === root.shownPage)
             root.prefetchPage = -1
         root.pageItem = slot.item
-        slot.opacity = 0
-        slot.shift = root.swapDir * 20
+        const sv = root.stageViewIn(slot.item, 0)
+        if (sv && sv.riseIn(M3Motion.scaled(110))) {
+            slot.opacity = 1
+            slot.shift = 0
+        } else {
+            slot.opacity = 0
+            slot.shift = root.swapDir * 20
+        }
         root.pageOpacity = 0
         if (old) {
             pageOut.target = old
@@ -222,10 +245,105 @@ Item {
         pageIn.start()
     }
 
+    function stageViewIn(it, depth) {
+        if (!it || depth > 6)
+            return null
+        if (it.isStageView)
+            return it
+        const kids = it.children
+        for (let i = 0; i < kids.length; i++) {
+            const f = root.stageViewIn(kids[i], depth + 1)
+            if (f)
+                return f
+        }
+        return null
+    }
+
+    function railButtonFor(p, it, depth) {
+        if (!it || depth > 6)
+            return null
+        if (it.isIslandButton && it.page === p)
+            return it
+        const kids = it.children
+        for (let i = 0; i < kids.length; i++) {
+            const f = root.railButtonFor(p, kids[i], depth + 1)
+            if (f)
+                return f
+        }
+        return null
+    }
+
+    function midFlight() {
+        if (!root.flying || !root.flySrc || !railFlyer.dst)
+            return null
+        const f = railFlyer
+        return {
+            bx: f.mix(f.src.bx, f.dst.bx), by: f.mix(f.src.by, f.dst.by),
+            bw: f.mix(f.src.bw, f.dst.bw), bh: f.mix(f.src.bh, f.dst.bh), br: f.mix(f.src.br, 18),
+            ipx: f.mix(f.src.ipx, f.dst.ipx),
+            lx: f.mix(f.src.lx, f.dst.tx), ly: f.mix(f.src.ly, f.dst.ty), lpx: f.mix(f.src.lpx, f.dst.tpx),
+            fill: f.tone(Colors.primary, Colors.primaryContainer),
+            ink: f.tone(Colors.primaryText, Colors.primaryContainerText)
+        }
+    }
+
+    function flySource(p) {
+        let box = null
+        let ipx = 19
+        let label = null
+        if (p === 19) {
+            box = avatar
+        } else {
+            const btn = root.railButtonFor(p, navColumn, 0)
+            if (!btn)
+                return null
+            box = btn.iconItem
+            ipx = btn.iconItem.font.pixelSize
+            label = btn.labelItem
+        }
+        const c = box.mapToItem(root, box.width / 2, box.height / 2)
+        const side = p === 19 ? 42 : 40
+        const lp = label ? label.mapToItem(root, 0, 0) : Qt.point(c.x + side / 2 + 12, c.y - 9)
+        return {
+            bx: c.x - side / 2, by: c.y - side / 2, bw: side, bh: side, br: p === 19 ? side / 2 : 15,
+            ipx: ipx,
+            lx: lp.x, ly: lp.y + (label ? label.baselineOffset : 14), lpx: label ? label.font.pixelSize : 14,
+            lfam: label ? label.font.family : headTitle.font.family,
+            wide: !!label && root.islandWide
+        }
+    }
+
+    function startRailFlight() {
+        const next = root.currentPage
+        if (next === root.headPage)
+            return
+        const mid = root.midFlight()
+        const src = root.flySource(next)
+        root.flyGhost = src ? { icon: root.iconOf(root.headPage), name: root.nameOf(root.headPage), at: mid } : null
+        flyAnim.stop()
+        root.headPage = next
+        if (!src) {
+            root.flying = false
+            return
+        }
+        root.flySrc = src
+        root.flyPage = next
+        root.flyT = 0
+        root.flying = true
+        flyAnim.start()
+    }
+
     onCurrentPageChanged: {
         if (root.leadOf(root.currentPage) !== root.currentPage) {
             root.currentPage = root.leadOf(root.currentPage)
             return
+        }
+        if (GlobalStates.settingsOpen && root.t >= 0.5)
+            root.startRailFlight()
+        else {
+            flyAnim.stop()
+            root.flying = false
+            root.headPage = root.currentPage
         }
         if (!GlobalStates.settingsOpen || root.t < 0.5) {
             pageIn.stop()
@@ -244,11 +362,27 @@ Item {
         }
         if (root.currentPage === root.shownPage) {
             root.incomingPage = -1
+            const back = root.slotFor(root.shownPage)
+            if (back && back.opacity < 0.99) {
+                pageOut.stop()
+                back.opacity = 1
+                const sv = root.stageViewIn(back.item, 0)
+                if (sv)
+                    sv.riseIn(0)
+            }
             return
         }
         root.swapDir = root.railOrder.indexOf(root.currentPage) >= root.railOrder.indexOf(root.shownPage) ? 1 : -1
         root.incomingPage = root.currentPage
         root.finishSwap()
+        if (root.incomingPage !== -1) {
+            const cur = root.slotFor(root.shownPage)
+            if (cur && cur.opacity > 0.01) {
+                pageOut.stop()
+                pageOut.target = cur
+                pageOut.start()
+            }
+        }
     }
 
     property Item pageItem: null
@@ -579,6 +713,22 @@ Item {
         easing.bezierCurve: [0.3, 0, 0.8, 0.15, 1, 1]
     }
 
+    NumberAnimation {
+        id: flyAnim
+        target: root
+        property: "flyT"
+        from: 0
+        to: 1
+        duration: M3Motion.scaled(520)
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
+        onFinished: {
+            root.flying = false
+            root.flySrc = null
+            root.flyGhost = null
+        }
+    }
+
     SequentialAnimation {
         id: pageIn
         ParallelAnimation {
@@ -649,6 +799,7 @@ Item {
             || slot.page === root.retiringPage || slot.page === root.prefetchPage
         visible: slot.status === Loader.Ready
             && (slot.page === root.shownPage || (slot.page === root.retiringPage && slot.opacity > 0.01))
+        enabled: slot.page === root.shownPage && root.incomingPage < 0
         layer.enabled: slot.visible && slot.opacity > 0.01 && slot.opacity < 0.99
         transform: Translate { y: slot.shift }
         onLoaded: {
@@ -665,27 +816,32 @@ Item {
         property string label: ""
         property int page: -1
         property bool active: false
+        readonly property bool isIslandButton: true
+        readonly property Item iconItem: islandIcon
+        readonly property Item labelItem: islandLabel
         signal clicked()
 
-        implicitWidth: root.islandWide ? root.islandW - 16 : 46
+        implicitWidth: Math.max(46, root.islandW - 16)
         implicitHeight: 42
 
         Rectangle {
+            id: islandBg
             anchors.centerIn: parent
-            width: root.islandWide ? islandButton.width : islandButton.active ? 46 : 40
+            width: root.islandP > 0.02 ? Math.max(46, islandButton.width) : islandButton.active ? 46 : 40
             height: islandButton.active ? 42 : 40
-            radius: root.islandWide ? height / 2 : islandButton.active ? 15 : 20
+            radius: (islandButton.active ? 15 : 20) + (height / 2 - (islandButton.active ? 15 : 20)) * root.islandP
             color: islandButton.active ? Colors.primary
-                 : islandMouse.containsMouse ? Colors.surfaceContainerHighest : Qt.alpha(Colors.surfaceContainerHighest, 0)
-            Behavior on width { SpatialAnim { speed: "fast" } }
+                 : islandMouse.containsMouse && !(root.railGlide && root.railGlide.enabledGlide) ? Colors.surfaceContainerHighest
+                 : Qt.alpha(Colors.surfaceContainerHighest, 0)
+            Behavior on width { enabled: islandSpring.settled; SpatialAnim { speed: "fast" } }
             Behavior on height { SpatialAnim { speed: "fast" } }
-            Behavior on radius { SpatialAnim { speed: "fast" } }
+            Behavior on radius { enabled: islandSpring.settled; SpatialAnim { speed: "fast" } }
             Behavior on color { EffectsColorAnim {} }
         }
 
         MaterialIconSymbol {
             id: islandIcon
-            x: root.islandWide ? 13 : Math.round((islandButton.width - width) / 2)
+            x: Math.round((46 - width) / 2)
             anchors.verticalCenter: parent.verticalCenter
             content: islandButton.icon
             iconSize: 19
@@ -695,12 +851,12 @@ Item {
         }
 
         CustomText {
+            id: islandLabel
             x: 44
             anchors.verticalCenter: parent.verticalCenter
-            width: islandButton.width - x - 10
-            opacity: root.islandWide ? 1 : 0
+            width: Math.max(islandButton.width, 188) - x - 10
+            opacity: root.islandLab
             visible: opacity > 0.01
-            Behavior on opacity { EffectsAnim {} }
             content: islandButton.label
             size: 14
             weight: islandButton.active ? 600 : 500
@@ -723,7 +879,12 @@ Item {
                     root.showTip(islandButton, status, false)
             }
             onExited: root.hideTip(islandButton)
-            onContainsMouseChanged: if (containsMouse && islandButton.page >= 0) root.prefetch(islandButton.page)
+            onContainsMouseChanged: {
+                if (containsMouse && islandButton.page >= 0)
+                    root.prefetch(islandButton.page)
+                if (root.railGlide)
+                    root.railGlide.hover(islandBg, islandMouse.containsMouse && !islandButton.active)
+            }
             onPressed: if (islandButton.page >= 0) root.prefetch(islandButton.page)
             onClicked: islandButton.clicked()
         }
@@ -735,8 +896,8 @@ Item {
 
         Rectangle {
             anchors.centerIn: parent
-            width: root.islandWide ? parent.width - 24 : 4
-            height: root.islandWide ? 1 : 4
+            width: 4 + Math.max(0, parent.width - 28) * root.islandP
+            height: 4 - 3 * root.islandP
             radius: height / 2
             color: Colors.outlineVariant
         }
@@ -777,7 +938,7 @@ Item {
 
                         Item {
                             id: avatar
-                            x: root.islandWide ? 12 : Math.round((profileButton.width - width) / 2)
+                            x: Math.round(10 + 2 * root.islandP)
                             anchors.verticalCenter: parent.verticalCenter
                             width: 42
                             height: 42
@@ -808,12 +969,11 @@ Item {
 
                         ColumnLayout {
                             x: avatar.x + avatar.width + 12
-                            width: profileButton.width - x - 8
+                            width: Math.max(profileButton.width, 204) - x - 8
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 0
-                            opacity: root.islandWide ? 1 : 0
+                            opacity: root.islandLab
                             visible: opacity > 0.01
-                            Behavior on opacity { EffectsAnim {} }
 
                             CustomText {
                                 Layout.fillWidth: true
@@ -855,6 +1015,13 @@ Item {
                             fadeSize: 28
                             wheelStep: 70
                             onContentYChanged: root.tipShown = false
+
+                            GlideHover {
+                                id: railGlideItem
+                                color: Colors.surfaceContainerHighest
+                                track: navColumn.implicitHeight + navFlick.width + (root.islandWide ? 1 : 0)
+                                Component.onCompleted: root.railGlide = railGlideItem
+                            }
 
                             Column {
                                 id: navColumn
@@ -926,21 +1093,43 @@ Item {
                     Layout.rightMargin: 4
                     spacing: 8
 
+                    Rectangle {
+                        id: headIconBox
+                        Layout.preferredWidth: 52
+                        Layout.preferredHeight: 52
+                        Layout.rightMargin: 6
+                        Layout.alignment: Qt.AlignVCenter
+                        radius: 18
+                        color: Colors.primaryContainer
+                        opacity: root.flying ? 0 : 1
+
+                        MaterialIconSymbol {
+                            id: headIcon
+                            anchors.centerIn: parent
+                            content: root.iconOf(root.headPage)
+                            iconSize: 28
+                            fill: 1
+                            customColor: Colors.primaryContainerText
+                        }
+                    }
+
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
-                        opacity: root.pageOpacity
 
                         CustomText {
                             content: root.groupName
                             size: 12
                             weight: 500
                             customColor: Colors.outline
+                            opacity: root.pageOpacity
                         }
 
                         CustomText {
+                            id: headTitle
                             Layout.fillWidth: true
-                            content: root.nameOf(root.shownPage)
+                            opacity: root.flying ? 0 : 1
+                            content: root.nameOf(root.headPage)
                             size: 32
                             weight: 400
                             elide: Text.ElideRight
@@ -1468,6 +1657,123 @@ Item {
                     }
                 }
             }
+        }
+    }
+    Item {
+        id: railFlyer
+        anchors.fill: parent
+        z: 100
+        visible: root.flying && railFlyer.dst !== null && railFlyer.src !== null
+
+        readonly property real t: root.flyT
+        readonly property var src: root.flySrc
+        readonly property var ghostAt: root.flyGhost ? root.flyGhost.at ?? null : null
+        readonly property var dst: {
+            const k = root.flyT
+            if (!root.flying || k < 0)
+                return null
+            const b = headIconBox.mapToItem(root, 0, 0)
+            const ti = headTitle.mapToItem(root, 0, 0)
+            return {
+                bx: b.x, by: b.y, bw: headIconBox.width, bh: headIconBox.height,
+                ipx: headIcon.font.pixelSize,
+                tx: ti.x, ty: ti.y + headTitle.baselineOffset, tpx: headTitle.font.pixelSize
+            }
+        }
+
+        function mix(a, b) {
+            return a + (b - a) * railFlyer.t
+        }
+
+        function ramp(a, b) {
+            const k = Math.min(1, Math.max(0, (railFlyer.t - a) / (b - a)))
+            return k * k * (3 - 2 * k)
+        }
+
+        function tone(c1, c2) {
+            const a = Qt.color(c1)
+            const b = Qt.color(c2)
+            return Qt.rgba(railFlyer.mix(a.r, b.r), railFlyer.mix(a.g, b.g), railFlyer.mix(a.b, b.b), railFlyer.mix(a.a, b.a))
+        }
+
+        Rectangle {
+            readonly property var g: railFlyer.ghostAt
+            visible: root.flyGhost !== null && railFlyer.dst !== null
+            x: g ? g.bx : railFlyer.dst ? railFlyer.dst.bx : 0
+            y: (g ? g.by : railFlyer.dst ? railFlyer.dst.by : 0) - 8 * railFlyer.ramp(0, 0.3)
+            width: g ? g.bw : railFlyer.dst ? railFlyer.dst.bw : 0
+            height: g ? g.bh : railFlyer.dst ? railFlyer.dst.bh : 0
+            radius: g ? g.br : 18
+            color: g ? g.fill : Colors.primaryContainer
+            opacity: 1 - railFlyer.ramp(0, 0.24)
+
+            MaterialIconSymbol {
+                anchors.centerIn: parent
+                content: root.flyGhost ? root.flyGhost.icon : ""
+                iconSize: parent.g ? Math.round(parent.g.ipx) : 28
+                fill: 1
+                customColor: parent.g ? parent.g.ink : Colors.primaryContainerText
+            }
+        }
+
+        Text {
+            readonly property var g: railFlyer.ghostAt
+            visible: root.flyGhost !== null && railFlyer.dst !== null
+            text: root.flyGhost ? root.flyGhost.name : ""
+            renderType: Text.QtRendering
+            font.family: headTitle.font.family
+            font.weight: headTitle.font.weight
+            font.pixelSize: g ? Math.max(1, Math.round(g.lpx)) : headTitle.font.pixelSize
+            color: headTitle.color
+            x: g ? g.lx : railFlyer.dst ? railFlyer.dst.tx : 0
+            y: (g ? g.ly : railFlyer.dst ? railFlyer.dst.ty : 0) - baselineOffset - 8 * railFlyer.ramp(0, 0.3)
+            opacity: 1 - railFlyer.ramp(0, 0.24)
+        }
+
+        Rectangle {
+            visible: railFlyer.src !== null && railFlyer.dst !== null
+            x: railFlyer.src && railFlyer.dst ? railFlyer.mix(railFlyer.src.bx, railFlyer.dst.bx) : 0
+            y: railFlyer.src && railFlyer.dst ? railFlyer.mix(railFlyer.src.by, railFlyer.dst.by) : 0
+            width: railFlyer.src && railFlyer.dst ? railFlyer.mix(railFlyer.src.bw, railFlyer.dst.bw) : 0
+            height: railFlyer.src && railFlyer.dst ? railFlyer.mix(railFlyer.src.bh, railFlyer.dst.bh) : 0
+            radius: railFlyer.src ? railFlyer.mix(railFlyer.src.br, 18) : 18
+            color: railFlyer.tone(Colors.primary, Colors.primaryContainer)
+            opacity: railFlyer.ramp(0, 0.1)
+
+            Text {
+                anchors.centerIn: parent
+                text: root.iconOf(root.flyPage)
+                renderType: Text.QtRendering
+                font.family: IconFont.filledFamily
+                font.pixelSize: railFlyer.src && railFlyer.dst ? Math.round(railFlyer.mix(railFlyer.src.ipx, railFlyer.dst.ipx)) : 19
+                color: railFlyer.tone(Colors.primaryText, Colors.primaryContainerText)
+            }
+        }
+
+        Text {
+            visible: railFlyer.src !== null && railFlyer.dst !== null && railFlyer.src.wide
+            text: root.nameOf(root.flyPage)
+            renderType: Text.QtRendering
+            font.family: railFlyer.src ? railFlyer.src.lfam : ""
+            font.weight: 600
+            font.pixelSize: railFlyer.src && railFlyer.dst ? Math.round(railFlyer.mix(railFlyer.src.lpx, railFlyer.dst.tpx)) : 14
+            color: Colors.surfaceText
+            x: railFlyer.src && railFlyer.dst ? railFlyer.mix(railFlyer.src.lx, railFlyer.dst.tx) : 0
+            y: railFlyer.src && railFlyer.dst ? railFlyer.mix(railFlyer.src.ly, railFlyer.dst.ty) - baselineOffset : 0
+            opacity: 1 - railFlyer.ramp(0.08, 0.45)
+        }
+
+        Text {
+            visible: railFlyer.src !== null && railFlyer.dst !== null
+            text: root.nameOf(root.flyPage)
+            renderType: Text.QtRendering
+            font.family: headTitle.font.family
+            font.weight: headTitle.font.weight
+            font.pixelSize: railFlyer.src && railFlyer.dst ? Math.round(railFlyer.mix(railFlyer.src.lpx, railFlyer.dst.tpx)) : 14
+            color: headTitle.color
+            x: railFlyer.src && railFlyer.dst ? railFlyer.mix(railFlyer.src.lx, railFlyer.dst.tx) : 0
+            y: railFlyer.src && railFlyer.dst ? railFlyer.mix(railFlyer.src.ly, railFlyer.dst.ty) - baselineOffset : 0
+            opacity: railFlyer.ramp(railFlyer.src && railFlyer.src.wide ? 0.12 : 0.06, 0.55)
         }
     }
 }

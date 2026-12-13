@@ -4,6 +4,8 @@ import qs.modules.utils
 import qs.modules.services
 import qs.modules.settings
 import qs.modules.customComponents
+import "../../MatrialShapes/" as MaterialShapes
+import "../../MatrialShapes/shape-library.js" as ShapeLibrary
 
 WidgetHost {
     id: root
@@ -62,29 +64,40 @@ WidgetHost {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 12
+                spacing: 14
 
                 Item {
                     implicitWidth: 48
                     implicitHeight: 48
 
-                    ProfileAvatar {
+                    ProfileShapeAvatar {
                         anchors.fill: parent
-                        radius: 24
+                        shape: "cookie6"
                     }
 
-                    Rectangle {
+                    Item {
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
-                        anchors.margins: -2
-                        width: 18
-                        height: 18
-                        radius: 9
-                        color: root.mode === "focus" ? Colors.primary
-                             : root.mode === "quiet" ? Colors.outline : Colors.tertiary
-                        border.width: 3
-                        border.color: WidgetSizes.cardColor
-                        Behavior on color { EffectsColorAnim {} }
+                        anchors.margins: -6
+                        width: 22
+                        height: 22
+
+                        MaterialShapes.ShapeCanvas {
+                            anchors.fill: parent
+                            roundedPolygon: ShapeLibrary.get("cookie4")
+                            color: root.mode === "focus" ? Colors.primary
+                                 : root.mode === "quiet" ? Colors.outline : Colors.tertiary
+                            Behavior on color { EffectsColorAnim {} }
+                        }
+
+                        MaterialIconSymbol {
+                            anchors.centerIn: parent
+                            content: root.mode === "focus" ? "timer" : root.mode === "quiet" ? "do_not_disturb_on" : "check"
+                            iconSize: 13
+                            fill: 1
+                            customColor: root.mode === "focus" ? Colors.primaryText
+                                       : root.mode === "quiet" ? Colors.surface : Colors.tertiaryText
+                        }
                     }
                 }
 
@@ -94,8 +107,8 @@ WidgetHost {
 
                     CustomText {
                         Layout.fillWidth: true
-                        content: ServiceProfile.name
-                        size: 20
+                        content: root.label
+                        size: 24
                         weight: 400
                         family: SettingsConfig.general?.displayFont || "Titan One"
                         renderType: Text.QtRendering
@@ -104,7 +117,7 @@ WidgetHost {
 
                     CustomText {
                         Layout.fillWidth: true
-                        content: root.label + " · " + root.detail
+                        content: root.detail
                         size: 11
                         weight: 600
                         customColor: Colors.surfaceVariantText
@@ -117,11 +130,11 @@ WidgetHost {
 
             Item {
                 Layout.fillWidth: true
-                implicitHeight: 38
+                implicitHeight: 40
 
                 RowLayout {
                     anchors.fill: parent
-                    spacing: 2
+                    spacing: 3
 
                     Repeater {
                         model: [{ id: "available", icon: "check", text: "Available" },
@@ -134,8 +147,8 @@ WidgetHost {
                             required property int index
                             readonly property bool on: root.mode === seg.modelData.id
                             readonly property real full: height / 2
-                            readonly property real startR: seg.on || seg.index === 0 ? seg.full : 6
-                            readonly property real endR: seg.on || seg.index === 2 ? seg.full : 6
+                            readonly property real startR: seg.on || seg.index === 0 ? seg.full : 8
+                            readonly property real endR: seg.on || seg.index === 2 ? seg.full : 8
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             Layout.preferredWidth: 1

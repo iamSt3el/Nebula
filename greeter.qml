@@ -3,15 +3,12 @@ import Quickshell
 import Quickshell.Services.Greetd
 import Quickshell.Wayland
 import qs.modules.components.LockScreen
-import qs.modules.customComponents
-import qs.modules.utils
-import "modules/customComponents/LogoMotion.js" as Motion
+import "modules/services/ArrivalMotion.js" as Motion
 
 ShellRoot {
     id: shell
 
     property real close: 0
-    readonly property bool closing: closeAnim.running || shell.close > 0
 
     GreeterContext {
         id: greeterContext
@@ -29,7 +26,7 @@ ShellRoot {
         property: "close"
         from: 0
         to: 1
-        duration: 1600
+        duration: 900
         onFinished: greeterContext.launchSession()
     }
 
@@ -55,37 +52,19 @@ ShellRoot {
             exclusionMode: ExclusionMode.Ignore
 
             readonly property real u: shell.close
-            readonly property real small: win.height * 0.36
-            readonly property real e: Motion.emph(Motion.seg(win.u, 0.02, 0.68))
-            readonly property real logoSize: Motion.glerp(Motion.coverSize(win.width, win.height), win.small, win.e)
-            readonly property real spin: 40 * (1 - win.e)
-            readonly property real fill: Motion.soft(Motion.seg(win.u, 0.55, 0.8)) * (1 - Motion.soft(Motion.seg(win.u, 0.82, 1)))
 
             GreeterSurface {
                 anchors.fill: parent
                 context: greeterContext
-                uiOpacity: 1 - Motion.std(Motion.seg(win.u, 0, 0.25))
+                uiOpacity: 1 - Motion.std(Motion.seg(win.u, 0, 0.39))
+                backdropScale: 1 + 0.04 * Motion.std(win.u)
             }
 
-            LogoCurtain {
+            Rectangle {
                 anchors.fill: parent
-                visible: shell.closing
-                logoSize: win.logoSize
-                minSize: win.small
-                spin: win.spin
-            }
-
-            NebulaLogo {
-                anchors.centerIn: parent
-                width: win.logoSize
-                height: win.logoSize
-                rotation: win.spin
+                color: "black"
                 visible: opacity > 0.001
-                opacity: win.fill
-                outerColor: Colors.primaryContainer
-                middleColor: Colors.primary
-                innerColor: Colors.secondary
-                coreColor: Colors.tertiary
+                opacity: Motion.std(Motion.seg(win.u, 0.17, 0.94))
             }
         }
     }

@@ -37,32 +37,47 @@ Scope {
             id: panelWindow
 
             readonly property bool shouldOpen: GlobalStates.toolsWidgetOpen
-            property real openProgress: panelWindow.shouldOpen ? 1 : 0
-            Behavior on openProgress { SpatialAnim { speed: "fast" } }
+            property real clock: 0
+            readonly property real openEnd: 1200
+            readonly property real closeEnd: 700
 
-            visible: panelWindow.shouldOpen || panelWindow.openProgress > 0.01
-            implicitWidth: 600
-            implicitHeight: 600
+            NumberAnimation {
+                id: clockAnim
+                target: panelWindow
+                property: "clock"
+                from: 0
+                to: panelWindow.shouldOpen ? panelWindow.openEnd : panelWindow.closeEnd
+                duration: M3Motion.scaled(panelWindow.shouldOpen ? panelWindow.openEnd : panelWindow.closeEnd)
+            }
+
+            onShouldOpenChanged: {
+                panelWindow.clock = 0
+                clockAnim.restart()
+            }
+            Component.onCompleted: clockAnim.restart()
+
+            visible: panelWindow.shouldOpen || clockAnim.running
+            anchors { top: true; bottom: true; left: true; right: true }
             WlrLayershell.namespace: "quickshell:toolsWidget"
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-            exclusionMode: ExclusionMode.Ignore
+            exclusionMode: ExclusionMode.Normal
             color: "transparent"
-
-            mask: Region {
-                item: maskRect
-                intersection: Intersection.Xor
-
-                Region {
-                    item: container
-                    intersection: Intersection.Subtract
-                }
-            }
+            property Region allInput: Region { item: scrim }
+            property Region noInput: Region {}
+            mask: panelWindow.shouldOpen ? panelWindow.allInput : panelWindow.noInput
 
             Rectangle {
-                id: maskRect
+                id: scrim
                 anchors.fill: parent
-                color: "transparent"
+                color: Colors.scrim
+                opacity: 0.4 * (panelWindow.shouldOpen ? Math.min(1, panelWindow.clock / 500)
+                                                 : 1 - Math.min(1, panelWindow.clock / 350))
+
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: GlobalStates.toolsWidgetOpen = false
+                }
             }
 
             HyprlandFocusGrab {
@@ -75,14 +90,17 @@ Scope {
                 anchors.fill: parent
                 focus: true
                 Keys.onEscapePressed: GlobalStates.toolsWidgetOpen = false
+                Keys.onPressed: event => {
+                    if (container.handleKey(event.key)) event.accepted = true
+                }
 
                 ToolsWidgetOverall {
                     id: container
-                    anchors.centerIn: parent
-                    opacity: panelWindow.openProgress
-                    scale: 0.92 + 0.08 * panelWindow.openProgress
-                    layer.enabled: panelWindow.openProgress > 0
-                                   && panelWindow.openProgress < 1
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.margins: 24
+                    clock: panelWindow.clock
+                    opening: panelWindow.shouldOpen
                 }
             }
         }

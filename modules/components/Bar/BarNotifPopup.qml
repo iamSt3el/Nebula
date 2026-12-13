@@ -88,6 +88,32 @@ Item {
         root.version++
     }
 
+    function snapCards(done) {
+        const live = []
+        for (let i = 0; i < cardRep.count; i++) {
+            const c = cardRep.itemAt(i)
+            if (c && !c.leavingNow && c.lead && c.face.width > 0 && c.face.height > 0)
+                live.push(c)
+        }
+        const heroes = []
+        let left = live.length
+        if (left === 0) {
+            done(heroes)
+            return
+        }
+        for (const c of live) {
+            const rect = c.face.mapToItem(null, 0, 0, c.face.width, c.face.height)
+            const key = "notif:" + (c.lead.appName ?? "")
+            const ok = c.face.grabToImage(res => {
+                heroes.push({ key: key, url: res.url, grab: res, rect: rect })
+                if (--left === 0)
+                    done(heroes)
+            })
+            if (!ok && --left === 0)
+                done(heroes)
+        }
+    }
+
     function dismissCard(card) {
         for (const n of card.items)
             n.popup = false
@@ -111,6 +137,8 @@ Item {
     }
 
     Component.onCompleted: {
+        root.visibleKey = ServiceNotification.newVisibleKey()
+        ServiceNotification.setVisible(root.visibleKey, root.reportedItems)
         root.sync()
         readyTimer.start()
     }
@@ -130,6 +158,21 @@ Item {
         when: root.visible && root.liveCount > 0
     }
 
+    readonly property var shownItems: {
+        root.version
+        let out = []
+        for (const c of root.cards) {
+            if (!c.leaving)
+                out = out.concat(c.items)
+        }
+        return out
+    }
+
+    property string visibleKey: ""
+    readonly property var reportedItems: root.visible && root.liveCount > 0 ? root.shownItems : null
+    onReportedItemsChanged: ServiceNotification.setVisible(root.visibleKey, root.reportedItems)
+    Component.onDestruction: ServiceNotification.setVisible(root.visibleKey, null)
+
     ColumnLayout {
         id: col
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
@@ -145,6 +188,7 @@ Item {
         }
 
         Repeater {
+            id: cardRep
             model: ScriptModel { values: root.cards }
             delegate: PopupCard {}
         }
@@ -209,7 +253,31 @@ Item {
         clip: pc.keep < 0.999
 
         Component.onCompleted: if (root.ready && root.cards.some(c => c !== pc.card && !c.leaving)) enterFx.start()
-        onLeavingNowChanged: if (pc.leavingNow) exitFx.start()
+        readonly property Item face: cardRect
+        readonly property bool heroCard: {
+            root.version
+            const live = root.cards.filter(c => !c.leaving)
+            return (live.length > 0 ? live[0] : root.cards[0]) === pc.card
+        }
+        onLeavingNowChanged: {
+            if (!pc.leavingNow)
+                return
+            if (pc.slide === 0 && !root.cards.some(c => c !== pc.card && !c.leaving))
+                lastOut.start()
+            else
+                exitFx.start()
+        }
+
+        SequentialAnimation {
+            id: lastOut
+            PauseAnimation { duration: M3Motion.scaled(700) }
+            ScriptAction {
+                script: {
+                    const c = pc.card
+                    root.finishLeave(c)
+                }
+            }
+        }
 
         ParallelAnimation {
             id: enterFx
@@ -386,9 +454,12 @@ Item {
                     spacing: 12
 
                     Item {
+                        id: iconBox
                         Layout.preferredWidth: 36
                         Layout.preferredHeight: 36
                         Layout.alignment: Qt.AlignTop
+
+                        HeroTag { key: pc.heroCard ? "popups" : ""; item: iconBox; target: true }
 
                         Image {
                             id: appIcon

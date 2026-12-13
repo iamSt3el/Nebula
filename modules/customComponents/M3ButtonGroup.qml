@@ -41,6 +41,35 @@ Item {
     readonly property real expandedRatio: 0.15
 
     property int pressedIndex: -1
+    property int growIndex: -1
+    property bool _releaseHeld: false
+    readonly property real pressProgress: root.growIndex >= 0 ? groupPress.value : 0
+
+    onPressedIndexChanged: {
+        if (root.pressedIndex >= 0) {
+            root.growIndex = root.pressedIndex
+            root._releaseHeld = false
+            groupPress.to = 1
+        } else if (root.growIndex >= 0) {
+            root._releaseHeld = true
+            root._checkRelease()
+        }
+    }
+
+    function _checkRelease() {
+        if (root._releaseHeld && groupPress.value > 0.75) {
+            root._releaseHeld = false
+            groupPress.to = 0
+        }
+    }
+
+    M3Spring {
+        id: groupPress
+        speed: "fast"
+        epsilon: 0.002
+        onValueChanged: root._checkRelease()
+        onSettledChanged: if (groupPress.settled && groupPress.to === 0 && root.pressedIndex < 0) root.growIndex = -1
+    }
 
     height: 30
     implicitWidth: fillWidth ? root.width : _row.implicitWidth
@@ -64,12 +93,14 @@ Item {
                 readonly property bool isLast: index === root.model.length - 1
                 readonly property bool hasIcon: !!modelData.icon
                 readonly property bool hasLabel: !!modelData.label
+                readonly property bool hasDetail: !!modelData.detail
                 readonly property bool isPressed: root.pressedIndex === index
                 readonly property bool isDragged: root.dragIndex === index
                 readonly property bool isDropTarget: root.reorderable
                     && root.dropIndex === index && root.dragIndex !== index
+                readonly property bool isGrowing: root.growIndex === index
                 readonly property bool isNeighbour:
-                    root.pressedIndex >= 0 && Math.abs(root.pressedIndex - index) === 1
+                    root.growIndex >= 0 && Math.abs(root.growIndex - index) === 1
 
                 height: root.height
                 z: seg.isDragged ? 2 : 1
@@ -80,7 +111,7 @@ Item {
                 readonly property real contentWidth:
                     (seg.hasIcon ? _icon.implicitWidth : 0)
                     + (seg.hasIcon && seg.hasLabel ? _content.spacing : 0)
-                    + (seg.hasLabel ? _label.implicitWidth : 0)
+                    + (seg.hasLabel ? Math.max(_label.implicitWidth, seg.hasDetail ? _detail.implicitWidth : 0) : 0)
 
                 readonly property real baseWidth: root.fillWidth
                     ? (root.width - (root.model.length - 1) * root.gap)
@@ -90,24 +121,18 @@ Item {
                 // Pressed segment grows by expandedRatio; neighbours give the room back.
                 readonly property real _grow: seg.baseWidth * root.expandedRatio
                 readonly property int  _neighbours:
-                    root.pressedIndex < 0 ? 0
-                    : ((root.pressedIndex > 0 ? 1 : 0)
-                       + (root.pressedIndex < root.model.length - 1 ? 1 : 0))
+                    root.growIndex < 0 ? 0
+                    : ((root.growIndex > 0 ? 1 : 0)
+                       + (root.growIndex < root.model.length - 1 ? 1 : 0))
 
                 implicitWidth: seg.baseWidth
                 width: {
-                    if (seg.isPressed) return seg.baseWidth + seg._grow
+                    const p = root.pressProgress
+                    if (seg.isGrowing) return seg.baseWidth + seg._grow * p
                     if (seg.isNeighbour && seg._neighbours > 0)
                         return Math.max(seg.baseWidth * 0.5,
-                                        seg.baseWidth - seg._grow / seg._neighbours)
+                                        seg.baseWidth - seg._grow * p / seg._neighbours)
                     return seg.baseWidth
-                }
-                Behavior on width {
-                    NumberAnimation {
-                        duration: M3Motion.spatial.fastDuration
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: M3Motion.spatial.fastCurve
-                    }
                 }
 
                 readonly property real _inner:
@@ -166,19 +191,37 @@ Item {
                                                     : root.inactiveTextColor
                         }
 
-                        CustomText {
-                            id: _label
+                        Column {
+                            id: _labels
                             visible: seg.hasLabel
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Math.max(0, Math.min(implicitWidth,
-                                _box.width - (seg.hasIcon
-                                    ? _icon.implicitWidth + _content.spacing : 0)))
-                            content: seg.modelData.label ?? ""
-                            size: root.textSize
-                            elide: Text.ElideRight
-                            horizontalAlignment: Text.AlignHCenter
-                            customColor: seg.active ? root.activeTextColor
-                                                    : root.inactiveTextColor
+                            readonly property real room: Math.max(0, _box.width - (seg.hasIcon
+                                ? _icon.implicitWidth + _content.spacing : 0))
+                            spacing: 0
+
+                            CustomText {
+                                id: _label
+                                width: Math.max(0, Math.min(implicitWidth, _labels.room))
+                                content: seg.modelData.label ?? ""
+                                size: root.textSize
+                                elide: Text.ElideRight
+                                horizontalAlignment: Text.AlignHCenter
+                                customColor: seg.active ? root.activeTextColor
+                                                        : root.inactiveTextColor
+                            }
+
+                            CustomText {
+                                id: _detail
+                                visible: seg.hasDetail
+                                width: Math.max(0, Math.min(implicitWidth, _labels.room))
+                                content: seg.modelData.detail ?? ""
+                                size: Math.max(9, root.textSize - 2)
+                                weight: 400
+                                opacity: 0.85
+                                elide: Text.ElideRight
+                                customColor: seg.active ? root.activeTextColor
+                                                        : root.inactiveTextColor
+                            }
                         }
                     }
                 }

@@ -16,30 +16,14 @@ Flickable {
     Behavior on topFade { EffectsAnim { speed: "slow" } }
     Behavior on bottomFade { EffectsAnim { speed: "slow" } }
 
-    property real glideY: 0
-
     function wheel(event) {
-        if (!root.scrollable)
-            return
-        if ((event.phase ?? 0) > 0 && event.pixelDelta.y !== 0) {
-            glide.stop()
-            root.contentY = Math.max(0, Math.min(root.maxY, root.contentY - event.pixelDelta.y))
-            return
-        }
-        const delta = event.angleDelta.y !== 0 ? event.angleDelta.y / 120 * root.wheelStep : event.pixelDelta.y * 4
-        if (!glide.running) {
-            root.cancelFlick()
-            root.glideY = root.contentY
-            glide.goal = root.contentY
-        }
-        glide.goal = Math.max(0, Math.min(root.maxY, glide.goal - delta))
-        glide.start()
+        smoothGlide.wheel(event)
     }
 
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     maximumFlickVelocity: 3000
-    onMovementStarted: glide.stop()
+    onMovementStarted: smoothGlide.stop()
 
     layer.enabled: root.fadeEdges && root.scrollable && root.visible
     layer.effect: OpacityMask {
@@ -55,19 +39,11 @@ Flickable {
         }
     }
 
-    FrameAnimation {
-        id: glide
-        property real goal: 0
-        onTriggered: {
-            const d = glide.goal - root.glideY
-            if (Math.abs(d) < 0.5) {
-                root.contentY = Math.round(glide.goal)
-                glide.stop()
-                return
-            }
-            root.glideY += d * (1 - Math.exp(-Math.min(frameTime, 0.05) * 13))
-            root.contentY = Math.round(root.glideY)
-        }
+    WheelGlide {
+        id: smoothGlide
+        flick: root
+        maxY: root.maxY
+        step: root.wheelStep
     }
 
     WheelHandler {

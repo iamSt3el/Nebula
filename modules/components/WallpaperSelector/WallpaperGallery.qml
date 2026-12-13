@@ -30,7 +30,12 @@ Item {
     readonly property bool online: ServiceWallpaper.onlineMode
     readonly property var items: root.online ? ServiceWallpaper.onlineWallpapers
         : root.tab === "favorites" ? ServiceWallpaper.favoritedWallpapers
+        : root.tab === "videos" ? root.videoItems
         : ServiceWallpaper.filteredWallpapers
+    readonly property var videoItems: (ServiceWallpaper.filteredWallpapers ?? [])
+        .filter(p => ServiceVideoWall.isVideo(ServiceWallpaper.getOriginalPath(p)))
+    readonly property int videoCount: (ServiceWallpaper.wallpapers ?? [])
+        .filter(p => ServiceVideoWall.isVideo(ServiceWallpaper.getOriginalPath(p))).length
     readonly property int itemCount: root.items ? root.items.length : 0
     readonly property var wh: SettingsConfig.wallhaven
 
@@ -40,7 +45,16 @@ Item {
         : root.picked ? ServiceWallpaper.getOriginalPath(root.picked) : ""
     readonly property var pickedInfo: ServiceWallpaper.infoFor(root.pickedFile)
     readonly property var details: root.online ? ServiceWallpaper.detailsFor(root.pickedId) : null
-    onPickedFileChanged: ServiceWallpaper.requestInfo(root.pickedFile)
+    readonly property bool pickedVideo: !root.online && ServiceVideoWall.isVideo(root.pickedFile)
+    readonly property var pickedPreview: root.pickedVideo ? ServiceVideoWall.previews[root.pickedFile] ?? null : null
+    readonly property string pickedStill: !root.pickedVideo ? ""
+        : root.pickedPreview ? "file://" + root.pickedPreview.still
+        : typeof root.picked === "string" && root.picked !== "" ? "file://" + root.picked : ""
+    onPickedFileChanged: {
+        ServiceWallpaper.requestInfo(root.pickedFile)
+        if (root.pickedVideo)
+            ServiceVideoWall.requestPreview(root.pickedFile)
+    }
 
     readonly property string metaText: {
         if (!root.online && !root.pickedInfo) return ""
@@ -129,9 +143,42 @@ Item {
         return typeof it === "string" ? "file://" + it : ""
     }
 
+    function indexOfItem(it) {
+        if (!it || root.itemCount === 0) return -1
+        if (!root.online) return root.items.indexOf(it)
+        const id = root.idOf(it)
+        return id === "" ? -1 : root.items.findIndex(x => root.idOf(x) === id)
+    }
+
+    function markJump(it) {
+        GlobalStates.wallJumpOrigin = null
+        const win = root.QsWindow.window
+        const i = root.indexOfItem(it)
+        if (!win || i < 0) return
+        let src = null, m = 7
+        const cell = grid.itemAtIndex(i)
+        if (cell) {
+            const g = cell.mapToItem(grid, 0, 0)
+            if (g.y >= -cell.height / 2 && g.y <= grid.height - cell.height / 2) src = cell
+        }
+        const isPicked = root.online ? root.idOf(it) === root.pickedId : it === root.picked
+        if (!src && isPicked && hero.visible && hero.width > 0) {
+            src = hero
+            m = 0
+        }
+        if (!src) return
+        const a = src.mapToItem(null, 0, 0), p = root.mapToItem(null, 0, 0)
+        GlobalStates.wallJumpOrigin = {
+            screen: win.screen?.name ?? "", winW: win.width, winH: win.height,
+            x: a.x + m, y: a.y + m, w: src.width - 2 * m, h: src.height - 2 * m,
+            top: p.y, bottom: p.y + root.height, at: Date.now()
+        }
+    }
+
     function apply(it) {
         if (!it) return
         const local = root.online ? ServiceWallpaper.localFor(it) : ""
+        root.markJump(root.online && local === "" ? null : it)
         if (local !== "") ServiceWallpaper.applyFile(local)
         else if (root.online) ServiceWallpaper.downloadAndSetWallpaper(it)
         else ServiceWallpaper.setWallpaper(it)
@@ -352,6 +399,19 @@ Item {
         }
     }
 
+    Connections {
+        target: ServiceWallpaper
+        function onDownloadApplying(id) {
+            root.markJump(root.online ? root.items.find(x => root.idOf(x) === id) ?? null : null)
+        }
+    }
+
+    Component.onDestruction: {
+        const o = GlobalStates.wallJumpOrigin
+        if (!o || Date.now() - o.at > 5000)
+            GlobalStates.wallJumpOrigin = null
+    }
+
     Component.onCompleted: {
         root.syncOnline()
         root.pickDefault()
@@ -570,6 +630,7 @@ Item {
                 model: [
                     { key: "all", icon: "photo_library", label: "All" },
                     { key: "favorites", icon: "favorite", label: "Favourites" },
+                    { key: "videos", icon: "movie", label: "Videos" },
                     { key: "online", icon: "public", label: "Online" }
                 ]
                 Rectangle {
@@ -603,6 +664,7 @@ Item {
                         CustomText {
                             content: railItem.modelData.key === "all" ? String(ServiceWallpaper.wallpapers.length)
                                 : railItem.modelData.key === "favorites" ? String(ServiceWallpaper.favoritedWallpapers.length)
+                                : railItem.modelData.key === "videos" ? String(root.videoCount)
                                 : root.online ? String(root.itemCount) : ""
                             size: 12
                             weight: 500
@@ -979,7 +1041,9 @@ Item {
                         readonly property bool onlineInUse: cell.local !== "" && cell.local === ServiceWallpaper.currentSource
                         readonly property bool hovered: cellHover.hovered && !cell.dl && !cell.failed
                         readonly property bool faved: !root.online && ServiceWallpaper.favoritedWallpapers.indexOf(cell.modelData) >= 0
+                        readonly property bool video: !root.online && ServiceVideoWall.isVideo(ServiceWallpaper.getOriginalPath(cell.modelData))
                         readonly property bool statusChip: cell.onlineInUse || cell.qpos > 0
+                        readonly property bool canSave: cell.cid !== "" && cell.local === "" && cell.qpos === 0 && !cell.dl
 
                         HoverHandler { id: cellHover }
 
@@ -1016,7 +1080,7 @@ Item {
 
                         Loader {
                             anchors.fill: tile
-                            active: cell.isCurrent || cell.faved || cell.statusChip || cell.local !== ""
+                            active: cell.isCurrent || cell.faved || cell.statusChip || cell.local !== "" || cell.video
                             sourceComponent: Item {
                                 Pill {
                                     visible: cell.isCurrent && !cell.hovered
@@ -1034,6 +1098,23 @@ Item {
                                     content: "favorite"
                                     iconSize: 16
                                     customColor: "white"
+                                }
+
+                                Rectangle {
+                                    visible: cell.video && !cell.hovered
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.margins: 8
+                                    width: 26
+                                    height: 26
+                                    radius: 13
+                                    color: Qt.rgba(0, 0, 0, 0.55)
+                                    MaterialIconSymbol {
+                                        anchors.centerIn: parent
+                                        content: "play_arrow"
+                                        iconSize: 18
+                                        customColor: "white"
+                                    }
                                 }
 
                                 Pill {
@@ -1185,7 +1266,7 @@ Item {
                             anchors.right: tile.right
                             anchors.top: tile.top
                             anchors.margins: 8
-                            active: cell.isPicked
+                            active: cell.isPicked && !(cell.hovered && cell.canSave)
                             sourceComponent: Rectangle {
                                 width: 26
                                 height: 26
@@ -1244,6 +1325,52 @@ Item {
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: ServiceWallpaper.toggleFavorite(cell.modelData)
+                                }
+                            }
+                        }
+
+                        Loader {
+                            anchors.right: tile.right
+                            anchors.top: tile.top
+                            anchors.margins: 8
+                            active: cell.hovered && cell.canSave
+                            sourceComponent: Rectangle {
+                                width: saveArea.containsMouse ? saveRow.implicitWidth + 20 : 28
+                                height: 28
+                                radius: saveArea.pressed ? 9 : 14
+                                clip: true
+                                color: saveArea.containsMouse ? pal.primary : Qt.rgba(0, 0, 0, 0.55)
+                                Behavior on width { SpatialAnim { speed: "fast" } }
+                                Behavior on color { EffectsColorAnim { speed: "fast" } }
+                                Behavior on radius { SpatialAnim { speed: "fast" } }
+                                Row {
+                                    id: saveRow
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: 6
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: 4
+                                    CustomText {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        content: "Download"
+                                        size: 12
+                                        weight: 600
+                                        customColor: pal.primaryText
+                                        opacity: saveArea.containsMouse ? 1 : 0
+                                        Behavior on opacity { EffectsAnim { speed: "fast" } }
+                                    }
+                                    MaterialIconSymbol {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        content: "download"
+                                        iconSize: 16
+                                        customColor: saveArea.containsMouse ? pal.primaryText : "white"
+                                    }
+                                }
+                                MouseArea {
+                                    id: saveArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: ServiceWallpaper.saveWallpaper(cell.modelData)
                                 }
                             }
                         }
@@ -1331,7 +1458,7 @@ Item {
                     MaterialIconSymbol {
                         Layout.alignment: Qt.AlignHCenter
                         visible: !ServiceWallpaper.isProcessing
-                        content: root.tab === "favorites" ? "favorite" : "image_not_supported"
+                        content: root.tab === "favorites" ? "favorite" : root.tab === "videos" ? "movie" : "image_not_supported"
                         iconSize: 32
                         customColor: pal.subtext
                     }
@@ -1339,6 +1466,7 @@ Item {
                         Layout.alignment: Qt.AlignHCenter
                         content: ServiceWallpaper.isProcessing ? "Loading wallpapers…"
                             : root.tab === "favorites" ? "No favourites yet — press F on a wallpaper"
+                            : root.tab === "videos" ? (root.videoCount === 0 ? "No videos yet — drop .mp4 or .webm files in " + ServiceWallpaper.wallpaperDir : "No videos match your search")
                             : ServiceWallpaper.wallpapers.length === 0 ? "No wallpapers in " + ServiceWallpaper.wallpaperDir
                             : "No wallpapers match your search"
                         size: 13
@@ -1754,7 +1882,8 @@ Item {
                     anchors.fill: parent
                     visible: !root.online || root.pickedLocal !== ""
 
-                    readonly property string wanted: heroFull.visible && root.pickedFile !== "" ? "file://" + root.pickedFile : ""
+                    readonly property string wanted: !heroFull.visible || root.pickedFile === "" ? ""
+                        : root.pickedVideo ? root.pickedStill : "file://" + root.pickedFile
                     property Image front: null
 
                     function other(img) {
@@ -1835,6 +1964,20 @@ Item {
                         fillMode: Image.PreserveAspectCrop
                         opacity: 0
                         onStatusChanged: if (status === Image.Ready) heroFull.show(fullB)
+                    }
+
+                    AnimatedImage {
+                        id: heroAnim
+                        anchors.fill: parent
+                        z: 2
+                        readonly property string anim: root.pickedPreview ? root.pickedPreview.anim : ""
+                        source: heroAnim.anim !== "" ? "file://" + heroAnim.anim : ""
+                        cache: false
+                        asynchronous: true
+                        fillMode: Image.PreserveAspectCrop
+                        playing: heroAnim.status === AnimatedImage.Ready && heroFull.visible
+                        opacity: heroAnim.status === AnimatedImage.Ready ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
                     }
                 }
 
@@ -1927,6 +2070,7 @@ Item {
                                 ? (ServiceWallpaper.downloadedBytes / 1048576).toFixed(1) + " of "
                                   + (ServiceWallpaper.downloadTotalBytes / 1048576).toFixed(1) + " MB downloaded"
                                 : root.statsText)
+                            : !ServiceWallpaper.previewUsable ? ServiceWallpaper.previewBlockedText
                             : root.pickedIsCurrent ? "Your shell is wearing these colours"
                             : root.preview ? "Your shell will take these colours"
                             : "Reading colours…"
@@ -1939,7 +2083,7 @@ Item {
 
                 SeedSwatches {
                     id: heroSeeds
-                    visible: !root.online && !ServiceWallpaper.gowallActive && heroSeeds.seeds.length > 1
+                    visible: !root.online && !ServiceWallpaper.presetTheme && heroSeeds.seeds.length > 1
                     path: !root.online ? root.pickedFile : ""
                     disc: 26
                     ring: pal.primary
@@ -1980,7 +2124,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.leftMargin: root.preview ? 6 : 0
                         elide: Text.ElideRight
-                        content: !ServiceWallpaper.previewUsable ? "Gowall decides your colours"
+                        content: !ServiceWallpaper.previewUsable ? ServiceWallpaper.previewBlockedText
                             : root.pickedIsCurrent ? "Your shell is wearing these colours"
                             : root.preview ? "Your shell will take these colours" : "Reading colours…"
                         size: 12
@@ -2194,7 +2338,7 @@ Item {
                         spacing: 8
                         MaterialIconSymbol {
                             content: root.queued ? "schedule" : root.pickFailed ? "refresh"
-                                : root.online && root.pickedLocal === "" ? "download" : "check"
+                                : root.online && root.pickedLocal === "" ? "wallpaper" : "check"
                             iconSize: 20
                             customColor: applyBtn.usable ? pal.primaryText : pal.subtext
                         }
@@ -2227,8 +2371,9 @@ Item {
 
                 PalIconButton {
                     tone: pal
-                    visible: root.online && !root.busy && root.pickedId !== "" && root.pickedLocal === ""
-                    icon: "bookmark_add"
+                    visible: root.online && root.pickedId !== "" && root.pickedLocal === ""
+                        && !root.downloading && !root.queued && !root.pickFailed
+                    icon: "download"
                     box: 48
                     onClicked: ServiceWallpaper.saveWallpaper(root.picked)
                 }
@@ -2276,7 +2421,7 @@ Item {
             Layout.fillHeight: true
             Layout.preferredWidth: 352
             sourceComponent: WallpaperSettingsRail {
-                tab: root.railTab
+                tab: root.tab === "videos" ? "video" : root.railTab
             }
         }
     }
@@ -2708,6 +2853,8 @@ Item {
         anchors.fill: parent
         z: 50
         active: false
-        sourceComponent: WallpaperContextMenu {}
+        sourceComponent: WallpaperContextMenu {
+            onApplyRequested: it => root.apply(it)
+        }
     }
 }

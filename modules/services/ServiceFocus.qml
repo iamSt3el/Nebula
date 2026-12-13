@@ -14,6 +14,8 @@ Singleton {
     readonly property int longMin: root.cfg.focusLongBreak ?? 15
     readonly property int rounds: Math.max(1, root.cfg.focusRounds ?? 4)
 
+    signal focusCompleted(int minutes)
+
     property string phase: "idle"
     property bool running: false
     property int done: 0
@@ -91,6 +93,7 @@ Singleton {
         if (root.phase === "focus") {
             root.done += 1
             root.phase = "focusDone"
+            root.focusCompleted(Math.round(root.total / 60))
             ServiceNotification.sendNotification("Focus session done",
                 (root.longBreakNext ? "Time for a long break" : "Time for a short break") + " · click the timer to start it",
                 "Focus", "alarm")

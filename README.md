@@ -44,7 +44,7 @@ The installer pulls the packages, builds the plugins, sets up Python, and compil
 `~/.config/hypr/nebula/` with what the shell needs (its shortcuts, layer rules, environment
 and `nebula start`) and one `require` line per file in your `hyprland.lua`. If you have
 your own `hyprland.lua`, nothing else is touched and Nebula's shortcuts are left out so they
-can't clash with yours; `nebula setup` checks them against your keys and can add them.
+can't clash with yours; require `~/.config/hypr/nebula/keybinds.lua` yourself to add them.
 Without one, it copies a starter config
 (`hyprland.lua` plus `lua/` with monitors, settings, animations, rules and keybinds),
 offering to back up the folder first.
@@ -64,8 +64,7 @@ a backup first.
 > commands in Lua, which a `.conf` setup rejects. The installer's `hyprland.lua` is
 > built from Hyprland's own defaults, so a `.conf` user starts from a working Lua config.
 
-Then log in again and run `nebula setup` to pick a wallpaper, your colours and which
-apps follow them. Running the installer again replaces the files in `~/.config/hypr/nebula/`
+Then log in again and pick a wallpaper and your colours in Settings. Running the installer again replaces the files in `~/.config/hypr/nebula/`
 that it ships, so keep your own changes in a file of your own.
 
 ## Command line
@@ -74,7 +73,6 @@ The shell does its background work through one command, and you can use it too:
 
 ```bash
 nebula start                          # or stop, restart
-nebula setup                          # wallpaper, colours and apps, step by step
 nebula wallpaper set ~/wallpaper/forest.png
 nebula scheme set --mode light        # or --variant vibrant
 nebula apps                           # which apps follow the palette
@@ -89,7 +87,7 @@ nebula uninstall                      # take Nebula out again (--purge deletes s
 The palette is always written to `~/.cache/quickshell/colors.json`. Nebula can also
 write it into kitty, tmux, Starship, btop, Hyprland, GTK, Qt, Papirus folders, Firefox and Zen
 (through Pywalfox), Obsidian, Waybar and nwg-dock, using matugen-style templates in
-`~/.config/matugen/templates/`. Pick the apps in `nebula setup` or with
+`~/.config/matugen/templates/`. Pick the apps with
 `nebula apps enable|disable <id>`. If a file is one you wrote yourself, Nebula keeps
 it as `<file>.bak` before replacing it the first time.
 

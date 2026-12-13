@@ -2,10 +2,14 @@ import QtQuick
 import QtQuick.Layouts
 import qs.modules.utils
 import qs.modules.services
+import qs.modules.settings
 import qs.modules.customComponents
+import "../../MatrialShapes/" as MaterialShapes
+import "../../MatrialShapes/shape-library.js" as ShapeLibrary
 
 WidgetHost {
     id: root
+
     configKey: "profileMachine"
     tile: WidgetSizes.wide
     resizable: true
@@ -18,9 +22,16 @@ WidgetHost {
         { k: "packages", v: ServiceProfile.packages > 0 ? String(ServiceProfile.packages) : "—" },
         { k: "kernel", v: ServiceProfile.kernel.split("-")[0] || "—" }
     ]
-
-    readonly property var swatches: [Colors.primary, Colors.primaryContainer, Colors.secondary, Colors.secondaryContainer,
-                                     Colors.tertiaryContainer, Colors.error, Colors.outline, Colors.surfaceContainerHighest]
+    readonly property var swatches: [
+        { shape: "circle", color: Colors.primary },
+        { shape: "cookie4", color: Colors.primaryContainer },
+        { shape: "sunny", color: Colors.secondary },
+        { shape: "cookie6", color: Colors.secondaryContainer },
+        { shape: "clover4", color: Colors.tertiaryContainer },
+        { shape: "burst", color: Colors.error },
+        { shape: "cookie9", color: Colors.outline },
+        { shape: "pentagon", color: Colors.surfaceContainerHighest }
+    ]
 
     WidgetCard {
         id: card
@@ -33,22 +44,35 @@ WidgetHost {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 10
+                spacing: 12
 
-                ProfileAvatar {
-                    Layout.preferredWidth: 40
-                    Layout.preferredHeight: 40
-                    radius: 14
+                Item {
+                    implicitWidth: 48
+                    implicitHeight: 48
+
+                    MaterialShapes.ShapeCanvas {
+                        anchors.fill: parent
+                        rotation: 45
+                        roundedPolygon: ShapeLibrary.get("cookie4")
+                        color: Colors.primaryContainer
+                    }
+
+                    MaterialIconSymbol {
+                        anchors.centerIn: parent
+                        content: "terminal"
+                        iconSize: 22
+                        customColor: Colors.primaryContainerText
+                    }
                 }
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 0
+                    spacing: 1
 
                     CustomText {
                         Layout.fillWidth: true
                         content: ServiceProfile.user + "@" + (ServiceProfile.host || "localhost")
-                        size: 14
+                        size: 15
                         weight: 800
                         elide: Text.ElideRight
                     }
@@ -64,63 +88,30 @@ WidgetHost {
                 }
             }
 
-            RowLayout {
+            ProfileFacts {
                 Layout.fillWidth: true
-                spacing: 3
-
-                Repeater {
-                    model: root.facts
-
-                    delegate: Rectangle {
-                        id: kv
-                        required property var modelData
-                        required property int index
-                        readonly property bool first: kv.index === 0
-                        readonly property bool last: kv.index === root.facts.length - 1
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        Layout.minimumWidth: 0
-                        implicitHeight: 46
-                        topLeftRadius: kv.first ? 14 : 4
-                        bottomLeftRadius: kv.first ? 14 : 4
-                        topRightRadius: kv.last ? 14 : 4
-                        bottomRightRadius: kv.last ? 14 : 4
-                        color: Colors.surfaceContainerHigh
-
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 8
-                            anchors.topMargin: 6
-                            anchors.bottomMargin: 6
-                            spacing: 0
-                            CustomText { Layout.fillWidth: true; content: kv.modelData.v; size: 14; weight: 800; elide: Text.ElideRight }
-                            CustomText { content: kv.modelData.k; size: 10; weight: 600; customColor: Colors.surfaceVariantText }
-                        }
-                    }
-                }
+                valueSize: 16
+                facts: root.facts
             }
 
             Item { Layout.fillHeight: true }
 
-            RowLayout {
+            Item {
+                id: swatchRow
                 Layout.fillWidth: true
-                spacing: 2
+                implicitHeight: 22
 
                 Repeater {
                     model: root.swatches
 
-                    delegate: Rectangle {
-                        id: sw
-                        required property color modelData
+                    delegate: MaterialShapes.ShapeCanvas {
+                        required property var modelData
                         required property int index
-                        Layout.fillWidth: true
-                        implicitHeight: 14
-                        topLeftRadius: sw.index === 0 ? 7 : 2
-                        bottomLeftRadius: sw.index === 0 ? 7 : 2
-                        topRightRadius: sw.index === root.swatches.length - 1 ? 7 : 2
-                        bottomRightRadius: sw.index === root.swatches.length - 1 ? 7 : 2
-                        color: sw.modelData
+                        x: Math.round(index * (swatchRow.width - width) / (root.swatches.length - 1))
+                        width: 22
+                        height: 22
+                        roundedPolygon: ShapeLibrary.get(modelData.shape)
+                        color: modelData.color
                     }
                 }
             }

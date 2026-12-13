@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Nebula Shell — standalone installer
 # Usage: bash <(curl -fsSL https://raw.githubusercontent.com/iamSt3el/Nebula/master/install.sh)
-#        bash install.sh [--force] [--skip-sysupdate]
+#        bash install.sh [--force] [--skip-sysupdate] [--no-wizard]
 #
 # Installs the Nebula shell and its Hyprland config (hyprland.lua, lua/, nebula/)
 # into ~/.config/hypr, offering a backup of that folder first.
@@ -12,6 +12,7 @@ BLUE='\033[0;34m'; CYAN='\033[0;36m'; MAGENTA='\033[0;35m'
 BOLD='\033[1m'; DIM='\033[2m'; RESET='\033[0m'
 
 RULE='──────────────────────────────────────────────────────────────'
+WIZARD_RUN=false
 
 STEP_N=0
 TOTAL_STEPS=20
@@ -19,7 +20,7 @@ WARNINGS=()
 START_TS=$SECONDS
 
 ok()     { echo -e "   ${GREEN}✓${RESET} $*"; }
-warn()   { echo -e "   ${YELLOW}▲${RESET} $*"; WARNINGS+=("$*"); }
+warn()   { echo -e "   ${YELLOW}▲${RESET} $*"; WARNINGS+=("$*"); $WIZARD_RUN && echo "@@warn $*"; return 0; }
 info()   { echo -e "   ${DIM}· $*${RESET}"; }
 step()   {
   STEP_N=$((STEP_N + 1))
@@ -28,7 +29,7 @@ step()   {
   echo -e "${DIM}${RULE}${RESET}"
 }
 banner() { echo -e "${BOLD}${CYAN}$*${RESET}"; }
-die()    { echo -e "\n  ${RED}${BOLD}✗ FATAL${RESET}  ${RED}$*${RESET}\n" >&2; exit 1; }
+die()    { $WIZARD_RUN && echo "@@die $*"; echo -e "\n  ${RED}${BOLD}✗ FATAL${RESET}  ${RED}$*${RESET}\n" >&2; exit 1; }
 has()    { command -v "$1" &>/dev/null; }
 
 # ── XDG dirs ───────────────────────────────────────────────────────────────────
@@ -39,29 +40,84 @@ XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
 # ── constants ─────────────────────────────────────────────────────────────────
 REPO_URL="https://github.com/iamSt3el/Nebula.git"
 LEGACY_DIR="$XDG_CONFIG_HOME/quickshell"
-INSTALL_DIR="$LEGACY_DIR/nebula"
+INSTALL_DIR="${NEBULA_INSTALL_DIR:-$LEGACY_DIR/nebula}"
 VENV_DIR="$XDG_STATE_HOME/quickshell/.venv"
 PLUGIN_DIR="$INSTALL_DIR/plugins/WfRecorder"
 NEBULA_PLUGIN_DIR="$INSTALL_DIR/plugins/Nebula"
+VIDEOWALL_DIR="$INSTALL_DIR/plugins/VideoWall"
 LAUNCHER_DIR="$INSTALL_DIR/cli/launcher"
+NEBULA_CMD="nebula"
 
 # ── option defaults ───────────────────────────────────────────────────────────
 ask=true
 SKIP_SYSUPDATE=false
+NO_WIZARD=false
+W_STEPS=""
+W_HYPR=keep
+W_KEYS=0
+T_KITTY=true
+T_STAR=true
+T_GREET=true
 
 # ── parse flags ───────────────────────────────────────────────────────────────
-for arg in "$@"; do
-  case $arg in
+while [[ $# -gt 0 ]]; do
+  case $1 in
     -f|--force)           ask=false ;;
     -s|--skip-sysupdate)  SKIP_SYSUPDATE=true ;;
+    --no-wizard)          NO_WIZARD=true ;;
+    --wizard-run)         WIZARD_RUN=true; ask=false ;;
+    --steps)              W_STEPS=",$2,"; shift ;;
+    --hypr)               W_HYPR="$2"; shift ;;
+    --keys)               W_KEYS="$2"; shift ;;
+    --kitty)              [[ $2 == 1 ]] && T_KITTY=true || T_KITTY=false; shift ;;
+    --starship)           [[ $2 == 1 ]] && T_STAR=true || T_STAR=false; shift ;;
+    --greeter)            [[ $2 == 1 ]] && T_GREET=true || T_GREET=false; shift ;;
     -h|--help)
       echo "Usage: $0 [OPTIONS]"
-      echo "  -f, --force            Skip all confirmations"
+      echo "  -f, --force            Skip all confirmations (no setup window)"
       echo "  -s, --skip-sysupdate   Skip pacman -Syu"
+      echo "      --no-wizard        Ask in the terminal instead of opening the setup window"
       echo "  -h, --help             Show this help"
       exit 0 ;;
   esac
+  shift
 done
+
+MODE=full
+if $WIZARD_RUN; then
+  MODE=run
+elif $ask && ! $NO_WIZARD && [[ -n "$WAYLAND_DISPLAY" ]]; then
+  MODE=boot
+fi
+want() {
+  case $MODE in
+    full) return 0 ;;
+    boot) [[ ",base,aur,source,fonts," == *",$1,"* ]] ;;
+    run)  [[ "$W_STEPS" == *",$1,"* ]] ;;
+  esac
+}
+group() { $WIZARD_RUN && echo "@@group $1"; return 0; }
+
+if $WIZARD_RUN; then
+  RED=''; GREEN=''; YELLOW=''; BLUE=''; CYAN=''; MAGENTA=''; BOLD=''; DIM=''; RESET=''
+  want sysupdate || SKIP_SYSUPDATE=true
+  exec 3<&0 0</dev/null
+  umask 077
+  W_TMP="$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/nebula-setup.XXXXXX")"
+  trap 'rm -rf "$W_TMP"' EXIT
+  IFS= read -r -u 3 W_PW || W_PW=""
+  if [[ -n "$W_PW" ]]; then
+    mkdir -p "$W_TMP/bin"
+    printf '%s\n' "$W_PW" > "$W_TMP/pw"
+    printf '#!/bin/sh\ncat "%s"\n' "$W_TMP/pw" > "$W_TMP/askpass"
+    printf '#!/bin/sh\nexec /usr/bin/sudo -A "$@"\n' > "$W_TMP/bin/sudo"
+    chmod 700 "$W_TMP/askpass" "$W_TMP/bin/sudo"
+    export SUDO_ASKPASS="$W_TMP/askpass"
+    export PATH="$W_TMP/bin:$PATH"
+  fi
+  unset W_PW
+  umask 022
+fi
 
 $SKIP_SYSUPDATE && TOTAL_STEPS=$((TOTAL_STEPS - 1))
 
@@ -99,8 +155,13 @@ x() {
   "$@" || status=$?
   while [[ $status -ne 0 ]]; do
     echo -e "   ${RED}✗ failed${RESET}  ${YELLOW}$*${RESET}"
-    echo -e "   ${DIM}[r] retry    [i] ignore    [e] exit${RESET}"
-    read -rp "   ❯ " p
+    if $WIZARD_RUN; then
+      echo "@@fail $status $*"
+      IFS= read -r -u 3 p || p=e
+    else
+      echo -e "   ${DIM}[r] retry    [i] ignore    [e] exit${RESET}"
+      read -rp "   ❯ " p
+    fi
     case $p in
       r|R|"") "$@" && status=0 || status=$? ;;
       i|I)    warn "Ignoring failure: $*"; return 0 ;;
@@ -117,6 +178,7 @@ legacy_install() {
 [[ "$(whoami)" == "root" ]] && die "Run as your normal user, NOT as root or with sudo."
 
 # ── banner ────────────────────────────────────────────────────────────────────
+if ! $WIZARD_RUN; then
 clear
 banner "
   ███╗   ██╗███████╗██████╗ ██╗   ██╗██╗      █████╗
@@ -158,6 +220,7 @@ echo ""
 echo -e "  ${DIM}If you already have ~/.config/hypr/hyprland.lua it is kept; Nebula only adds ~/.config/hypr/nebula/${RESET}"
 echo -e "  ${DIM}and one require line per file. Without one, Nebula's starter config is copied in.${RESET}"
 echo ""
+fi
 
 # ── sanity: must be Arch ──────────────────────────────────────────────────────
 has pacman || die "pacman not found — this installer is for Arch Linux only."
@@ -188,8 +251,11 @@ fi
 echo ""
 
 # ── offer backup ──────────────────────────────────────────────────────────────
+if want backup; then
+group backup
 step "Backup (optional)"
 bk=n
+$WIZARD_RUN && bk=y
 if $ask; then
   echo -e "  Back up ${CYAN}~/.config${RESET} before we start? [y/N]"
   read -rp "   ❯ " bk
@@ -205,7 +271,11 @@ case $bk in
   *) info "Skipping backup" ;;
 esac
 
+fi
+
 # ── base tools ────────────────────────────────────────────────────────────────
+if want base; then
+group base
 step "Base tools"
 has git || v sudo pacman -S --needed --noconfirm git
 has rsync || v sudo pacman -S --needed --noconfirm rsync
@@ -215,13 +285,22 @@ if ! has hyprland; then
   warn "Hyprland not found. You should have a running Hyprland session before launching Nebula."
 fi
 
+fi
+
 # ── system update ─────────────────────────────────────────────────────────────
-if ! $SKIP_SYSUPDATE; then
+if ! $SKIP_SYSUPDATE && want sysupdate; then
+  group sysupdate
   step "System update"
-  v sudo pacman -Syu
+  if $WIZARD_RUN; then
+    v sudo pacman -Syu --noconfirm
+  else
+    v sudo pacman -Syu
+  fi
 fi
 
 # ── AUR helper ────────────────────────────────────────────────────────────────
+if want aur; then
+group aur
 step "AUR helper"
 AUR_HELPER=""
 for h in yay paru; do has "$h" && { AUR_HELPER="$h"; break; }; done
@@ -237,7 +316,10 @@ if [[ -z "$AUR_HELPER" ]]; then
 fi
 ok "AUR helper: $AUR_HELPER"
 
+fi
+
 # ── clone / update repo ───────────────────────────────────────────────────────
+if want source; then
 step "Nebula source"
 if legacy_install; then
   info "Nebula now lives in $INSTALL_DIR so other Quickshell configs can sit beside it."
@@ -295,7 +377,19 @@ else
   v git clone "$REPO_URL" "$INSTALL_DIR"
 fi
 
+fi
+
+if [[ $MODE == boot ]]; then
+  step "Setup window"
+  BOOT_PKGS=(qt6-base qt6-declarative qt6-wayland qt6-svg qt6-shadertools python)
+  pacman -Qq quickshell-git &>/dev/null || BOOT_PKGS+=(quickshell)
+  v sudo pacman -S --needed "${BOOT_PKGS[@]}"
+  fc-list | grep -qi "Material Symbols" || v "$AUR_HELPER" -S --needed ttf-material-symbols-variable-git
+fi
+
 # ── pacman packages ───────────────────────────────────────────────────────────
+if want packages; then
+group packages
 step "Pacman packages"
 PACMAN_PKGS=(
   hyprland hypridle hyprpicker
@@ -309,6 +403,7 @@ PACMAN_PKGS=(
   noto-fonts noto-fonts-cjk noto-fonts-emoji ttf-fira-sans ttf-fira-code ttf-jetbrains-mono ttf-firacode-nerd
   kitty fastfetch librsvg starship
   gcc cmake extra-cmake-modules
+  libva wayland-protocols
 )
 pacman -Qq quickshell-git &>/dev/null || PACMAN_PKGS+=(quickshell)
 PACMAN_PKGS_OPT=(ddcutil papirus-icon-theme yt-dlp easyeffects qt6ct adw-gtk-theme)
@@ -341,7 +436,6 @@ AUR_PKGS=(
   matugen-bin
   ttf-material-symbols-variable-git
 )
-AUR_PKGS_OPT=(gowall)
 
 if $ask; then
   for pkg in "${AUR_PKGS[@]}"; do v "$AUR_HELPER" -S --needed "$pkg"; done
@@ -349,14 +443,11 @@ else
   v "$AUR_HELPER" -S --needed --noconfirm "${AUR_PKGS[@]}"
 fi
 
-info "Installing optional packages (gowall for palette recolouring)..."
-if $ask; then
-  for pkg in "${AUR_PKGS_OPT[@]}"; do v "$AUR_HELPER" -S --needed "$pkg" || true; done
-else
-  "$AUR_HELPER" -S --needed --noconfirm "${AUR_PKGS_OPT[@]}" || warn "Optional AUR package failed (gowall)"
 fi
 
 # Rubik (UI), Titan One and Google Sans Flex (display) and Literata (reading)
+if want fonts; then
+group fonts
 # straight from the Google Fonts repo;
 # the ttf-rubik AUR package is broken
 step "Fonts"
@@ -385,7 +476,20 @@ fetch_font "Google Sans Flex"  ofl/googlesansflex     "GoogleSansFlex%5BROND%2Co
 fetch_font "Literata"          ofl/literata           "Literata%5Bopsz%2Cwght%5D.ttf|Literata[opsz,wght].ttf" "Literata-Italic%5Bopsz%2Cwght%5D.ttf|Literata-Italic[opsz,wght].ttf"
 fc-cache -f "$FONTS_DIR" >/dev/null
 
+fi
+
+if [[ $MODE == boot ]]; then
+  has qs || die "Quickshell did not install. Run again with --no-wizard to install from the terminal."
+  echo ""
+  info "Opening the setup window. Choose what to install there."
+  info "If it doesn't open, run: bash install.sh --no-wizard"
+  NEBULA_SETUP_MODE=install NEBULA_INSTALL_DIR="$INSTALL_DIR" qs -n -p "$INSTALL_DIR/setup.qml" >/dev/null 2>&1
+  exit $?
+fi
+
 # ── Python venv via uv ────────────────────────────────────────────────────────
+if want python; then
+group python
 step "Python environment"
 mkdir -p "$(dirname "$VENV_DIR")"
 v uv venv --prompt nebula "$VENV_DIR" -p 3.12
@@ -399,7 +503,11 @@ if [[ -f "$CLOCK_FONT_SRC" && ! -f "$FONTS_DIR/GoogleSansFlexClock-Regular.ttf" 
     || warn "Google Sans Flex Clock generation failed"
 fi
 
+fi
+
 # ── WfRecorder plugin ─────────────────────────────────────────────────────────
+if want plugins; then
+group plugins
 step "WfRecorder plugin"
 if [[ -f "$PLUGIN_DIR/build.sh" ]]; then
   v sudo pacman -S --needed --noconfirm cmake extra-cmake-modules
@@ -418,7 +526,19 @@ else
   warn "No build.sh at $NEBULA_PLUGIN_DIR — stats, sparklines and shapes need it"
 fi
 
+# ── video wallpaper engine ────────────────────────────────────────────────────
+step "Video wallpaper engine"
+if [[ -f "$VIDEOWALL_DIR/build.sh" ]]; then
+  v bash "$VIDEOWALL_DIR/build.sh" && ok "Engine built" || warn "Video wallpaper engine failed to build — videos show as still frames"
+else
+  warn "No build.sh at $VIDEOWALL_DIR — videos show as still frames"
+fi
+
+fi
+
 # ── nebula command ────────────────────────────────────────────────────────────
+if want system; then
+group system
 step "nebula command"
 NEBULA_BIN="/usr/local/bin/nebula"
 NEBULA_CMD="nebula"
@@ -435,6 +555,15 @@ else
   NEBULA_CMD="$HOME/.local/bin/nebula"
   warn "nebula was not installed to $NEBULA_BIN — linked ~/.local/bin/nebula instead"
 fi
+NEBULA_EXEC="$NEBULA_BIN"
+[[ "$NEBULA_CMD" == "nebula" ]] || NEBULA_EXEC="$NEBULA_CMD"
+DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}"
+mkdir -p "$DATA_DIR/applications" "$DATA_DIR/icons/hicolor/scalable/apps"
+sed "s|^Exec=nebula |Exec=\"$NEBULA_EXEC\" |" "$INSTALL_DIR/assets/applications/nebula-settings.desktop" \
+  > "$DATA_DIR/applications/nebula-settings.desktop"
+cp "$INSTALL_DIR/assets/applications/nebula-settings.svg" "$DATA_DIR/icons/hicolor/scalable/apps/"
+command -v update-desktop-database &>/dev/null && update-desktop-database -q "$DATA_DIR/applications" 2>/dev/null
+ok "Nebula Settings added to the app list"
 MIGRATED="$("$INSTALL_DIR/bin/nebula" migrate --quiet 2>/dev/null)"
 [[ -n "$MIGRATED" ]] && ok "Settings moved to $XDG_CONFIG_HOME/nebula, history to $XDG_STATE_HOME/nebula"
 
@@ -511,10 +640,15 @@ else
 fi
 ok "Templates in $MATUGEN_DIR/templates"
 
+fi
+
 # ── Hyprland config ───────────────────────────────────────────────────────────
+if want hypr; then
+group hypr
 step "Hyprland config"
 HYPR_OWN=false
 [[ -f "$HYPR_DIR/hyprland.lua" ]] && HYPR_OWN=true
+$WIZARD_RUN && [[ $W_HYPR == starter ]] && HYPR_OWN=false
 if $HYPR_OWN; then
   info "Keeping your Hyprland config. Nebula only adds its own files in $HYPR_DIR/nebula/."
 else
@@ -541,6 +675,7 @@ NEBULA_KEYS=true
 if $HYPR_OWN && ! "$INSTALL_DIR/bin/nebula" hypr status "$HYPR_DIR/nebula/keybinds.lua" 2>/dev/null | grep -q '"required": true'; then
   NEBULA_KEYS=false
 fi
+$WIZARD_RUN && $HYPR_OWN && [[ $W_KEYS == 1 ]] && NEBULA_KEYS=true
 for f in "$INSTALL_DIR/config/hypr/nebula/"*.lua; do
   [[ "$(basename "$f")" == "keybinds.lua" ]] && ! $NEBULA_KEYS && continue
   cp "$f" "$HYPR_DIR/nebula/"
@@ -551,14 +686,27 @@ $NEBULA_KEYS && HYPR_FILES+=(keybinds)
 for name in "${HYPR_FILES[@]}"; do
   "$INSTALL_DIR/bin/nebula" hypr require "$HYPR_DIR/nebula/$name.lua" >/dev/null || warn "Could not add $name.lua to hyprland.lua"
 done
-$NEBULA_KEYS || info "Nebula's shortcuts were not added, so they can't clash with yours. \`nebula setup\` checks them against your keys and can add them."
+$NEBULA_KEYS || info "Nebula's shortcuts were not added, so they can't clash with yours. Add them yourself from $HYPR_DIR/nebula/keybinds.lua if you want them."
 if $HYPR_OWN; then
   ok "nebula/ → $HYPR_DIR (your hyprland.lua now requires it)"
 else
   ok "Starter hyprland.lua, lua/ and nebula/ → $HYPR_DIR"
 fi
 
+fi
+
+if want keys; then
+  group keys
+  step "Nebula shortcuts"
+  mkdir -p "$HYPR_DIR/nebula"
+  [[ -f "$HYPR_DIR/nebula/keybinds.lua" ]] || cp "$INSTALL_DIR/config/hypr/nebula/keybinds.lua" "$HYPR_DIR/nebula/"
+  v "$INSTALL_DIR/bin/nebula" hypr require "$HYPR_DIR/nebula/keybinds.lua"
+  ok "Shortcuts added to hyprland.lua"
+fi
+
 # ── terminal: kitty, starship, fastfetch greeter ─────────────────────────────
+if want terminal; then
+group terminal
 step "Terminal: kitty, Starship, greeter"
 KITTY_DIR="$XDG_CONFIG_HOME/kitty"
 FETCH_DIR="$XDG_CONFIG_HOME/fastfetch"
@@ -568,25 +716,39 @@ if $ask; then
   read -rp "   ❯ " kb
 fi
 if [[ "${kb,,}" != "n" ]]; then
-  for d in "$KITTY_DIR" "$FETCH_DIR"; do
+  BAK_DIRS=()
+  $T_KITTY && BAK_DIRS+=("$KITTY_DIR")
+  $T_GREET && BAK_DIRS+=("$FETCH_DIR")
+  for d in "${BAK_DIRS[@]}"; do
     [[ -d "$d" ]] || continue
     cp -a "$d" "$d.bak.$(date +%s)"
     ok "Backed up $d"
   done
-  if [[ -f "$XDG_CONFIG_HOME/starship.toml" ]]; then
+  if $T_STAR && [[ -f "$XDG_CONFIG_HOME/starship.toml" ]]; then
     cp "$XDG_CONFIG_HOME/starship.toml" "$XDG_CONFIG_HOME/starship.toml.bak.$(date +%s)"
     ok "Backed up $XDG_CONFIG_HOME/starship.toml"
   fi
 fi
 
-mkdir -p "$KITTY_DIR" "$FETCH_DIR"
-cp "$INSTALL_DIR/config/kitty/kitty.conf" "$KITTY_DIR/"
-[[ -f "$KITTY_DIR/colors.conf" ]] || cp "$INSTALL_DIR/config/kitty/colors.conf" "$KITTY_DIR/"
-install -m755 "$INSTALL_DIR/config/fastfetch/nebula-fetch" "$FETCH_DIR/nebula-fetch"
-cp "$INSTALL_DIR/config/starship.toml" "$XDG_CONFIG_HOME/starship.toml"
-ok "kitty.conf → $KITTY_DIR, starship.toml → $XDG_CONFIG_HOME, nebula-fetch → $FETCH_DIR"
+if $T_KITTY; then
+  mkdir -p "$KITTY_DIR"
+  cp "$INSTALL_DIR/config/kitty/kitty.conf" "$KITTY_DIR/"
+  [[ -f "$KITTY_DIR/colors.conf" ]] || cp "$INSTALL_DIR/config/kitty/colors.conf" "$KITTY_DIR/"
+  ok "kitty.conf → $KITTY_DIR"
+fi
+if $T_GREET; then
+  mkdir -p "$FETCH_DIR"
+  install -m755 "$INSTALL_DIR/config/fastfetch/nebula-fetch" "$FETCH_DIR/nebula-fetch"
+  ok "nebula-fetch → $FETCH_DIR"
+fi
+if $T_STAR; then
+  cp "$INSTALL_DIR/config/starship.toml" "$XDG_CONFIG_HOME/starship.toml"
+  ok "starship.toml → $XDG_CONFIG_HOME"
+fi
 
+FISH_CONF="$XDG_CONFIG_HOME/fish/config.fish"
 GREETER="$FETCH_DIR/nebula-fetch"
+if $T_GREET; then
 for rc in "$HOME/.bashrc" "$HOME/.zshrc"; do
   [[ -f "$rc" ]] || continue
   extra=(); [[ "$rc" == *zshrc ]] && extra=("$XDG_CONFIG_HOME/zshrc")
@@ -602,6 +764,9 @@ if [[ -f "$FISH_CONF" ]] && ! grep -q "nebula-fetch" "$FISH_CONF"; then
   ok "Greeter added to $FISH_CONF"
 fi
 
+fi
+
+if $T_STAR; then
 for sh in bash zsh; do
   rc="$HOME/.${sh}rc"
   [[ -f "$rc" ]] || continue
@@ -618,7 +783,14 @@ if [[ -f "$FISH_CONF" ]] && ! grep -q "starship init" "$FISH_CONF"; then
   ok "Starship added to $FISH_CONF"
 fi
 
+fi
+fi
+
 # ── done ──────────────────────────────────────────────────────────────────────
+if $WIZARD_RUN; then
+  echo "@@done"
+  exit 0
+fi
 ELAPSED=$((SECONDS - START_TS))
 
 echo ""
@@ -627,7 +799,6 @@ echo -e "${DIM}  ${RULE}${RESET}"
 echo ""
 echo -e "  ${BOLD}launch${RESET}      ${CYAN}nebula start${RESET}"
 echo -e "  ${BOLD}wallpapers${RESET}  ${CYAN}~/wallpaper/${RESET}"
-echo -e "  ${BOLD}set up${RESET}      ${CYAN}nebula setup${RESET}  ${DIM}(once the shell is running)${RESET}"
 echo -e "  ${BOLD}remove${RESET}      ${CYAN}nebula uninstall${RESET}"
 echo ""
 echo -e "  ${DIM}Reload your shell (or log out and back in) to pick up NEBULA_VENV${RESET}"

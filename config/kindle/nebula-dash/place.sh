@@ -1,5 +1,0 @@
-PLACE=""
-LAT=0
-LON=0
-UNITS=metric
-ICS=""

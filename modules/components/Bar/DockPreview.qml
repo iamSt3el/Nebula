@@ -1,4 +1,5 @@
 import Quickshell
+import Quickshell.Hyprland
 import QtQuick
 import QtQuick.Layouts
 import qs.modules.customComponents
@@ -19,6 +20,12 @@ Item {
     signal activated
 
     readonly property var tops: root.appEntry?.toplevels ?? []
+    readonly property var hyprTops: Array.from(Hyprland.toplevels.values)
+
+    function workspaceOf(t) {
+        const h = root.hyprTops.find(x => x.wayland === t)
+        return h?.workspace?.id ?? -1
+    }
     readonly property int count: Math.max(1, root.tops.length)
     readonly property int shownRows: Math.min(root.count, root.maxRows)
     readonly property real listHeight: root.shownRows * (root.rowHeight + root.rowSpacing) - root.rowSpacing
@@ -41,13 +48,13 @@ Item {
             spacing: 8
 
             Image {
-                Layout.preferredWidth: 18
-                Layout.preferredHeight: 18
+                Layout.preferredWidth: 20
+                Layout.preferredHeight: 20
                 source: IconUtil.themeIcon(
                     DesktopEntries.heuristicLookup(root.appEntry?.appId ?? "")?.icon,
                     "image-missing")
-                sourceSize.width: 18
-                sourceSize.height: 18
+                sourceSize.width: 40
+                sourceSize.height: 40
                 fillMode: Image.PreserveAspectFit
             }
 
@@ -55,17 +62,16 @@ Item {
                 Layout.fillWidth: true
                 content: DesktopEntries.heuristicLookup(root.appEntry?.appId ?? "")?.name
                          ?? root.appEntry?.appId ?? ""
-                size: 12
-                weight: 700
+                size: 13
+                weight: 600
                 elide: Text.ElideRight
-                customColor: Colors.outline
+                customColor: Colors.surfaceText
             }
 
             CustomText {
                 visible: root.tops.length > 1
                 content: root.tops.length + " windows"
-                size: 10
-                weight: 600
+                size: 11
                 customColor: Colors.outline
             }
         }
@@ -84,6 +90,7 @@ Item {
                 id: row
                 required property var modelData
                 readonly property bool focused: !!row.modelData.activated
+                readonly property int workspace: root.workspaceOf(row.modelData)
                 width: ListView.view.width
                 height: root.rowHeight
                 radius: 12
@@ -99,6 +106,12 @@ Item {
                         row.modelData.activate()
                         root.activated()
                     }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    acceptedButtons: Qt.MiddleButton
+                    onClicked: row.modelData.close()
                 }
 
                 RowLayout {
@@ -122,6 +135,23 @@ Item {
                         weight: row.focused ? 600 : 500
                         elide: Text.ElideRight
                         customColor: Colors.surfaceText
+                    }
+
+                    Rectangle {
+                        visible: row.workspace > 0
+                        implicitWidth: wsLabel.implicitWidth + 14
+                        implicitHeight: 20
+                        radius: 7
+                        color: Colors.secondaryContainer
+
+                        CustomText {
+                            id: wsLabel
+                            anchors.centerIn: parent
+                            content: "WS " + row.workspace
+                            size: 11
+                            weight: 600
+                            customColor: Colors.secondaryContainerText
+                        }
                     }
 
                     Rectangle {

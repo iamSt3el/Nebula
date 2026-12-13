@@ -10,19 +10,18 @@ from nebula import __version__
 from nebula.paths import COLORS, HOME, SH_DIR, SHELL_DIR, migrate
 
 PASSTHROUGH = {
-    "weather":       ("nebula.weather",       "<place>", "weather for a place, wttr j1 JSON"),
+    "weather":       ("nebula.weather",       "<place>|<lat,lon>|auto [--geo-file <path>]", "weather for a place, wttr j1 JSON"),
     "holidays":      ("nebula.holidays",      "<year> <country>", "public holidays as JSON"),
     "events":        ("nebula.events",        "<ical-url>...", "calendar events from iCal feeds"),
     "stats":         ("nebula.personal",      "", "personal stats for the desk widgets"),
     "claude-usage":  ("nebula.claude_usage",  "[--days N] [--rescan]", "Claude Code token usage"),
     "claude-limits": ("nebula.claude_limits", "[--ttl S]", "Claude plan limits"),
     "art-palette":   ("nebula.art",           "<art-url>", "colours from album art"),
-    "gowall":        ("nebula.gowall",        "<image> <theme> | --palette <theme>", "recolour an image with gowall"),
-    "gowall-icons":  ("nebula.gowall_icons",  "<theme> [--apply|--preview|--restore]", "recolour the icon theme"),
+    "grey-icons":    ("nebula.grey_icons",    "[--apply|--restore|--force]", "Kindle grey copy of the icon theme"),
     "phone-thumbs":  ("nebula.phonethumbs",   "<file>...", "cached thumbnails for files on the phone"),
-    "kindle":        ("nebula.kindle",        "render|serve|assets|frame IMG", "Kindle e-ink dashboard PNG (port 8777)"),
-    "books":         ("nebula.books",         "popular|search Q|asura|asura-search Q|local|open SRC ID", "books for reading mode, JSON"),
-    "wiz":           ("nebula.wiz",           "serve|scan|state|set JSON [--ip IP]", "WiZ smart bulb on the local network"),
+    "books":         ("nebula.books",         "popular|search Q|asura|asura-search Q|local|open SRC ID|find TITLE [AUTHOR]|suggest [--refresh]", "books for reading mode, JSON"),
+    "words":         ("nebula.words",         "grab|lookup TEXT|check [-]|say W|save W", "word lens: meanings, better words, essay checks"),
+    "wiz":           ("nebula.wiz",          "serve|scan|state|set JSON [--ip IP]", "WiZ smart bulb on the local network"),
     "grub":          ("nebula.grub",          "build|preview|install [--dry-run]", "M3 GRUB theme from the current palette"),
     "hypr":          ("nebula.hypr",          "write|remove|status|retire-legacy", "Hyprland files the settings pages write"),
 }
@@ -37,9 +36,10 @@ HELP = """\
 nebula {version} — the command line for the Nebula shell
 
 Colours and wallpaper
-  nebula wallpaper set <image>     set a wallpaper; scheme, mode and gowall come from settings
+  nebula wallpaper set <image>     set a wallpaper; scheme and mode come from settings
   nebula wallpaper random          pick one from your wallpaper folder
   nebula wallpaper current         print the current wallpaper
+  nebula wallpaper video toggle    play or pause a video wallpaper (also play, pause, still, status)
   nebula scheme set [--mode M] [--variant V]   change light/dark or scheme and recolour
   nebula scheme show               print the current palette
   nebula scheme seeds [image]      list a wallpaper's candidate seed colours
@@ -52,7 +52,7 @@ Colours and wallpaper
 Shell
   nebula start [--foreground]      start the shell (plus the clipboard watcher)
   nebula stop | restart            stop or restart the shell
-  nebula setup [--close]           open the setup window (wallpaper, colours, apps, shortcuts)
+  nebula setup [--close]           open the setup window (look, features, terminal, shortcuts)
   nebula doctor                    check packages Nebula needs
   nebula migrate                   move settings from ~/.cache/quickshell to ~/.config/nebula
   nebula uninstall [--purge]       remove Nebula from your session (--purge also deletes settings and code)
@@ -122,6 +122,12 @@ def cmd_wallpaper(a) -> int:
                     *(["--grey"] if a.grey else []), *(["--eink"] if a.eink else [])]
         screen.main()
         return 0
+    if a.action == "depth":
+        from nebula import depth
+        return depth.main(a.src, a.out)
+    if a.action == "video":
+        from nebula import video
+        return video.main(a)
 
     d = wp.defaults()
     if a.action == "random":
@@ -132,17 +138,13 @@ def cmd_wallpaper(a) -> int:
         print(image)
     else:
         image = os.path.abspath(os.path.expanduser(a.image))
-    return wp.apply(image,
-                    a.scheme or d["scheme"], a.mode or d["mode"],
-                    a.gowall or d["gowall"],
-                    a.gowall_icons or d["icons"], a.invert or d["invert"], a.gowall_shell or d["shell"])
+    return wp.apply(image, a.scheme or d["scheme"], a.mode or d["mode"])
 
 
 def cmd_scheme(a) -> int:
     if a.action == "generate":
         argv = [a.image, a.variant, a.mode]
-        for flag, val in (("--source", a.source), ("--display", a.display),
-                          ("--palette-file", a.palette_file), ("--apps", a.apps)):
+        for flag, val in (("--source", a.source), ("--display", a.display), ("--apps", a.apps)):
             if val is not None:
                 argv += [flag, val]
         if a.keep_icon_theme:
@@ -169,6 +171,9 @@ def cmd_scheme(a) -> int:
         if not image or not os.path.isfile(image):
             print(f"nebula: no such image: {image}", file=sys.stderr)
             return 1
+        from nebula import video
+        if video.is_video(image):
+            image = video.poster(image) or image
         if a.action == "seed":
             scheme.set_seed(image, a.index)
             return 0
@@ -192,8 +197,7 @@ def cmd_scheme(a) -> int:
             print("nebula: saved; no wallpaper to recolour yet", file=sys.stderr)
             return 0
         d = wp.defaults()
-        return wp.apply(image, d["scheme"], d["mode"], d["gowall"],
-                        d["icons"], d["invert"], d["shell"])
+        return wp.apply(image, d["scheme"], d["mode"])
     return 2
 
 
@@ -431,15 +435,6 @@ def _first_colors() -> bool:
     return True
 
 
-def _welcome_notice() -> None:
-    if not shutil.which("notify-send"):
-        return
-    script = ('sleep 8; a=$(notify-send -a Nebula -A "setup=Open setup" "Welcome to Nebula" '
-              '"Pick a wallpaper, colours and the features you want. It takes about a minute."); '
-              '[ "$a" = setup ] && exec "$0" setup')
-    _spawn(["sh", "-c", script, str(SHELL_DIR / "bin" / "nebula")])
-
-
 def cmd_start(a) -> int:
     qs = _qs_bin()
     if not qs:
@@ -450,9 +445,8 @@ def cmd_start(a) -> int:
         _spawn([qs, "-n", "-p", str(SHELL_DIR / "splash.qml")], env)
         env["NEBULA_SPLASH"] = "1"
     migrate()
-    first_run = not _shell_up(qs) and _first_colors()
-    if first_run:
-        _welcome_notice()
+    if not _shell_up(qs):
+        _first_colors()
     from nebula import settings
     clipboard_on = settings.section("features").get("clipboard", True)
     if clipboard_on and shutil.which("wl-paste") and shutil.which("cliphist") and not _running("wl-paste --watch cliphist"):
@@ -595,10 +589,6 @@ def build_parser() -> argparse.ArgumentParser:
             s.add_argument("--dir")
         s.add_argument("--scheme")
         s.add_argument("--mode", choices=["dark", "light"])
-        s.add_argument("--gowall")
-        s.add_argument("--gowall-icons", choices=["on", "off"])
-        s.add_argument("--invert", choices=["on", "off"])
-        s.add_argument("--gowall-shell", choices=["on", "off"])
     ws.add_parser("current")
     pv = ws.add_parser("preview", help="palette JSON for a wallpaper, without applying it")
     pv.add_argument("image")
@@ -611,7 +601,17 @@ def build_parser() -> argparse.ArgumentParser:
     sc.add_argument("width", type=int)
     sc.add_argument("height", type=int)
     sc.add_argument("--grey", action="store_true", help="greyscale copy (Kindle mode)")
-    sc.add_argument("--eink", action="store_true", help="16-grey e-ink copy through gowall (Kindle mode)")
+    sc.add_argument("--eink", action="store_true", help="16-grey e-ink copy (Kindle mode)")
+    dp = ws.add_parser("depth", help="depth map for the wallpaper camera")
+    dp.add_argument("src")
+    dp.add_argument("out")
+    vd = ws.add_parser("video", help="video wallpaper: control playback, or prepare a file")
+    vd.add_argument("act", choices=["toggle", "play", "pause", "still", "status", "poster", "prepare", "info", "preview"])
+    vd.add_argument("src", nargs="?")
+    vd.add_argument("--height", type=int, default=1080)
+    vd.add_argument("--fps", type=int, default=30)
+    vd.add_argument("--no-convert", action="store_true")
+    vd.add_argument("--cached-only", action="store_true", help="print the converted file only if it exists; exit 3 if it still needs converting")
 
     s = sub.add_parser("scheme", help="colour scheme")
     ss = s.add_subparsers(dest="action", required=True)
@@ -621,7 +621,6 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("mode")
     g.add_argument("--source")
     g.add_argument("--display")
-    g.add_argument("--palette-file")
     g.add_argument("--apps")
     g.add_argument("--keep-icon-theme", action="store_true")
     ap = ss.add_parser("apply", help="re-write app colour files from the current palette")

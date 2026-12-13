@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 import qs.modules.utils
 import qs.modules.services
 import qs.modules.settings
@@ -80,6 +81,7 @@ WidgetHost {
                     readonly property real level: root.known ? Math.max(0, Math.min(1, root.battery / 100)) : 0
 
                     Rectangle {
+                        id: phoneBatteryFill
                         x: body.inset
                         width: body.width - body.inset * 2
                         height: body.innerH * body.level
@@ -93,6 +95,33 @@ WidgetHost {
                         color: root.low ? Colors.error : Colors.primary
                         Behavior on height { SpatialAnim { speed: "slow" } }
                         Behavior on color { EffectsColorAnim {} }
+                    }
+
+                    Shape {
+                        id: wave
+                        x: body.inset
+                        y: phoneBatteryFill.y - 4
+                        width: body.width - body.inset * 2
+                        height: 5
+                        visible: phoneBatteryFill.height > body.innerH * 0.12 && phoneBatteryFill.height < body.innerH * 0.9
+                        preferredRendererType: Shape.CurveRenderer
+
+                        ShapePath {
+                            strokeWidth: 0
+                            strokeColor: "transparent"
+                            fillColor: phoneBatteryFill.color
+
+                            PathPolyline {
+                                path: {
+                                    const pts = [Qt.point(0, wave.height)]
+                                    for (let i = 0; i <= 50; i++)
+                                        pts.push(Qt.point(wave.width * i / 50, 2 - 2 * Math.sin(i / 50 * Math.PI * 4)))
+                                    pts.push(Qt.point(wave.width, wave.height))
+                                    pts.push(Qt.point(0, wave.height))
+                                    return pts
+                                }
+                            }
+                        }
                     }
 
                     Rectangle {
@@ -124,7 +153,8 @@ WidgetHost {
                         Layout.fillWidth: true
                         content: root.known ? root.battery + "%" : "—"
                         family: root.display
-                        size: 30
+                        renderType: Text.QtRendering
+                        size: root.battery >= 100 ? 28 : 34
                         weight: 400
                         customColor: root.low ? Colors.error : Colors.surfaceText
                     }

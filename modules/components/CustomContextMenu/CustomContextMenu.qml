@@ -1,169 +1,97 @@
 import Quickshell
-import QtQuick
-import QtQuick.Layouts
-import qs.modules.customComponents
 import Quickshell.Hyprland
+import QtQuick
+import qs.modules.customComponents
 import qs.modules.utils
-import qs.modules.settings
 import qs.modules.services
+import qs.modules.settings
 
-Item {
+MenuBody {
     id: root
 
     property var appEntry: null
+    readonly property string appId: root.appEntry?.appId ?? ""
+    readonly property var desktopEntry: DesktopEntries.heuristicLookup(root.appId)
+    readonly property var tops: Array.from(root.appEntry?.toplevels ?? [])
+    readonly property int windowCount: root.tops.length
+    readonly property bool pinned: ServiceApps.isPinnedById(root.appId)
+    readonly property var hyprTops: {
+        const all = Array.from(Hyprland.toplevels.values)
+        return root.tops.map(t => all.find(h => h.wayland === t)).filter(h => !!h)
+    }
+    readonly property var workspaceIds: Array.from(new Set(root.hyprTops
+        .map(h => h.workspace?.id ?? -1).filter(id => id > 0))).sort((a, b) => a - b)
+    readonly property int currentWorkspace: {
+        const f = root.hyprTops.find(h => h.wayland?.activated)
+        return f?.workspace?.id ?? (root.workspaceIds[0] ?? -1)
+    }
+    readonly property int slotCount: Math.max(1, Math.min(5, parseInt(SettingsConfig.general?.workspaceCount ?? 5) || 5))
+    readonly property bool canMinimize: Features.genie && root.tops.some(t => !ServiceGenie.isMinimized(t))
 
-    implicitWidth: 210
-    implicitHeight: menuCol.implicitHeight + 16
+    implicitWidth: 240
+    title: root.desktopEntry?.name ?? root.appId
+    subtitle: root.windowCount > 0
+        ? root.windowCount + " window" + (root.windowCount > 1 ? "s" : "")
+            + (root.workspaceIds.length > 0
+                ? " · workspace" + (root.workspaceIds.length > 1 ? "s " : " ") + root.workspaceIds.join(", ")
+                : "")
+        : "Not running"
+    iconSource: IconUtil.themeIcon(root.desktopEntry?.icon, "image-missing")
 
-    signal close
+    actions: [
+        { icon: root.windowCount > 0 ? "add" : "play_arrow", tone: "primary",
+          label: root.windowCount > 0 ? "New window" : "Open",
+          run: () => ServiceApps.launch(root.appId) }
+    ].concat(Array.from(root.desktopEntry?.actions ?? []).map(a => ({
+        icon: "arrow_outward",
+        label: a.name,
+        run: () => a.execute()
+    }))).concat([
+        { icon: "push_pin", fill: root.pinned ? 1 : 0, tone: "primary",
+          label: root.pinned ? "Unpin from dock" : "Pin to dock",
+          run: () => ServiceApps.togglePinById(root.appId) },
+        { icon: "minimize", visible: root.canMinimize,
+          label: root.windowCount > 1 ? "Minimize all" : "Minimize",
+          run: () => { for (const t of root.tops) if (!ServiceGenie.isMinimized(t)) ServiceGenie.minimize(t) } },
+        { icon: "cancel", tone: "error", visible: root.windowCount > 0,
+          label: root.windowCount > 1 ? "Close all" : "Close",
+          run: () => { for (const t of root.tops) t.close() } }
+    ])
 
-    Item {
-        id: menuRect
-        anchors.fill: parent
+    footer: root.hyprTops.length > 0 ? workspaceFooter : null
 
-        ColumnLayout {
-            id: menuCol
-            anchors {
-                top: parent.top; left: parent.left; right: parent.right
-                margins: 8
-            }
-            spacing: 6
+    Component {
+        id: workspaceFooter
 
-            // ── App header ───────────────────────────────────────────────
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 52
-                radius: 14
-                color: Colors.surfaceContainerHigh
+        Rectangle {
+            implicitHeight: workspaceCol.implicitHeight + 20
+            radius: 14
+            color: Colors.surfaceContainerHigh
 
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 12
-                    spacing: 10
+            Column {
+                id: workspaceCol
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
+                spacing: 8
 
-                    Image {
-                        // Request the icon at the dock's larger source size:
-                        // icon themes serve different (padded, legacy) art at
-                        // 32px, which renders off-centre inside the tile.
-                        width: 32; height: 32
-                        Layout.preferredWidth: 32
-                        Layout.preferredHeight: 32
-                        source: IconUtil.themeIcon(
-                            DesktopEntries.heuristicLookup(root.appEntry?.appId ?? "")?.icon,
-                            "image-missing")
-                        sourceSize.width: 96
-                        sourceSize.height: 96
-                        fillMode: Image.PreserveAspectFit
-                        smooth: true
-                        mipmap: true
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 1
-                        CustomText {
-                            Layout.fillWidth: true
-                            content: DesktopEntries.heuristicLookup(root.appEntry?.appId ?? "")?.name
-                                     ?? root.appEntry?.appId ?? ""
-                            size: 13
-                            weight: 700
-                            elide: Text.ElideRight
-                        }
-                        CustomText {
-                            content: {
-                                var n = root.appEntry?.toplevels.length ?? 0
-                                return n > 0 ? n + " window" + (n > 1 ? "s open" : " open") : "Not running"
-                            }
-                            size: 10
-                            customColor: Colors.outline
-                        }
-                    }
+                CustomText {
+                    x: 2
+                    content: root.windowCount > 1 ? "Move all to workspace" : "Move to workspace"
+                    size: 11
+                    customColor: Colors.outline
                 }
-            }
 
-            // ── Actions group ────────────────────────────────────────────
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: actionsCol.implicitHeight
-                radius: 14
-                color: Colors.surfaceContainerHigh
-                clip: true
-
-                ColumnLayout {
-                    id: actionsCol
-                    anchors { left: parent.left; right: parent.right }
-                    spacing: 0
-
-                    // Pin / Unpin
-                    Rectangle {
-                        Layout.fillWidth: true
-                        implicitHeight: 40
-                        color: "transparent"
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
-                            spacing: 10
-
-                            MaterialIconSymbol {
-                                content: "push_pin"
-                                iconSize: 16
-                                fill: ServiceApps.isPinnedById(root.appEntry?.appId ?? "") ? 1 : 0
-                                customColor: Colors.primary
-                            }
-                            CustomText {
-                                Layout.fillWidth: true
-                                content: ServiceApps.isPinnedById(root.appEntry?.appId ?? "")
-                                         ? "Unpin from dock" : "Pin to dock"
-                                size: 12
-                            }
-                        }
-
-                        RippleEffect {
-                            anchors.fill: parent
-                            onClicked: {
-                                ServiceApps.togglePinById(root.appEntry?.appId ?? "")
-                                root.close()
-                            }
-                        }
-                    }
-
-                    // Close / Close all  (only when running)
-                    Rectangle {
-                        Layout.fillWidth: true
-                        implicitHeight: 40
-                        color: "transparent"
-                        visible: (root.appEntry?.toplevels.length ?? 0) > 0
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
-                            spacing: 10
-
-                            MaterialIconSymbol {
-                                content: "cancel"
-                                iconSize: 16
-                                customColor: Colors.error
-                            }
-                            CustomText {
-                                Layout.fillWidth: true
-                                content: (root.appEntry?.toplevels.length ?? 0) > 1 ? "Close all" : "Close"
-                                size: 12
-                                customColor: Colors.error
-                            }
-                        }
-
-                        RippleEffect {
-                            anchors.fill: parent
-                            onClicked: {
-                                for (const t of root.appEntry?.toplevels ?? [])
-                                    t.close()
-                                root.close()
-                            }
-                        }
+                M3ButtonGroup {
+                    width: parent.width
+                    height: 32
+                    fillWidth: true
+                    textSize: 12
+                    model: Array.from({ length: root.slotCount }, (_, i) => ({ value: i + 1, label: String(i + 1) }))
+                    activeCheck: v => v === root.currentWorkspace
+                    onSegmentClicked: v => {
+                        const targets = root.hyprTops.slice()
+                        for (const h of targets)
+                            ServiceWorkspaces.moveWindowToWorkspace(h.address, v)
+                        root.close()
                     }
                 }
             }

@@ -136,7 +136,7 @@ Item {
             M3Button {
                 variant: "text"
                 label: "More"
-                onClicked: stages.push(dev.target)
+                onClicked: stages.push(dev.target, dev)
             }
         }
     }

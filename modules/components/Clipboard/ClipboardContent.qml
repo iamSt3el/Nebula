@@ -342,6 +342,13 @@ Rectangle {
                     boundsBehavior: Flickable.StopAtBounds
                     model: ScriptModel { values: container.visibleEntries }
 
+                    GlideHover {
+                        id: clipGlide
+                        z: 0
+                        clearDelay: 0
+                        track: list.count
+                    }
+
                     delegate: Rectangle {
                         id: row
                         required property var modelData
@@ -354,7 +361,11 @@ Rectangle {
                         width: list.width
                         height: 52
                         radius: 16
-                        color: row.active ? Colors.primaryContainer
+                        z: 1
+                        onActiveChanged: clipGlide.hover(row, row.active)
+                        Component.onCompleted: if (row.active) clipGlide.hover(row, true)
+                        Component.onDestruction: clipGlide.hover(row, false)
+                        color: row.active ? (clipGlide.enabledGlide ? "transparent" : Colors.primaryContainer)
                             : rowArea.containsMouse ? Qt.alpha(Colors.primary, 0.08) : "transparent"
                         Behavior on color { EffectsColorAnim { speed: "fast" } }
 

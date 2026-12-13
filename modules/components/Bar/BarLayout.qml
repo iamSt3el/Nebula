@@ -127,6 +127,12 @@ Singleton {
     readonly property bool gapModel: BarOps.gapModel(SettingsConfig.bar)
 
     property var gapDraft: null
+    property var panelHandoff: null
+
+    function handOff(kind, rect, heroes, block) {
+        root.panelHandoff = { kind: kind, rect: rect, heroes: heroes ?? [], block: block ?? null, at: Date.now() }
+        GlobalStates.openPanel(kind)
+    }
     readonly property bool gapDragging: root.gapDraft !== null
     property real gapDragT: root.gapDragging ? 1 : 0
     Behavior on gapDragT { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
@@ -180,11 +186,19 @@ Singleton {
                 g[k] = round(k, d.gaps[k])
             root.setEdgeGaps(d.side, g)
         }
-        if (d.block && d.style)
+        if (d.block && d.style) {
+            const all = Object.assign({}, root.blockStyles)
+            const cur = Object.assign({}, all[d.block] ?? {})
             for (const k in d.style) {
                 const v = d.style[k]
-                root.setBlockStyle(d.block, k, v === null ? undefined : typeof v === "number" ? round(k, v) : v)
+                if (v === null || v === undefined)
+                    delete cur[k]
+                else
+                    cur[k] = typeof v === "number" ? round(k, v) : v
             }
+            all[d.block] = cur
+            root._patch({ blockStyles: all })
+        }
         if (extra)
             extra()
         root.gapDraft = null
@@ -265,7 +279,7 @@ Singleton {
     }
 
     readonly property var allBlocks: root._stable("allBlocks", root.storedBlocks.map(b => ({
-        id: b.id, anchor: b.anchor, edge: b.edge, items: b.items.filter(i => Features.barItemOn(i))
+        id: b.id, anchor: b.anchor, edge: b.edge, items: b.items.filter(i => Features.barItemOn(i) && !!root.entry(i))
     })))
 
     function _withHidden(list) {
@@ -394,10 +408,16 @@ Singleton {
         function onApplying() { root.settled = false }
     }
 
-    readonly property bool launcherItemHost: ServiceLauncher.position !== "center"
-        && root.allBlocks.some(b => b.items.indexOf("launcher") >= 0 && !root.edge(b.edge).hidden)
+    readonly property bool launcherItemHost: root.allBlocks.some(b => b.items.indexOf("launcher") >= 0 && !root.edge(b.edge).hidden)
     readonly property bool clipboardItemHost: root.allBlocks.some(b => b.items.indexOf("clipboard") >= 0)
     readonly property bool wallpaperItemHost: root.allBlocks.some(b => b.items.indexOf("wallpaper") >= 0)
+
+    function opensCentred(kind) {
+        const g = SettingsConfig.general ?? {}
+        return kind === "clipboard" ? (g.clipboardPanelMode ?? "dock") === "center"
+            : kind === "wallpaper" ? (g.wallpaperPanelMode ?? "dock") === "center"
+            : kind === "launcher" ? ServiceLauncher.position === "center" : false
+    }
 
     function panelItemHost(kind) {
         return kind === "clipboard" ? root.clipboardItemHost : kind === "wallpaper" ? root.wallpaperItemHost : false
@@ -463,7 +483,25 @@ Singleton {
         const groups = root._prunedGroups(list)
         if (groups)
             patch.groups = groups
+        const styles = root._prunedStyles(list)
+        if (styles)
+            patch.blockStyles = styles
         return patch
+    }
+
+    function _prunedStyles(list) {
+        const live = {}
+        for (const b of list)
+            live[b.id] = true
+        const out = {}
+        let dropped = false
+        for (const key in root.blockStyles) {
+            if (live[key] || key.indexOf("__") === 0)
+                out[key] = root.blockStyles[key]
+            else
+                dropped = true
+        }
+        return dropped ? out : null
     }
 
     function _prunedGroups(list) {
@@ -959,8 +997,35 @@ Singleton {
         return g !== "" && root.tinted(g) ? g : ""
     }
 
+    property var glideSet: ({})
+    readonly property bool glideHoverOn: Settings.hoverGlide
+
+    property var _glideCounts: ({})
+
+    function markGlide(id, on) {
+        if (!id)
+            return
+        const n = Math.max(0, (root._glideCounts[id] ?? 0) + (on ? 1 : -1))
+        if (n > 0)
+            root._glideCounts[id] = n
+        else
+            delete root._glideCounts[id]
+        if ((root.glideSet[id] === true) === (n > 0))
+            return
+        const m = Object.assign({}, root.glideSet)
+        if (n > 0)
+            m[id] = true
+        else
+            delete m[id]
+        root.glideSet = m
+    }
+
+    function glides(id) {
+        return root.glideHoverOn && root.glideSet[id] === true && root.tintOwner(id) === "" && !root.inSplit(id)
+    }
+
     function chipHovers(id, contentWidth, contentHeight) {
-        return root.tintOwner(id) !== "" || root.inSplit(id)
+        return root.tintOwner(id) !== "" || root.inSplit(id) || root.glides(id)
     }
 
     function chipPad(id, shaped) {
@@ -1115,17 +1180,19 @@ Singleton {
         const placed = ids.find(id => root.baseId(id) === "popups")
         if (placed)
             return placed
-        if ((SettingsConfig.general?.notifPopupStyle ?? "item") === "icon")
-            return ""
         return ids.find(id => root.baseId(id) === "notifications") ?? ""
     }
     readonly property string osdHostItem: root.shownItemIds().find(i => root.baseId(i) === "osd") ?? ""
-    readonly property string popupMode: (SettingsConfig.notifications?.popupLook ?? "cards") === "island" ? "island"
-        : root.popupHostItem !== "" ? "item"
-        : (SettingsConfig.general?.notifPopupStyle ?? "item") === "icon" ? "icon" : "corner"
 
     function panelHostItem(kind) {
         if (kind === "calendar") return "clock"
+        if (kind.startsWith("music")) {
+            const ids = []
+            root.allBlocks.forEach(b => b.items.forEach(id => ids.push(id)))
+            const m = ids.find(id => root.baseId(id) === "music" || root.baseId(id) === "dockMusic")
+            if (m)
+                return m
+        }
         if (root.blockOfItem(kind))
             return kind
         const ids = Object.keys(root.followKinds).filter(id => root.followKinds[id] === kind)
@@ -1141,11 +1208,11 @@ Singleton {
 
     readonly property var followKinds: ({
         "battery": "battery", "cpu": "cpu", "memory": "memory", "bluetooth": "bluetooth", "brightness": "brightness", "claudeCode": "claudeCode",
-        "kindle": "kindle", "dashboard": "dashboard", "nextEvent": "calendar", "clock": "calendar", "notifications": "notifications",
+        "dashboard": "dashboard", "nextEvent": "calendar", "clock": "calendar", "notifications": "notifications",
         "volume": "sound", "phoneCall": "phoneCall",
         "phoneNotifs": "phoneNotifs", "phoneStatus": "phoneStatus", "powerMode": "powerMode", "power": "power",
         "scenes": "scenes", "soundscape": "soundscape", "weather": "weather", "wifi": "network",
-        "windowTitle": "windowInfo", "wiz": "wiz"
+        "windowTitle": "windowInfo", "wiz": "wiz", "workspaces": "wsDial"
     })
 
     readonly property var hoverOpeners: ({ "clock": true, "music": true, "tray": true })
@@ -1280,6 +1347,33 @@ Singleton {
         const next = Object.assign({}, root.panelSizes)
         delete next[kind]
         root._patch({ panelSizes: next })
+    }
+
+    property var statePreview: null
+    readonly property var stateSets: ({
+        volume: [{ key: "muted", label: "Muted" }, { key: "low", label: "Low" }, { key: "full", label: "Full" }],
+        brightness: [{ key: "low", label: "Dim" }, { key: "full", label: "Full" }],
+        battery: [{ key: "critical", label: "Critical" }, { key: "low", label: "Low" },
+                  { key: "charging", label: "Charging" }, { key: "full", label: "Full" }]
+    })
+
+    function statesFor(id) {
+        return id ? (root.stateSets[root.baseId(id)] ?? []) : []
+    }
+
+    function previewOf(id) {
+        const p = root.statePreview
+        return p && p.id === id ? p.key : ""
+    }
+
+    function setPreview(id, key) {
+        root.statePreview = key === "" || root.previewOf(id) === key ? null : { id: id, key: key }
+    }
+
+    Connections {
+        target: root.editor
+        ignoreUnknownSignals: true
+        function onSelectedItemChanged() { root.statePreview = null }
     }
 
     readonly property var itemOptions: root._stable("itemOptions", SettingsConfig.bar?.options ?? ({}))
@@ -1435,7 +1529,7 @@ Singleton {
     function reset() {
         root.panelDraft = null
         root._patch({ blocks: [], dock: {}, margins: {}, options: {}, groups: {}, panelSizes: {},
-                      itemStyles: {}, blockStyles: {}, edgeVersion: 0, edges: {}, side: "top",
+                      itemStyles: {}, blockStyles: {}, panelRadius: {}, edgeVersion: 0, edges: {}, side: "top",
                       height: 40, itemGap: 6, blockGap: -1, radius: 18 })
     }
 
@@ -1492,7 +1586,10 @@ Singleton {
     Connections {
         target: GlobalStates
         function onEditModeChanged() {
-            if (!GlobalStates.editMode) root.pruneEmpty()
+            if (!GlobalStates.editMode) {
+                root.statePreview = null
+                root.pruneEmpty()
+            }
         }
     }
 

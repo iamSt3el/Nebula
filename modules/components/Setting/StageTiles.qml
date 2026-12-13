@@ -77,7 +77,7 @@ GridLayout {
                     if (target !== "") {
                         const v = grid.stageView()
                         if (v)
-                            v.push(target)
+                            v.push(target, tile)
                     }
                     grid.tileClicked(tile.modelData)
                 }

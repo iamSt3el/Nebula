@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
-import QtQuick.Effects
 import qs.modules.utils
 import qs.modules.services
 import qs.modules.settings
@@ -71,82 +70,34 @@ WidgetHost {
                     }
                 }
 
-                Item {
-                    id: shapeMask
+                ProfileShapeAvatar {
                     anchors.centerIn: parent
                     width: 100
                     height: 100
-                    layer.enabled: true
-                    visible: false
-
-                    MaterialShapes.ShapeCanvas {
-                        anchors.fill: parent
-                        roundedPolygon: ShapeLibrary.get("cookie12")
-                        color: "white"
-                    }
-                }
-
-                Item {
-                    id: face
-                    anchors.centerIn: parent
-                    width: 100
-                    height: 100
-                    visible: false
-
-                    Rectangle {
-                        anchors.fill: parent
-                        color: Colors.primaryContainer
-                    }
-
-                    MaterialIconSymbol {
-                        anchors.centerIn: parent
-                        visible: pic.status !== Image.Ready
-                        content: "person"
-                        iconSize: 48
-                        fill: 1
-                        customColor: Colors.primaryContainerText
-                    }
-
-                    Image {
-                        id: pic
-                        anchors.fill: parent
-                        source: ServiceProfile.avatar
-                        sourceSize.width: 256
-                        sourceSize.height: 256
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                    }
-                }
-
-                MultiEffect {
-                    anchors.fill: face
-                    source: face
-                    maskEnabled: true
-                    maskSource: shapeMask
-                    maskThresholdMin: 0.5
-                    maskSpreadAtMin: 1.0
+                    shape: "cookie12"
                 }
             }
 
-            CustomText {
+            RowLayout {
                 Layout.alignment: Qt.AlignHCenter
-                Layout.maximumWidth: parent.width
-                Layout.topMargin: 6
-                content: ServiceProfile.name
-                size: 20
-                weight: 400
-                family: SettingsConfig.general.displayFont ?? "Titan One"
-                renderType: Text.QtRendering
-                elide: Text.ElideRight
-            }
+                Layout.topMargin: 8
+                spacing: 6
 
-            CustomText {
-                Layout.alignment: Qt.AlignHCenter
-                Layout.topMargin: 2
-                content: Math.round(ServiceProfile.dayFrac * 100) + "% of " + Qt.formatDate(new Date(ServiceProfile.now), "dddd")
-                size: 11
-                weight: 600
-                customColor: Colors.surfaceVariantText
+                CustomText {
+                    content: Math.round(ServiceProfile.dayFrac * 100) + "%"
+                    size: 22
+                    weight: 400
+                    family: SettingsConfig.general?.displayFont || "Titan One"
+                    renderType: Text.QtRendering
+                }
+
+                CustomText {
+                    Layout.alignment: Qt.AlignBaseline
+                    content: "of " + Qt.formatDate(new Date(ServiceProfile.now), "dddd")
+                    size: 12
+                    weight: 600
+                    customColor: Colors.surfaceVariantText
+                }
             }
 
             Item { Layout.fillHeight: true }

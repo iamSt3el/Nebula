@@ -13,7 +13,7 @@ Item {
     property string itemId: ""
     property string fallbackStyle: "pill"
 
-    readonly property var styles: ["pill", "develop", "shape"]
+    readonly property var styles: ["pill", "develop", "shape", "split"]
     readonly property string style: {
         const s = BarLayout.opt(root.itemId, "style") ?? root.fallbackStyle
         return root.styles.indexOf(s) >= 0 ? s : "pill"
@@ -35,7 +35,7 @@ Item {
 
     readonly property var panelKinds: ({ pill: "musicPoster", poster: "musicPoster", dial: "musicDial",
                                          sources: "musicSources", beads: "musicBeads",
-                                         develop: "musicDevelop", shape: "musicShape" })
+                                         develop: "musicDevelop", shape: "musicShape", split: "musicPoster" })
     readonly property string panelKind: {
         const p = BarLayout.opt(root.itemId, "panel") ?? "match"
         if (root.panelKinds[p] !== undefined)
@@ -63,6 +63,7 @@ Item {
             switch (root.style) {
             case "develop": return developComp
             case "shape":   return shapeComp
+            case "split":   return splitComp
             }
             return pillComp
         }
@@ -209,6 +210,114 @@ Item {
                     onTapped: ServiceMusic.togglePlaying()
                 }
                 Btn { icon: "skip_next"; onTapped: ServiceMusic.next() }
+            }
+        }
+    }
+
+    component SplitSeg: Rectangle {
+        id: seg
+        property string icon: ""
+        property bool accent: false
+        property bool selected: false
+        property bool last: false
+        property real baseWidth: 34
+        property real squeeze: 0
+        readonly property bool pressed: segArea.pressed
+        readonly property real full: seg.height / 2
+        property real inner: seg.pressed || seg.selected ? seg.full : 5
+        signal tapped
+
+        Behavior on inner { SpatialAnim { speed: "fast" } }
+        Behavior on width { SpatialAnim { speed: "fast" } }
+
+        width: seg.baseWidth + (seg.pressed ? 10 : 0) - seg.squeeze
+        topLeftRadius: seg.inner
+        bottomLeftRadius: seg.inner
+        topRightRadius: seg.last ? seg.full : seg.inner
+        bottomRightRadius: seg.last ? seg.full : seg.inner
+
+        readonly property color base: seg.accent ? Colors.primary : Colors.secondaryContainer
+        readonly property color onBase: seg.accent ? Colors.primaryText : Colors.secondaryContainerText
+        color: segArea.containsMouse ? Qt.tint(seg.base, Qt.alpha(seg.onBase, seg.pressed ? 0.12 : 0.08)) : seg.base
+        Behavior on color { EffectsColorAnim {} }
+
+        MaterialIconSymbol {
+            anchors.centerIn: parent
+            content: seg.icon
+            iconSize: Math.round(seg.height * 0.7)
+            fill: 1
+            customColor: seg.onBase
+        }
+
+        MouseArea {
+            id: segArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: seg.tapped()
+        }
+    }
+
+    Component {
+        id: splitComp
+        Row {
+            id: split
+            spacing: 2
+            readonly property real segH: root.h - 8
+
+            Rectangle {
+                width: leadRow.implicitWidth + 14
+                height: split.segH
+                topLeftRadius: split.segH / 2
+                bottomLeftRadius: split.segH / 2
+                topRightRadius: 5
+                bottomRightRadius: 5
+                color: Colors.secondaryContainer
+
+                RowLayout {
+                    id: leadRow
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: 4
+                    spacing: 7
+                    Art {
+                        side: split.segH - 8
+                        radius: (split.segH - 8) / 2
+                    }
+                    CustomMarqueeText {
+                        Layout.preferredWidth: Math.min(implicitWidth, 118)
+                        content: root.inDock || root.artist === "" ? root.title : root.title + "  ·  " + root.artist
+                        size: 12
+                        weight: 600
+                        customColor: Colors.secondaryContainerText
+                        scrolling: root.playing
+                    }
+                }
+            }
+
+            SplitSeg {
+                id: prevSeg
+                height: split.segH
+                icon: "skip_previous"
+                squeeze: playSeg.pressed ? 5 : 0
+                onTapped: ServiceMusic.previous()
+            }
+            SplitSeg {
+                id: playSeg
+                height: split.segH
+                baseWidth: 44
+                accent: true
+                selected: root.playing
+                icon: root.playing ? "pause" : "play_arrow"
+                squeeze: prevSeg.pressed || nextSeg.pressed ? 10 : 0
+                onTapped: ServiceMusic.togglePlaying()
+            }
+            SplitSeg {
+                id: nextSeg
+                height: split.segH
+                last: true
+                icon: "skip_next"
+                squeeze: playSeg.pressed ? 5 : 0
+                onTapped: ServiceMusic.next()
             }
         }
     }

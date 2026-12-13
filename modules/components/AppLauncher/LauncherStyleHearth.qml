@@ -7,6 +7,7 @@ import qs.modules.utils
 import qs.modules.services
 import qs.modules.settings
 import qs.modules.customComponents
+import "../../customComponents/HoverIntent.js" as HoverIntent
 
 Item {
     id: root
@@ -48,6 +49,12 @@ Item {
     function reset() {
         nav.activeIndex = 0
         grid.positionViewAtBeginning()
+    }
+
+    property point hoverAt: Qt.point(-1, -1)
+
+    function hoverSelect(item, x, y, index) {
+        HoverIntent.select(root, nav, item, x, y, index)
     }
 
     Item {
@@ -250,8 +257,6 @@ Item {
                     radius: 22
                     color: card.active ? Colors.primaryContainer
                         : cardArea.containsMouse ? Colors.surfaceContainerHighest : Colors.surfaceContainerHigh
-                    border.width: card.active ? 2 : 0
-                    border.color: Colors.primary
                     Behavior on color { EffectsColorAnim {} }
 
                     ColumnLayout {
@@ -290,7 +295,8 @@ Item {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
-                        onEntered: nav.activeIndex = card.index
+                        onEntered: root.hoverSelect(cardArea, cardArea.mouseX, cardArea.mouseY, card.index)
+                        onPositionChanged: mouse => root.hoverSelect(cardArea, mouse.x, mouse.y, card.index)
                         onClicked: event => {
                             if (event.button === Qt.RightButton)
                                 root.launcher.openMenu(cardArea, event.x, event.y, card.modelData)

@@ -80,6 +80,44 @@ PanelWindow{
         return out
     }
 
+    function farewellBlocks() {
+        const out = []
+        if (!layout.visible)
+            return out
+        for (const s of layout.surfaces) {
+            if (!s.visible || !s.present || s.reveal < 0.9)
+                continue
+            for (const b of s.visibleBlocks) {
+                if (b.width < 1)
+                    continue
+                const r = s.blockRect(b)
+                const half = Math.min(r.width, r.height) / 2
+                out.push({ x: r.x, y: r.y, w: r.width, h: r.height, edge: s.edge,
+                           radius: b.isPill ? Math.min(half, b.pillRadius) : Math.min(half, 10),
+                           clock: (b.itemIds ?? []).some(i => String(i).indexOf("clock") === 0) })
+            }
+        }
+        return out
+    }
+
+    Connections {
+        target: ServiceFarewell
+        function onCollect() {
+            ServiceFarewell.setBlocks(layout.screen.name, layout.farewellBlocks())
+        }
+    }
+
+    Connections {
+        target: ServiceArrival
+        function onCollect() {
+            let list = []
+            if (layout.visible)
+                for (const s of layout.surfaces)
+                    list = list.concat(s.arrivalTargets())
+            ServiceArrival.setTargets(layout.screen.name, "blocks", list)
+        }
+    }
+
     property int panelClock: 0
     function nextPanelSeq() {
         layout.panelClock++
@@ -114,7 +152,17 @@ PanelWindow{
         }
         return out
     }
-    onOpenPanelsChanged: if (layout.openPanels.length > 1) panelArbiter.restart()
+    onOpenPanelsChanged: {
+        if (layout.openPanels.length > 1)
+            panelArbiter.restart()
+        let best = null
+        for (const p of layout.openPanels) {
+            const r = p.rect
+            if (!best || (r.r - r.l) * (r.b - r.t) > best.w * best.h)
+                best = { screen: layout.screen?.name ?? "", x: r.l, y: r.t, w: r.r - r.l, h: r.b - r.t }
+        }
+        GlobalStates.setCamFocus("bar:" + (layout.screen?.name ?? ""), best && best.w > 0 && best.h > 0 ? best : null)
+    }
 
     Timer {
         id: panelArbiter
@@ -198,10 +246,12 @@ PanelWindow{
     WlrLayershell.namespace: "quickshell:bar"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.keyboardFocus: layout.barEditing ? WlrKeyboardFocus.Exclusive
-                               : isPrimary && ((GlobalStates.clipboardOpen && (SettingsConfig.general.clipboardPanelMode ?? "dock") !== "center")
-                                               || (GlobalStates.wallpaperOpen && (SettingsConfig.general.wallpaperPanelMode ?? "dock") !== "center")
+                               : isPrimary && (GlobalStates.clipboardOpen
+                                               || GlobalStates.wallpaperOpen
                                                || GlobalStates.powerPanelOpen
                                                || GlobalStates.phoneNotifsPanelOpen
+                                               || GlobalStates.notifReplyOpen
+                                               || (GlobalStates.notifPanelReplies > 0 && GlobalStates.notificationCenterOpen)
                                                || GlobalStates.phoneCallPanelOpen
                                                || GlobalStates.scenesPanelOpen
                                                || GlobalStates.dockSearchActive
@@ -362,14 +412,6 @@ PanelWindow{
         }
 
         Region {
-            x:      notifPopups.item ? notifPopups.x + notifPopups.item.x : 0
-            y:      notifPopups.item ? notifPopups.y + notifPopups.item.y : 0
-            width:  (isPrimary && notifPopups.item && notifPopups.item.height > 0) ? notifPopups.item.width : 0
-            height: isPrimary && notifPopups.item ? notifPopups.item.height : 0
-            intersection: Intersection.Subtract
-        }
-
-        Region {
             x:      notifStyled.hit.x
             y:      notifStyled.hit.y
             width:  isPrimary ? notifStyled.hit.width : 0
@@ -508,7 +550,7 @@ PanelWindow{
             const others = []
             for (let i = 0; i < rep.count; i++) {
                 const b = rep.itemAt(i)
-                if (b && b.blockId !== exclude && b.visible && !b.leaving)
+                if (b && b.blockId !== exclude && b.blockId !== "__sys" && !BarLayout.isMore(b.blockId) && b.visible && !b.leaving)
                     others.push(b)
             }
             let idx = 0
@@ -657,12 +699,12 @@ PanelWindow{
                 const dy = y < r.y ? r.y - y : (y > r.y + r.height ? y - r.y - r.height : 0)
                 return Math.hypot(dx, dy)
             }
-            let best = layout.surfaces[0]
+            let best = null
             for (const s of layout.surfaces) {
-                if (s.visible && dist(s) < dist(best))
+                if (s.visible && (!best || dist(s) < dist(best)))
                     best = s
             }
-            return best
+            return best ?? layout.surfaces[0]
         }
 
         QtObject {
@@ -813,6 +855,8 @@ PanelWindow{
                         Qt.callLater(() => BarLayout.moveItem(id, toBlock, toIndex))
                     }
                 } else if (mode === "block" && join !== "") {
+                    if (barEditor.selectedBlock === from)
+                        barEditor.selectedBlock = join
                     Qt.callLater(() => BarLayout.joinBlocks(from, join, joinEnd))
                 } else if (mode === "block" && side !== "") {
                     Qt.callLater(() => BarLayout.moveBlock(from, side, sideIndex, edge))
@@ -840,6 +884,15 @@ PanelWindow{
             property: "editor"
             value: barEditor
             when: layout.isPrimary
+        }
+
+        Connections {
+            target: BarLayout
+            enabled: layout.isPrimary
+            function onAllBlocksChanged() {
+                if (barEditor.selectedBlock !== "" && !BarLayout.blockById(barEditor.selectedBlock))
+                    barEditor.selectedBlock = ""
+            }
         }
         Rectangle {
             anchors.fill: parent
@@ -1182,12 +1235,12 @@ PanelWindow{
                 readonly property bool beside: barEditor.drawerMode === "options" && !layout.anyPreview
                     && !!layout.editChrome && layout.editChrome.selFound
                 readonly property real liveW: barEditor.drawerMode === "options" ? Math.min(360, root.width - 32) : Math.min(640, root.width - 32)
-                readonly property real liveX: drawerItem.beside ? layout.editChrome.besideX(drawerItem.liveW)
+                readonly property real liveX: Math.round(drawerItem.beside ? layout.editChrome.besideX(drawerItem.liveW)
                     : !layout.anyPreview ? (root.width - drawerItem.liveW) / 2
                     : layout.previewRight ? (surfLeft.visible && surfLeft.present ? surfLeft.thickness : 0) + 16
-                    : root.width - drawerItem.liveW - (surfRight.visible && surfRight.present ? surfRight.thickness : 0) - 16
-                readonly property real liveY: drawerItem.beside ? layout.editChrome.besideY(drawerItem.liveW, drawerItem.height)
-                    : layout.editChrome ? layout.editChrome.cardTop : surfTop.thickness + 48
+                    : root.width - drawerItem.liveW - (surfRight.visible && surfRight.present ? surfRight.thickness : 0) - 16)
+                readonly property real liveY: Math.round(drawerItem.beside ? layout.editChrome.besideY(drawerItem.liveW, drawerItem.height)
+                    : layout.editChrome ? layout.editChrome.cardTop : surfTop.thickness + 48)
                 maxHeight: layout.height * 0.7
                 width: Math.min(640, root.width - 32)
                 opacity: EditSession.peek ? 0 : 1
@@ -1585,21 +1638,10 @@ PanelWindow{
         }
     }
 
-    Loader {
-        id: notifPopups
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.rightMargin: surfRight.visible && surfRight.present ? surfRight.bandRect.width : 0
-        anchors.bottomMargin: surfBottom.visible && surfBottom.present && !surfBottom.autoHide ? surfBottom.bandRect.height : 0
-        active: isPrimary && BarLayout.popupMode === "corner"
-        sourceComponent: NotificationPanel {}
-    }
-
     NotificationPopups {
         id: notifStyled
         anchors.fill: parent
         visible: isPrimary
-        mode: BarLayout.popupMode
         surfaces: layout.surfaces
     }
 }

@@ -18,9 +18,11 @@ ShapeWidget {
     minSpan: Qt.size(2, 2)
     maxSpan: Qt.size(4, 4)
     defaultPos: Qt.point(440, 440)
+    faceColor: Colors.primaryContainer
 
     readonly property string picked: SettingsConfig.widgets.photoFrameImage ?? ""
     readonly property string image: root.picked !== "" ? root.picked : (SettingsConfig.general.profile ?? "")
+    readonly property real tilt: 14
     readonly property string shapeLock: SettingsConfig.widgets.photoFrameShapeLock ?? ""
 
     readonly property int dayOfYear: {
@@ -127,8 +129,9 @@ ShapeWidget {
         Image {
             id: photo
             anchors.centerIn: parent
-            width: root.faceSize
-            height: root.faceSize
+            width: Math.round(root.faceSize * 1.3)
+            height: Math.round(root.faceSize * 1.3)
+            rotation: -root.tilt
             source: root.image
             fillMode: Image.PreserveAspectCrop
             sourceSize.width: 600
@@ -140,6 +143,8 @@ ShapeWidget {
     MultiEffect {
         anchors.fill: parent
         visible: photo.status === Image.Ready
+        scale: 0.86
+        rotation: root.tilt
         source: photoLayer
         maskEnabled: true
         maskSource: root.shapeTexture
@@ -152,6 +157,6 @@ ShapeWidget {
         visible: photo.status !== Image.Ready
         content: "image"
         iconSize: Math.round(root.faceSize * 0.22)
-        customColor: Colors.outline
+        customColor: Colors.primaryContainerText
     }
 }

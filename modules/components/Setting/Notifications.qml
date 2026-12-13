@@ -18,23 +18,8 @@ Item {
     readonly property string edgeMode: root.notif.edgeLight ?? "important"
     readonly property string soundName: (root.notif.soundPath ?? "") === "" ? "" : root.notif.soundPath.split("/").pop()
     readonly property bool popupItemPlaced: BarLayout.baseId(BarLayout.popupHostItem) === "popups"
-    readonly property string popupWhere: {
-        const mode = BarLayout.popupMode
-        const host = BarLayout.popupHostItem
-        if (mode === "island") {
-            if (host === "")
-                return "An island under the clock"
-            return root.popupItemPlaced ? "An island beside the Popups item" : "An island beside the bell"
-        }
-        if (mode === "item") {
-            const b = BarLayout.allBlocks.find(x => x.items.indexOf(host) >= 0)
-            const where = b && b.edge === "bottom" ? "the dock" : "the bar"
-            return root.popupItemPlaced ? "The Popups item on " + where : "The bell on " + where
-        }
-        if (mode === "icon")
-            return "Dock icons"
-        return "The screen corner"
-    }
+    readonly property string popupWhere: BarLayout.popupHostItem === "" ? "Beside the clock"
+        : root.popupItemPlaced ? "Beside the Popups item" : "Beside the bell"
 
     function patch(p) {
         SettingsConfig.notifications = Object.assign({}, SettingsConfig.notifications, p)
@@ -84,7 +69,7 @@ Item {
             StageNavRow {
                 icon: "chat_bubble"
                 title: "Popups"
-                subtitle: root.popupsOn ? root.popupWhere + " · " + (root.notif.popupTimeout ?? 5) + " s · " + (root.notif.maxVisible ?? 3) + " at once" : "Off"
+                subtitle: root.popupsOn ? root.popupWhere + " · " + (root.notif.popupTimeout ?? 5) + " s" : "Off"
                 target: "popups"
             }
 
@@ -142,26 +127,6 @@ Item {
                     }
                 }
 
-                StageChoiceRow {
-                    visible: !root.popupItemPlaced
-                    enabled: root.popupsOn
-                    title: "Without a Popups item"
-                    subtitle: "Add the Popups item to a bar block in edit mode to open them from there"
-                    options: [{ value: "item", label: "From the bell", icon: "notifications" }, { value: "icon", label: "Dock icons", icon: "apps" }]
-                    current: (SettingsConfig.general?.notifPopupStyle ?? "item") === "icon" ? "icon" : "item"
-                    onPicked: v => SettingsConfig.general = Object.assign({}, SettingsConfig.general, { notifPopupStyle: v })
-                }
-
-                StageChoiceRow {
-                    enabled: root.popupsOn
-                    title: "Look"
-                    options: [{ value: "cards", label: "Cards", icon: "view_agenda" }, { value: "island", label: "Island", icon: "pill" }]
-                    current: root.notif.popupLook ?? "cards"
-                    onPicked: v => root.patch({ popupLook: v })
-                }
-
-                StageGap {}
-
                 StageSliderRow {
                     enabled: root.popupsOn
                     title: "Seconds on screen"
@@ -174,26 +139,7 @@ Item {
                     onCommitted: v => root.patch({ popupTimeout: Math.round(v) })
                 }
 
-                StageSliderRow {
-                    enabled: root.popupsOn
-                    title: "Cards at once"
-                    subtitle: "The rest wait behind a +N more row"
-                    from: 1
-                    to: 5
-                    step: 1
-                    current: root.notif.maxVisible ?? 3
-                    onCommitted: v => root.patch({ maxVisible: Math.round(v) })
-                }
-
                 StageGap {}
-
-                StageSwitchRow {
-                    enabled: root.popupsOn
-                    title: "Group by app"
-                    subtitle: "Several from one app share a card with a count"
-                    checked: root.notif.groupPopups ?? true
-                    onToggled: on => root.patch({ groupPopups: on })
-                }
 
                 StageSwitchRow {
                     enabled: root.popupsOn

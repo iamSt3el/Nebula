@@ -4,9 +4,12 @@ import qs.modules.utils
 import qs.modules.services
 import qs.modules.settings
 import qs.modules.customComponents
+import "../../MatrialShapes/" as MaterialShapes
+import "../../MatrialShapes/shape-library.js" as ShapeLibrary
 
 WidgetHost {
     id: root
+
     configKey: "profileDay"
     tile: Qt.size(WidgetSizes.span(4), WidgetSizes.span(2))
     resizable: true
@@ -16,9 +19,9 @@ WidgetHost {
 
     readonly property string display: SettingsConfig.general?.displayFont || "Titan One"
     readonly property var stats: [
-        { label: "screen time", value: ServiceProfile.span(ServiceProfile.screenMs) },
-        { label: ServiceProfile.commitsToday === 1 ? "commit today" : "commits today", value: String(ServiceProfile.commitsToday) },
-        { label: "uptime", value: ServiceProfile.uptimeText }
+        { k: "screen time", v: ServiceProfile.span(ServiceProfile.screenMs) },
+        { k: ServiceProfile.commitsToday === 1 ? "commit today" : "commits today", v: String(ServiceProfile.commitsToday) },
+        { k: "uptime", v: ServiceProfile.uptimeText }
     ]
 
     WidgetCard {
@@ -28,16 +31,18 @@ WidgetHost {
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: card.pad
-            spacing: 12
+            anchors.topMargin: 16
+            anchors.bottomMargin: 14
+            spacing: 8
 
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 12
 
-                ProfileAvatar {
-                    Layout.preferredWidth: 44
-                    Layout.preferredHeight: 44
-                    radius: 16
+                ProfileShapeAvatar {
+                    Layout.preferredWidth: 46
+                    Layout.preferredHeight: 46
+                    shape: "cookie6"
                 }
 
                 ColumnLayout {
@@ -63,12 +68,12 @@ WidgetHost {
                 }
 
                 ColumnLayout {
-                    spacing: 2
+                    spacing: 0
 
                     CustomText {
                         Layout.alignment: Qt.AlignRight
                         content: Qt.formatTime(new Date(ServiceProfile.now), "h:mm")
-                        size: 28
+                        size: 36
                         weight: 400
                         family: root.display
                         renderType: Text.QtRendering
@@ -76,6 +81,7 @@ WidgetHost {
 
                     CustomText {
                         Layout.alignment: Qt.AlignRight
+                        Layout.topMargin: -2
                         content: Qt.formatTime(new Date(ServiceProfile.now), "AP") + " · " + Qt.formatDate(new Date(ServiceProfile.now), "ddd d MMM")
                         size: 11
                         weight: 600
@@ -84,24 +90,10 @@ WidgetHost {
                 }
             }
 
-            RowLayout {
+            ProfileFacts {
                 Layout.fillWidth: true
-                spacing: 28
-
-                Repeater {
-                    model: root.stats
-
-                    delegate: ColumnLayout {
-                        id: stat
-                        required property var modelData
-                        spacing: 0
-
-                        CustomText { content: stat.modelData.value; size: 17; weight: 800 }
-                        CustomText { content: stat.modelData.label; size: 11; weight: 600; customColor: Colors.surfaceVariantText }
-                    }
-                }
-
-                Item { Layout.fillWidth: true }
+                tileHeight: 46
+                facts: root.stats
             }
 
             Item { Layout.fillHeight: true }
@@ -109,11 +101,11 @@ WidgetHost {
             Item {
                 id: bar
                 Layout.fillWidth: true
-                implicitHeight: 10
+                implicitHeight: 14
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: 5
+                    radius: 7
                     color: Colors.surfaceContainerHighest
                 }
 
@@ -124,29 +116,27 @@ WidgetHost {
                         required property var modelData
                         required property int index
                         x: modelData.x * bar.width
-                        width: Math.max(4, modelData.w * bar.width)
+                        width: Math.max(6, modelData.w * bar.width)
                         height: bar.height
-                        radius: 5
+                        radius: 7
                         color: index === ServiceProfile.timeline.length - 1 ? Colors.primary : Colors.primaryContainer
                     }
                 }
 
-                Rectangle {
-                    x: ServiceProfile.dayFrac * bar.width - width / 2
-                    y: (bar.height - height) / 2
-                    width: 20
-                    height: 20
-                    radius: 10
+                MaterialShapes.ShapeCanvas {
+                    x: Math.round(ServiceProfile.dayFrac * bar.width - width / 2)
+                    y: Math.round((bar.height - height) / 2)
+                    width: 24
+                    height: 24
+                    roundedPolygon: ShapeLibrary.get("sunny")
                     color: Colors.tertiary
-                    border.width: 4
-                    border.color: WidgetSizes.cardColor
                 }
             }
 
             Item {
                 id: axis
                 Layout.fillWidth: true
-                Layout.topMargin: -4
+                Layout.topMargin: -2
                 implicitHeight: 13
 
                 Repeater {

@@ -13,6 +13,7 @@ case "$1" in
     unload)
         p="$(cat "$state" 2>/dev/null)"
         [ -n "$p" ] || p="$lib"
+        [ "$2" = "keep" ] || hyprctl genie restoreall > /dev/null 2>&1
         hyprctl plugin unload "$p"
         rm -f "$state"
         ;;
@@ -28,7 +29,7 @@ case "$1" in
         [ "$r" = "ok" ] && printf '%s\n' "$real" > "$state"
         ;;
     reload)
-        "$0" unload > /dev/null
+        "$0" unload keep > /dev/null
         exec "$0" load
         ;;
     *)

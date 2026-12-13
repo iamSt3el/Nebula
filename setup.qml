@@ -7,7 +7,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import QtQuick
 import qs.modules.settings
-import qs.modules.components.Welcome
+import qs.modules.components.Setup
 
 ShellRoot {
     id: shellRoot
@@ -43,10 +43,14 @@ ShellRoot {
         exclusionMode: ExclusionMode.Ignore
 
         WlrLayershell.namespace: "nebula-setup"
-        WlrLayershell.layer: GlobalStates.fileDialogOpen ? WlrLayer.Bottom : WlrLayer.Top
-        WlrLayershell.keyboardFocus: GlobalStates.fileDialogOpen ? WlrKeyboardFocus.None : WlrKeyboardFocus.OnDemand
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.keyboardFocus: content.wantsKeyboard ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
 
-        WelcomeContent {
+        SetupContent {
+            id: content
+
+            anchors.fill: parent
+            installMode: Quickshell.env("NEBULA_SETUP_MODE") === "install"
             onClosed: Qt.quit()
         }
     }

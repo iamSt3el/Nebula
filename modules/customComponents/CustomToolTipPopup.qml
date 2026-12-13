@@ -3,18 +3,20 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import qs.modules.utils
+import qs.modules.customComponents
 
 
 ToolTip{
     id: root
     property string content
     property string detail: ""
-    opacity: 0
-    NumberAnimation on opacity{
-        from: 0
-        to: 1
-        duration: 200
-        running: true
+    enter: Transition {
+        SpatialAnim { property: "scale"; from: 0.8; to: 1; speed: "fast" }
+        EffectsAnim { property: "opacity"; from: 0; to: 1; speed: "fast" }
+    }
+    exit: Transition {
+        SpatialAnim { property: "scale"; from: 1; to: 0.8; speed: "fast" }
+        EffectsAnim { property: "opacity"; from: 1; to: 0; speed: "fast" }
     }
     verticalPadding: 7
     horizontalPadding: 10

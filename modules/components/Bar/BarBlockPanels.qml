@@ -19,7 +19,6 @@ Item {
 
     visible: false
 
-    readonly property Component tuckPopup: tuckPopupComp
     readonly property Component tuckOsd: tuckOsdComp
 
     function forKind(kind) {
@@ -44,7 +43,7 @@ Item {
         case "powerMode": return powerModeComp
         case "power":     return powerComp
         case "windowInfo": return windowInfoComp
-        case "notifPopup": return notifPopupComp
+        case "wsDial":    return wsDialComp
         case "more":      return moreComp
         case "notifications": return notificationsComp
         case "battery":   return batteryComp
@@ -52,7 +51,6 @@ Item {
         case "cpu":       return cpuComp
         case "memory":    return memoryComp
         case "wiz":       return wizComp
-        case "kindle":    return kindleComp
         case "dashboard": return dashboardComp
         case "phoneStatus": return phoneStatusComp
         case "phoneNotifs": return phoneNotifsComp
@@ -148,23 +146,11 @@ Item {
             onBackClicked: panels.block.closePanel()
         }
     }
-    Component { id: brightnessComp; BarBrightnessPanel {} }
+    Component { id: brightnessComp; BarBrightnessPanel { maxHeight: Math.max(240, panels.block.openHeight - panels.block.barH - 40) } }
     Component { id: powerModeComp; ModesPanel { onBackClicked: panels.block.closePanel() } }
     Component { id: powerComp;     BarPowerPanel { onCloseRequested: panels.block.closePanel() } }
     Component { id: windowInfoComp; BarWindowPanel { onClosed: panels.block.closePanel() } }
-    Component {
-        id: notifPopupComp
-        BarNotifPopup {
-            showOsd: panels.block.osdWant
-            onMoreClicked: {
-                const bell = panels.block.itemIds.find(id => BarLayout.baseId(id) === "notifications")
-                if (bell)
-                    panels.block.openPanel("notifications", panels.block.itemFor(bell))
-                else
-                    ServiceNotification.dismissPopups()
-            }
-        }
-    }
+    Component { id: wsDialComp;     BarWsDialPanel { onClosed: panels.block.closePanel() } }
     Component {
         id: moreComp
         BarOverflowContent {
@@ -180,7 +166,6 @@ Item {
     }
     Component { id: batteryComp;   BarBatteryPanel {} }
     Component { id: claudeCodeComp; BarClaudePanel {} }
-    Component { id: kindleComp; BarKindlePanel {} }
     Component {
         id: dashboardComp
         DashboardPanel {
@@ -294,13 +279,6 @@ Item {
     Component {
         id: tuckOsdComp
         OsdContent { pad: 0; height: 48 }
-    }
-    Component {
-        id: tuckPopupComp
-        BarNotifPopup {
-            showOsd: panels.block.tuckOsd
-            onMoreClicked: ServiceNotification.dismissPopups()
-        }
     }
     Component {
         id: launcherComp

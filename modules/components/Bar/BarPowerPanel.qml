@@ -22,10 +22,10 @@ Item {
     function run(action) {
         if (action === "lock")     { root.closeRequested(); lockDelay.restart(); return }
         if (action === "sleep")    { Quickshell.execDetached(["systemctl", "suspend"]);     return }
-        if (action === "logout")   { Hyprland.dispatch("hl.dsp.exit()");                    return }
-        if (action === "restart")  { Quickshell.execDetached(["systemctl", "reboot"]);      return }
-        if (action === "shutdown") { Quickshell.execDetached(["systemctl", "poweroff"]);    return }
-        if (action === "firmware") { Quickshell.execDetached(["systemctl", "reboot", "--firmware-setup"]) }
+        if (action === "logout" || action === "restart" || action === "shutdown" || action === "firmware") {
+            ServiceFarewell.run(action)
+            root.closeRequested()
+        }
     }
 
     readonly property var tracks: [logoutTrack, restartTrack, shutdownTrack]

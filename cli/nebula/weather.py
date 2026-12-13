@@ -9,7 +9,10 @@ import urllib.request
 from datetime import datetime, timezone
 
 CACHE = os.path.expanduser("~/.cache/quickshell/weather.json")
+DEFAULT_GEO_FILE = os.path.expanduser("~/.cache/quickshell/geo")
 GEO_URL = "https://geocoding-api.open-meteo.com/v1/search?"
+REVERSE_GEO_URL = "https://api.bigdatacloud.net/data/reverse-geocode-client?"
+MAX_PLACES = 24
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast?"
 TIMEOUT = 15
 
@@ -69,14 +72,102 @@ def save_cache(obj):
     os.replace(tmp, CACHE)
 
 
-def geocode(name, cache):
-    if cache.get("location") == name and "lat" in cache and "lon" in cache:
+GEO_VERSION = 2
+
+
+def pick_place(results, hints, zone):
+    def score(r):
+        fields = [str(r.get(k) or "").lower() for k in ("country", "country_code", "admin1", "admin2", "admin3")]
+        s = sum(4 for h in hints if any(h == f or (len(h) > 2 and h in f) for f in fields if f))
+        if zone and r.get("timezone") == zone:
+            s += 2
+        return s
+    return max(results, key=score)
+
+
+def parse_coords(text):
+    text = (text or "").strip()
+    if not text:
+        return None
+    if text.startswith("{"):
+        try:
+            d = json.loads(text)
+        except ValueError:
+            return None
+        if not isinstance(d, dict):
+            return None
+        lat = d.get("lat", d.get("latitude"))
+        lon = d.get("lon", d.get("longitude"))
+        label = str(d.get("city") or d.get("name") or "")
+    else:
+        parts = text.replace(",", " ").split()
+        if len(parts) < 2:
+            return None
+        lat, lon = parts[0], parts[1]
+        label = " ".join(parts[2:])
+    try:
+        lat, lon = float(lat), float(lon)
+    except (TypeError, ValueError):
+        return None
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return None
+    return lat, lon, label.strip()
+
+
+def read_geo_file(path):
+    try:
+        with open(os.path.expanduser(path or DEFAULT_GEO_FILE)) as f:
+            return parse_coords(f.read(4096))
+    except OSError:
+        return None
+
+
+def place_for(lat, lon, label, cache):
+    if label:
+        return {"name": label, "country": "", "region": ""}
+    key = f"{lat:.2f},{lon:.2f}"
+    places = cache.setdefault("places", {})
+    if key in places:
+        return dict(places[key])
+    area = {"name": "", "country": "", "region": ""}
+    try:
+        d = get(REVERSE_GEO_URL, {"latitude": f"{lat:.3f}", "longitude": f"{lon:.3f}", "localityLanguage": "en"})
+        area = {"name": d.get("city") or d.get("locality") or "",
+                "country": d.get("countryName") or "",
+                "region": d.get("principalSubdivision") or ""}
+    except (OSError, ValueError):
+        pass
+    if area["name"]:
+        places[key] = area
+        while len(places) > MAX_PLACES:
+            places.pop(next(iter(places)))
+    return dict(area)
+
+
+def geocode(name, cache, geo_file=None):
+    if name == "auto":
+        coords = read_geo_file(geo_file)
+        if coords is None:
+            city = timezone_city()
+            if not city:
+                raise LookupError("auto")
+            lat, lon, area = geocode(city, cache)
+            return lat, lon, dict(area, name=area.get("name") or city)
+    else:
+        coords = parse_coords(name)
+    if coords:
+        lat, lon, label = coords
+        return lat, lon, place_for(lat, lon, label, cache)
+    if (cache.get("location") == name and cache.get("geo") == GEO_VERSION
+            and "lat" in cache and "lon" in cache):
         return cache["lat"], cache["lon"], cache.get("area", {})
-    query = name.split(",")[0].strip()
-    results = get(GEO_URL, {"name": query, "count": 1, "language": "en", "format": "json"}).get("results") or []
+    parts = [p.strip() for p in name.split(",")]
+    query = parts[0]
+    hints = [p.lower() for p in parts[1:] if p]
+    results = get(GEO_URL, {"name": query, "count": 10, "language": "en", "format": "json"}).get("results") or []
     if not results:
         raise LookupError(name)
-    r = results[0]
+    r = pick_place(results, hints, local_zone())
     return r["latitude"], r["longitude"], {"country": r.get("country", ""), "region": r.get("admin1", "")}
 
 
@@ -201,7 +292,7 @@ def build(name, lat, lon, area):
     return {
         "current_condition": [current],
         "nearest_area": [{
-            "areaName": [{"value": name.split(",")[0].strip()}],
+            "areaName": [{"value": area.get("name") or name.split(",")[0].strip()}],
             "country": [{"value": area.get("country", "")}],
             "region": [{"value": area.get("region", "")}],
             "latitude": str(lat),
@@ -211,28 +302,40 @@ def build(name, lat, lon, area):
     }
 
 
-def timezone_city():
+def local_zone():
     zone = os.environ.get("TZ", "").lstrip(":")
     if not zone:
         try:
             zone = os.path.realpath("/etc/localtime").split("zoneinfo/", 1)[1]
         except IndexError:
             zone = ""
+    return zone
+
+
+def timezone_city():
+    zone = local_zone()
     city = zone.rsplit("/", 1)[-1].replace("_", " ")
     return "" if city in ("", "UTC", "GMT", "Universal", "Zulu") else city
 
 
 def main():
-    name = (sys.argv[1] if len(sys.argv) > 1 else "").strip() or timezone_city()
+    args = sys.argv[1:]
+    geo_file = None
+    if "--geo-file" in args:
+        i = args.index("--geo-file")
+        geo_file = args[i + 1] if i + 1 < len(args) else None
+        del args[i:i + 2]
+    name = (args[0] if args else "").strip() or timezone_city()
     if not name:
         sys.exit(1)
     cache = load_cache()
     try:
-        lat, lon, area = geocode(name, cache)
+        lat, lon, area = geocode(name, cache, geo_file)
         data = build(name, lat, lon, area)
     except (OSError, ValueError, KeyError, LookupError, TypeError, IndexError):
         sys.exit(1)
-    save_cache({"location": name, "lat": lat, "lon": lon, "area": area, "data": data})
+    save_cache({"location": name, "geo": GEO_VERSION, "lat": lat, "lon": lon, "area": area,
+                "places": cache.get("places", {}), "data": data})
     json.dump(data, sys.stdout)
 
 

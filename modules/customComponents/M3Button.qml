@@ -42,14 +42,14 @@ Rectangle {
         + (_hasLabel ? _label.implicitWidth : 0))
 
     // Shape morph: round ⇄ square, and a tighter corner while pressed.
-    radius: ripple.pressed ? s.press : (square ? s.sq : height / 2)
-    Behavior on radius {
-        NumberAnimation {
-            duration: M3Motion.container.radiusDuration
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: M3Motion.container.curve
-        }
+    readonly property real _radiusTarget: ripple.pressed ? s.press : (square ? s.sq : height / 2)
+    M3Spring {
+        id: radiusSpring
+        to: root._radiusTarget
+        speed: "effects"
+        epsilon: 0.01
     }
+    radius: radiusSpring.value
 
     readonly property color _container: {
         if (!enabledButton) return Qt.alpha(Colors.surfaceText, 0.12)

@@ -1,0 +1,1188 @@
+[
+ {
+  "id": "catppuccin",
+  "name": "Catppuccin",
+  "primary": "mauve",
+  "secondary": "lavender",
+  "tertiary": "peach",
+  "error": "red",
+  "alias": {},
+  "flavours": [
+   {
+    "id": "mocha",
+    "name": "Mocha",
+    "dark": true,
+    "surfaces": [
+     "#11111b",
+     "#181825",
+     "#1e1e2e",
+     "#313244",
+     "#45475a",
+     "#585b70"
+    ],
+    "text": "#cdd6f4",
+    "subtext": "#a6adc8",
+    "overlay": "#6c7086",
+    "accents": {
+     "rosewater": "#f5e0dc",
+     "flamingo": "#f2cdcd",
+     "pink": "#f5c2e7",
+     "mauve": "#cba6f7",
+     "red": "#f38ba8",
+     "maroon": "#eba0ac",
+     "peach": "#fab387",
+     "yellow": "#f9e2af",
+     "green": "#a6e3a1",
+     "teal": "#94e2d5",
+     "sky": "#89dceb",
+     "sapphire": "#74c7ec",
+     "blue": "#89b4fa",
+     "lavender": "#b4befe"
+    },
+    "ansi": [
+     "#45475a",
+     "#f38ba8",
+     "#a6e3a1",
+     "#f9e2af",
+     "#89b4fa",
+     "#f5c2e7",
+     "#94e2d5",
+     "#bac2de",
+     "#585b70",
+     "#f38ba8",
+     "#a6e3a1",
+     "#f9e2af",
+     "#89b4fa",
+     "#f5c2e7",
+     "#94e2d5",
+     "#a6adc8"
+    ]
+   },
+   {
+    "id": "macchiato",
+    "name": "Macchiato",
+    "dark": true,
+    "surfaces": [
+     "#181926",
+     "#1e2030",
+     "#24273a",
+     "#363a4f",
+     "#494d64",
+     "#5b6078"
+    ],
+    "text": "#cad3f5",
+    "subtext": "#a5adcb",
+    "overlay": "#6e738d",
+    "accents": {
+     "rosewater": "#f4dbd6",
+     "flamingo": "#f0c6c6",
+     "pink": "#f5bde6",
+     "mauve": "#c6a0f6",
+     "red": "#ed8796",
+     "maroon": "#ee99a0",
+     "peach": "#f5a97f",
+     "yellow": "#eed49f",
+     "green": "#a6da95",
+     "teal": "#8bd5ca",
+     "sky": "#91d7e3",
+     "sapphire": "#7dc4e4",
+     "blue": "#8aadf4",
+     "lavender": "#b7bdf8"
+    },
+    "ansi": [
+     "#494d64",
+     "#ed8796",
+     "#a6da95",
+     "#eed49f",
+     "#8aadf4",
+     "#f5bde6",
+     "#8bd5ca",
+     "#b8c0e0",
+     "#5b6078",
+     "#ed8796",
+     "#a6da95",
+     "#eed49f",
+     "#8aadf4",
+     "#f5bde6",
+     "#8bd5ca",
+     "#a5adcb"
+    ]
+   },
+   {
+    "id": "frappe",
+    "name": "Frappé",
+    "dark": true,
+    "surfaces": [
+     "#232634",
+     "#292c3c",
+     "#303446",
+     "#414559",
+     "#51576d",
+     "#626880"
+    ],
+    "text": "#c6d0f5",
+    "subtext": "#a5adce",
+    "overlay": "#737994",
+    "accents": {
+     "rosewater": "#f2d5cf",
+     "flamingo": "#eebebe",
+     "pink": "#f4b8e4",
+     "mauve": "#ca9ee6",
+     "red": "#e78284",
+     "maroon": "#ea999c",
+     "peach": "#ef9f76",
+     "yellow": "#e5c890",
+     "green": "#a6d189",
+     "teal": "#81c8be",
+     "sky": "#99d1db",
+     "sapphire": "#85c1dc",
+     "blue": "#8caaee",
+     "lavender": "#babbf1"
+    },
+    "ansi": [
+     "#51576d",
+     "#e78284",
+     "#a6d189",
+     "#e5c890",
+     "#8caaee",
+     "#f4b8e4",
+     "#81c8be",
+     "#b5bfe2",
+     "#626880",
+     "#e78284",
+     "#a6d189",
+     "#e5c890",
+     "#8caaee",
+     "#f4b8e4",
+     "#81c8be",
+     "#a5adce"
+    ]
+   },
+   {
+    "id": "latte",
+    "name": "Latte",
+    "dark": false,
+    "surfaces": [
+     "#dce0e8",
+     "#e6e9ef",
+     "#eff1f5",
+     "#ccd0da",
+     "#bcc0cc",
+     "#acb0be"
+    ],
+    "text": "#4c4f69",
+    "subtext": "#6c6f85",
+    "overlay": "#9ca0b0",
+    "accents": {
+     "rosewater": "#dc8a78",
+     "flamingo": "#dd7878",
+     "pink": "#ea76cb",
+     "mauve": "#8839ef",
+     "red": "#d20f39",
+     "maroon": "#e64553",
+     "peach": "#fe640b",
+     "yellow": "#df8e1d",
+     "green": "#40a02b",
+     "teal": "#179299",
+     "sky": "#04a5e5",
+     "sapphire": "#209fb5",
+     "blue": "#1e66f5",
+     "lavender": "#7287fd"
+    },
+    "ansi": [
+     "#5c5f77",
+     "#d20f39",
+     "#40a02b",
+     "#df8e1d",
+     "#1e66f5",
+     "#ea76cb",
+     "#179299",
+     "#acb0be",
+     "#6c6f85",
+     "#d20f39",
+     "#40a02b",
+     "#df8e1d",
+     "#1e66f5",
+     "#ea76cb",
+     "#179299",
+     "#bcc0cc"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "dracula",
+  "name": "Dracula",
+  "primary": "purple",
+  "secondary": "pink",
+  "tertiary": "cyan",
+  "error": "red",
+  "alias": {},
+  "flavours": [
+   {
+    "id": "dracula",
+    "name": "Dracula",
+    "dark": true,
+    "surfaces": [
+     "#191a21",
+     "#21222c",
+     "#282a36",
+     "#343746",
+     "#44475a",
+     "#565a73"
+    ],
+    "text": "#f8f8f2",
+    "subtext": "#c5c8d8",
+    "overlay": "#6272a4",
+    "accents": {
+     "purple": "#bd93f9",
+     "pink": "#ff79c6",
+     "cyan": "#8be9fd",
+     "green": "#50fa7b",
+     "orange": "#ffb86c",
+     "red": "#ff5555",
+     "yellow": "#f1fa8c"
+    },
+    "ansi": [
+     "#21222c",
+     "#ff5555",
+     "#50fa7b",
+     "#f1fa8c",
+     "#bd93f9",
+     "#ff79c6",
+     "#8be9fd",
+     "#f8f8f2",
+     "#6272a4",
+     "#ff6e6e",
+     "#69ff94",
+     "#ffffa5",
+     "#d6acff",
+     "#ff92df",
+     "#a4ffff",
+     "#ffffff"
+    ]
+   },
+   {
+    "id": "alucard",
+    "name": "Alucard",
+    "dark": false,
+    "surfaces": [
+     "#e9e5d1",
+     "#f4f0dc",
+     "#fffbeb",
+     "#efebd8",
+     "#dedac6",
+     "#cfcfde"
+    ],
+    "text": "#1f1f1f",
+    "subtext": "#504c3c",
+    "overlay": "#6c664b",
+    "accents": {
+     "purple": "#644ac9",
+     "pink": "#a3144d",
+     "cyan": "#036a96",
+     "green": "#14710a",
+     "orange": "#a34d14",
+     "red": "#cb3a2a",
+     "yellow": "#846e15"
+    },
+    "ansi": [
+     "#1f1f1f",
+     "#cb3a2a",
+     "#14710a",
+     "#846e15",
+     "#644ac9",
+     "#a3144d",
+     "#036a96",
+     "#6c664b",
+     "#635d97",
+     "#d74c3d",
+     "#198d0c",
+     "#9e841a",
+     "#7862d0",
+     "#bf185a",
+     "#047fb4",
+     "#2c2b31"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "nord",
+  "name": "Nord",
+  "primary": "frost",
+  "secondary": "glacier",
+  "tertiary": "purple",
+  "error": "red",
+  "alias": {},
+  "flavours": [
+   {
+    "id": "nord",
+    "name": "Nord",
+    "dark": true,
+    "surfaces": [
+     "#242933",
+     "#292e39",
+     "#2e3440",
+     "#3b4252",
+     "#434c5e",
+     "#4c566a"
+    ],
+    "text": "#eceff4",
+    "subtext": "#d8dee9",
+    "overlay": "#616e88",
+    "accents": {
+     "frost": "#88c0d0",
+     "glacier": "#81a1c1",
+     "deep": "#5e81ac",
+     "teal": "#8fbcbb",
+     "red": "#bf616a",
+     "orange": "#d08770",
+     "yellow": "#ebcb8b",
+     "green": "#a3be8c",
+     "purple": "#b48ead"
+    },
+    "ansi": [
+     "#3b4252",
+     "#bf616a",
+     "#a3be8c",
+     "#ebcb8b",
+     "#81a1c1",
+     "#b48ead",
+     "#88c0d0",
+     "#e5e9f0",
+     "#4c566a",
+     "#bf616a",
+     "#a3be8c",
+     "#ebcb8b",
+     "#81a1c1",
+     "#b48ead",
+     "#8fbcbb",
+     "#eceff4"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "gruvbox",
+  "name": "Gruvbox",
+  "primary": "yellow",
+  "secondary": "aqua",
+  "tertiary": "orange",
+  "error": "red",
+  "alias": {},
+  "flavours": [
+   {
+    "id": "dark",
+    "name": "Dark",
+    "dark": true,
+    "surfaces": [
+     "#1d2021",
+     "#242424",
+     "#282828",
+     "#3c3836",
+     "#504945",
+     "#665c54"
+    ],
+    "text": "#ebdbb2",
+    "subtext": "#bdae93",
+    "overlay": "#928374",
+    "accents": {
+     "yellow": "#fabd2f",
+     "orange": "#fe8019",
+     "red": "#fb4934",
+     "green": "#b8bb26",
+     "aqua": "#8ec07c",
+     "blue": "#83a598",
+     "purple": "#d3869b"
+    },
+    "ansi": [
+     "#282828",
+     "#cc241d",
+     "#98971a",
+     "#d79921",
+     "#458588",
+     "#b16286",
+     "#689d6a",
+     "#a89984",
+     "#928374",
+     "#fb4934",
+     "#b8bb26",
+     "#fabd2f",
+     "#83a598",
+     "#d3869b",
+     "#8ec07c",
+     "#ebdbb2"
+    ]
+   },
+   {
+    "id": "light",
+    "name": "Light",
+    "dark": false,
+    "surfaces": [
+     "#ebdbb2",
+     "#f2e5bc",
+     "#fbf1c7",
+     "#ebdbb2",
+     "#d5c4a1",
+     "#bdae93"
+    ],
+    "text": "#3c3836",
+    "subtext": "#665c54",
+    "overlay": "#928374",
+    "accents": {
+     "yellow": "#b57614",
+     "orange": "#af3a03",
+     "red": "#9d0006",
+     "green": "#79740e",
+     "aqua": "#427b58",
+     "blue": "#076678",
+     "purple": "#8f3f71"
+    },
+    "ansi": [
+     "#fbf1c7",
+     "#cc241d",
+     "#98971a",
+     "#d79921",
+     "#458588",
+     "#b16286",
+     "#689d6a",
+     "#7c6f64",
+     "#928374",
+     "#9d0006",
+     "#79740e",
+     "#b57614",
+     "#076678",
+     "#8f3f71",
+     "#427b58",
+     "#3c3836"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "tokyonight",
+  "name": "Tokyo Night",
+  "primary": "blue",
+  "secondary": "magenta",
+  "tertiary": "orange",
+  "error": "red",
+  "alias": {},
+  "flavours": [
+   {
+    "id": "night",
+    "name": "Night",
+    "dark": true,
+    "surfaces": [
+     "#13131a",
+     "#16161e",
+     "#1a1b26",
+     "#232433",
+     "#292e42",
+     "#3b4261"
+    ],
+    "text": "#c0caf5",
+    "subtext": "#a9b1d6",
+    "overlay": "#565f89",
+    "accents": {
+     "blue": "#7aa2f7",
+     "magenta": "#bb9af7",
+     "cyan": "#7dcfff",
+     "teal": "#1abc9c",
+     "green": "#9ece6a",
+     "yellow": "#e0af68",
+     "orange": "#ff9e64",
+     "red": "#f7768e"
+    },
+    "ansi": [
+     "#15161e",
+     "#f7768e",
+     "#9ece6a",
+     "#e0af68",
+     "#7aa2f7",
+     "#bb9af7",
+     "#7dcfff",
+     "#a9b1d6",
+     "#414868",
+     "#f7768e",
+     "#9ece6a",
+     "#e0af68",
+     "#7aa2f7",
+     "#bb9af7",
+     "#7dcfff",
+     "#c0caf5"
+    ]
+   },
+   {
+    "id": "storm",
+    "name": "Storm",
+    "dark": true,
+    "surfaces": [
+     "#1b1e2d",
+     "#1f2335",
+     "#24283b",
+     "#2c3149",
+     "#343a55",
+     "#3b4261"
+    ],
+    "text": "#c0caf5",
+    "subtext": "#a9b1d6",
+    "overlay": "#565f89",
+    "accents": {
+     "blue": "#7aa2f7",
+     "magenta": "#bb9af7",
+     "cyan": "#7dcfff",
+     "teal": "#1abc9c",
+     "green": "#9ece6a",
+     "yellow": "#e0af68",
+     "orange": "#ff9e64",
+     "red": "#f7768e"
+    },
+    "ansi": [
+     "#1d202f",
+     "#f7768e",
+     "#9ece6a",
+     "#e0af68",
+     "#7aa2f7",
+     "#bb9af7",
+     "#7dcfff",
+     "#a9b1d6",
+     "#414868",
+     "#f7768e",
+     "#9ece6a",
+     "#e0af68",
+     "#7aa2f7",
+     "#bb9af7",
+     "#7dcfff",
+     "#c0caf5"
+    ]
+   },
+   {
+    "id": "day",
+    "name": "Day",
+    "dark": false,
+    "surfaces": [
+     "#c4c8da",
+     "#d0d5e3",
+     "#e1e2e7",
+     "#d6d8e2",
+     "#c8cbd9",
+     "#b4b8cc"
+    ],
+    "text": "#3760bf",
+    "subtext": "#6172b0",
+    "overlay": "#848cb5",
+    "accents": {
+     "blue": "#2e7de9",
+     "magenta": "#9854f1",
+     "cyan": "#007197",
+     "teal": "#118c74",
+     "green": "#587539",
+     "yellow": "#8c6c3e",
+     "orange": "#b15c00",
+     "red": "#f52a65"
+    },
+    "ansi": [
+     "#e9e9ed",
+     "#f52a65",
+     "#587539",
+     "#8c6c3e",
+     "#2e7de9",
+     "#9854f1",
+     "#007197",
+     "#6172b0",
+     "#a1a6c5",
+     "#f52a65",
+     "#587539",
+     "#8c6c3e",
+     "#2e7de9",
+     "#9854f1",
+     "#007197",
+     "#3760bf"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "rosepine",
+  "name": "Rosé Pine",
+  "primary": "iris",
+  "secondary": "rose",
+  "tertiary": "foam",
+  "error": "love",
+  "alias": {},
+  "flavours": [
+   {
+    "id": "main",
+    "name": "Main",
+    "dark": true,
+    "surfaces": [
+     "#16141f",
+     "#191724",
+     "#1f1d2e",
+     "#26233a",
+     "#2e2b45",
+     "#403d52"
+    ],
+    "text": "#e0def4",
+    "subtext": "#908caa",
+    "overlay": "#6e6a86",
+    "accents": {
+     "iris": "#c4a7e7",
+     "rose": "#ebbcba",
+     "foam": "#9ccfd8",
+     "pine": "#31748f",
+     "gold": "#f6c177",
+     "love": "#eb6f92"
+    },
+    "ansi": [
+     "#26233a",
+     "#eb6f92",
+     "#31748f",
+     "#f6c177",
+     "#9ccfd8",
+     "#c4a7e7",
+     "#ebbcba",
+     "#e0def4",
+     "#6e6a86",
+     "#eb6f92",
+     "#31748f",
+     "#f6c177",
+     "#9ccfd8",
+     "#c4a7e7",
+     "#ebbcba",
+     "#e0def4"
+    ]
+   },
+   {
+    "id": "moon",
+    "name": "Moon",
+    "dark": true,
+    "surfaces": [
+     "#1e1c31",
+     "#232136",
+     "#2a273f",
+     "#393552",
+     "#433f5f",
+     "#44415a"
+    ],
+    "text": "#e0def4",
+    "subtext": "#908caa",
+    "overlay": "#6e6a86",
+    "accents": {
+     "iris": "#c4a7e7",
+     "rose": "#ea9a97",
+     "foam": "#9ccfd8",
+     "pine": "#3e8fb0",
+     "gold": "#f6c177",
+     "love": "#eb6f92"
+    },
+    "ansi": [
+     "#393552",
+     "#eb6f92",
+     "#3e8fb0",
+     "#f6c177",
+     "#9ccfd8",
+     "#c4a7e7",
+     "#ea9a97",
+     "#e0def4",
+     "#6e6a86",
+     "#eb6f92",
+     "#3e8fb0",
+     "#f6c177",
+     "#9ccfd8",
+     "#c4a7e7",
+     "#ea9a97",
+     "#e0def4"
+    ]
+   },
+   {
+    "id": "dawn",
+    "name": "Dawn",
+    "dark": false,
+    "surfaces": [
+     "#f2e9e1",
+     "#f4ede8",
+     "#faf4ed",
+     "#fffaf3",
+     "#f2e9e1",
+     "#dfdad9"
+    ],
+    "text": "#575279",
+    "subtext": "#797593",
+    "overlay": "#9893a5",
+    "accents": {
+     "iris": "#907aa9",
+     "rose": "#d7827e",
+     "foam": "#56949f",
+     "pine": "#286983",
+     "gold": "#ea9d34",
+     "love": "#b4637a"
+    },
+    "ansi": [
+     "#f2e9e1",
+     "#b4637a",
+     "#286983",
+     "#ea9d34",
+     "#56949f",
+     "#907aa9",
+     "#d7827e",
+     "#575279",
+     "#9893a5",
+     "#b4637a",
+     "#286983",
+     "#ea9d34",
+     "#56949f",
+     "#907aa9",
+     "#d7827e",
+     "#575279"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "everforest",
+  "name": "Everforest",
+  "primary": "green",
+  "secondary": "aqua",
+  "tertiary": "orange",
+  "error": "red",
+  "alias": {},
+  "flavours": [
+   {
+    "id": "dark",
+    "name": "Dark",
+    "dark": true,
+    "surfaces": [
+     "#232a2e",
+     "#272e33",
+     "#2d353b",
+     "#343f44",
+     "#3d484d",
+     "#475258"
+    ],
+    "text": "#d3c6aa",
+    "subtext": "#9da9a0",
+    "overlay": "#7a8478",
+    "accents": {
+     "green": "#a7c080",
+     "aqua": "#83c092",
+     "blue": "#7fbbb3",
+     "yellow": "#dbbc7f",
+     "orange": "#e69875",
+     "red": "#e67e80",
+     "purple": "#d699b6"
+    },
+    "ansi": [
+     "#343f44",
+     "#e67e80",
+     "#a7c080",
+     "#dbbc7f",
+     "#7fbbb3",
+     "#d699b6",
+     "#83c092",
+     "#d3c6aa",
+     "#475258",
+     "#e67e80",
+     "#a7c080",
+     "#dbbc7f",
+     "#7fbbb3",
+     "#d699b6",
+     "#83c092",
+     "#d3c6aa"
+    ]
+   },
+   {
+    "id": "light",
+    "name": "Light",
+    "dark": false,
+    "surfaces": [
+     "#efebd4",
+     "#f4f0d9",
+     "#fdf6e3",
+     "#f4f0d9",
+     "#e6e2cc",
+     "#e0dcc7"
+    ],
+    "text": "#5c6a72",
+    "subtext": "#829181",
+    "overlay": "#a6b0a0",
+    "accents": {
+     "green": "#8da101",
+     "aqua": "#35a77c",
+     "blue": "#3a94c5",
+     "yellow": "#dfa000",
+     "orange": "#f57d26",
+     "red": "#f85552",
+     "purple": "#df69ba"
+    },
+    "ansi": [
+     "#5c6a72",
+     "#f85552",
+     "#8da101",
+     "#dfa000",
+     "#3a94c5",
+     "#df69ba",
+     "#35a77c",
+     "#dfddc8",
+     "#829181",
+     "#f85552",
+     "#8da101",
+     "#dfa000",
+     "#3a94c5",
+     "#df69ba",
+     "#35a77c",
+     "#5c6a72"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "kanagawa",
+  "name": "Kanagawa",
+  "primary": "crystal",
+  "secondary": "violet",
+  "tertiary": "carp",
+  "error": "red",
+  "alias": {
+   "dragon": {
+    "crystal": "blue",
+    "carp": "yellow"
+   },
+   "lotus": {
+    "crystal": "blue",
+    "carp": "orange"
+   }
+  },
+  "flavours": [
+   {
+    "id": "wave",
+    "name": "Wave",
+    "dark": true,
+    "surfaces": [
+     "#16161d",
+     "#1a1a22",
+     "#1f1f28",
+     "#2a2a37",
+     "#363646",
+     "#54546d"
+    ],
+    "text": "#dcd7ba",
+    "subtext": "#c8c093",
+    "overlay": "#727169",
+    "accents": {
+     "crystal": "#7e9cd8",
+     "violet": "#957fb8",
+     "spring": "#98bb6c",
+     "carp": "#e6c384",
+     "sakura": "#d27e99",
+     "surimi": "#ffa066",
+     "wave": "#7aa89f",
+     "red": "#e46876"
+    },
+    "ansi": [
+     "#16161d",
+     "#c34043",
+     "#76946a",
+     "#c0a36e",
+     "#7e9cd8",
+     "#957fb8",
+     "#6a9589",
+     "#c8c093",
+     "#727169",
+     "#e82424",
+     "#98bb6c",
+     "#e6c384",
+     "#7fb4ca",
+     "#938aa9",
+     "#7aa89f",
+     "#dcd7ba"
+    ]
+   },
+   {
+    "id": "dragon",
+    "name": "Dragon",
+    "dark": true,
+    "surfaces": [
+     "#0d0c0c",
+     "#12120f",
+     "#181616",
+     "#282727",
+     "#393836",
+     "#625e5a"
+    ],
+    "text": "#c5c9c5",
+    "subtext": "#a6a69c",
+    "overlay": "#737c73",
+    "accents": {
+     "blue": "#8ba4b0",
+     "violet": "#8992a7",
+     "green": "#87a987",
+     "yellow": "#c4b28a",
+     "pink": "#a292a3",
+     "orange": "#b6927b",
+     "aqua": "#8ea4a2",
+     "red": "#c4746e"
+    },
+    "ansi": [
+     "#0d0c0c",
+     "#c4746e",
+     "#8a9a7b",
+     "#c4b28a",
+     "#8ba4b0",
+     "#a292a3",
+     "#8ea4a2",
+     "#c8c093",
+     "#a6a69c",
+     "#e46876",
+     "#87a987",
+     "#e6c384",
+     "#7fb4ca",
+     "#938aa9",
+     "#7aa89f",
+     "#c5c9c5"
+    ]
+   },
+   {
+    "id": "lotus",
+    "name": "Lotus",
+    "dark": false,
+    "surfaces": [
+     "#d5cea3",
+     "#dcd5ac",
+     "#f2ecbc",
+     "#e5ddb0",
+     "#e7dba0",
+     "#e4d794"
+    ],
+    "text": "#545464",
+    "subtext": "#716e61",
+    "overlay": "#8a8980",
+    "accents": {
+     "blue": "#4d699b",
+     "violet": "#624c83",
+     "green": "#6f894e",
+     "yellow": "#77713f",
+     "pink": "#b35b79",
+     "orange": "#cc6d00",
+     "aqua": "#597b75",
+     "red": "#c84053"
+    },
+    "ansi": [
+     "#1f1f28",
+     "#c84053",
+     "#6f894e",
+     "#77713f",
+     "#4d699b",
+     "#b35b79",
+     "#597b75",
+     "#545464",
+     "#8a8980",
+     "#d7474b",
+     "#6e915f",
+     "#836f4a",
+     "#6693bf",
+     "#624c83",
+     "#5e857a",
+     "#43436c"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "onedark",
+  "name": "One",
+  "primary": "blue",
+  "secondary": "purple",
+  "tertiary": "orange",
+  "error": "red",
+  "alias": {},
+  "flavours": [
+   {
+    "id": "dark",
+    "name": "Dark",
+    "dark": true,
+    "surfaces": [
+     "#1b1f27",
+     "#21252b",
+     "#282c34",
+     "#2c313a",
+     "#3e4451",
+     "#4b5263"
+    ],
+    "text": "#abb2bf",
+    "subtext": "#8b929e",
+    "overlay": "#5c6370",
+    "accents": {
+     "blue": "#61afef",
+     "purple": "#c678dd",
+     "cyan": "#56b6c2",
+     "green": "#98c379",
+     "yellow": "#e5c07b",
+     "orange": "#d19a66",
+     "red": "#e06c75"
+    },
+    "ansi": [
+     "#282c34",
+     "#e06c75",
+     "#98c379",
+     "#e5c07b",
+     "#61afef",
+     "#c678dd",
+     "#56b6c2",
+     "#abb2bf",
+     "#5c6370",
+     "#e06c75",
+     "#98c379",
+     "#e5c07b",
+     "#61afef",
+     "#c678dd",
+     "#56b6c2",
+     "#ffffff"
+    ]
+   },
+   {
+    "id": "light",
+    "name": "Light",
+    "dark": false,
+    "surfaces": [
+     "#e5e5e6",
+     "#f0f0f1",
+     "#fafafa",
+     "#f0f0f1",
+     "#e5e5e6",
+     "#d4d4d6"
+    ],
+    "text": "#383a42",
+    "subtext": "#696c77",
+    "overlay": "#a0a1a7",
+    "accents": {
+     "blue": "#4078f2",
+     "purple": "#a626a4",
+     "cyan": "#0184bc",
+     "green": "#50a14f",
+     "yellow": "#c18401",
+     "orange": "#986801",
+     "red": "#e45649"
+    },
+    "ansi": [
+     "#383a42",
+     "#e45649",
+     "#50a14f",
+     "#c18401",
+     "#4078f2",
+     "#a626a4",
+     "#0184bc",
+     "#a0a1a7",
+     "#696c77",
+     "#e45649",
+     "#50a14f",
+     "#c18401",
+     "#4078f2",
+     "#a626a4",
+     "#0184bc",
+     "#fafafa"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "solarized",
+  "name": "Solarized",
+  "primary": "blue",
+  "secondary": "cyan",
+  "tertiary": "orange",
+  "error": "red",
+  "alias": {},
+  "flavours": [
+   {
+    "id": "dark",
+    "name": "Dark",
+    "dark": true,
+    "surfaces": [
+     "#00212b",
+     "#00252f",
+     "#002b36",
+     "#073642",
+     "#0e4250",
+     "#1b4d5b"
+    ],
+    "text": "#93a1a1",
+    "subtext": "#839496",
+    "overlay": "#586e75",
+    "accents": {
+     "blue": "#268bd2",
+     "cyan": "#2aa198",
+     "violet": "#6c71c4",
+     "magenta": "#d33682",
+     "green": "#859900",
+     "yellow": "#b58900",
+     "orange": "#cb4b16",
+     "red": "#dc322f"
+    },
+    "ansi": [
+     "#073642",
+     "#dc322f",
+     "#859900",
+     "#b58900",
+     "#268bd2",
+     "#d33682",
+     "#2aa198",
+     "#eee8d5",
+     "#002b36",
+     "#cb4b16",
+     "#586e75",
+     "#657b83",
+     "#839496",
+     "#6c71c4",
+     "#93a1a1",
+     "#fdf6e3"
+    ]
+   },
+   {
+    "id": "light",
+    "name": "Light",
+    "dark": false,
+    "surfaces": [
+     "#e8e2cf",
+     "#eee8d5",
+     "#fdf6e3",
+     "#f4eedb",
+     "#eee8d5",
+     "#ded8c5"
+    ],
+    "text": "#586e75",
+    "subtext": "#657b83",
+    "overlay": "#93a1a1",
+    "accents": {
+     "blue": "#268bd2",
+     "cyan": "#2aa198",
+     "violet": "#6c71c4",
+     "magenta": "#d33682",
+     "green": "#859900",
+     "yellow": "#b58900",
+     "orange": "#cb4b16",
+     "red": "#dc322f"
+    },
+    "ansi": [
+     "#073642",
+     "#dc322f",
+     "#859900",
+     "#b58900",
+     "#268bd2",
+     "#d33682",
+     "#2aa198",
+     "#eee8d5",
+     "#002b36",
+     "#cb4b16",
+     "#586e75",
+     "#657b83",
+     "#839496",
+     "#6c71c4",
+     "#93a1a1",
+     "#fdf6e3"
+    ]
+   }
+  ]
+ }
+]
