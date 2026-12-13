@@ -2688,8 +2688,8 @@ Item {
 
                     Loader {
                         id: loader
-                        x: slot.contentStart + (slot.contentWidth - slot.rawW) / 2
-                        y: (barBlock.barH - slot.rawH) / 2
+                        x: Math.round(slot.contentStart + (slot.contentWidth - slot.rawW) / 2)
+                        y: Math.round((barBlock.barH - slot.rawH) / 2)
                         transform: slot.upright ? [uprightM] : slot.sideways ? [sidewaysM] : []
                         source: Qt.resolvedUrl(BarLayout.fileFor(slot.itemId))
 

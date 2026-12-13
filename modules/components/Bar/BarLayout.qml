@@ -957,8 +957,15 @@ Singleton {
     readonly property real chipInset: 4
     readonly property real glyphRatio: 0.64
 
+    function sameParity(v, ref) {
+        const r = Math.round(v)
+        if ((r - Math.round(ref)) % 2 === 0)
+            return r
+        return v >= r ? r + 1 : r - 1
+    }
+
     function iconFromBox(box) {
-        return Math.max(10, Math.min(40, Math.round(box * root.glyphRatio)))
+        return Math.max(10, Math.min(40, root.sameParity(box * root.glyphRatio, box)))
     }
 
     function boxFor(id, host) {
@@ -979,7 +986,7 @@ Singleton {
     function platePxFor(box, icon, defIcon, defPlate) {
         if (box > 0)
             return box
-        return icon === defIcon ? defPlate : Math.round(defPlate * icon / defIcon)
+        return icon === defIcon ? defPlate : root.sameParity(defPlate * icon / defIcon, icon)
     }
 
     function scaleFor(icon, defIcon, value, floor) {
@@ -1044,7 +1051,8 @@ Singleton {
     }
 
     function chipSide(id, contentWidth, contentHeight, barH) {
-        const auto = Math.max(contentWidth, contentHeight) + root.chipPad(id, true)
+        const pad = root.chipPad(id, true)
+        const auto = Math.max(contentWidth, contentHeight) + pad + Math.abs(Math.round(pad) % 2)
         return Math.min(barH, Math.max(auto, root.itemStyle(id, "minH", 0)))
     }
 
