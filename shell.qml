@@ -138,6 +138,7 @@ ShellRoot{
     property bool scenesReady: Features.scenes && ServiceScenes.loaded
     property bool layoutsReady: ServiceLayouts.ready
     property bool updatesReady: ServiceUpdates.ready
+    property bool configNoticeReady: ServiceConfigNotice.ready
     property bool readingOn: Features.reading && ServiceReading.active
 
     // Lock screen - responds to `loginctl lock-session`

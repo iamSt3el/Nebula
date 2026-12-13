@@ -29,6 +29,9 @@ Singleton {
     property alias features: settingsAdapter.features
 
     property bool settingsReady: false
+    property bool externalReadPending: false
+
+    signal externalLoaded()
 
     property bool greeterMode: false
 
@@ -97,6 +100,7 @@ Singleton {
         onTriggered: {
             if (writeTimer.running)
                 return
+            root.externalReadPending = true
             settingsFile.reload()
         }
     }
@@ -116,7 +120,13 @@ Singleton {
             reloadTimer.stop()
             writeTimer.restart()
         }
-        onLoaded: root.settingsReady = true
+        onLoaded: {
+            root.settingsReady = true
+            if (root.externalReadPending) {
+                root.externalReadPending = false
+                root.externalLoaded()
+            }
+        }
         onLoadFailed: error => {
             if (error != FileViewError.FileNotFound)
                 return
