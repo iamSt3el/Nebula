@@ -479,7 +479,7 @@ Scope {
 
             readonly property var arr: ServiceArrival.idle ? null : ServiceArrival.scene()
             readonly property bool arrFx: !ServiceArrival.idle && !ServiceArrival.soft
-                && (ServiceArrival.pending === "focus" || ServiceArrival.lead)
+                && (ServiceArrival.chosen === "focus" || ServiceArrival.lead)
 
             Item {
                 id: scene
@@ -579,21 +579,6 @@ Scope {
                         yScale: win.arr ? win.arr.zoom : 1
                     }
                 }
-            }
-
-            Rectangle {
-                readonly property real band: Math.hypot(win.width, win.height)
-                readonly property real hole: (win.arr ? win.arr.circle : 1) * (band / 2 + 24)
-                visible: win.arr !== null && !ServiceArrival.soft && ServiceArrival.pending === "seeds" && win.arr.circle < 1
-                width: (hole + band) * 2
-                height: width
-                radius: width / 2
-                x: win.width / 2 - width / 2
-                y: win.height / 2 - height / 2
-                color: "transparent"
-                border.color: "black"
-                border.width: band
-                antialiasing: true
             }
 
             Rectangle {

@@ -107,17 +107,6 @@ PanelWindow{
         }
     }
 
-    Connections {
-        target: ServiceArrival
-        function onCollect() {
-            let list = []
-            if (layout.visible)
-                for (const s of layout.surfaces)
-                    list = list.concat(s.arrivalTargets())
-            ServiceArrival.setTargets(layout.screen.name, "blocks", list)
-        }
-    }
-
     property int panelClock: 0
     function nextPanelSeq() {
         layout.panelClock++

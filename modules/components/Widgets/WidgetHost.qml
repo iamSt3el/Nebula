@@ -82,39 +82,17 @@ Item {
     readonly property bool arriving: !root.preview && !ServiceArrival.idle
     readonly property var arrival: root.arriving ? ServiceArrival.widget({
         w: root.width, h: root.height, radius: root.backdropRadius,
-        rr: ServiceArrival.readRank(root.x, root.y, GlobalStates.widgetScreenSize.x, GlobalStates.widgetScreenSize.y),
-        ar: ServiceArrival.angleRank(root.x + root.width / 2, root.y + root.height / 2,
-                                     GlobalStates.widgetScreenSize.x, GlobalStates.widgetScreenSize.y)
+        rr: ServiceArrival.readRank(root.x, root.y, GlobalStates.widgetScreenSize.x, GlobalStates.widgetScreenSize.y)
     }) : null
 
     layer.enabled: root.arriving || (!root.preview && !root.lifted && KindleMode.outlines && root.outlined)
     layer.smooth: true
     layer.effect: root.arriving ? arrivalFx : inkOutline
 
-    Item {
-        id: arrivalMask
-        visible: false
-        width: root.width
-        height: root.height
-        layer.enabled: root.arriving
-
-        Rectangle {
-            anchors.centerIn: parent
-            width: root.arrival ? root.arrival.w : parent.width
-            height: root.arrival ? root.arrival.h : parent.height
-            radius: root.arrival ? Math.max(0, Math.min(root.arrival.r, width / 2, height / 2)) : 0
-            antialiasing: true
-        }
-    }
-
     Component {
         id: arrivalFx
         MultiEffect {
-            maskEnabled: ServiceArrival.style !== "focus"
-            maskSource: arrivalMask
-            maskThresholdMin: 0.5
-            maskSpreadAtMin: 1.0
-            blurEnabled: ServiceArrival.style === "focus"
+            blurEnabled: true
             blurMax: 32
             blur: root.arrival ? root.arrival.blur : 0
             autoPaddingEnabled: false

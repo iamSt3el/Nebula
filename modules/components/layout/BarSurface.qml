@@ -908,43 +908,68 @@ Item {
         return b.isPill || !r ? top + surface.barH : top + r.bridge
     }
 
-    readonly property size screenSize: surface.vertical ? Qt.size(surface.height, surface.width) : Qt.size(surface.width, surface.height)
-
-    function arrivalPoint(x, w, top) {
-        const a = x + w / 2
-        const across = top + surface.barH / 2
-        const W = surface.screenSize.width, H = surface.screenSize.height
-        return surface.vertical ? Qt.point(surface.far ? W - across : across, a)
-                                : Qt.point(a, surface.far ? H - across : across)
-    }
-
-    function arrivalAt(x, w, top) {
+    function arrivalAt(x, w) {
         if (ServiceArrival.idle)
             return null
         const half = surface.width / 2
-        const p = surface.arrivalPoint(x, w, top)
         return ServiceArrival.block({
             len: w, thick: surface.barH, reach: surface.edgeInset,
-            rank: half > 0 ? Math.min(1, Math.abs(x + w / 2 - half) / half) : 0,
-            ar: ServiceArrival.angleRank(p.x, p.y, surface.screenSize.width, surface.screenSize.height)
+            rank: half > 0 ? Math.min(1, Math.abs(x + w / 2 - half) / half) : 0
         })
     }
 
-    function arrivalOf(b) {
-        return surface.arrivalAt(surface.blockX(b), b.width, surface.blockTop(b))
+    function fillReach(items) {
+        const fill = surface.gaps ? Math.max(0, Math.min(1, surface.fillShown)) : 0
+        if (fill <= 0)
+            return
+        items.sort((p, q) => p.x - q.x)
+        for (let i = 0; i + 1 < items.length; i++) {
+            const a = items[i]
+            const c = items[i + 1]
+            if (a.b.anchorSide === c.b.anchorSide)
+                continue
+            const span = c.x - (a.x + a.w)
+            if (span <= 0)
+                continue
+            const reach = fill * span / 2
+            a.w += reach
+            c.x -= reach
+            c.w += reach
+        }
     }
 
-    function arrivalTargets() {
-        const out = []
-        if (!surface.visible || !surface.present)
-            return out
-        for (const b of surface.visibleBlocks) {
-            if (b.tuckedAway || b.width < 1)
-                continue
-            const p = surface.arrivalPoint(surface.blockX(b), b.width, surface.blockTop(b))
-            out.push({ cx: p.x, cy: p.y, ar: ServiceArrival.angleRank(p.x, p.y, surface.screenSize.width, surface.screenSize.height) })
+    function chainSpans(items) {
+        const list = items.slice().sort((p, q) => p.x - q.x)
+        let run = []
+        let end = -Infinity
+        const close = () => {
+            if (run.length === 0)
+                return
+            const x0 = run[0].x
+            for (const it of run)
+                it.span = { x: x0, w: end - x0 }
+            run = []
         }
-        return out
+        for (const it of list) {
+            if (it.x > end + 0.5)
+                close()
+            run.push(it)
+            end = Math.max(end, it.x + it.w)
+        }
+        close()
+    }
+
+    function arrivalOf(b) {
+        if (ServiceArrival.idle)
+            return null
+        const items = []
+        for (const v of surface.visibleBlocks)
+            if (!v.tuckedAway)
+                items.push({ b: v, x: surface.blockX(v), w: v.width })
+        surface.fillReach(items)
+        surface.chainSpans(items)
+        const it = items.find(i => i.b === b)
+        return it ? surface.arrivalAt(it.span.x, it.span.w) : surface.arrivalAt(surface.blockX(b), b.width)
     }
 
     function blockP(b) {
@@ -1114,7 +1139,7 @@ Item {
                 if (r.pill || r.bridge < 0.5)
                     continue
                 const T = surface.edgeInset
-                const a = surface.arrivalAt(r.L, r.R - r.L, T)
+                const a = surface.arrivalAt(r.L, r.R - r.L)
                 if (!a) {
                     push(r.L, T - surface.disX, r.R - r.L, T + r.bridge, 0)
                     continue
@@ -1145,41 +1170,16 @@ Item {
                               : !b.isPill ? blockRad
                               : pr })
         }
-        const fill = surface.gaps ? Math.max(0, Math.min(1, surface.fillShown)) : 0
-        if (fill > 0) {
-            items.sort((p, q) => p.x - q.x)
-            for (let i = 0; i + 1 < items.length; i++) {
-                const a = items[i]
-                const c = items[i + 1]
-                if (a.b.anchorSide === c.b.anchorSide)
-                    continue
-                const span = c.x - (a.x + a.w)
-                if (span <= 0)
-                    continue
-                const reach = fill * span / 2
-                a.w += reach
-                c.x -= reach
-                c.w += reach
-            }
-        }
+        surface.fillReach(items)
+        if (!ServiceArrival.idle)
+            surface.chainSpans(items)
         for (const it of items) {
-            const a = surface.arrivalAt(it.x, it.w, surface.blockTop(it.b))
+            const a = it.span ? surface.arrivalAt(it.span.x, it.span.w) : null
             if (a) {
                 if (!a.show)
                     continue
-                const c = surface.blockTop(it.b) + surface.barH / 2
-                it.x += (it.w - a.w) / 2
-                it.w = a.w
-                if (a.h < surface.barH - 0.01) {
-                    it.top = c - a.h / 2
-                    it.bot = c + a.h / 2
-                }
-                it.top -= a.lift
+                it.top -= it.b.isPill ? a.lift : Math.max(0, a.lift)
                 it.bot -= a.lift
-                const cap = Math.max(0, Math.min(a.w, it.bot - it.top) / 2)
-                it.rad = typeof it.rad === "object"
-                    ? { tl: Math.min(it.rad.tl, cap), tr: Math.min(it.rad.tr, cap), bl: Math.min(it.rad.bl, cap), br: Math.min(it.rad.br, cap) }
-                    : Math.min(it.rad, cap)
             }
             it.o = push(it.x, it.top, it.w, it.bot, it.rad, it.b)
         }

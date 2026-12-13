@@ -566,24 +566,6 @@ PanelWindow{
         }
     }
 
-    Connections {
-        target: ServiceArrival
-        function onCollect() {
-            const name = widgetScreen.screen?.name ?? ""
-            const W = stage.width, H = stage.height
-            const list = []
-            for (const c of stage.children) {
-                const it = c.item ?? c
-                if (!it || it.configKey === undefined || !it.visible || it.width < 8 || it.height < 8)
-                    continue
-                const p = it.mapToItem(stage, it.width / 2, it.height / 2)
-                list.push({ cx: p.x, cy: p.y, ar: ServiceArrival.angleRank(p.x, p.y, W, H) })
-            }
-            if (name !== "")
-                ServiceArrival.setTargets(name, "widgets", list)
-        }
-    }
-
     Item {
         id: stage
         width: GlobalStates.widgetScreenSize.x

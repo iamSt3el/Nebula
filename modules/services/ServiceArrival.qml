@@ -11,26 +11,15 @@ Singleton {
 
     property int phase: 1
     property bool soft: false
-    property string style: "unroll"
     property real t: 0
-    property var targets: ({})
     readonly property bool splashLogin: Quickshell.env("NEBULA_SPLASH") === "1"
     property bool lead: root.splashLogin
 
     readonly property bool idle: root.phase === 0
     readonly property bool waiting: root.phase === 1
     readonly property bool playing: root.phase === 2
-    readonly property var styles: Motion.styles
-    readonly property string chosen: {
-        const g = SettingsConfig.general
-        if (!(g?.startupAnimation ?? true))
-            return "off"
-        const s = g?.startupStyle ?? "unroll"
-        return Motion.styles.indexOf(s) >= 0 ? s : "unroll"
-    }
-    readonly property string pending: root.chosen === "off" ? "unroll" : root.chosen
+    readonly property string chosen: (SettingsConfig.general?.startupAnimation ?? true) ? "focus" : "off"
 
-    signal collect()
     signal previewRequested(bool soft)
 
     function preview(soft) {
@@ -41,9 +30,7 @@ Singleton {
         clock.stop()
         root.soft = soft === true
         root.lead = !root.soft && root.splashLogin
-        root.style = root.pending
         root.t = 0
-        root.targets = ({})
         root.phase = 1
     }
 
@@ -54,11 +41,9 @@ Singleton {
             root.finish()
             return
         }
-        root.style = root.chosen
-        root.collect()
         root.t = 0
         root.phase = 2
-        const d = Motion.duration(root.style, root.soft)
+        const d = Motion.duration(root.soft)
         clock.duration = d
         clock.to = d
         clock.restart()
@@ -68,19 +53,6 @@ Singleton {
         clock.stop()
         root.phase = 0
         root.t = 0
-        root.targets = ({})
-    }
-
-    function setTargets(name, kind, list) {
-        const m = Object.assign({}, root.targets)
-        const e = Object.assign({}, m[name] ?? {})
-        e[kind] = list
-        m[name] = e
-        root.targets = m
-    }
-
-    function angleRank(x, y, w, h) {
-        return Motion.angleRank(x, y, w, h)
     }
 
     function readRank(x, y, w, h) {
@@ -88,20 +60,15 @@ Singleton {
     }
 
     function scene() {
-        return Motion.scene(root.style, root.t, root.soft, root.waiting, root.lead)
+        return Motion.scene(root.t, root.soft, root.waiting, root.lead)
     }
 
     function block(g) {
-        return Motion.block(root.style, root.t, root.soft, root.waiting, g)
+        return Motion.block(root.t, root.soft, root.waiting, g)
     }
 
     function widget(g) {
-        return Motion.widget(root.style, root.t, root.soft, root.waiting, g)
-    }
-
-    function seeds(name, w, h) {
-        const e = root.targets[name] ?? {}
-        return Motion.seeds(root.t, root.soft, (e.blocks ?? []).concat(e.widgets ?? []), w, h)
+        return Motion.widget(root.t, root.soft, root.waiting, g)
     }
 
     NumberAnimation {

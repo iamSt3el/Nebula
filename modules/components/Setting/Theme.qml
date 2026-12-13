@@ -994,22 +994,14 @@ Item {
 
                 StageHeading { text: "Startup and shutdown" }
 
-                StageChoiceRow {
+                StageSwitchRow {
+                    icon: "center_focus_strong"
                     title: "Opening animation"
-                    subtitle: ({
-                        unroll: "Each block and widget opens from its own centre, right where it sits",
-                        seeds: "Dots fly out from the middle of the screen and grow into each block and widget",
-                        focus: "The wallpaper comes into focus, blocks spring in from the edge and widgets sharpen",
-                        off: "The shell appears without an animation"
-                    })[ServiceArrival.chosen]
-                    options: [
-                        { value: "unroll", label: "Unroll", icon: "unfold_more_double" },
-                        { value: "seeds", label: "Seeds", icon: "scatter_plot" },
-                        { value: "focus", label: "Focus pull", icon: "center_focus_strong" },
-                        { value: "off", label: "Off", icon: "block" }
-                    ]
-                    current: ServiceArrival.chosen
-                    onPicked: v => root.patch(v === "off" ? { startupAnimation: false } : { startupAnimation: true, startupStyle: v })
+                    subtitle: (root.general.startupAnimation ?? true)
+                        ? "The wallpaper comes into focus, blocks spring in from the edge and widgets sharpen"
+                        : "The shell appears without an animation"
+                    checked: root.general.startupAnimation ?? true
+                    onToggled: on => root.patch({ startupAnimation: on })
                 }
 
                 StageRow {
