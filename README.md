@@ -18,7 +18,7 @@ A Material You desktop shell for Hyprland, built with [Quickshell](https://quick
 
 <br>
 
-<img src="assets/showcase/desktop.jpg" alt="Nebula on Hyprland: the top bar and desktop widgets for a clock, system load, the moon, the weather and the music player, over a green willow wallpaper" width="100%">
+<img src="assets/showcase/desktop.jpg" alt="Nebula on Hyprland: the bar and dock along the bottom edge, a big clock on the left and widgets for the calendar, music, disk, CPU, weather and word of the day, over a mountain lake at sunset" width="100%">
 
 </div>
 
@@ -39,12 +39,21 @@ Arch Linux only.
 bash <(curl -fsSL https://raw.githubusercontent.com/iamSt3el/Nebula/master/install.sh)
 ```
 
+Run it from a terminal inside Hyprland. It installs Quickshell and the fonts first, then
+opens a setup window where you pick everything else: whether to back up `~/.config`, keep
+your own Hyprland config or start from the starter one, Nebula's shortcuts, the kitty theme,
+Starship and the greeter, your wallpaper and colours, and which features are on. Press
+Install and the window shows each step as it runs. It asks for your password once, before
+the packages. Open the same window later with `nebula setup`. To answer the questions in the
+terminal instead, run the script with `--no-wizard`; `-f` installs everything without asking.
+
 The installer pulls the packages, builds the plugins, sets up Python, and compiles the
 `nebula` command and installs it to `/usr/local/bin`. For Hyprland it adds
 `~/.config/hypr/nebula/` with what the shell needs (its shortcuts, layer rules, environment
 and `nebula start`) and one `require` line per file in your `hyprland.lua`. If you have
-your own `hyprland.lua`, nothing else is touched and Nebula's shortcuts are left out so they
-can't clash with yours; require `~/.config/hypr/nebula/keybinds.lua` yourself to add them.
+your own `hyprland.lua`, nothing else is touched. Nebula's shortcuts are added only if you
+switch them on in the setup window, which lists any that clash with yours; you can also
+require `~/.config/hypr/nebula/keybinds.lua` yourself later.
 Without one, it copies a starter config
 (`hyprland.lua` plus `lua/` with monitors, settings, animations, rules and keybinds),
 offering to back up the folder first.
@@ -54,9 +63,9 @@ turn them on in Settings › Features. Each one saves either to a file Nebula ow
 `~/.config/hypr/nebula/`, or into a marked block at the end of a file of yours that you
 pick. Nebula never rewrites anything outside that block.
 
-It also sets up kitty (`~/.config/kitty/kitty.conf`), the Starship prompt and the Nebula
-greeter, a fastfetch header in your palette that opens each new terminal, again offering
-a backup first.
+It can also set up kitty (`~/.config/kitty/kitty.conf`), the Starship prompt and the Nebula
+greeter, a fastfetch header in your palette that opens each new terminal, backing up your
+own files first.
 
 > [!IMPORTANT]
 > Nebula needs **Hyprland 0.56 or newer with a Lua config** (`~/.config/hypr/hyprland.lua`).
@@ -64,7 +73,8 @@ a backup first.
 > commands in Lua, which a `.conf` setup rejects. The installer's `hyprland.lua` is
 > built from Hyprland's own defaults, so a `.conf` user starts from a working Lua config.
 
-Then log in again and pick a wallpaper and your colours in Settings. Running the installer again replaces the files in `~/.config/hypr/nebula/`
+When it finishes, Nebula starts with the wallpaper and colours you picked. Log in again
+once so new group memberships apply. Running the installer again replaces the files in `~/.config/hypr/nebula/`
 that it ships, so keep your own changes in a file of your own.
 
 ## Command line
@@ -73,6 +83,7 @@ The shell does its background work through one command, and you can use it too:
 
 ```bash
 nebula start                          # or stop, restart
+nebula setup                          # the setup window again
 nebula wallpaper set ~/wallpaper/forest.png
 nebula scheme set --mode light        # or --variant vibrant
 nebula apps                           # which apps follow the palette
