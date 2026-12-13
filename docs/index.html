@@ -70,10 +70,15 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding
 pre i{font-style:normal;color:var(--soft)}
 .cli{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:32px 56px;align-items:start}
 .cli p{color:var(--soft)}
+.guides{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 40px;margin-top:8px}
+.guides a{display:block;padding-block:16px;border-top:1px solid var(--line);text-decoration:none}
+.guides a b{display:block;font-weight:600}
+.guides a span{color:var(--soft);font-size:15px}
+.guides a:hover b{color:var(--pri)}
 footer{padding-block:40px 56px;color:var(--soft);font-size:15px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center}
 footer span{margin-right:auto}
-@media(max-width:860px){.top,.setup,.cli,.lay{grid-template-columns:minmax(0,1fr)}.list{grid-template-columns:minmax(0,1fr)}nav{gap:16px}}
+@media(max-width:860px){.top,.setup,.cli,.lay{grid-template-columns:minmax(0,1fr)}.list,.guides{grid-template-columns:minmax(0,1fr)}nav{gap:16px}}
 @media(max-width:480px){nav a:not(.mark):not(:last-child){display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.screen img{transition:none}}
 </style>
@@ -85,6 +90,7 @@ footer span{margin-right:auto}
 <a href="#screens">Screens</a>
 <a href="#layouts">Layouts</a>
 <a href="#install">Install</a>
+<a href="#guides">Guides</a>
 <a href="https://github.com/iamSt3el/Nebula">GitHub</a>
 </nav>
 
@@ -154,6 +160,26 @@ nebula scheme set --mode light
 nebula apps                 <i># which apps follow the palette</i>
 nebula doctor               <i># anything missing?</i>
 nebula uninstall</code></pre>
+</div>
+</section>
+
+<section id="guides">
+<div class="wrap">
+<h2>Guides</h2>
+<div class="guides">
+<a href="install.html"><b>Install</b><span>One command, then the setup window.</span></a>
+<a href="updating.html"><b>Updating</b><span>The update notification and <code>nebula update</code>.</span></a>
+<a href="hyprland.html"><b>Hyprland setup</b><span>What Nebula adds to your Hyprland config.</span></a>
+<a href="keybindings.html"><b>Keybindings</b><span>The shortcuts and how to bind your own.</span></a>
+<a href="settings.html"><b>Settings</b><span>What the settings panel covers and where it saves.</span></a>
+<a href="widgets.html"><b>Desktop widgets</b><span>The catalogue and how to place them.</span></a>
+<a href="launcher.html"><b>Launcher</b><span>Five modes, picked by the prefix you type.</span></a>
+<a href="theming.html"><b>Theming other apps</b><span>Your palette in kitty, GTK, Qt, tmux and more.</span></a>
+<a href="filedrop.html"><b>Phone</b><span>Files, links and clipboard over KDE Connect.</span></a>
+<a href="showcase.html"><b>Showcase</b><span>More screenshots of the shell.</span></a>
+<a href="dependencies.html"><b>Dependencies</b><span>The packages and the Python environment.</span></a>
+<a href="troubleshooting.html"><b>Troubleshooting</b><span>Known problems and how to fix them.</span></a>
+</div>
 </div>
 </section>
 
