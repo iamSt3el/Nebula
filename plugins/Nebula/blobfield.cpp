@@ -28,7 +28,8 @@ constexpr int kOffRect = 192;
 constexpr int kOffRadii = kOffRect + 16 * kBlobLocal;
 constexpr int kOffExtra = kOffRadii + 16 * kBlobLocal;
 constexpr int kOffPaint = kOffExtra + 16 * kBlobLocal;
-constexpr int kUniformSize = kOffPaint + 16 * kBlobLocal;
+constexpr int kOffForm = kOffPaint + 16 * kBlobLocal;
+constexpr int kUniformSize = kOffForm + 16 * kBlobLocal;
 
 class BlobMaterial : public QSGMaterial {
 public:
@@ -105,6 +106,7 @@ public:
             std::memcpy(d + kOffRadii + 16 * i, &p->radii[b], 16);
             std::memcpy(d + kOffExtra + 16 * i, &p->extra[b], 16);
             std::memcpy(d + kOffPaint + 16 * i, &p->paint[b], 16);
+            std::memcpy(d + kOffForm + 16 * i, &p->form[b], 16);
         }
         return true;
     }
@@ -308,7 +310,10 @@ void BlobField::pack()
         const int rgb = int(num(b, "tintRgb"));
         p->paint[i] = QVector4D(float((rgb >> 16) & 255) / 255.f, float((rgb >> 8) & 255) / 255.f, float(rgb & 255) / 255.f,
                                 std::clamp(num(b, "tint"), 0.f, 1.f));
-        p->bounds[i] = QRectF(x, y, w, h);
+        const float sx = std::clamp(num(b, "slantX"), -1.f, 1.f), sy = std::clamp(num(b, "slantY"), -1.f, 1.f);
+        p->form[i] = QVector4D(sx, sy, 0.f, 0.f);
+        const float ox = std::abs(sx) * h / 2, oy = std::abs(sy) * w / 2;
+        p->bounds[i] = QRectF(x - ox, y - oy, w + 2 * ox, h + 2 * oy);
     }
     if (dropped > 0 && dropped != m_dropped)
         qWarning("BlobField: %d blobs over the limit of %d were not drawn", dropped, kBlobMax);

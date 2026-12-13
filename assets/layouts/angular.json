@@ -1,0 +1,162 @@
+{
+  "nebulaLayout": 1,
+  "name": "Angular",
+  "saved": "",
+  "builtin": true,
+  "about": "Slanted blocks along the bottom with heavy type, like a game menu",
+  "sections": {
+    "bar": {
+      "bar": {
+        "edgeVersion": 2,
+        "renderer": "blob",
+        "side": "bottom",
+        "height": 40,
+        "itemGap": 6,
+        "blockGap": 8,
+        "radius": 18,
+        "border": {
+          "on": false,
+          "size": 6,
+          "radius": 16,
+          "top": true,
+          "right": true,
+          "bottom": true,
+          "left": true
+        },
+        "shadow": {
+          "on": true,
+          "size": 10,
+          "strength": 24
+        },
+        "dock": {
+          "edgeModel": true,
+          "side": "bottom",
+          "style": "pill",
+          "height": 56,
+          "iconSize": 28
+        },
+        "groups": {},
+        "margins": {},
+        "blocks": [
+          {
+            "id": "angular-clock",
+            "anchor": "left",
+            "edge": "bottom",
+            "items": [
+              "clock"
+            ]
+          },
+          {
+            "id": "angular-spaces",
+            "anchor": "left",
+            "edge": "bottom",
+            "items": [
+              "workspaces"
+            ]
+          },
+          {
+            "id": "angular-title",
+            "anchor": "center",
+            "edge": "bottom",
+            "items": [
+              "windowTitle"
+            ]
+          },
+          {
+            "id": "angular-status",
+            "anchor": "right",
+            "edge": "bottom",
+            "items": [
+              "tray",
+              "volume",
+              "wifi",
+              "bluetooth",
+              "battery"
+            ]
+          },
+          {
+            "id": "angular-alerts",
+            "anchor": "right",
+            "edge": "bottom",
+            "items": [
+              "notifications"
+            ]
+          },
+          {
+            "id": "angular-power",
+            "anchor": "right",
+            "edge": "bottom",
+            "items": [
+              "power"
+            ]
+          }
+        ],
+        "blockStyles": {
+          "angular-clock": {
+            "panels": "floating",
+            "tint": "primary"
+          },
+          "angular-spaces": {
+            "panels": "floating"
+          },
+          "angular-title": {
+            "panels": "floating"
+          },
+          "angular-status": {
+            "panels": "floating"
+          },
+          "angular-alerts": {
+            "panels": "floating"
+          },
+          "angular-power": {
+            "panels": "floating",
+            "tint": "error"
+          }
+        },
+        "itemStyles": {
+          "workspaces": {
+            "pad": 0
+          },
+          "power": {
+            "iconSize": 18
+          }
+        },
+        "options": {
+          "clock": {
+            "style": "twotone",
+            "use24": true
+          },
+          "workspaces": {
+            "style": "numbers"
+          },
+          "windowTitle": {
+            "lines": "two",
+            "width": 200
+          },
+          "battery": {
+            "showPercent": true
+          }
+        },
+        "edges": {
+          "bottom": {
+            "sys": true,
+            "hidden": false,
+            "autoHide": false,
+            "shape": "pill",
+            "height": 42,
+            "radius": 6,
+            "gaps": {
+              "edge": 10,
+              "block": 8,
+              "end": 16,
+              "fill": 0,
+              "radius": 5,
+              "slant": 14
+            }
+          }
+        }
+      },
+      "general": {}
+    }
+  }
+}

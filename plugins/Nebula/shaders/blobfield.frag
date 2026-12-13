@@ -20,6 +20,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 radii[16];
     vec4 extra[16];
     vec4 paint[16];
+    vec4 form[16];
 };
 
 const float far = 1.0e5;
@@ -43,6 +44,12 @@ vec3 sdgCorners(vec2 p, vec2 c, vec2 h, vec4 rr) {
         return vec3(l - r, sg * m / max(l, 1.0e-5));
     }
     return vec3(max(e.x, e.y) - r, e.x > e.y ? vec2(sg.x, 0.0) : vec2(0.0, sg.y));
+}
+
+vec2 lean(vec2 p, int i) {
+    vec4 f = form[i];
+    vec2 c = rect[i].xy;
+    return vec2(p.x + f.x * (p.y - c.y), p.y + f.y * (p.x - c.x));
 }
 
 float facing(vec2 a, vec2 b) {
@@ -134,7 +141,7 @@ void main() {
     for (int i = 0; i < 16; i++) {
         if (i >= count)
             break;
-        vec3 g = sdgCorners(p, rect[i].xy, rect[i].zw, radii[i]);
+        vec3 g = sdgCorners(lean(p, i), rect[i].xy, rect[i].zw, radii[i]);
         d[i] = g.x;
         n[i] = g.yz;
         m = min(m, d[i]);
@@ -142,7 +149,7 @@ void main() {
         ds[i] = d[i];
         if (lifted) {
             o[i] = lift * inwardOf(rect[i]);
-            ds[i] = sdCorners(p - o[i], rect[i].xy, rect[i].zw, radii[i]);
+            ds[i] = sdCorners(lean(p - o[i], i), rect[i].xy, rect[i].zw, radii[i]);
             mS = min(mS, ds[i]);
         }
     }

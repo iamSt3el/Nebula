@@ -20,6 +20,7 @@ struct BlobPack {
     QVector4D radii[kBlobMax];
     QVector4D extra[kBlobMax];
     QVector4D paint[kBlobMax];
+    QVector4D form[kBlobMax];
     QRectF bounds[kBlobMax];
     bool frameOn = false;
     QVector4D frameHole;

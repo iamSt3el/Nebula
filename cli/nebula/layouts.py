@@ -7,11 +7,12 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
-from nebula.paths import HOME, SETTINGS
+from nebula.paths import HOME, SETTINGS, SHELL_DIR
 
 DIR = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config")) / "nebula" / "layouts"
 PREVIOUS = DIR / ".previous.json"
 ACTIVE = DIR / ".active"
+BUILTIN = SHELL_DIR / "assets" / "layouts"
 FORMAT = 1
 
 SECTIONS = ["bar", "widgets", "dashboard", "panels", "lockscreen"]
@@ -116,7 +117,9 @@ def _resolve(ref: str) -> Path:
     p = Path(ref).expanduser()
     if p.suffix == ".json" and p.is_file():
         return p
-    return DIR / f"{slug(ref)}.json"
+    own = DIR / f"{slug(ref)}.json"
+    ready = BUILTIN / f"{slug(ref)}.json"
+    return ready if not own.is_file() and ready.is_file() else own
 
 
 def _load_doc(path: Path) -> dict:
@@ -311,9 +314,11 @@ def entries() -> list:
     active = _get_active()
     now = capture()
     docs = {}
-    if DIR.is_dir():
-        for p in sorted(DIR.glob("*.json")):
-            if p.name.startswith("."):
+    for folder, ready in ((DIR, False), (BUILTIN, True)):
+        if not folder.is_dir():
+            continue
+        for p in sorted(folder.glob("*.json")):
+            if p.name.startswith(".") or p.stem in docs:
                 continue
             try:
                 doc = _load_doc(p)
@@ -321,7 +326,8 @@ def entries() -> list:
                 continue
             docs[p.stem] = doc
             rows.append({"id": p.stem, "name": doc.get("name", p.stem), "file": str(p),
-                         "saved": doc.get("saved", ""), "sections": list(_tracked(doc["sections"]).keys()),
+                         "saved": "" if ready else doc.get("saved", ""), "sections": list(_tracked(doc["sections"]).keys()),
+                         "builtin": ready, "about": doc.get("about", "") if ready else "",
                          "current": p.stem == active,
                          "modified": p.stem == active and _differs(doc["sections"], now),
                          **summary(doc["sections"])})
@@ -346,5 +352,6 @@ def print_list(as_json: bool) -> int:
     for r in rows:
         parts = [LABELS[s] for s in r["sections"] if s in LABELS]
         mark = "*" if r["current"] else " "
-        print(f"{mark} {r['name']:<24} {r['saved'][:16].replace('T', ' ')}   {', '.join(parts)}")
+        when = "ready-made" if r.get("builtin") else r["saved"][:16].replace("T", " ")
+        print(f"{mark} {r['name']:<24} {when:<16}   {', '.join(parts)}")
     return 0

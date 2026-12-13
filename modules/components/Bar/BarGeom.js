@@ -244,7 +244,7 @@ function mergeFlush(rects) {
                 if (a.solo || b.solo || (a.gooKey && b.gooKey && a.gooKey !== b.gooKey))
                     continue
                 if ((a.k ?? 0) !== (b.k ?? 0) || !near(a.clear ?? 0, b.clear ?? 0) || !near(a.tint ?? 0, b.tint ?? 0)
-                        || (a.tintRgb ?? 0) !== (b.tintRgb ?? 0))
+                        || (a.tintRgb ?? 0) !== (b.tintRgb ?? 0) || !near(a.slantX ?? 0, b.slantX ?? 0) || !near(a.slantY ?? 0, b.slantY ?? 0))
                     continue
                 const rowA = near(a.y, b.y) && near(a.h, b.h)
                 const colA = near(a.x, b.x) && near(a.w, b.w)

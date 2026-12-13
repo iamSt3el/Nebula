@@ -14,6 +14,8 @@ Item {
 
     readonly property string cli: Quickshell.shellDir + "/bin/nebula"
     property var layouts: []
+    readonly property var saved: root.layouts.filter(l => !l.builtin)
+    readonly property var ready: root.layouts.filter(l => !!l.builtin)
     property string dir: ""
     property bool canUndo: false
     property bool loaded: false
@@ -25,7 +27,7 @@ Item {
     readonly property var current: root.layouts.find(l => !!l.current) ?? null
     readonly property var selected: root.layouts.find(l => l.id === root.selectedId) ?? null
     readonly property string typedName: nameField.typed.trim()
-    readonly property var clash: root.typedName === "" ? null : (root.layouts.find(l => l.id === root.slug(root.typedName)) ?? null)
+    readonly property var clash: root.typedName === "" ? null : (root.saved.find(l => l.id === root.slug(root.typedName)) ?? null)
     readonly property var sectionMeta: [
         { id: "bar", label: "Bar and dock", icon: "toolbar", hint: "Edges, blocks, items and the dock" },
         { id: "widgets", label: "Widgets", icon: "widgets", hint: "Which widgets and where" },
@@ -132,6 +134,8 @@ Item {
     function status(l) {
         if (!l)
             return ""
+        if (l.builtin)
+            return (l.current ? "In use · " : "") + (l.about || "Comes with Nebula")
         if (l.current && l.modified)
             return "In use · edited since you saved it " + root.when(l.saved)
         return (l.current ? "In use · saved " : "Saved ") + root.when(l.saved)
@@ -277,20 +281,41 @@ Item {
 
             StageHeading {
                 text: "Saved layouts"
-                aside: root.layouts.length > 0 ? String(root.layouts.length) : ""
+                aside: root.saved.length > 0 ? String(root.saved.length) : ""
             }
 
             StageNote {
-                visible: root.loaded && root.layouts.length === 0
+                visible: root.loaded && root.saved.length === 0
                 content: "No layouts yet. Save the one you have now, then experiment freely."
             }
 
             Repeater {
-                model: root.layouts
+                model: root.saved
 
                 StageNavRow {
                     required property var modelData
                     icon: "dashboard_customize"
+                    tonal: !!modelData.current
+                    title: modelData.name
+                    subtitle: root.status(modelData)
+                    onClicked: {
+                        root.selectedId = modelData.id
+                        stages.push("layout")
+                    }
+                }
+            }
+
+            StageHeading {
+                visible: root.ready.length > 0
+                text: "Ready-made"
+            }
+
+            Repeater {
+                model: root.ready
+
+                StageNavRow {
+                    required property var modelData
+                    icon: "auto_awesome_mosaic"
                     tonal: !!modelData.current
                     title: modelData.name
                     subtitle: root.status(modelData)
@@ -401,6 +426,7 @@ Item {
                 }
 
                 StageRow {
+                    visible: !!root.selected && !root.selected.builtin
                     danger: true
                     clickable: true
                     icon: root.armedDelete === root.selectedId ? "delete_forever" : "delete"

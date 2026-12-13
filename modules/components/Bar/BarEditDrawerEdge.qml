@@ -145,7 +145,8 @@ ColumnLayout {
                         { key: "block",  label: "Space between blocks",          sub: "Gap between neighbours in a group", min: 0, max: 60,  step: 1 },
                         { key: "end",    label: "Space at the ends",             sub: "Inset of the first and last block", min: 0, max: 120, step: 2 },
                         { key: "fill",   label: "Fill between groups",           sub: "How much the gaps between groups fill in", min: 0, max: 100, step: 5, scale: 100 },
-                        { key: "radius", label: "Corner roundness",              sub: "Shared by blocks that follow the edge", min: 0, max: 28,  step: 1, auto: -1 }
+                        { key: "radius", label: "Corner roundness",              sub: "Shared by blocks that follow the edge", min: 0, max: 28,  step: 1, auto: -1 },
+                        { key: "slant",  label: "Slant",                         sub: "How far every block leans, in degrees", min: 0, max: 30,  step: 1 }
                     ] : []
                     delegate: RowLayout {
                         id: gapRow
@@ -192,7 +193,7 @@ ColumnLayout {
                             autoText: "Auto"
                             offValue: gapRow.modelData.key === "radius"
                                 ? Math.min(gapRow.modelData.max, Math.round(Number(host.edgeCfg.radius ?? 18))) : gapRow.modelData.min
-                            unit: gapRow.modelData.key === "fill" ? "%" : "px"
+                            unit: gapRow.modelData.key === "fill" ? "%" : gapRow.modelData.key === "slant" ? "°" : "px"
                             onPicked: v => BarLayout.setEdgeGaps(host.edgeSide, { [gapRow.modelData.key]: v / gapRow.scale })
                             onAutoPicked: BarLayout.setEdgeGaps(host.edgeSide, { [gapRow.modelData.key]: gapRow.modelData.auto })
                         }

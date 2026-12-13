@@ -265,7 +265,7 @@ Singleton {
             id: listOut
             onStreamFinished: {
                 try {
-                    const rows = (JSON.parse(listOut.text).layouts ?? []).slice()
+                    const rows = (JSON.parse(listOut.text).layouts ?? []).filter(r => !r.builtin)
                         .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""))
                     if (!rows.length)
                         return

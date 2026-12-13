@@ -225,10 +225,10 @@ function gapModel(barCfg) {
 function gapDefaults(cfg) {
     const block = cfg.blockGap >= 0 ? cfg.blockGap : 10
     if (cfg.shape === "pill")
-        return { edge: cfg.pillGap, block: block, end: cfg.pillEnd, fill: 0, radius: cfg.radius }
+        return { edge: cfg.pillGap, block: block, end: cfg.pillEnd, fill: 0, radius: cfg.radius, slant: 0 }
     if (cfg.shape === "flat")
-        return { edge: 0, block: 0, end: 0, fill: 1, radius: -1 }
-    return { edge: 0, block: block, end: 0, fill: 0, radius: -1 }
+        return { edge: 0, block: 0, end: 0, fill: 1, radius: -1, slant: 0 }
+    return { edge: 0, block: block, end: 0, fill: 0, radius: -1, slant: 0 }
 }
 
 function edgeGaps(barCfg, general, side) {
@@ -247,7 +247,8 @@ function blockGaps(barCfg, general, id, side) {
     const radius = typeof st.radius === "number" && st.radius >= 0 ? st.radius : e.radius
     const gapBefore = typeof st.gapBefore === "number" && st.gapBefore >= 0 ? st.gapBefore : -1
     const offset = typeof st.offset === "number" && st.offset > 0 ? st.offset : 0
-    return { edge: edge ?? e.edge, radius: radius, fill: e.fill, gapBefore: gapBefore, offset: offset }
+    const slant = typeof st.slant === "number" && st.slant >= 0 ? st.slant : Math.max(0, Number(e.slant) || 0)
+    return { edge: edge ?? e.edge, radius: radius, fill: e.fill, gapBefore: gapBefore, offset: offset, slant: Math.min(30, slant) }
 }
 
 function gapShape(barCfg, general, id, side) {

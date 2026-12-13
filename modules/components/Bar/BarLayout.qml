@@ -205,17 +205,19 @@ Singleton {
     }
 
     readonly property var gapPresets: ({
-        pill:    { edge: 8, block: 10, end: 10, fill: 0, radius: 20 },
-        stepped: { edge: 0, block: 10, end: 0,  fill: 0, radius: -1 },
-        merged:  { edge: 8, block: 0,  end: 10, fill: 0, radius: 20 },
-        full:    { edge: 0, block: 0,  end: 0,  fill: 1, radius: -1 }
+        pill:    { edge: 8,  block: 10, end: 10, fill: 0, radius: 20, slant: 0 },
+        stepped: { edge: 0,  block: 10, end: 0,  fill: 0, radius: -1, slant: 0 },
+        merged:  { edge: 8,  block: 0,  end: 10, fill: 0, radius: 20, slant: 0 },
+        full:    { edge: 0,  block: 0,  end: 0,  fill: 1, radius: -1, slant: 0 },
+        slanted: { edge: 10, block: 8,  end: 16, fill: 0, radius: 5,  slant: 14 }
     })
 
     readonly property var gapPresetInfo: [
         { value: "pill",    label: "Pill",    desc: "Each block floats on its own" },
         { value: "stepped", label: "Stepped", desc: "Blocks hang from the screen edge" },
         { value: "merged",  label: "Merged",  desc: "Blocks in a group join into one piece" },
-        { value: "full",    label: "Full",    desc: "One strip from side to side" }
+        { value: "full",    label: "Full",    desc: "One strip from side to side" },
+        { value: "slanted", label: "Slanted", desc: "Blocks lean like tiles in a game menu" }
     ]
 
     readonly property var panelStyleInfo: [
@@ -230,7 +232,7 @@ Singleton {
             root.setEdgeGaps(side, p)
     }
 
-    readonly property var edgeFollowKeys: ["edgeGap", "radius", "corners", "panels", "panelGap", "gapBefore"]
+    readonly property var edgeFollowKeys: ["edgeGap", "radius", "corners", "panels", "panelGap", "gapBefore", "slant"]
 
     function matchEdge(blockId) {
         const all = Object.assign({}, root.blockStyles)

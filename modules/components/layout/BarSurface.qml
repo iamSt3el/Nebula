@@ -1126,6 +1126,13 @@ Item {
             const o = typeof rad === "object" ? { x: s.x, y: s.y, w: s.width, h: s.height, rtl: rad.tl, rtr: rad.tr, rbl: rad.bl, rbr: rad.br }
                                               : { x: s.x, y: s.y, w: s.width, h: s.height, r: rad }
             o.k = surface.disX
+            const lean = b && b.gaps ? Math.tan((b.gaps.slant ?? 0) * Math.PI / 180) : 0
+            if (Math.abs(lean) > 0.001) {
+                if (surface.vertical)
+                    o.slantY = lean
+                else
+                    o.slantX = lean
+            }
             if (b && b.isPill && (b.pillClear > 0.001 || b.pillTintT > 0.001)) {
                 o.clear = b.pillClear
                 o.tint = 0.22 * b.pillTintT
