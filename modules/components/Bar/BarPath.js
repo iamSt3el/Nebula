@@ -222,10 +222,10 @@ function sdfTabs(ts, segs, o) {
         }
         if (t.merged) {
             const pillTab = t.pill === true
-            const nb = t.top + o.barH
+            const nb = t.top + (t.h ?? o.barH)
             const gap = t.gap ?? 0
             const bt = nb + gap
-            const e = t.pr ?? o.barH / 2
+            const e = t.pr ?? (t.h ?? o.barH) / 2
             const et = pillTab ? e : 0
             const eb = pillTab ? e : Math.min(rMax, e)
             const hb = t.bot - bt
@@ -264,9 +264,9 @@ function sdfTabs(ts, segs, o) {
         }
         const pill = t.pill === true
         const T = t.top
-        const B = pill ? T + o.barH : T + t.bridge
+        const B = pill ? T + (t.h ?? o.barH) : T + t.bridge
         const capY = Math.max(T, o.capTop ?? T)
-        const e = pill ? (t.pr ?? o.barH / 2) : 0
+        const e = pill ? (t.pr ?? (t.h ?? o.barH) / 2) : 0
         const edgeFlare = pill ? 0 : clamp(-t.endR / rMax, 0, 1)
         const melt = pill ? 0 : o.bottomFlare * 1
         if (t.w < 0.5 || t.bot <= B + 0.01)

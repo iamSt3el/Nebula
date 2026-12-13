@@ -232,7 +232,7 @@ Singleton {
             root.setEdgeGaps(side, p)
     }
 
-    readonly property var edgeFollowKeys: ["edgeGap", "radius", "corners", "panels", "panelGap", "gapBefore", "slant"]
+    readonly property var edgeFollowKeys: ["edgeGap", "radius", "corners", "panels", "panelGap", "gapBefore", "slant", "height"]
 
     function matchEdge(blockId) {
         const all = Object.assign({}, root.blockStyles)

@@ -486,8 +486,14 @@ Item {
         : Math.max(0, Math.min(1, barBlock.isPill ? barBlock.frame.reveal : barBlock.frame.bumpDepth))
     readonly property real hideLift: !barBlock.bumpHiding ? 0 : barBlock.isPill ? barBlock.frame.slide
         : (1 - barBlock.frame.bumpDepth) * (barBlock.barH + barBlock.frame.edgeInset)
-    y: barBlock.far ? -barBlock.drop + barBlock.hideLift : barBlock.drop - barBlock.hideLift
-    readonly property real barH: barBlock.edgeCfg.height
+    y: barBlock.far ? barBlock.edgeH - barBlock.barH - barBlock.drop - barBlock.sink + barBlock.hideLift
+                    : barBlock.drop + barBlock.sink - barBlock.hideLift
+    readonly property real edgeH: barBlock.edgeCfg.height
+    readonly property real barH: {
+        const v = BarLayout.blockStyle(barBlock.blockId, "height", -1)
+        return barBlock.isPill && typeof v === "number" && v > 0 ? Math.max(20, Math.min(96, v)) : barBlock.edgeH
+    }
+    readonly property real sink: Math.max(-barBlock.drop, (barBlock.edgeH - barBlock.barH) / 2)
     property real lineUp: barBlock.frame && barBlock.frame.lineUpDepth ? barBlock.frame.lineUpDepth * barBlock.stepT : 0
     Behavior on lineUp { enabled: BarLayout.settled; SpatialAnim { speed: "default" } }
     readonly property real basePad: barBlock.anchorSide === "center" ? 15 : 10

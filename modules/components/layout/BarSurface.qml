@@ -125,7 +125,7 @@ Item {
             const x1 = x0 + (live ? b.tabNaturalW : b.tabW)
             if (x1 - x0 < 0.5)
                 continue
-            const d = surface.blockTop(b) + (live ? surface.barH + b.acrossOf(b.shownKind) : b.tabH) + (b.floating ? b.floatGap : 0)
+            const d = surface.blockTop(b) + (live ? surface.hOf(b) + b.acrossOf(b.shownKind) : b.tabH) + (b.floating ? b.floatGap : 0)
             const hit = atEnd ? x1 > surface.width - depth - surface.panelGap : x0 < depth + surface.panelGap
             if (hit)
                 reach = Math.max(reach, d)
@@ -148,7 +148,7 @@ Item {
                 continue
             const a0 = b.absX + b.tabTargetX
             out.push({ id: b.blockId, side: side, a0: a0, a1: a0 + b.tabTargetW,
-                       depth: surface.blockTop(b) + surface.barH + b.acrossOf(b.shownKind) + (b.floating ? b.floatGap : 0) })
+                       depth: surface.blockTop(b) + surface.hOf(b) + b.acrossOf(b.shownKind) + (b.floating ? b.floatGap : 0) })
         }
         return out
     }
@@ -161,7 +161,7 @@ Item {
             if (b.width < 1)
                 continue
             out.push({ id: "block:" + b.blockId, side: side, a0: b.absX, a1: b.absX + b.width,
-                       depth: surface.blockTop(b) + surface.barH, gap: gap > 0 ? gap : undefined, block: true })
+                       depth: surface.blockTop(b) + surface.hOf(b), gap: gap > 0 ? gap : undefined, block: true })
         }
         return out
     }
@@ -172,7 +172,7 @@ Item {
     function crossFor(b) {
         if (!surface.crossPanels.length)
             return []
-        const near = surface.blockTop(b) + surface.barH
+        const near = surface.blockTop(b) + surface.hOf(b)
         const far = near + b.acrossOf(b.shownKind) + (b.floating ? b.floatGap : 0)
         const y0 = surface.far ? surface.height - far : near
         const y1 = surface.far ? surface.height - near : far
@@ -190,11 +190,11 @@ Item {
         let d = 0
         for (const b of surface.visibleBlocks) {
             if (b.shownKind !== "" && !b.closing)
-                d = Math.max(d, surface.blockTop(b) + surface.barH + b.acrossOf(b.shownKind) + (b.floating ? b.floatGap : 0))
+                d = Math.max(d, surface.blockTop(b) + surface.hOf(b) + b.acrossOf(b.shownKind) + (b.floating ? b.floatGap : 0))
         }
         return d
     }
-    readonly property real thickness: surface.present ? surface.borderNear + surface.maxDrop + surface.barH : 0
+    readonly property real thickness: surface.present ? surface.borderNear + surface.maxReach : 0
     readonly property real borderStart: Math.max(ServiceGaps.borderFor(surface.vertical ? "top" : "left") * (1 - surface.startPill), surface.crossStart)
     readonly property real borderEnd: Math.max(ServiceGaps.borderFor(surface.vertical ? "bottom" : "right") * (1 - surface.endPill), surface.crossEnd)
     readonly property bool screenStart: surface.crossStart <= ServiceGaps.borderFor(surface.vertical ? "top" : "left")
@@ -317,13 +317,13 @@ Item {
         return surface.toScreen(x, y, b.tabTargetW, h + b.floatGap)
     }
 
-    readonly property rect bandRect: surface.toScreen(0, surface.far ? surface.height - surface.edgeInset - surface.maxDrop - surface.barH : 0,
-                                                      surface.width, surface.edgeInset + surface.maxDrop + surface.barH)
+    readonly property rect bandRect: surface.toScreen(0, surface.far ? surface.height - surface.edgeInset - surface.maxReach : 0,
+                                                      surface.width, surface.edgeInset + surface.maxReach)
 
     function inBand(fx, fy, slack) {
         if (surface.far)
-            return fy >= sectionsRow.y + sectionsRow.height - surface.maxDrop - surface.barH - slack
-        return fy <= sectionsRow.y + surface.maxDrop + surface.barH + slack
+            return fy >= sectionsRow.y + sectionsRow.height - surface.maxReach - slack
+        return fy <= sectionsRow.y + surface.maxReach + slack
     }
     readonly property Item rowItem: sectionsRow
     readonly property Item leftRepeater: leftRep
@@ -611,6 +611,16 @@ Item {
         for (const b of surface.orderedBlocks)
             d = Math.max(d, b.drop)
         return d
+    }
+    readonly property real maxReach: {
+        let d = surface.orderedBlocks.length ? 0 : surface.barH
+        for (const b of surface.orderedBlocks)
+            d = Math.max(d, b.drop + (b.sink ?? 0) + surface.hOf(b))
+        return d
+    }
+
+    function hOf(b) {
+        return b && b.barH > 0 ? b.barH : surface.barH
     }
     readonly property real flareAnim: 1
 
@@ -900,12 +910,12 @@ Item {
         if (!b.isPill)
             return surface.edgeInset
         const lift = !surface.allPill ? surface.slide : 0
-        return surface.edgeInset + b.drop - lift
+        return surface.edgeInset + b.drop + (b.sink ?? 0) - lift
     }
 
     function blockBridge(b, r) {
         const top = surface.blockTop(b)
-        return b.isPill || !r ? top + surface.barH : top + r.bridge
+        return b.isPill || !r ? top + surface.hOf(b) : top + r.bridge
     }
 
     function arrivalAt(x, w) {
@@ -1001,7 +1011,7 @@ Item {
                 const bw = b.width
                 const bx = surface.blockX(b) + (b.width - bw) / 2
                 const p = surface.blockP(b)
-                const bot = bridge + (top + surface.barH + (b.lineUp ?? 0) - bridge) * p
+                const bot = bridge + (top + surface.hOf(b) + (b.lineUp ?? 0) - bridge) * p
                 ends.push({ b: b, bx: bx, bw: bw, bot: bot, bridge: bridge, isl: isl })
                 out.push({ x: bx, w: bw, bot: bot, isl: isl, run: ri, top: top, id: b.blockId,
                            vh: surface.bumpMode && !b.isPill ? top + surface.barH + (b.lineUp ?? 0) - bridge : 0 })
@@ -1077,7 +1087,8 @@ Item {
                 bot: bridge + (top + b.tabPathH - bridge) * p,
                 bx: bx,
                 bw: b.width,
-                bb: bridge + (top + surface.barH + (b.lineUp ?? 0) - bridge) * p,
+                bb: bridge + (top + surface.hOf(b) + (b.lineUp ?? 0) - bridge) * p,
+                h: surface.hOf(b),
                 pill: b.isPill,
                 top: top,
                 bridge: bridge - top,
@@ -1167,13 +1178,14 @@ Item {
             const r = surface.runs[surface.runOf(b)]
             const top = surface.blockTop(b)
             const bridge = surface.blockBridge(b, r)
-            const bot = b.isPill ? top + surface.barH
+            const bot = b.isPill ? top + surface.hOf(b)
                 : bridge + (top + surface.barH + (b.lineUp ?? 0) - bridge) * surface.blockP(b)
-            const pr = Math.min(b.pillRadius, half)
+            const hb = surface.hOf(b) / 2
+            const pr = Math.min(b.pillRadius, hb)
             const sc = b.screenCorners
             const blockRad = b.gaps && typeof b.gaps.radius === "number" && b.gaps.radius >= 0 ? Math.min(b.gaps.radius, half) : steppedR
             items.push({ b: b, x: surface.blockX(b), w: b.width, top: b.isPill ? top : top - surface.disX, bot: bot,
-                         rad: sc && sc.custom ? { tl: Math.min(sc.tl, half), tr: Math.min(sc.tr, half), bl: Math.min(sc.bl, half), br: Math.min(sc.br, half) }
+                         rad: sc && sc.custom ? { tl: Math.min(sc.tl, hb), tr: Math.min(sc.tr, hb), bl: Math.min(sc.bl, hb), br: Math.min(sc.br, hb) }
                               : !b.isPill ? blockRad
                               : pr })
         }
@@ -1407,7 +1419,7 @@ Item {
             easing.bezierCurve: surface.revealOpening ? surface.spatialCurve : surface.emphasizedCurve
         }
     }
-    readonly property real slide: (1 - surface.reveal) * (surface.barH + surface.edgeInset + surface.maxDrop + 6)
+    readonly property real slide: (1 - surface.reveal) * (surface.maxReach + surface.edgeInset + 6)
     readonly property bool bumpMode: surface.autoHide && !surface.allPill
     property Translate rowSlide: Translate { y: surface.bumpMode ? 0 : surface.far ? surface.slide : -surface.slide }
 
@@ -1522,6 +1534,7 @@ Item {
                 }
                 const T = g[0].top
                 const pb = r.blocks[0]
+                const h = surface.hOf(pb)
                 const e = Math.min(pb.pillRadius, h / 2) * pb.pillT
                 const fc = g.length === 1 ? pb.frameCorners : null
                 const cs = fc ? { nl: Math.min(fc.nl, h / 2) * pb.pillT, nr: Math.min(fc.nr, h / 2) * pb.pillT,
@@ -1648,7 +1661,7 @@ Item {
         surface.far ? surface.sdfFlip : surface.allPill ? surface.slide : 0, 0)
 
     readonly property real sdfCut: {
-        let b = surface.edgeInset + surface.maxDrop + surface.maxBridge + surface.disX + surface.barH
+        let b = surface.edgeInset + Math.max(surface.maxReach, surface.maxDrop + surface.barH) + surface.maxBridge + surface.disX
         for (const s of surface.pathBlocks)
             b = Math.max(b, s.bot)
         for (const t of surface.tabShapes)

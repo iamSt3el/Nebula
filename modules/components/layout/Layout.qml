@@ -230,7 +230,7 @@ PanelWindow{
         ? layout.dashAnchor !== "left"
         : ServiceLauncher.position !== "center"
           && BarLayout.allBlocks.some(b => b.anchor === "right" && b.items.indexOf("launcher") >= 0)
-    readonly property real popupY: surfTop.present ? surfTop.rowItem.y + surfTop.maxDrop + surfTop.barH + (surfTop.anyPill ? 8 : 4) : 8
+    readonly property real popupY: surfTop.present ? surfTop.rowItem.y + surfTop.maxReach + (surfTop.anyPill ? 8 : 4) : 8
 
     WlrLayershell.namespace: "quickshell:bar"
     exclusionMode: ExclusionMode.Ignore

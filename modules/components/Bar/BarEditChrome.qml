@@ -1402,6 +1402,36 @@ Item {
             }
 
             RowLayout {
+                id: pillHeightRow
+                readonly property var own: BarLayout.blockStyle(chrome.selBlock, "height", null)
+                readonly property bool hasOwn: typeof pillHeightRow.own === "number" && pillHeightRow.own > 0
+                readonly property real edgeH: Number(BarLayout.edge(blockCard.side).height ?? 40)
+                readonly property real now: pillHeightRow.hasOwn ? pillHeightRow.own : pillHeightRow.edgeH
+                Layout.fillWidth: true
+                visible: chrome.selBlock !== "" && BarLayout.blockShape(chrome.selBlock, blockCard.side) === "pill"
+                spacing: 12
+                CustomText {
+                    Layout.preferredWidth: 120
+                    content: "Height"
+                    size: 12
+                }
+                EditStepper {
+                    Layout.fillWidth: true
+                    value: Math.round(pillHeightRow.now)
+                    from: 20
+                    to: 96
+                    stepSize: 2
+                    canAuto: true
+                    isAuto: !pillHeightRow.hasOwn
+                    autoLabel: "Like the edge"
+                    autoText: Math.round(pillHeightRow.edgeH) + " px"
+                    offValue: Math.round(pillHeightRow.edgeH)
+                    onPicked: v => BarLayout.setBlockStyle(chrome.selBlock, "height", v)
+                    onAutoPicked: BarLayout.setBlockStyle(chrome.selBlock, "height", undefined)
+                }
+            }
+
+            RowLayout {
                 Layout.fillWidth: true
                 visible: blockCard.hasPrev
                 spacing: 12
