@@ -15,7 +15,7 @@ RULE='────────────────────────�
 WIZARD_RUN=false
 
 STEP_N=0
-TOTAL_STEPS=20
+TOTAL_STEPS=21
 WARNINGS=()
 START_TS=$SECONDS
 
@@ -795,6 +795,25 @@ if [[ -f "$FISH_CONF" ]] && ! grep -q "starship init" "$FISH_CONF"; then
 fi
 
 fi
+fi
+
+# ── login screen: greetd with Nebula's greeter ───────────────────────────────
+T_LOGIN=false
+if $WIZARD_RUN; then
+  want login && T_LOGIN=true
+elif [[ $MODE == full ]] && $ask; then
+  CUR_DM=""
+  [[ -e /etc/systemd/system/display-manager.service ]] && CUR_DM="$(basename "$(readlink -f /etc/systemd/system/display-manager.service)" .service)"
+  echo -e "\n  Use Nebula's login screen (greetd)?${CUR_DM:+ It replaces ${CYAN}$CUR_DM${RESET} from the next boot.} [y/N]"
+  read -rp "   ❯ " lg
+  [[ "${lg,,}" == "y" ]] && T_LOGIN=true
+fi
+if $T_LOGIN; then
+  group login
+  step "Login screen"
+  v sudo pacman -S --needed --noconfirm greetd sway
+  v "$INSTALL_DIR/bin/nebula" greeter enable
+  ok "Nebula's login screen is set up for the next boot"
 fi
 
 # ── done ──────────────────────────────────────────────────────────────────────

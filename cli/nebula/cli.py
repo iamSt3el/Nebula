@@ -56,6 +56,7 @@ Shell
   nebula setup --update            open the setup window to update Nebula
   nebula update                    pull the latest Nebula from GitHub, refresh packages and plugins, restart
   nebula update check [--json]     see whether there is a newer Nebula on GitHub
+  nebula greeter [enable|disable]  use Nebula's login screen with greetd, or go back
   nebula doctor                    check packages Nebula needs
   nebula migrate                   move settings from ~/.cache/quickshell to ~/.config/nebula
   nebula uninstall [--purge]       remove Nebula from your session (--purge also deletes settings and code)
@@ -306,6 +307,11 @@ def cmd_setup(a) -> int:
     return subprocess.run([qs, "-n", "-d", "-p", config], env=env,
                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                           stderr=subprocess.DEVNULL).returncode
+
+
+def cmd_greeter(a) -> int:
+    from nebula import greeter
+    return greeter.main(a.action or "status", as_json=a.json)
 
 
 def cmd_update(a) -> int:
@@ -698,6 +704,10 @@ def build_parser() -> argparse.ArgumentParser:
     upd.add_argument("--no-fetch", action="store_true", help="don't ask GitHub, use what was fetched last")
     upd.add_argument("--yes", action="store_true", help="don't ask first")
 
+    gr = sub.add_parser("greeter", help="Nebula's login screen (greetd)")
+    gr.add_argument("action", nargs="?", choices=["status", "enable", "disable"])
+    gr.add_argument("--json", action="store_true")
+
     lo = sub.add_parser("layout", help="save and load whole-shell layouts")
     lo.add_argument("action", nargs="?", choices=["list", "save", "load", "update", "undo", "delete", "import", "export"])
     lo.add_argument("name", nargs="?", default="")
@@ -726,12 +736,12 @@ def main(argv=None) -> None:
         _shell_tool(argv[0], argv[1:])
 
     parser = build_parser()
-    if argv[0] not in ("wallpaper", "scheme", "apps", "doctor", "ipc", "setup", "update", "start", "stop", "restart", "layout", "migrate", "uninstall"):
+    if argv[0] not in ("wallpaper", "scheme", "apps", "doctor", "ipc", "setup", "update", "greeter", "start", "stop", "restart", "layout", "migrate", "uninstall"):
         print(f"nebula: unknown command '{argv[0]}'. Run `nebula help`.", file=sys.stderr)
         sys.exit(2)
     a = parser.parse_args(argv)
     handler = {"wallpaper": cmd_wallpaper, "scheme": cmd_scheme, "apps": cmd_apps,
                "doctor": cmd_doctor, "ipc": cmd_ipc, "setup": cmd_setup, "update": cmd_update,
-               "start": cmd_start, "stop": cmd_stop, "restart": cmd_restart, "layout": cmd_layout,
-               "migrate": cmd_migrate, "uninstall": cmd_uninstall}[a.command]
+               "greeter": cmd_greeter, "start": cmd_start, "stop": cmd_stop, "restart": cmd_restart,
+               "layout": cmd_layout, "migrate": cmd_migrate, "uninstall": cmd_uninstall}[a.command]
     sys.exit(handler(a) or 0)

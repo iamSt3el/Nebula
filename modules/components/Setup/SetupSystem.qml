@@ -54,6 +54,17 @@ SetupSection {
     }
 
     SetupRow {
+        kind: "switch"
+        icon: "login"
+        label: "Nebula login screen"
+        detail: root.setup.loginDetail
+        detailColor: root.setup.otherDm && !root.setup.hasLogin ? Colors.error : Colors.surfaceVariantText
+        enabled: root.setup.probed
+        checked: root.setup.login
+        onToggled: on => root.setup.login = on
+    }
+
+    SetupRow {
         visible: root.setup.installMode
         kind: "switch"
         icon: "system_update_alt"

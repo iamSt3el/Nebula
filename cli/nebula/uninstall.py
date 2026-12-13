@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from nebula import hypr
+from nebula import greeter, hypr
 from nebula.paths import CONFIG_DIR, HOME, SHELL_DIR, STATE_DIR
 
 CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "quickshell"
@@ -133,8 +133,11 @@ def run(purge: bool = False, assume_yes: bool = False) -> int:
     if keep_code:
         purge_dirs.remove(SHELL_DIR)
 
+    login = greeter.ours()
     print("This removes Nebula from your session:\n")
     print("  · stop the shell")
+    if login:
+        print("  · turn off Nebula's login screen (asks for your password)")
     for path, _ in hypr_edits:
         print(f"  · take Nebula's require lines and blocks out of {_short(path)} (a .nebula-uninstall.bak copy is kept)")
     for rc, _ in rc_edits:
@@ -164,6 +167,8 @@ def run(purge: bool = False, assume_yes: bool = False) -> int:
     if qs and cli._instance_pids(qs):
         cli.cmd_stop(None)
 
+    if login:
+        greeter.disable()
     for path, new in hypr_edits:
         shutil.copy2(path, path.with_name(path.name + ".nebula-uninstall.bak"))
         hypr.write_atomic(path, new)

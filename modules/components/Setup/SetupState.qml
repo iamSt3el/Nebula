@@ -17,7 +17,7 @@ Item {
     readonly property int behind: root.upd.behind ?? 0
     readonly property bool canUpdate: root.updReady && !!root.upd.repo && root.behind > 0 && !root.upd.dirty && (root.upd.error ?? "") === ""
     readonly property var updSteps: root.upd.steps ?? []
-    readonly property var sudoGroups: ["sysupdate", "base", "aur", "packages", "fonts", "plugins", "system"]
+    readonly property var sudoGroups: ["sysupdate", "base", "aur", "packages", "fonts", "plugins", "system", "login"]
     readonly property bool needsPassword: root.installMode || root.runGroups.some(g => root.sudoGroups.indexOf(g) >= 0)
     readonly property bool ready: root.updateMode ? root.probed && root.canUpdate : root.probed && root.featsReady && root.lookReady
 
@@ -37,6 +37,15 @@ Item {
     property bool hasKittyConf: false
     property bool hasStarship: false
     property bool hasGreeter: false
+    property string currentDm: ""
+    property bool hasLogin: false
+
+    readonly property bool otherDm: root.currentDm !== "" && root.currentDm !== "greetd"
+    readonly property string dmName: ({ sddm: "SDDM", gdm: "GDM", lightdm: "LightDM", ly: "Ly", lxdm: "LXDM" })[root.currentDm] ?? root.currentDm
+    readonly property string loginDetail: !root.probed ? "Checking…"
+        : root.hasLogin ? (root.login ? "On, files refreshed" : "On")
+        : root.otherDm ? "Replaces " + root.dmName + " from the next boot"
+        : "greetd, from the next boot"
 
     readonly property bool hyprOld: root.hyprVersion !== "" && root.versionLess(root.hyprVersion, "0.56")
 
@@ -48,6 +57,7 @@ Item {
     property bool kitty: root.installMode
     property bool starship: root.installMode
     property bool greeter: root.installMode
+    property bool login: false
 
     property string wallpaper: ""
     property string startWallpaper: ""
@@ -139,6 +149,10 @@ Item {
         const term = [root.kitty ? "kitty" : "", root.starship ? "Starship" : "", root.greeter ? "greeter" : ""].filter(t => t !== "")
         if (term.length > 0)
             out.push({ id: "terminal", label: "Terminal", sub: term.join(", "), groups: ["terminal"], secs: 2 })
+        if (root.login)
+            out.push({ id: "login", label: "Login screen",
+                       sub: root.hasLogin ? "Refresh Nebula's greeter" : root.otherDm ? "greetd, replaces " + root.dmName : "greetd with Nebula's greeter",
+                       groups: ["login"], secs: 20 })
         out.push({ id: "apply", label: root.installMode ? "Colours and start" : "Look and features",
                    sub: root.wallpaper !== "" ? "Palette from " + root.fileName(root.wallpaper) : "Features and colours", groups: [], secs: 10 })
         return out
@@ -191,6 +205,7 @@ Item {
             return
         if (!root.hasLua)
             root.hyprChoice = "starter"
+        root.login = root.installMode && !root.otherDm
         if (!root.installMode) {
             root.kitty = false
             root.starship = false
@@ -256,6 +271,8 @@ Item {
             '[ -f "$h/kitty/kitty.conf" ] && echo kitty=1',
             '[ -f "$h/starship.toml" ] && echo star=1',
             'grep -qs nebula-fetch "$HOME/.bashrc" "$HOME/.zshrc" && echo greet=1',
+            'dm=/etc/systemd/system/display-manager.service; [ -e "$dm" ] && echo "dm=$(basename "$(readlink -f "$dm")" .service)"',
+            'grep -qs nebula-sway /etc/greetd/config.toml && echo login=1',
             '"$1" hypr status "$h/hypr/nebula/keybinds.lua" 2>/dev/null | grep -q \'"required": true\' && echo keys=1',
             'exit 0'].join("\n"), "sh", root.cli]
         stdout: StdioCollector {
@@ -274,6 +291,8 @@ Item {
                 root.hasKittyConf = v.kitty === "1"
                 root.hasStarship = v.star === "1"
                 root.hasGreeter = v.greet === "1"
+                root.currentDm = v.dm ?? ""
+                root.hasLogin = v.login === "1"
                 root.keysActive = v.keys === "1"
                 root.probed = true
             }
