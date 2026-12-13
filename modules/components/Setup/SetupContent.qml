@@ -10,8 +10,12 @@ Rectangle {
     id: root
 
     property bool installMode: false
+    property bool updateMode: false
     property string phase: "idle"
     property string applyState: "todo"
+    property string pullState: "todo"
+    property string pullError: ""
+    property string _pw: ""
     property bool showLog: false
 
     readonly property bool busy: root.phase === "running" || root.phase === "applying"
@@ -32,7 +36,7 @@ Rectangle {
     }
 
     function install() {
-        if (root.installMode)
+        if (setup.needsPassword)
             password.show()
         else
             root.begin("")
@@ -41,6 +45,30 @@ Rectangle {
     function begin(pw) {
         root.phase = "running"
         root.applyState = "todo"
+        if (root.updateMode && root.pullState !== "done") {
+            root._pw = pw
+            root.pullState = "running"
+            root.pullError = ""
+            pullProc.running = true
+            return
+        }
+        root.runSteps(pw)
+    }
+
+    function afterPull(ok, text) {
+        const pw = root._pw
+        root._pw = ""
+        if (!ok) {
+            root.pullState = "failed"
+            root.pullError = text.trim() !== "" ? text.trim() : "Could not get the new version."
+            root.phase = "failed"
+            return
+        }
+        root.pullState = "done"
+        root.runSteps(pw)
+    }
+
+    function runSteps(pw) {
         if (setup.runGroups.length === 0) {
             root.applyAll()
             return
@@ -74,6 +102,10 @@ Rectangle {
     function applyAll() {
         root.phase = "applying"
         root.applyState = "running"
+        if (root.updateMode) {
+            restartProc.running = true
+            return
+        }
         root.saveSettings()
         if (setup.wallpaper !== "" && (root.installMode || setup.lookChanged)) {
             wallProc.command = [setup.cli, "wallpaper", "set", setup.wallpaper, "--scheme", setup.scheme, "--mode", setup.mode]
@@ -109,6 +141,7 @@ Rectangle {
     SetupState {
         id: setup
         installMode: root.installMode
+        updateMode: root.updateMode
     }
 
     SetupRunner {
@@ -127,6 +160,19 @@ Rectangle {
     Process {
         id: wallProc
         onExited: root.afterWallpaper()
+    }
+
+    Process {
+        id: pullProc
+        command: [setup.cli, "update", "pull"]
+        stderr: StdioCollector { id: pullErr }
+        onExited: code => root.afterPull(code === 0, pullErr.text)
+    }
+
+    Process {
+        id: restartProc
+        command: [setup.cli, "restart"]
+        onExited: root.finish()
     }
 
     Process {
@@ -154,7 +200,11 @@ Rectangle {
             CustomText {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                content: root.phase === "done" ? (root.installMode ? "Nebula is ready" : "All set")
+                content: root.updateMode ? (root.phase === "done" ? "Nebula is up to date"
+                                            : root.busy ? "Updating Nebula"
+                                            : root.phase === "failed" ? "Update stopped"
+                                            : "Update Nebula")
+                       : root.phase === "done" ? (root.installMode ? "Nebula is ready" : "All set")
                        : root.busy ? (root.installMode ? "Setting up Nebula" : "Applying")
                        : root.phase === "failed" ? "Setup stopped"
                        : root.installMode ? "Set up Nebula" : "Nebula setup"
@@ -216,10 +266,66 @@ Rectangle {
                 Layout.fillHeight: true
 
                 Flickable {
+                    anchors.fill: parent
+                    visible: root.updateMode && !root.showLog
+                    contentHeight: updateCol.implicitHeight
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    interactive: contentHeight > height
+
+                    ColumnLayout {
+                        id: updateCol
+
+                        width: parent.width
+                        spacing: 12
+
+                        SetupChanges {
+                            Layout.fillWidth: true
+                            setup: setup
+                        }
+
+                        SetupSection {
+                            Layout.fillWidth: true
+                            title: "What stays"
+
+                            Repeater {
+                                model: [
+                                    { icon: "tune", text: "Your settings, layouts and widgets" },
+                                    { icon: "wallpaper", text: "Wallpapers and the colour palette" },
+                                    { icon: "keyboard", text: "Your own hyprland.lua; only ~/.config/hypr/nebula/ is refreshed" }
+                                ]
+
+                                RowLayout {
+                                    required property var modelData
+
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 32
+                                    spacing: 12
+
+                                    MaterialIconSymbol {
+                                        content: modelData.icon
+                                        iconSize: 18
+                                        customColor: Colors.surfaceVariantText
+                                    }
+
+                                    CustomText {
+                                        Layout.fillWidth: true
+                                        content: modelData.text
+                                        size: 13
+                                        weight: 400
+                                        customColor: Colors.surfaceText
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Flickable {
                     id: choices
 
                     anchors.fill: parent
-                    visible: !root.showLog
+                    visible: !root.updateMode && !root.showLog
                     contentHeight: grid.implicitHeight
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
@@ -291,6 +397,8 @@ Rectangle {
                 runner: runner
                 phase: root.phase
                 applyState: root.applyState
+                pullState: root.pullState
+                pullError: root.pullError
                 showLog: root.showLog
                 onInstall: root.install()
                 onToggleLog: root.showLog = !root.showLog

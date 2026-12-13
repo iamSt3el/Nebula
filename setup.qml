@@ -30,6 +30,7 @@ ShellRoot {
 
     Component.onCompleted: {
         Features.manageReload = false
+        Quickshell.watchFiles = false
         shellRoot.pickScreen()
     }
 
@@ -51,6 +52,7 @@ ShellRoot {
 
             anchors.fill: parent
             installMode: Quickshell.env("NEBULA_SETUP_MODE") === "install"
+            updateMode: Quickshell.env("NEBULA_SETUP_MODE") === "update"
             onClosed: Qt.quit()
         }
     }

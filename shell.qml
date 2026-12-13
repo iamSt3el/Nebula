@@ -137,6 +137,7 @@ ShellRoot{
     property bool screenTimeOn: Features.screenTime && ServiceScreenTime.enabled
     property bool scenesReady: Features.scenes && ServiceScenes.loaded
     property bool layoutsReady: ServiceLayouts.ready
+    property bool updatesReady: ServiceUpdates.ready
     property bool readingOn: Features.reading && ServiceReading.active
 
     // Lock screen - responds to `loginctl lock-session`

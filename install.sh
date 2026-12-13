@@ -52,6 +52,7 @@ NEBULA_CMD="nebula"
 ask=true
 SKIP_SYSUPDATE=false
 NO_WIZARD=false
+UPDATE=false
 W_STEPS=""
 W_HYPR=keep
 W_KEYS=0
@@ -65,6 +66,7 @@ while [[ $# -gt 0 ]]; do
     -f|--force)           ask=false ;;
     -s|--skip-sysupdate)  SKIP_SYSUPDATE=true ;;
     --no-wizard)          NO_WIZARD=true ;;
+    --update)             UPDATE=true; ask=false ;;
     --wizard-run)         WIZARD_RUN=true; ask=false ;;
     --steps)              W_STEPS=",$2,"; shift ;;
     --hypr)               W_HYPR="$2"; shift ;;
@@ -77,6 +79,7 @@ while [[ $# -gt 0 ]]; do
       echo "  -f, --force            Skip all confirmations (no setup window)"
       echo "  -s, --skip-sysupdate   Skip pacman -Syu"
       echo "      --no-wizard        Ask in the terminal instead of opening the setup window"
+      echo "      --update           Refresh packages, plugins and Nebula's files after a pull (used by nebula update)"
       echo "  -h, --help             Show this help"
       exit 0 ;;
   esac
@@ -86,6 +89,9 @@ done
 MODE=full
 if $WIZARD_RUN; then
   MODE=run
+elif $UPDATE; then
+  MODE=update
+  SKIP_SYSUPDATE=true
 elif $ask && ! $NO_WIZARD && [[ -n "$WAYLAND_DISPLAY" ]]; then
   MODE=boot
 fi
@@ -93,6 +99,7 @@ want() {
   case $MODE in
     full) return 0 ;;
     boot) [[ ",base,aur,source,fonts," == *",$1,"* ]] ;;
+    update) [[ "${W_STEPS:-,base,aur,packages,fonts,python,plugins,system,hypr,}" == *",$1,"* ]] ;;
     run)  [[ "$W_STEPS" == *",$1,"* ]] ;;
   esac
 }
@@ -160,7 +167,7 @@ x() {
       IFS= read -r -u 3 p || p=e
     else
       echo -e "   ${DIM}[r] retry    [i] ignore    [e] exit${RESET}"
-      read -rp "   ❯ " p
+      read -rp "   ❯ " p || p=e
     fi
     case $p in
       r|R|"") "$@" && status=0 || status=$? ;;
@@ -178,7 +185,7 @@ legacy_install() {
 [[ "$(whoami)" == "root" ]] && die "Run as your normal user, NOT as root or with sudo."
 
 # ── banner ────────────────────────────────────────────────────────────────────
-if ! $WIZARD_RUN; then
+if ! $WIZARD_RUN && ! $UPDATE; then
 clear
 banner "
   ███╗   ██╗███████╗██████╗ ██╗   ██╗██╗      █████╗
@@ -492,7 +499,11 @@ if want python; then
 group python
 step "Python environment"
 mkdir -p "$(dirname "$VENV_DIR")"
-v uv venv --prompt nebula "$VENV_DIR" -p 3.12
+if "$VENV_DIR/bin/python" -c 'import sys; sys.exit(sys.version_info[:2] != (3, 12))' 2>/dev/null; then
+  ok "Python venv already there, keeping it"
+else
+  v uv venv --clear --prompt nebula "$VENV_DIR" -p 3.12
+fi
 v uv pip install materialyoucolor Pillow fonttools skia-pathops --python "$VENV_DIR/bin/python"
 ok "Python venv ready at $VENV_DIR"
 CLOCK_FONT_SRC="$FONTS_DIR/GoogleSansFlex[ROND,opsz,slnt,wdth,wght].ttf"
@@ -789,6 +800,15 @@ fi
 # ── done ──────────────────────────────────────────────────────────────────────
 if $WIZARD_RUN; then
   echo "@@done"
+  exit 0
+fi
+if $UPDATE; then
+  echo ""
+  echo -e "${GREEN}${BOLD}  ✓  Nebula updated${RESET}  ${DIM}to $(git -C "$INSTALL_DIR" log -1 --format='%h  %cd' --date=format:'%Y-%m-%d %H:%M' 2>/dev/null)${RESET}"
+  if [[ ${#WARNINGS[@]} -gt 0 ]]; then
+    for w in "${WARNINGS[@]}"; do echo -e "   ${YELLOW}▲${RESET} ${DIM}${w}${RESET}"; done
+  fi
+  echo ""
   exit 0
 fi
 ELAPSED=$((SECONDS - START_TS))

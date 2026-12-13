@@ -10,6 +10,16 @@ Item {
     visible: false
 
     property bool installMode: false
+    property bool updateMode: false
+
+    property var upd: ({})
+    property bool updReady: false
+    readonly property int behind: root.upd.behind ?? 0
+    readonly property bool canUpdate: root.updReady && !!root.upd.repo && root.behind > 0 && !root.upd.dirty && (root.upd.error ?? "") === ""
+    readonly property var updSteps: root.upd.steps ?? []
+    readonly property var sudoGroups: ["sysupdate", "base", "aur", "packages", "fonts", "plugins", "system"]
+    readonly property bool needsPassword: root.installMode || root.runGroups.some(g => root.sudoGroups.indexOf(g) >= 0)
+    readonly property bool ready: root.updateMode ? root.probed && root.canUpdate : root.probed && root.featsReady && root.lookReady
 
     readonly property string shellDir: Quickshell.shellDir
     readonly property string cli: root.shellDir + "/bin/nebula"
@@ -90,7 +100,28 @@ Item {
 
     readonly property bool keysOffered: root.installMode ? root.ownConfig : (root.hasLua && !root.keysActive)
 
+    function updatePlan() {
+        const out = []
+        const has = g => root.updSteps.indexOf(g) >= 0
+        const pick = list => list.filter(g => has(g))
+        out.push({ id: "pull", label: "Get the new version", sub: (root.upd.current ?? "") + " → " + (root.upd.latest ?? ""), groups: [], secs: 10 })
+        if (pick(["base", "aur", "packages"]).length > 0)
+            out.push({ id: "packages", label: "Packages", sub: "Anything new from pacman and the AUR", groups: pick(["base", "aur", "packages"]), secs: 90 })
+        if (has("fonts"))
+            out.push({ id: "fonts", label: "Fonts", sub: "Rubik, Titan One, Google Sans Flex", groups: ["fonts"], secs: 20 })
+        if (pick(["python", "plugins"]).length > 0)
+            out.push({ id: "build", label: has("plugins") ? "Rebuild plugins" : "Python", sub: pick(["python", "plugins"]).map(g => g === "python" ? "Python venv" : "WfRecorder, Nebula, video wallpapers").join(", "), groups: pick(["python", "plugins"]), secs: has("plugins") ? 90 : 30 })
+        if (has("system"))
+            out.push({ id: "system", label: "Command and services", sub: "nebula command, app entry, services", groups: ["system"], secs: 15 })
+        if (has("hypr"))
+            out.push({ id: "hypr", label: "Hyprland files", sub: "Refresh ~/.config/hypr/nebula", groups: ["hypr"], secs: 2 })
+        out.push({ id: "apply", label: "Restart Nebula", sub: "Opens on the new version", groups: [], secs: 5 })
+        return out
+    }
+
     readonly property var plan: {
+        if (root.updateMode)
+            return root.updatePlan()
         const out = []
         if (root.installMode) {
             if (root.backup)
@@ -124,6 +155,9 @@ Item {
     readonly property int planSecs: root.plan.reduce((a, r) => a + r.secs, 0)
 
     function runArgs() {
+        if (root.updateMode)
+            return ["--hypr", "keep", "--keys", root.keysActive ? "1" : "0",
+                    "--kitty", "0", "--starship", "0", "--greeter", "0"]
         return ["--hypr", root.ownConfig ? "keep" : "starter",
                 "--keys", root.keys ? "1" : "0",
                 "--kitty", root.kitty ? "1" : "0",
@@ -242,6 +276,27 @@ Item {
                 root.hasGreeter = v.greet === "1"
                 root.keysActive = v.keys === "1"
                 root.probed = true
+            }
+        }
+    }
+
+    function checkUpdate() {
+        root.updReady = false
+        updProc.running = true
+    }
+
+    Process {
+        id: updProc
+        running: root.updateMode
+        command: [root.cli, "update", "check", "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.upd = JSON.parse(text)
+                } catch (e) {
+                    root.upd = ({ error: "Could not read the update check." })
+                }
+                root.updReady = true
             }
         }
     }

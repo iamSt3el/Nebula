@@ -13,6 +13,7 @@ Item {
     anchors.fill: parent
 
     property var info: ({})
+    readonly property string version: ServiceUpdates.version !== "" ? ServiceUpdates.version : "1.1.0"
     property bool copied: false
 
     readonly property string home: Quickshell.env("HOME") ?? ""
@@ -234,7 +235,7 @@ Item {
                         onTriggered: logo.play()
                     }
                 }
-                title: "Nebula 1.0.0"
+                title: "Nebula " + root.version
                 subtitle: "A modern desktop shell for Wayland" + (root.revision !== "" ? " · " + root.revision.replace("*", "") + (root.dirty ? " with local changes" : "") : "")
 
                 M3Button {
@@ -442,6 +443,61 @@ Item {
                     SpecRow { label: "Issues"; value: "Report a problem"; url: root.links[1].url }
                 }
             }
+
+            StageHeading { text: "Updates" }
+
+            StageRow {
+                icon: ServiceUpdates.available ? "system_update" : "verified"
+                title: ServiceUpdates.available ? (ServiceUpdates.latestVersion !== "" && ServiceUpdates.latestVersion !== root.version ? "Nebula " + ServiceUpdates.latestVersion + " is ready" : "A new version is ready") : "Nebula updates"
+                subtitle: ServiceUpdates.dirty && ServiceUpdates.available
+                    ? "Your Nebula folder has changes of its own. Commit or stash them to update."
+                    : ServiceUpdates.summary + (ServiceUpdates.current !== "" ? " · " + ServiceUpdates.current : "")
+                tonal: ServiceUpdates.available
+
+                M3Button {
+                    visible: ServiceUpdates.available && !ServiceUpdates.dirty
+                    size: "small"
+                    icon: "download"
+                    label: "Update"
+                    onClicked: {
+                        GlobalStates.settingsOpen = false
+                        ServiceUpdates.openUpdater()
+                    }
+                }
+
+                M3Button {
+                    visible: !ServiceUpdates.available
+                    size: "small"
+                    variant: "tonal"
+                    icon: "refresh"
+                    label: ServiceUpdates.checking ? "Checking" : "Check now"
+                    enabledButton: !ServiceUpdates.checking
+                    onClicked: ServiceUpdates.check(true)
+                }
+            }
+
+            Repeater {
+                model: ServiceUpdates.available ? ServiceUpdates.changes.slice(0, 5) : []
+
+                StageRow {
+                    required property var modelData
+                    icon: "commit"
+                    title: modelData.subject
+                    value: modelData.date
+                }
+            }
+
+            StageSwitchRow {
+                icon: "notifications"
+                title: "Tell me about updates"
+                subtitle: "Checks GitHub every few hours and sends a notification with Update and Later"
+                checked: SettingsConfig.general.updateNotify ?? true
+                onToggled: on => SettingsConfig.general = Object.assign({}, SettingsConfig.general, { updateNotify: on })
+            }
+
+            StageNote {
+                content: "From a terminal: nebula update. It pulls the new version, refreshes packages and plugins, and restarts the shell."
+            }
         }
 
         StageLazy {
@@ -486,7 +542,7 @@ Item {
                 title: "This computer"
 
                 StageHeading { text: "Software" }
-                StageInfoRow { title: "Nebula"; value: "1.0.0" + (root.revision !== "" ? " (" + root.revision + ")" : "") }
+                StageInfoRow { title: "Nebula"; value: root.version + (root.revision !== "" ? " (" + root.revision + ")" : "") }
                 StageInfoRow { title: "Quickshell"; value: root.shown(root.info.quickshell) }
                 StageInfoRow { title: "Compositor"; value: root.shown(root.info.compositor) }
                 StageInfoRow { title: "Kernel"; value: root.shown(root.info.kernel) }

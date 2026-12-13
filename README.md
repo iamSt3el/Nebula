@@ -77,6 +77,25 @@ When it finishes, Nebula starts with the wallpaper and colours you picked. Log i
 once so new group memberships apply. Running the installer again replaces the files in `~/.config/hypr/nebula/`
 that it ships, so keep your own changes in a file of your own.
 
+## Updating
+
+Nebula checks GitHub every few hours. When there is a new version you get a notification
+with **Update** and **Later**. Update opens the setup window in update mode: it lists what
+changed, pulls the new version, rebuilds only what the update touched (packages, plugins,
+the `nebula` command or `~/.config/hypr/nebula/`), and restarts the shell. It asks for your
+password only when a step needs it. Later hides that version until the next one comes out.
+
+You can also update yourself:
+
+- **Settings › About › Updates** shows what is new and has an Update button. The switch
+  there turns the notifications off.
+- **From a terminal**, run `nebula update`. It prints the new changes, asks once, then does
+  the same steps as the window. `nebula update check` only looks.
+
+Your settings, layouts, wallpapers and your own `hyprland.lua` stay as they are. If you
+have edited files inside the Nebula folder, the update stops and tells you to commit or
+stash them first.
+
 ## Command line
 
 The shell does its background work through one command, and you can use it too:
@@ -84,6 +103,7 @@ The shell does its background work through one command, and you can use it too:
 ```bash
 nebula start                          # or stop, restart
 nebula setup                          # the setup window again
+nebula update                         # get the latest Nebula (check: only look)
 nebula wallpaper set ~/wallpaper/forest.png
 nebula scheme set --mode light        # or --variant vibrant
 nebula apps                           # which apps follow the palette

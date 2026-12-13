@@ -10,6 +10,8 @@ Rectangle {
     required property SetupRunner runner
     required property string phase
     required property string applyState
+    property string pullState: "todo"
+    property string pullError: ""
     required property bool showLog
 
     signal install
@@ -21,6 +23,8 @@ Rectangle {
             return "todo"
         if (row.id === "apply")
             return root.applyState
+        if (row.id === "pull")
+            return root.pullState
         const s = row.groups.map(g => root.runner.states[g] ?? "todo")
         if (s.indexOf("failed") >= 0)
             return "failed"
@@ -161,7 +165,7 @@ Rectangle {
                 spacing: 6
 
                 CustomText {
-                    content: root.runner.waitingForAnswer ? "This step failed" : "Setup stopped"
+                    content: root.runner.waitingForAnswer ? "This step failed" : root.setup.updateMode ? "Update stopped" : "Setup stopped"
                     size: 14
                     weight: 500
                     customColor: Colors.errorContainerText
@@ -172,7 +176,7 @@ Rectangle {
                     wrapMode: Text.Wrap
                     elide: Text.ElideNone
                     maximumLineCount: 3
-                    content: (root.runner.waitingForAnswer ? root.runner.failedCommand : root.runner.fatal).split(root.setup.home).join("~")
+                    content: (root.runner.waitingForAnswer ? root.runner.failedCommand : root.pullError !== "" ? root.pullError : root.runner.fatal).split(root.setup.home).join("~")
                     size: 12
                     weight: 400
                     customColor: Colors.errorContainerText
@@ -222,6 +226,19 @@ Rectangle {
         }
 
         CustomText {
+            visible: root.phase === "done" && root.setup.updateMode
+            Layout.fillWidth: true
+            Layout.bottomMargin: 6
+            wrapMode: Text.Wrap
+            elide: Text.ElideNone
+            horizontalAlignment: Text.AlignHCenter
+            content: "Nebula restarted on the new version."
+            size: 12
+            weight: 400
+            customColor: Colors.surfaceVariantText
+        }
+
+        CustomText {
             visible: root.runner.warnings.length > 0 && root.phase !== "idle"
             Layout.fillWidth: true
             Layout.bottomMargin: 6
@@ -250,19 +267,21 @@ Rectangle {
                 visible: root.phase === "idle" || root.phase === "done" || root.phase === "failed"
                 variant: "filled"
                 size: "medium"
-                icon: root.phase === "idle" ? (root.setup.installMode ? "download" : "check") : "close"
-                label: root.phase === "idle" ? (root.setup.installMode ? "Install" : "Apply") : "Close"
-                enabledButton: root.phase !== "idle" || (root.setup.probed && root.setup.featsReady && root.setup.lookReady)
-                onClicked: root.phase === "idle" ? root.install() : root.close()
+                icon: root.phase !== "idle" ? "close" : root.setup.updateMode && root.setup.updReady && !root.setup.canUpdate ? "close"
+                    : root.setup.installMode || root.setup.updateMode ? "download" : "check"
+                label: root.phase !== "idle" ? "Close" : root.setup.updateMode ? (root.setup.updReady && !root.setup.canUpdate ? "Close" : "Update")
+                    : root.setup.installMode ? "Install" : "Apply"
+                enabledButton: root.phase !== "idle" || root.setup.ready || (root.setup.updateMode && root.setup.updReady)
+                onClicked: root.phase === "idle" && root.setup.ready ? root.install() : root.close()
             }
         }
 
         CustomText {
-            visible: root.phase === "idle" && root.setup.installMode
+            visible: root.phase === "idle" && root.setup.needsPassword && (!root.setup.updateMode || root.setup.canUpdate)
             Layout.fillWidth: true
             Layout.topMargin: 6
             horizontalAlignment: Text.AlignHCenter
-            content: "Asks for your password once, before packages"
+            content: root.setup.updateMode ? "Asks for your password once, for pacman and the plugin build" : "Asks for your password once, before packages"
             size: 12
             weight: 400
             customColor: Colors.outline

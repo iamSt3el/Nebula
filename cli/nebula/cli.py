@@ -53,6 +53,9 @@ Shell
   nebula start [--foreground]      start the shell (plus the clipboard watcher)
   nebula stop | restart            stop or restart the shell
   nebula setup [--close]           open the setup window (look, features, terminal, shortcuts)
+  nebula setup --update            open the setup window to update Nebula
+  nebula update                    pull the latest Nebula from GitHub, refresh packages and plugins, restart
+  nebula update check [--json]     see whether there is a newer Nebula on GitHub
   nebula doctor                    check packages Nebula needs
   nebula migrate                   move settings from ~/.cache/quickshell to ~/.config/nebula
   nebula uninstall [--purge]       remove Nebula from your session (--purge also deletes settings and code)
@@ -297,9 +300,27 @@ def cmd_setup(a) -> int:
     config = str(SHELL_DIR / "setup.qml")
     if a.close:
         return subprocess.run([qs, "kill", "-p", config], capture_output=True).returncode
-    return subprocess.run([qs, "-n", "-d", "-p", config],
+    env = dict(os.environ)
+    if a.update:
+        env["NEBULA_SETUP_MODE"] = "update"
+    return subprocess.run([qs, "-n", "-d", "-p", config], env=env,
                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                           stderr=subprocess.DEVNULL).returncode
+
+
+def cmd_update(a) -> int:
+    from nebula import update
+    if a.action in ("check", "pull"):
+        return update.main(a.action, as_json=a.json, fetch=not a.no_fetch)
+    qs = shutil.which("qs") or shutil.which("quickshell")
+    was_up = bool(qs) and _shell_up(qs)
+    code = update.main("run", yes=a.yes)
+    if code == 0 and was_up and update.status(fetch=False)["behind"] == 0:
+        a.foreground = False
+        a.splash = False
+        cmd_restart(a)
+        print("Nebula restarted.")
+    return code
 
 
 def _qs_bin():
@@ -669,6 +690,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     su = sub.add_parser("setup", help="open the setup window")
     su.add_argument("--close", action="store_true")
+    su.add_argument("--update", action="store_true", help="open it in update mode")
+
+    upd = sub.add_parser("update", help="update Nebula from GitHub")
+    upd.add_argument("action", nargs="?", choices=["check", "pull"])
+    upd.add_argument("--json", action="store_true")
+    upd.add_argument("--no-fetch", action="store_true", help="don't ask GitHub, use what was fetched last")
+    upd.add_argument("--yes", action="store_true", help="don't ask first")
 
     lo = sub.add_parser("layout", help="save and load whole-shell layouts")
     lo.add_argument("action", nargs="?", choices=["list", "save", "load", "update", "undo", "delete", "import", "export"])
@@ -698,12 +726,12 @@ def main(argv=None) -> None:
         _shell_tool(argv[0], argv[1:])
 
     parser = build_parser()
-    if argv[0] not in ("wallpaper", "scheme", "apps", "doctor", "ipc", "setup", "start", "stop", "restart", "layout", "migrate", "uninstall"):
+    if argv[0] not in ("wallpaper", "scheme", "apps", "doctor", "ipc", "setup", "update", "start", "stop", "restart", "layout", "migrate", "uninstall"):
         print(f"nebula: unknown command '{argv[0]}'. Run `nebula help`.", file=sys.stderr)
         sys.exit(2)
     a = parser.parse_args(argv)
     handler = {"wallpaper": cmd_wallpaper, "scheme": cmd_scheme, "apps": cmd_apps,
-               "doctor": cmd_doctor, "ipc": cmd_ipc, "setup": cmd_setup,
+               "doctor": cmd_doctor, "ipc": cmd_ipc, "setup": cmd_setup, "update": cmd_update,
                "start": cmd_start, "stop": cmd_stop, "restart": cmd_restart, "layout": cmd_layout,
                "migrate": cmd_migrate, "uninstall": cmd_uninstall}[a.command]
     sys.exit(handler(a) or 0)
