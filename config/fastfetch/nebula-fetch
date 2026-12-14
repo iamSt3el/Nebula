@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import os
+import random
 import struct
 import subprocess
 import sys
@@ -12,11 +13,12 @@ import termios
 import time
 
 HOME = os.path.expanduser("~")
-LOGO_SVG = next((p for p in (os.path.join(HOME, ".config/quickshell", d, "assets/nebula.svg") for d in ("nebula", ""))
-                 if os.path.isfile(p)), "")
 LOGO_CACHE = os.path.join(HOME, ".cache/quickshell/fetch-logo")
 LOGO_ROWS = 6
-LOGO_BOX = (4.5, 10.5, 91, 79)
+LOGO_BOX = (2, 2, 96, 96)
+LOGO_MS = 1800
+LOGO_FRAMES = 40
+ARMS = ((40, -110, 3, 10), (27.5, 10, 3, 9), (15, 130, 2.6, 7.5))
 COLORS = os.path.join(HOME, ".cache/quickshell/colors.json")
 WEATHER = os.path.join(HOME, ".cache/quickshell/weather.json")
 WEATHER_MAX_AGE = 3 * 3600
@@ -24,6 +26,9 @@ GAP = 4
 
 FALLBACK = {
     "primary": "#ecc06c",
+    "primaryContainer": "#c09347",
+    "secondary": "#d8c4a0",
+    "tertiary": "#b0cfa6",
     "surfaceText": "#eae1d7",
     "surfaceVariantText": "#d3c5b4",
     "outline": "#9a8f7f",
@@ -59,6 +64,128 @@ def cell_size():
     return xp / cols, yp / rows
 
 
+def clamp(v):
+    return max(0.0, min(1.0, v))
+
+
+def seg(p, a, b):
+    return clamp((p - a) / (b - a))
+
+
+def lerp(a, b, t):
+    return a + (b - a) * t
+
+
+def bezier(x1, y1, x2, y2, x):
+    if x <= 0:
+        return 0.0
+    if x >= 1:
+        return 1.0
+    cx = 3 * x1
+    bx = 3 * (x2 - x1) - cx
+    ax = 1 - cx - bx
+    cy = 3 * y1
+    by = 3 * (y2 - y1) - cy
+    ay = 1 - cy - by
+    t = x
+    for _ in range(10):
+        d = (3 * ax * t + 2 * bx) * t + cx
+        if abs(d) < 1e-7:
+            break
+        t -= (((ax * t + bx) * t + cx) * t - x) / d
+    t = clamp(t)
+    return ((ay * t + by) * t + cy) * t
+
+
+def decel(x):
+    return bezier(0.05, 0.7, 0.1, 1, x)
+
+
+def soft(x):
+    return bezier(0.4, 0, 0.2, 1, x)
+
+
+def std(x):
+    return bezier(0.2, 0, 0, 1, x)
+
+
+def arm_path(i, p):
+    r, a0, w0, w1 = ARMS[i]
+    a = 0.12 + 0.08 * (2 - i)
+    k = decel(seg(p, a, a + 0.5))
+    if k < 0.002:
+        return "", 0.0
+    ws = lerp(0.55, 1, decel(seg(p, a, a + 0.3)))
+    op = soft(seg(p, a, a + 0.07))
+    start = a0 - 42 * (1 - k)
+    n = 96
+    inner, outer = [], []
+    for j in range(n + 1):
+        u = j / n
+        rad = math.radians(start + 255 * k * u)
+        w = lerp(w0, w1, k * u) * ws / 2
+        c, s = math.cos(rad), math.sin(rad)
+        inner.append(f"{50 + (r - w) * c:.2f} {50 + (r - w) * s:.2f}")
+        outer.append(f"{50 + (r + w) * c:.2f} {50 + (r + w) * s:.2f}")
+    cap0 = w0 * ws / 2
+    cap1 = lerp(w0, w1, k) * ws / 2
+    d = "M" + "L".join(inner)
+    d += f"A{cap1:.2f} {cap1:.2f} 0 0 0 {outer[-1]}"
+    d += "L" + "L".join(reversed(outer[:-1]))
+    d += f"A{cap0:.2f} {cap0:.2f} 0 0 0 {inner[0]}Z"
+    return d, op
+
+
+def logo_svg(p, tones, box):
+    x, y, w, h = box
+    glow_t = seg(p, 0.06, 0.5)
+    glow_r = lerp(6, 22, decel(glow_t))
+    glow_op = 0.28 * (1 - std(glow_t)) if 0 < glow_t < 1 else 0
+    rot = -28 * (1 - decel(p))
+    sc = lerp(0.94, 1, decel(seg(p, 0, 0.85)))
+    core_r = 6.4 * lerp(0.2, 1, decel(seg(p, 0, 0.3)))
+    core_op = soft(seg(p, 0, 0.14))
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {w} {h}">']
+    if glow_op > 0:
+        parts.append(f'<circle cx="50" cy="50" r="{glow_r:.2f}" fill="{tones[1]}" fill-opacity="{glow_op:.3f}"/>')
+    parts.append(f'<g transform="rotate({rot:.2f} 50 50) translate(50 50) scale({sc:.4f}) translate(-50 -50)">')
+    for i in range(3):
+        d, op = arm_path(i, p)
+        if d:
+            parts.append(f'<path d="{d}" fill="{tones[i]}" fill-opacity="{op:.3f}"/>')
+    if core_op > 0:
+        parts.append(f'<circle cx="50" cy="50" r="{core_r:.2f}" fill="{tones[3]}" fill-opacity="{core_op:.3f}"/>')
+    parts.append("</g></svg>")
+    return "".join(parts)
+
+
+def render_frames(tones, wp, hp, folder):
+    procs = []
+    for f in range(LOGO_FRAMES):
+        p = f / (LOGO_FRAMES - 1)
+        out = os.path.join(folder, f"{f:02d}.png")
+        try:
+            proc = subprocess.Popen(
+                ["rsvg-convert", "-w", str(wp), "-h", str(hp), "-o", out],
+                stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            return False
+        proc.stdin.write(logo_svg(p, tones, LOGO_BOX).encode())
+        proc.stdin.close()
+        procs.append(proc)
+    return all(proc.wait() == 0 for proc in procs)
+
+
+def kitty_chunks(head, png):
+    data = base64.b64encode(png).decode()
+    chunks = [data[i:i + 4096] for i in range(0, len(data), 4096)] or [""]
+    out = ""
+    for i, chunk in enumerate(chunks):
+        more = int(i < len(chunks) - 1)
+        out += f"\033_G{head + ',' if i == 0 else ''}m={more};{chunk}\033\\"
+    return out
+
+
 def logo_image(hexes):
     cell = cell_size()
     if not cell:
@@ -69,39 +196,36 @@ def logo_image(hexes):
     hp = round(rows * ch)
     cols = math.ceil(hp * w / h / cw)
     wp = round(cols * cw)
-    try:
-        with open(LOGO_SVG) as f:
-            svg = f.read()
-    except OSError:
-        return None
+    tones = (hexes["primaryContainer"], hexes["primary"], hexes["secondary"], hexes["tertiary"])
     key = hashlib.sha1(
-        f"{svg}{hexes['primary']}{hexes['surfaceText']}{wp}x{hp}".encode()).hexdigest()[:16]
-    path = os.path.join(LOGO_CACHE, f"{key}.png")
-    if not os.path.exists(path):
-        lines = svg.splitlines()
-        svg = "\n".join(
-            l.replace("#000", hexes["surfaceText"] if "M50 49" in l else hexes["primary"])
-            for l in lines)
-        svg = svg.replace('viewBox="0 0 100 100"', f'viewBox="{x} {y} {w} {h}"')
-        try:
-            png = subprocess.run(
-                ["rsvg-convert", "-w", str(wp), "-h", str(hp)],
-                input=svg.encode(), capture_output=True, check=True).stdout
-        except (OSError, subprocess.CalledProcessError):
-            return None
+        f"spiral2{''.join(tones)}{wp}x{hp}{LOGO_FRAMES}".encode()).hexdigest()[:16]
+    folder = os.path.join(LOGO_CACHE, key)
+    if not os.path.isfile(os.path.join(folder, f"{LOGO_FRAMES - 1:02d}.png")):
         os.makedirs(LOGO_CACHE, exist_ok=True)
         for old in os.listdir(LOGO_CACHE):
-            os.remove(os.path.join(LOGO_CACHE, old))
-        with open(path, "wb") as f:
-            f.write(png)
-    with open(path, "rb") as f:
-        data = base64.b64encode(f.read()).decode()
-    chunks = [data[i:i + 4096] for i in range(0, len(data), 4096)]
-    out = ""
-    for i, chunk in enumerate(chunks):
-        more = int(i < len(chunks) - 1)
-        head = f"a=T,f=100,c={cols},r={rows},C=1,q=2," if i == 0 else ""
-        out += f"\033_G{head}m={more};{chunk}\033\\"
+            path = os.path.join(LOGO_CACHE, old)
+            if os.path.isdir(path):
+                for f in os.listdir(path):
+                    os.remove(os.path.join(path, f))
+                os.rmdir(path)
+            else:
+                os.remove(path)
+        os.makedirs(folder)
+        if not render_frames(tones, wp, hp, folder):
+            return None
+    frames = []
+    for f in range(LOGO_FRAMES):
+        with open(os.path.join(folder, f"{f:02d}.png"), "rb") as fh:
+            frames.append(fh.read())
+    gap = round(LOGO_MS / (LOGO_FRAMES - 1))
+    img = random.randint(1, 0xFFFFFF)
+    if os.environ.get("NEBULA_FETCH_STILL"):
+        return kitty_chunks(f"a=T,f=100,i={img},c={cols},r={rows},C=1,q=2", frames[-1]), cols, rows
+    out = kitty_chunks(f"a=T,f=100,i={img},c={cols},r={rows},C=1,q=2", frames[0])
+    for png in frames[1:]:
+        out += kitty_chunks(f"a=f,f=100,i={img},z={gap},q=2", png)
+    out += f"\033_Ga=a,i={img},r=1,z={gap},q=2;\033\\"
+    out += f"\033_Ga=a,i={img},s=3,v=2,q=2;\033\\"
     return out, cols, rows
 
 
