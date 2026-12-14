@@ -1,0 +1,242 @@
+{
+    "nebulaLayout": 1,
+    "name": "Split",
+    "saved": "",
+    "builtin": true,
+    "about": "M3 Expressive split buttons and button groups: act on the left half, open options from the arrow",
+    "sections": {
+        "bar": {
+            "bar": {
+                "edgeVersion": 2,
+                "renderer": "blob",
+                "side": "bottom",
+                "height": 44,
+                "itemGap": 6,
+                "blockGap": 8,
+                "radius": 22,
+                "border": {
+                    "on": false,
+                    "size": 6,
+                    "radius": 16,
+                    "top": true,
+                    "right": true,
+                    "bottom": true,
+                    "left": true
+                },
+                "shadow": {
+                    "on": true,
+                    "size": 10,
+                    "strength": 24
+                },
+                "dock": {
+                    "edgeModel": true,
+                    "side": "bottom",
+                    "style": "pill",
+                    "height": 56,
+                    "iconSize": 28
+                },
+                "groups": {},
+                "margins": {},
+                "blocks": [
+                    {
+                        "id": "split-clock",
+                        "anchor": "left",
+                        "edge": "bottom",
+                        "items": [
+                            "clock"
+                        ]
+                    },
+                    {
+                        "id": "split-spaces",
+                        "anchor": "left",
+                        "edge": "bottom",
+                        "items": [
+                            "workspaces"
+                        ]
+                    },
+                    {
+                        "id": "split-quick",
+                        "anchor": "left",
+                        "edge": "bottom",
+                        "items": [
+                            "dnd",
+                            "caffeine",
+                            "micMute"
+                        ]
+                    },
+                    {
+                        "id": "split-music",
+                        "anchor": "center",
+                        "edge": "bottom",
+                        "items": [
+                            "music"
+                        ]
+                    },
+                    {
+                        "id": "split-music-more",
+                        "anchor": "center",
+                        "edge": "bottom",
+                        "items": [
+                            "glyph#splitmusic"
+                        ]
+                    },
+                    {
+                        "id": "split-status",
+                        "anchor": "right",
+                        "edge": "bottom",
+                        "items": [
+                            "tray",
+                            "wifi",
+                            "bluetooth",
+                            "volume",
+                            "battery"
+                        ]
+                    },
+                    {
+                        "id": "split-alerts",
+                        "anchor": "right",
+                        "edge": "bottom",
+                        "items": [
+                            "notifications"
+                        ]
+                    },
+                    {
+                        "id": "split-lock",
+                        "anchor": "right",
+                        "edge": "bottom",
+                        "items": [
+                            "glyph#splitlock"
+                        ]
+                    },
+                    {
+                        "id": "split-power",
+                        "anchor": "right",
+                        "edge": "bottom",
+                        "items": [
+                            "glyph#splitpower"
+                        ]
+                    }
+                ],
+                "blockStyles": {
+                    "split-clock": {
+                        "panels": "floating",
+                        "tint": "primary"
+                    },
+                    "split-spaces": {
+                        "panels": "floating"
+                    },
+                    "split-quick": {
+                        "panels": "floating"
+                    },
+                    "split-music": {
+                        "panels": "floating",
+                        "tint": "tertiary",
+                        "corners": {
+                            "tr": 4,
+                            "br": 4
+                        }
+                    },
+                    "split-music-more": {
+                        "panels": "floating",
+                        "tint": "tertiary",
+                        "corners": {
+                            "tl": 4,
+                            "bl": 4
+                        },
+                        "gapBefore": 2
+                    },
+                    "split-status": {
+                        "panels": "floating"
+                    },
+                    "split-alerts": {
+                        "panels": "floating"
+                    },
+                    "split-lock": {
+                        "panels": "floating",
+                        "tint": "error",
+                        "corners": {
+                            "tr": 4,
+                            "br": 4
+                        }
+                    },
+                    "split-power": {
+                        "panels": "floating",
+                        "tint": "error",
+                        "corners": {
+                            "tl": 4,
+                            "bl": 4
+                        },
+                        "gapBefore": 2
+                    }
+                },
+                "itemStyles": {
+                    "workspaces": {
+                        "pad": 0
+                    }
+                },
+                "options": {
+                    "clock": {
+                        "style": "twotone",
+                        "use24": true
+                    },
+                    "workspaces": {
+                        "style": "nav"
+                    },
+                    "dnd": {
+                        "look": "tile"
+                    },
+                    "caffeine": {
+                        "look": "tile"
+                    },
+                    "micMute": {
+                        "look": "tile"
+                    },
+                    "wifi": {
+                        "glyph": "segmented"
+                    },
+                    "battery": {
+                        "showPercent": true
+                    },
+                    "glyph#splitmusic": {
+                        "symbol": "expand_more",
+                        "size": 20,
+                        "role": "tertiary",
+                        "action": "musicSources"
+                    },
+                    "glyph#splitlock": {
+                        "symbol": "lock",
+                        "label": "Lock",
+                        "size": 18,
+                        "role": "error",
+                        "action": "lock"
+                    },
+                    "glyph#splitpower": {
+                        "symbol": "expand_more",
+                        "size": 20,
+                        "role": "error",
+                        "action": "power"
+                    }
+                },
+                "edges": {
+                    "bottom": {
+                        "sys": true,
+                        "hidden": false,
+                        "autoHide": false,
+                        "shape": "pill",
+                        "height": 44,
+                        "radius": 22,
+                        "gaps": {
+                            "edge": 10,
+                            "block": 8,
+                            "end": 14,
+                            "fill": 0,
+                            "radius": -1,
+                            "slant": 0
+                        }
+                    }
+                }
+            },
+            "general": {}
+        }
+    }
+}

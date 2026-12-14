@@ -17,6 +17,12 @@ Item {
     property real ringWidth: 0
     property color ringColor: "transparent"
     property bool usable: true
+    readonly property string heroShape: root.shape
+    readonly property color heroColor: root.tone
+    readonly property string heroIcon: root.icon
+    readonly property color heroIconColor: root.iconColor
+    readonly property real heroIconSize: root.iconSize
+    readonly property real heroIconFill: 1
     signal tapped
 
     implicitWidth: root.side

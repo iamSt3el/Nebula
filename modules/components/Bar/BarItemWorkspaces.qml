@@ -73,7 +73,7 @@ Item {
     onHeightChanged: GlobalStates.dockIconsVersion++
 
     implicitWidth: face.item ? face.item.implicitWidth : 0
-    implicitHeight: root.verticalReady && face.item ? face.item.implicitHeight : 30 * root.k
+    implicitHeight: (root.verticalReady || root.style === "nav") && face.item ? face.item.implicitHeight : 30 * root.k
 
     function focusWs(id, ws) {
         if (ws)
@@ -118,6 +118,7 @@ Item {
             case "worm":    return wormComp
             case "numbers": return numbersComp
             case "kanji":   return kanjiComp
+            case "nav":     return navComp
             }
             return pillComp
         }
@@ -175,6 +176,13 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    Component {
+        id: navComp
+        BarWsNav {
+            owner: root
         }
     }
 

@@ -46,6 +46,8 @@ Item {
     }
 
     HeroTag { key: "app"; item: appPlate; owner: root }
+    HeroTag { key: "winTitle"; item: winTitleText; owner: root }
+    HeroTag { key: "winApp"; item: winAppText; owner: root }
 
     Rectangle {
         id: appPlate
@@ -86,6 +88,7 @@ Item {
             spacing: 0
 
             CustomText {
+                id: winAppText
                 visible: BarLayout.opt(root.itemId, "lines") !== "one"
                 Layout.maximumWidth: root.cap
                 content: ToplevelManager.activeToplevel
@@ -97,6 +100,7 @@ Item {
                 elide: Text.ElideRight
             }
             CustomText {
+                id: winTitleText
                 Layout.maximumWidth: root.cap
                 content: ToplevelManager.activeToplevel
                          ? (ToplevelManager.activeToplevel.title ?? "")

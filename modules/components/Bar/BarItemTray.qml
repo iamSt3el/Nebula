@@ -28,6 +28,8 @@ Item {
             iconPx: root.iconPx
             plate: root.plate
             limit: root.limit
+            lean: root.host ? (root.host.lean ?? 0) : 0
+            leanRadius: root.host ? (root.host.pillRadius ?? -1) : -1
             onOverflowHovered: src => {
                 if (root.host && root.host.openTrayOverflow)
                     root.host.openTrayOverflow(src, root.limit, false)

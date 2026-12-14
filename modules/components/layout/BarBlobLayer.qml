@@ -53,7 +53,7 @@ BlobField {
         const k = blob.smoothing
         const keys = []
         blob.blobs = Geom.mergeFlush(Geom.squareAll(Geom.snapFaces(blob.rawBlobs), blob.hole, k)).map(r => Object.assign(r, {
-            merge: (r.k ?? k) / k, frameMerge: (r.k ?? k) / k,
+            merge: r.crisp ? 0 : (r.k ?? k) / k, frameMerge: (r.k ?? k) / k,
             goo: Geom.gooCode(r, keys)
         }))
     }

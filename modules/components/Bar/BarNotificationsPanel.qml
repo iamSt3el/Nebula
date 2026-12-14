@@ -29,6 +29,8 @@ Item {
     property real now: Date.now()
     property int openSeq: 0
     property bool clearing: false
+    property real seenMark: 0
+    signal collapseRow(var group)
     readonly property int shownRows: root.fresh.length + root.olderShown.length
     readonly property int olderCap: 4
 
@@ -37,8 +39,8 @@ Item {
         return ServiceNotification.groupedNotifications.slice()
             .sort((a, b) => (b.latest?.arrivalTimestamp ?? 0) - (a.latest?.arrivalTimestamp ?? 0))
     }
-    readonly property var fresh: root.sorted.filter(g => (g.latest?.arrivalTimestamp ?? 0) > ServiceNotification.seenAt)
-    readonly property var older: root.sorted.filter(g => (g.latest?.arrivalTimestamp ?? 0) <= ServiceNotification.seenAt)
+    readonly property var fresh: root.sorted.filter(g => (g.latest?.arrivalTimestamp ?? 0) > root.seenMark)
+    readonly property var older: root.sorted.filter(g => (g.latest?.arrivalTimestamp ?? 0) <= root.seenMark)
 
     property string dragSection: ""
     property int dragIndex: -1
@@ -87,11 +89,11 @@ Item {
         easing.type: Easing.InCubic
         onFinished: {
             const target = root.dismissTarget
+            if (target)
+                root.collapseRow(target)
             root.dismissTarget = null
             root.dragDistance = 0
             root.dragIndex = -1
-            if (target)
-                ServiceNotification.removeGroup(target)
         }
     }
 
@@ -209,7 +211,24 @@ Item {
             root.showAllOlder = false
         }
     }
+    Connections {
+        target: GlobalStates
+        function onNotificationCenterOpenChanged() {
+            if (GlobalStates.notificationCenterOpen)
+                seenTimer.stop()
+            else
+                seenTimer.restart()
+        }
+    }
+
+    Timer {
+        id: seenTimer
+        interval: 700
+        onTriggered: root.seenMark = ServiceNotification.seenAt
+    }
+
     Component.onCompleted: {
+        root.seenMark = ServiceNotification.seenAt
         root.morning = root.nextMorning()
         root.syncCount()
         readyTimer.restart()
@@ -516,6 +535,15 @@ Item {
 
         Connections {
             target: root
+            function onCollapseRow(group) {
+                if (group !== gr.modelData || gr.leaving)
+                    return
+                gr.leaving = true
+                gr.fade = 0
+                enterAnim.stop()
+                cascadeFx.stop()
+                collapseFx.start()
+            }
             function onOpenSeqChanged() {
                 if (gr.leaving)
                     return
@@ -544,6 +572,17 @@ Item {
                 NumberAnimation { target: gr; property: "fade"; to: 1; duration: 320; easing.type: Easing.OutCubic }
                 NumberAnimation { target: gr; property: "lift"; to: 0; duration: 320; easing.type: Easing.BezierSpline; easing.bezierCurve: M3Motion.panel.openCurve }
             }
+        }
+
+        NumberAnimation {
+            id: collapseFx
+            target: gr
+            property: "keep"
+            to: 0
+            duration: M3Motion.spatialDuration("fast")
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: M3Motion.spatialCurve("fast")
+            onFinished: ServiceNotification.removeGroup(gr.modelData)
         }
 
         SequentialAnimation {

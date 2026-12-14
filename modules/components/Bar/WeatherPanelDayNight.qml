@@ -322,7 +322,9 @@ Item {
                     customColor: root.daySub
                 }
 
+                HeroTag { key: "weatherTemp"; item: dnTemp; target: true }
                 CustomText {
+                    id: dnTemp
                     content: root.cur ? root.curTemp + "°" : "--"
                     size: root.tempSize
                     weight: 400
@@ -349,7 +351,7 @@ Item {
                 Layout.alignment: Qt.AlignTop
                 Layout.rightMargin: -4
 
-                HeroTag { key: "weather"; item: badge; target: true }
+                HeroTag { key: "weatherIcon"; item: badge; target: true }
 
                 MaterialShapes.ShapeCanvas {
                     anchors.fill: parent

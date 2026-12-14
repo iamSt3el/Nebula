@@ -116,7 +116,6 @@ Item {
 
     function hostOf(p) {
         const placed = id => id !== "" && BarLayout.isPlaced(id)
-        const gen = SettingsConfig.general ?? {}
         switch (p.kind) {
         case "calendar":
         case "weather":
@@ -124,13 +123,11 @@ Item {
         case "dashboard":
             return placed(p.item) ? { type: "item", item: p.item } : { type: "none", item: "" }
         case "launcher":
-            return BarLayout.launcherItemHost && !BarLayout.opensCentred("launcher") ? { type: "item", item: "launcher" } : { type: "center", item: "" }
         case "wallpaper":
         case "clipboard": {
-            const mode = p.kind === "wallpaper" ? gen.wallpaperPanelMode : gen.clipboardPanelMode
-            if ((mode ?? "dock") === "center")
+            if (BarLayout.opensCentred(p.kind))
                 return { type: "center", item: "" }
-            return BarLayout.panelItemHost(p.kind) ? { type: "item", item: p.item } : { type: "sys", item: "" }
+            return BarLayout.panelItemHost(p.kind) ? { type: "item", item: p.item || p.kind } : { type: "sys", item: "" }
         }
         case "notifPopup":
             return BarLayout.popupHostItem !== "" ? { type: "item", item: BarLayout.popupHostItem } : { type: "none", item: "" }

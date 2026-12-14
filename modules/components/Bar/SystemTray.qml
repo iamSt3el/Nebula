@@ -15,6 +15,8 @@ Item {
     property int offset: 0
     property int columns: 0
     property real spacing: 2
+    property real lean: 0
+    property real leanRadius: -1
 
     readonly property int total: ServiceSystemTray.items ? ServiceSystemTray.items.values.length : 0
     readonly property bool overflowing: root.limit >= 0 && root.total > root.limit
@@ -32,6 +34,9 @@ Item {
         id: trayGlide
         track: grid.width + grid.height + root.offset
         enabledGlide: Settings.hoverGlide && !GlobalStates.barEditMode
+        lean: root.lean
+        leanRadius: root.leanRadius
+        leanVertical: root.columns === 1
     }
 
     GridLayout {

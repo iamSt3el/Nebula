@@ -40,7 +40,9 @@ Rectangle {
     color: root.plateless ? Qt.alpha(Colors.primaryContainer, 0) : hov.containsMouse ? Colors.primaryContainer : Qt.alpha(Colors.primaryContainer, 0)
     Behavior on color { ColorAnimation { duration: 150 } }
 
-    HeroTag { key: "claude"; item: face; owner: root }
+    HeroTag { key: "claude"; item: ringBox; owner: root }
+    HeroTag { key: "claudeSession"; item: pctText; owner: root }
+    HeroTag { key: "claudeReset"; item: countText; owner: root }
 
     Grid {
         id: face
@@ -52,6 +54,7 @@ Rectangle {
         verticalItemAlignment: Grid.AlignVCenter
 
         Item {
+            id: ringBox
             width: root.iconPx + 4
             height: root.iconPx + 4
             opacity: ServiceClaudeCode.limitsStale ? 0.45 : 1
@@ -91,6 +94,7 @@ Rectangle {
         }
 
         CustomText {
+            id: pctText
             visible: root.hasLimits
             content: Math.round(root.sessionPct) + "%"
             size: root.vertical ? root.labelPx - 2 : root.labelPx
@@ -99,6 +103,7 @@ Rectangle {
         }
 
         CustomText {
+            id: countText
             visible: root.hasLimits && !root.vertical
             content: root.countdown
             size: root.labelPx - 1

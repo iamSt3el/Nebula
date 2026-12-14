@@ -37,7 +37,8 @@ Item {
         color: root.plateless ? Qt.alpha(Colors.primaryContainer, 0) : weatherHov.containsMouse ? Colors.primaryContainer : Qt.alpha(Colors.primaryContainer, 0)
         Behavior on color { ColorAnimation { duration: 150 } }
 
-        HeroTag { key: "weather"; item: weatherRow; owner: root }
+        HeroTag { key: "weatherIcon"; item: weatherIcon; owner: root }
+        HeroTag { key: "weatherTemp"; item: weatherTemp; owner: root }
 
         GridLayout {
             id: weatherRow
@@ -47,6 +48,7 @@ Item {
             columnSpacing: BarLayout.scaleFor(root.iconPx, 16, 7, 4)
 
             Image {
+                id: weatherIcon
                 visible: BarLayout.opt(root.itemId, "showIcon") !== false
                 Layout.alignment: Qt.AlignHCenter
                 Layout.preferredWidth: root.iconPx
@@ -57,6 +59,7 @@ Item {
             }
 
             CustomText {
+                id: weatherTemp
                 visible: !root.vertical
                 Layout.alignment: Qt.AlignHCenter
                 content: ServiceWeather.temperature

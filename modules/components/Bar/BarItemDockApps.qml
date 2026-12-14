@@ -117,6 +117,9 @@ Item {
     GlideHover {
         id: glide
         enabledGlide: Settings.hoverGlide && !root.editing
+        lean: root.host ? (root.host.lean ?? 0) : 0
+        leanRadius: root.host ? (root.host.pillRadius ?? -1) : -1
+        leanVertical: root.vertical
     }
 
     Repeater {
@@ -249,6 +252,13 @@ Item {
                 width: root.icon + 8
                 height: width
                 radius: root.host && root.host.isPill ? Math.max(0, root.host.pillRadius - (root.host.barH - width) / 2) : 10
+                antialiasing: true
+                transform: Matrix4x4 {
+                    readonly property real s: root.host ? (root.host.lean ?? 0) : 0
+                    matrix: s === 0 ? Qt.matrix4x4()
+                        : root.vertical ? Qt.matrix4x4(1, 0, 0, 0, -s, 1, 0, s * plate.width / 2, 0, 0, 1, 0, 0, 0, 0, 1)
+                        : Qt.matrix4x4(1, -s, 0, s * plate.height / 2, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+                }
                 color: dockItem.isActive ? Colors.primaryContainer : Qt.alpha(Colors.primaryContainer, 0)
                 Behavior on color { ColorAnimation { duration: 150 } }
 

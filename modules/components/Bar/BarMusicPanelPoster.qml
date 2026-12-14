@@ -195,6 +195,8 @@ Item {
             CustomText {
                 Layout.fillWidth: true
                 Layout.topMargin: 6
+                id: heroArtist
+                HeroTag { key: "artist"; item: heroArtist; target: true }
                 content: ServiceMusic.activeTrack?.artist ?? ""
                 size: 14
                 weight: 500
@@ -262,6 +264,8 @@ Item {
             spacing: 4
 
             MusicShapeButton {
+                id: heroPrev
+                HeroTag { key: "prev"; item: heroPrev; target: true }
                 icon: "skip_previous"
                 shape: "clover4"
                 side: 52
@@ -271,6 +275,8 @@ Item {
                 onTapped: ServiceMusic.previous()
             }
             MusicShapeButton {
+                id: heroPlay
+                HeroTag { key: "play"; item: heroPlay; target: true }
                 icon: ServiceMusic.isPlaying ? "pause" : "play_arrow"
                 shape: "sunny"
                 pressShape: "cookie9"
@@ -282,6 +288,8 @@ Item {
                 onTapped: ServiceMusic.togglePlaying()
             }
             MusicShapeButton {
+                id: heroNext
+                HeroTag { key: "next"; item: heroNext; target: true }
                 icon: "skip_next"
                 shape: "clover4"
                 side: 52

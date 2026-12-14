@@ -115,6 +115,12 @@ Item {
         property string icon: ""
         property bool primary: false
         property real side: 26
+        readonly property string heroShape: "circle"
+        readonly property color heroColor: btn.color
+        readonly property string heroIcon: btn.icon
+        readonly property color heroIconColor: btnIcon.customColor
+        readonly property real heroIconSize: btnIcon.iconSize
+        readonly property real heroIconFill: 0
         signal tapped
 
         implicitWidth: btn.side
@@ -125,6 +131,7 @@ Item {
         Behavior on color { EffectsColorAnim {} }
 
         MaterialIconSymbol {
+            id: btnIcon
             anchors.centerIn: parent
             content: btn.icon
             iconSize: Math.round(btn.side * 0.62)
@@ -145,7 +152,10 @@ Item {
         id: idleComp
         RowLayout {
             spacing: 8
+            HeroTag { key: "idleIcon"; item: idleIcon; owner: root }
+            HeroTag { key: "idleText"; item: idleText; owner: root }
             Rectangle {
+                id: idleIcon
                 Layout.preferredWidth: 24
                 Layout.preferredHeight: 24
                 radius: 12
@@ -158,6 +168,7 @@ Item {
                 }
             }
             CustomText {
+                id: idleText
                 content: "Nothing playing"
                 size: 12
                 weight: 500
@@ -179,13 +190,18 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 x: 5
                 spacing: 6
+                HeroTag { key: "art"; item: pillArt; owner: root }
+                HeroTag { key: "title"; item: pillTitle; owner: root }
+                HeroTag { key: "artist"; item: pillArtist; owner: root }
                 Art {
+                    id: pillArt
                     side: root.h - 18
                     radius: (root.h - 18) / 2
                 }
                 ColumnLayout {
                     spacing: -1
                     CustomMarqueeText {
+                        id: pillTitle
                         Layout.preferredWidth: Math.min(implicitWidth, 110)
                         content: root.inDock || root.artist === "" ? root.title : root.title + "  —  " + root.artist
                         size: 12
@@ -194,6 +210,7 @@ Item {
                         scrolling: root.playing
                     }
                     CustomText {
+                        id: pillArtist
                         Layout.maximumWidth: 110
                         visible: root.inDock && root.artist !== ""
                         content: root.artist
@@ -202,14 +219,18 @@ Item {
                         elide: Text.ElideRight
                     }
                 }
-                Btn { icon: "skip_previous"; onTapped: ServiceMusic.previous() }
+                HeroTag { key: "prev"; item: pillPrev; owner: root }
+                HeroTag { key: "play"; item: pillPlay; owner: root }
+                HeroTag { key: "next"; item: pillNext; owner: root }
+                Btn { id: pillPrev; icon: "skip_previous"; onTapped: ServiceMusic.previous() }
                 Btn {
+                    id: pillPlay
                     icon: root.playing ? "pause" : "play_arrow"
                     primary: true
                     side: 28
                     onTapped: ServiceMusic.togglePlaying()
                 }
-                Btn { icon: "skip_next"; onTapped: ServiceMusic.next() }
+                Btn { id: pillNext; icon: "skip_next"; onTapped: ServiceMusic.next() }
             }
         }
     }
@@ -222,6 +243,12 @@ Item {
         property bool last: false
         property real baseWidth: 34
         property real squeeze: 0
+        readonly property string heroShape: "square"
+        readonly property color heroColor: seg.color
+        readonly property string heroIcon: seg.icon
+        readonly property color heroIconColor: seg.onBase
+        readonly property real heroIconSize: Math.round(seg.height * 0.7)
+        readonly property real heroIconFill: 1
         readonly property bool pressed: segArea.pressed
         readonly property real full: seg.height / 2
         property real inner: seg.pressed || seg.selected ? seg.full : 5
@@ -279,11 +306,15 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     x: 4
                     spacing: 7
+                    HeroTag { key: "art"; item: splitArt; owner: root }
+                    HeroTag { key: "title"; item: splitTitle; owner: root }
                     Art {
+                        id: splitArt
                         side: split.segH - 8
                         radius: (split.segH - 8) / 2
                     }
                     CustomMarqueeText {
+                        id: splitTitle
                         Layout.preferredWidth: Math.min(implicitWidth, 118)
                         content: root.inDock || root.artist === "" ? root.title : root.title + "  ·  " + root.artist
                         size: 12
@@ -293,6 +324,10 @@ Item {
                     }
                 }
             }
+
+            HeroTag { key: "prev"; item: prevSeg; owner: root }
+            HeroTag { key: "play"; item: playSeg; owner: root }
+            HeroTag { key: "next"; item: nextSeg; owner: root }
 
             SplitSeg {
                 id: prevSeg
@@ -338,7 +373,12 @@ Item {
                 x: 3
                 spacing: 9
 
+                HeroTag { key: "art"; item: devArt; owner: root }
+                HeroTag { key: "title"; item: devTitle; owner: root }
+                HeroTag { key: "artist"; item: devArtist; owner: root }
+
                 MusicDevelopArt {
+                    id: devArt
                     Layout.preferredWidth: Math.round((root.h - 16) * 3)
                     Layout.preferredHeight: root.h - 16
                     cornerRadius: (root.h - 16) / 2
@@ -357,6 +397,7 @@ Item {
                     }
                 }
                 CustomText {
+                    id: devTitle
                     Layout.maximumWidth: 130
                     content: root.title
                     size: 12
@@ -364,6 +405,7 @@ Item {
                     customColor: root.playing ? Colors.surfaceText : Colors.outline
                 }
                 CustomText {
+                    id: devArtist
                     Layout.maximumWidth: 100
                     visible: !root.inDock && root.artist !== ""
                     content: root.artist
@@ -389,6 +431,7 @@ Item {
 
                 HeroTag { key: "art"; item: shapeArt; owner: root }
                 HeroTag { key: "title"; item: shapeTitle; owner: root }
+                HeroTag { key: "artist"; item: shapeArtist; owner: root }
 
                 MusicShapeArt {
                     id: shapeArt
@@ -407,6 +450,7 @@ Item {
                     customColor: root.playing ? Colors.surfaceText : Colors.outline
                 }
                 CustomText {
+                    id: shapeArtist
                     Layout.maximumWidth: 100
                     visible: !root.inDock && root.artist !== ""
                     content: root.artist

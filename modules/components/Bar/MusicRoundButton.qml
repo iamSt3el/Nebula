@@ -11,6 +11,12 @@ Rectangle {
     property bool usable: true
     property real cornerRadius: root.side / 2
     property color tone: Colors.surfaceContainerHigh
+    readonly property string heroShape: root.radius >= root.side / 2 - 0.5 ? "circle" : "square"
+    readonly property color heroColor: root.color
+    readonly property string heroIcon: root.icon
+    readonly property color heroIconColor: root.filled ? Colors.primaryText : Colors.surfaceText
+    readonly property real heroIconSize: Math.round(root.side * (root.filled ? 0.5 : 0.52))
+    readonly property real heroIconFill: 1
     signal tapped
 
     implicitWidth: root.side

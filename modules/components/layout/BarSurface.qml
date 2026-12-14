@@ -33,6 +33,7 @@ Item {
     readonly property string side: surface.edge
     readonly property var cfg: BarLayout.edge(surface.edge)
     readonly property bool present: BarLayout.edgeShown(surface.edge)
+    readonly property bool ghost: BarLayout.ghostEdge(surface.edge)
     readonly property bool vertical: BarOps.isVerticalSide(surface.side)
     readonly property bool far: BarOps.isFarSide(surface.side)
     readonly property real barH: surface.cfg.height
@@ -910,7 +911,7 @@ Item {
         if (!b.isPill)
             return surface.edgeInset
         const lift = !surface.allPill ? surface.slide : 0
-        return surface.edgeInset + b.drop + (b.sink ?? 0) - lift
+        return surface.edgeInset + b.drop + (b.sink ?? 0) - lift - (b.ghostLift ?? 0)
     }
 
     function blockBridge(b, r) {
@@ -1137,6 +1138,8 @@ Item {
             const o = typeof rad === "object" ? { x: s.x, y: s.y, w: s.width, h: s.height, rtl: rad.tl, rtr: rad.tr, rbl: rad.bl, rbr: rad.br }
                                               : { x: s.x, y: s.y, w: s.width, h: s.height, r: rad }
             o.k = surface.disX
+            if (b && b.gapBefore >= 0 && b.gapBefore < 8)
+                o.crisp = true
             const lean = b && b.gaps ? Math.tan((b.gaps.slant ?? 0) * Math.PI / 180) : 0
             if (Math.abs(lean) > 0.001) {
                 if (surface.vertical)
@@ -1650,10 +1653,10 @@ Item {
     readonly property real sdfBot: surface.minBridge < Infinity ? surface.edgeInset + surface.minBridge
         : surface.sdfTop + surface.barH
     readonly property real sdfRMax: surface.disX
-    readonly property real stripBand: !surface.present ? 0
+    readonly property real stripBand: !surface.present || surface.ghost ? 0
         : Math.max(surface.borderNear, !surface.allPill && surface.minBridge < Infinity ? surface.sdfBot : 0)
     readonly property real panelBand: surface.autoHide ? surface.stripBand : surface.thickness
-    readonly property real occupied: !surface.visible || !surface.present ? 0
+    readonly property real occupied: !surface.visible || !surface.present || surface.ghost ? 0
         : surface.autoHide ? surface.stripBand
         : surface.thickness
     readonly property real sdfFlip: surface.height + (surface.allPill ? surface.slide : 0)
@@ -1872,7 +1875,7 @@ Item {
 
     Item {
         id: revealZone
-        visible: surface.autoHide
+        visible: surface.autoHide && !surface.ghost
         x: surface.span.x
         y: surface.far ? surface.height - 8 : 0
         width: surface.span.w

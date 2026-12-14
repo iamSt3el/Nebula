@@ -18,7 +18,9 @@ Item {
 
     property bool dragging: false
     property real dragVal: 0
-    readonly property real shown: root.dragging ? root.dragVal : root.progress
+    readonly property real shown: root.dragging ? root.dragVal : root.progress * dialSweep.value
+
+    OpenSweep { id: dialSweep }
 
     MusicEmptyState {
         anchors.fill: parent
@@ -46,6 +48,8 @@ Item {
         CustomText {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
+            id: heroArtist
+            HeroTag { key: "artist"; item: heroArtist; target: true }
             content: ServiceMusic.activeTrack?.artist ?? ""
             size: 13
             customColor: Colors.surfaceVariantText
@@ -218,6 +222,8 @@ Item {
 
         MusicShapeButton {
             Layout.alignment: Qt.AlignVCenter
+            id: heroPrev
+            HeroTag { key: "prev"; item: heroPrev; target: true }
             icon: "skip_previous"
             shape: "cookie4"
             side: 54
@@ -225,6 +231,8 @@ Item {
             onTapped: ServiceMusic.previous()
         }
         MusicShapeButton {
+            id: heroPlay
+            HeroTag { key: "play"; item: heroPlay; target: true }
             icon: ServiceMusic.isPlaying ? "pause" : "play_arrow"
             shape: "clover8"
             pressShape: "cookie9"
@@ -239,6 +247,8 @@ Item {
         }
         MusicShapeButton {
             Layout.alignment: Qt.AlignVCenter
+            id: heroNext
+            HeroTag { key: "next"; item: heroNext; target: true }
             icon: "skip_next"
             shape: "cookie4"
             side: 54

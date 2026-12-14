@@ -107,6 +107,8 @@ PanelWindow{
         }
     }
 
+    signal panelYield(Item from)
+
     property int panelClock: 0
     function nextPanelSeq() {
         layout.panelClock++
@@ -167,7 +169,7 @@ PanelWindow{
                     const newer = list[i].seq > list[j].seq ? list[i] : list[j]
                     const older = newer === list[i] ? list[j] : list[i]
                     const loser = !newer.clicked && older.clicked ? newer : older
-                    loser.block.closePanel()
+                    loser.block.yieldPanel()
                     return
                 }
             }
@@ -339,7 +341,7 @@ PanelWindow{
     Binding {
         target: GlobalStates
         property: "launcherHosted"
-        value: BarLayout.launcherItemHost
+        value: true
         when: layout.isPrimary
     }
 

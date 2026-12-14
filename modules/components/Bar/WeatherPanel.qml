@@ -459,7 +459,8 @@ Item {
                     Layout.fillWidth: true
                     spacing: 14
 
-                    HeroTag { key: "weather"; item: badge; target: true }
+                    HeroTag { key: "weatherIcon"; item: heroShape; target: true }
+                    HeroTag { key: "weatherTemp"; item: heroTemp; target: true }
 
                     Item {
                         id: badge
@@ -467,12 +468,14 @@ Item {
                         Layout.preferredHeight: root.shapeSize
 
                         MaterialShapes.ShapeCanvas {
+                            id: heroShape
                             anchors.fill: parent
                             roundedPolygon: root.kindShape(root.curKind, root.night)
                             color: root.heroFill
                         }
 
                         CustomText {
+                            id: heroTemp
                             anchors.centerIn: parent
                             anchors.horizontalCenterOffset: Math.round(root.bigSize * 0.03)
                             content: root.tempText

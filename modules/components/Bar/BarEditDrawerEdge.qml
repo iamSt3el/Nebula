@@ -16,6 +16,42 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.topMargin: 10
         visible: true
+        content: "Blocks"
+        size: 13
+        customColor: Colors.primary
+    }
+    ColumnLayout {
+        id: drawerGroupEdgeBlocks
+        Layout.fillWidth: true
+        visible: true
+        spacing: 8
+        EditRow {
+            visible: true
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                CustomText { Layout.fillWidth: true; content: "Add a block on this edge"; size: 13; weight: 600; customColor: Colors.surfaceVariantText }
+                M3ButtonGroup {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 38
+                    fillWidth: true
+                    iconSize: 16
+                    textSize: 12
+                    model: host.edgeSide === "left" || host.edgeSide === "right"
+                        ? [{ value: "left", label: "Top", icon: "add" }, { value: "center", label: "Middle", icon: "add" }, { value: "right", label: "Bottom", icon: "add" }]
+                        : [{ value: "left", label: "Left", icon: "add" }, { value: "center", label: "Centre", icon: "add" }, { value: "right", label: "Right", icon: "add" }]
+                    activeCheck: function(v) { return false }
+                    onSegmentClicked: function(v) { BarLayout.addBlock(v, host.edgeSide) }
+                }
+            }
+        }
+    }
+
+    EditHeading {
+        Layout.fillWidth: true
+        Layout.topMargin: 10
+        visible: true
         content: "Edge"
         size: 13
         customColor: Colors.primary
@@ -426,42 +462,6 @@ ColumnLayout {
                     icon: "sync"
                     label: "Use edge gap for all blocks"
                     onClicked: BarLayout.clearEdgeOverrides(host.edgeSide, "panelGap")
-                }
-            }
-        }
-    }
-
-    EditHeading {
-        Layout.fillWidth: true
-        Layout.topMargin: 10
-        visible: true
-        content: "Blocks"
-        size: 13
-        customColor: Colors.primary
-    }
-    ColumnLayout {
-        id: drawerGroupEdgeBlocks
-        Layout.fillWidth: true
-        visible: true
-        spacing: 8
-        EditRow {
-            visible: true
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
-                CustomText { Layout.fillWidth: true; content: "Add a block on this edge"; size: 13; weight: 600; customColor: Colors.surfaceVariantText }
-                M3ButtonGroup {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 38
-                    fillWidth: true
-                    iconSize: 16
-                    textSize: 12
-                    model: host.edgeSide === "left" || host.edgeSide === "right"
-                        ? [{ value: "left", label: "Top", icon: "add" }, { value: "center", label: "Middle", icon: "add" }, { value: "right", label: "Bottom", icon: "add" }]
-                        : [{ value: "left", label: "Left", icon: "add" }, { value: "center", label: "Centre", icon: "add" }, { value: "right", label: "Right", icon: "add" }]
-                    activeCheck: function(v) { return false }
-                    onSegmentClicked: function(v) { BarLayout.addBlock(v, host.edgeSide) }
                 }
             }
         }

@@ -160,18 +160,35 @@ Item {
                 implicitSize: 20
                 source: root.iconSrc
             }
-            CustomText {
+            HeroTag { key: "winApp"; item: winPanelApp; target: true }
+
+            Row {
                 Layout.fillWidth: true
-                content: root.appClass + (root.wsId > 0 ? "  ·  Workspace " + root.wsId : "")
-                    + (root.floating ? "  ·  Floating" : "")
-                size: 12
-                weight: 600
-                customColor: Colors.outline
-                elide: Text.ElideRight
+
+                CustomText {
+                    id: winPanelApp
+                    width: Math.min(implicitWidth, parent.width)
+                    content: root.appClass
+                    size: 12
+                    weight: 600
+                    customColor: Colors.outline
+                    elide: Text.ElideRight
+                }
+                CustomText {
+                    width: Math.max(0, parent.width - winPanelApp.width)
+                    content: (root.wsId > 0 ? "  ·  Workspace " + root.wsId : "") + (root.floating ? "  ·  Floating" : "")
+                    size: 12
+                    weight: 600
+                    customColor: Colors.outline
+                    elide: Text.ElideRight
+                }
             }
         }
 
+        HeroTag { key: "winTitle"; item: winPanelTitle; target: true }
+
         CustomText {
+            id: winPanelTitle
             visible: !!root.target
             Layout.fillWidth: true
             content: root.title

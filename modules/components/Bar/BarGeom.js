@@ -191,7 +191,7 @@ function squareAll(rects, hole, k) {
             if (j === i)
                 continue
             const b = rects[j]
-            if (b.solo)
+            if (b.solo || a.crisp || b.crisp)
                 continue
             if (horiz) {
                 if (!covers(b.x, b.x + b.w, cx))

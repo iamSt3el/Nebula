@@ -221,6 +221,8 @@ Item {
         property bool dots: true
         property bool plain: false
 
+        HeroTag { key: dc.isToday && !dc.other && root.style !== "sheet" ? "date" : "-"; item: dc; target: true }
+
         Layout.fillWidth: true
         Layout.fillHeight: true
 
@@ -321,7 +323,9 @@ Item {
                     radius: 16
                     color: sheet.isToday ? Colors.primary : Colors.surfaceContainerHighest
                     Behavior on color { EffectsColorAnim {} }
+                    HeroTag { key: "date"; item: altDate; target: true }
                     Column {
+                        id: altDate
                         anchors.centerIn: parent
                         CustomText {
                             anchors.horizontalCenter: parent.horizontalCenter
@@ -347,7 +351,9 @@ Item {
                     width: parent.width - 90
                     spacing: 3
 
+                    HeroTag { key: "weekday"; item: altDay; target: true }
                     CustomText {
+                        id: altDay
                         Layout.fillWidth: true
                         content: root.dayNames[root.selDate.getDay()] + " " + root.selDate.getDate() + " " + ServiceClock.getMonthName(root.selDate.getMonth())
                         size: 13
@@ -554,6 +560,8 @@ Item {
 
                         readonly property bool shaped: sc.isToday || sc.holiday
 
+                        HeroTag { key: sc.isToday && !sc.other ? "date" : "-"; item: sc; target: true }
+
                         Rectangle {
                             anchors.centerIn: parent
                             width: sc.side
@@ -628,7 +636,9 @@ Item {
                         fill: 1
                         customColor: parent.parent.items.length && parent.parent.items[0].holiday ? Colors.tertiary : Colors.primary
                     }
+                    HeroTag { key: "weekday"; item: shapesLine; target: true }
                     CustomText {
+                        id: shapesLine
                         Layout.fillWidth: true
                         content: parent.parent.items.length
                                  ? parent.parent.items.map(i => i.title + (i.time ? " at " + i.time : "")).join(", ")

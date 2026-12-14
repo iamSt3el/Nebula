@@ -35,6 +35,8 @@ Item {
     implicitWidth: 400
     implicitHeight: col.implicitHeight + 36
 
+    OpenSweep { id: claudeSweep }
+
     ColumnLayout {
         id: col
         x: 18
@@ -172,7 +174,9 @@ Item {
                             weight: 500
                         }
 
+                        HeroTag { key: meter.modelData.name === "Session" ? "claudeSession" : "-"; item: meterPct; target: true }
                         CustomText {
+                            id: meterPct
                             content: meter.modelData.limit ? Math.round(root.pct(meter.modelData.limit)) + "%" : "–"
                             size: 13
                             weight: 700
@@ -185,12 +189,14 @@ Item {
                         Layout.preferredHeight: 16
                         interactive: false
                         showValueLabel: false
-                        progress: Math.min(1, root.pct(meter.modelData.limit) / 100)
+                        progress: Math.min(1, root.pct(meter.modelData.limit) / 100) * claudeSweep.value
                         activeColor: meter.tone
                         handleColor: meter.tone
                     }
 
+                    HeroTag { key: meter.modelData.name === "Session" ? "claudeReset" : "-"; item: meterReset; target: true }
                     CustomText {
+                        id: meterReset
                         content: meter.modelData.limit
                             ? "Resets in " + ServiceClaudeCode.formatSpan(meter.modelData.limit.secondsLeft ?? 0)
                             : "No data yet"

@@ -158,6 +158,8 @@ Item {
                 Layout.fillWidth: true
                 Layout.topMargin: 2
                 horizontalAlignment: Text.AlignHCenter
+                id: heroArtist
+                HeroTag { key: "artist"; item: heroArtist; target: true }
                 content: ServiceMusic.activeTrack?.artist ?? ""
                 size: 13
                 customColor: Colors.surfaceVariantText
@@ -231,12 +233,16 @@ Item {
                 Layout.alignment: Qt.AlignHCenter
                 spacing: 12
                 MusicRoundButton {
+                    id: heroPrev
+                    HeroTag { key: "prev"; item: heroPrev; target: true }
                     icon: "skip_previous"
                     side: 46
                     usable: ServiceMusic.canGoPrevious
                     onTapped: ServiceMusic.previous()
                 }
                 MusicRoundButton {
+                    id: heroPlay
+                    HeroTag { key: "play"; item: heroPlay; target: true }
                     icon: ServiceMusic.isPlaying ? "pause" : "play_arrow"
                     side: 58
                     filled: true
@@ -245,6 +251,8 @@ Item {
                     onTapped: ServiceMusic.togglePlaying()
                 }
                 MusicRoundButton {
+                    id: heroNext
+                    HeroTag { key: "next"; item: heroNext; target: true }
                     icon: "skip_next"
                     side: 46
                     usable: ServiceMusic.canGoNext

@@ -113,6 +113,9 @@ Item {
         }
     }
 
+    readonly property bool faceFlies: root.vertical || ["inline", "stack", "datefirst", "long", "tab", "side"].indexOf(root.style) < 0
+    HeroTag { key: root.faceFlies ? "date" : "-"; item: face.item; owner: root }
+
     Grid {
         id: faceRow
         anchors.verticalCenter: parent.verticalCenter
@@ -268,7 +271,9 @@ Item {
                 radius: 2
                 color: Colors.primary
             }
+            HeroTag { key: "weekday"; item: inlineDate; owner: root }
             CustomText {
+                id: inlineDate
                 anchors.verticalCenter: parent.verticalCenter
                 content: root.dowText + " " + root.dateNum
                 size: 13
@@ -291,7 +296,9 @@ Item {
                 elide: Text.ElideNone
                 font.features: { "tnum": 1 }
             }
+            HeroTag { key: "weekday"; item: stackDate; owner: root }
             CustomText {
+                id: stackDate
                 anchors.horizontalCenter: parent.horizontalCenter
                 content: (root.dowText + " " + root.dateNum + " " + root.monShort).toUpperCase()
                 size: 8
@@ -307,7 +314,9 @@ Item {
         id: dateFirstComp
         Row {
             spacing: 9
+            HeroTag { key: "weekday"; item: firstDate; owner: root }
             CustomText {
+                id: firstDate
                 anchors.verticalCenter: parent.verticalCenter
                 content: root.dowText + " " + root.dateNum + " " + root.monShort
                 size: 13
@@ -387,6 +396,7 @@ Item {
     Component {
         id: tabComp
         Row {
+            HeroTag { key: "weekday"; item: tabDay; owner: root }
             Rectangle {
                 width: tabDay.implicitWidth + 20
                 height: 28
@@ -455,6 +465,8 @@ Item {
         id: sideComp
         Row {
             spacing: 9
+            HeroTag { key: "weekday"; item: sideDow; owner: root }
+            HeroTag { key: "date"; item: sideDate; owner: root }
             CustomText {
                 anchors.verticalCenter: parent.verticalCenter
                 content: root.timeText
@@ -475,6 +487,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 1
                 CustomText {
+                    id: sideDow
                     content: root.dowText.toUpperCase()
                     size: 9
                     weight: 700
@@ -482,6 +495,7 @@ Item {
                     font.letterSpacing: 1
                 }
                 CustomText {
+                    id: sideDate
                     content: (root.dateNum + " " + root.monShort).toUpperCase()
                     size: 9
                     weight: 600
@@ -519,7 +533,9 @@ Item {
     Component {
         id: longComp
         Row {
+            HeroTag { key: "weekday"; item: longDate; owner: root }
             CustomText {
+                id: longDate
                 anchors.verticalCenter: parent.verticalCenter
                 content: ServiceClock.day + " " + root.dateNum + " " + ServiceClock.month + ", "
                 size: 14

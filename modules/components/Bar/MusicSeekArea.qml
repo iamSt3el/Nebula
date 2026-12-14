@@ -12,13 +12,15 @@ MouseArea {
 
     property bool dragging: false
     property real dragVal: 0
-    readonly property real shown: root.dragging ? root.dragVal : root.progress
+    readonly property real shown: root.dragging ? root.dragVal : root.progress * sweep.value
     readonly property bool active: root.containsMouse || root.dragging
 
     hoverEnabled: true
     enabled: root.canSeek
     cursorShape: root.canSeek ? Qt.PointingHandCursor : Qt.ArrowCursor
     preventStealing: true
+
+    OpenSweep { id: sweep }
 
     function frac(mx) {
         return root.width > 0 ? Math.max(0, Math.min(1, mx / root.width)) : 0

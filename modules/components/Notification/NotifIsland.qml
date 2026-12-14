@@ -23,7 +23,11 @@ Item {
     readonly property var onScreenList: root.host.live.filter(n => n === root.lead || root.queue.indexOf(n) >= 0)
     property string visKey: ""
     onOnScreenListChanged: if (root.visKey !== "") ServiceNotification.setVisible(root.visKey, root.onScreenList)
-    Component.onDestruction: ServiceNotification.setVisible(root.visKey, null)
+    Component.onDestruction: {
+        ServiceNotification.setVisible(root.visKey, null)
+        if (BarLayout.notifIsland === root)
+            BarLayout.notifIsland = null
+    }
     readonly property int waiting: Math.max(0, root.host.live.length - 1)
     readonly property bool critical: root.lead?.isCritical ?? false
     readonly property color fill: root.critical ? Colors.errorContainer : Colors.surfaceContainerLowest
@@ -127,9 +131,52 @@ Item {
     readonly property bool roomRight: root.p.x + root.gap + root.boxW <= root.width - 12
     readonly property bool roomLeft: root.p.x - root.gap - root.boxW >= 12
     readonly property bool toRight: root.dir === "left" ? root.roomRight || !root.roomLeft : !root.roomLeft && root.roomRight
-    readonly property real restX: root.across ? (root.toRight ? root.p.x + root.gap : root.p.x - root.gap - root.boxW)
-                                              : root.clampX(root.p.x - root.boxW / 2, root.boxW)
-    readonly property real restY: {
+    readonly property real restX0: root.across ? (root.toRight ? root.p.x + root.gap : root.p.x - root.gap - root.boxW)
+                                               : root.clampX(root.p.x - root.boxW / 2, root.boxW)
+    readonly property real restX: root.restX0 + root.shove.x
+    readonly property real restY: root.restY0 + root.shove.y
+
+    property rect osdR: Qt.rect(0, 0, 0, 0)
+    readonly property bool osdUp: BarLayout.osdBlock !== null
+    onOsdUpChanged: if (!root.osdUp) root.osdR = Qt.rect(0, 0, 0, 0)
+
+    FrameAnimation {
+        running: root.osdUp && root.host.active
+        onTriggered: {
+            const b = BarLayout.osdBlock
+            if (!b)
+                return
+            const r = b.panelSceneRect()
+            const m = root.mapFromItem(null, r.x, r.y, r.width, r.height)
+            if (m.x !== root.osdR.x || m.y !== root.osdR.y || m.width !== root.osdR.width || m.height !== root.osdR.height)
+                root.osdR = m
+        }
+    }
+
+    readonly property point shove: {
+        const R = root.osdR
+        if (R.width < 1 || R.height < 1)
+            return Qt.point(0, 0)
+        const g = 8
+        const l = root.restX0, r = root.restX0 + root.boxW
+        const deckUp = root.across ? !root.listDown : root.dir === "bottom"
+        const t = root.restY0 - (deckUp ? root.deckExtent : 0)
+        const b = root.restY0 + root.boxH + (deckUp ? 0 : root.deckExtent)
+        const xs = R.x < r && R.x + R.width > l
+        const ys = R.y < b && R.y + R.height > t
+        switch (root.dir) {
+        case "top":
+            return xs && R.y < b ? Qt.point(0, Math.max(0, R.y + R.height + g - t)) : Qt.point(0, 0)
+        case "bottom":
+            return xs && R.y + R.height > t ? Qt.point(0, Math.min(0, R.y - g - b)) : Qt.point(0, 0)
+        case "left":
+            return ys && R.x < r ? Qt.point(Math.max(0, R.x + R.width + g - l), 0) : Qt.point(0, 0)
+        default:
+            return ys && R.x + R.width > l ? Qt.point(Math.min(0, R.x - g - r), 0) : Qt.point(0, 0)
+        }
+    }
+
+    readonly property real restY0: {
         if (!root.across)
             return root.idealY
         const total = root.boxH + root.deckExtent
@@ -151,6 +198,8 @@ Item {
     function toShade(n, item) {
         if (!n || !item || root.handedOff)
             return
+        if (root.absorbToShade())
+            return
         const r = item.mapToItem(null, 0, 0, item.width, item.height)
         const key = "notif:" + (n.appName ?? "")
         const go = list => {
@@ -158,10 +207,71 @@ Item {
             root.handedOff = true
             root.snapT = false
             handoffReset.restart()
-            BarLayout.handOff("notifications", r, list, null)
+            BarLayout.handOff("notifications", r, list, null, true)
         }
         if (!item.grabToImage(res => go([{ key: key, url: res.url, grab: res, rect: r }])))
             go([])
+    }
+
+    property bool absorbing: false
+
+    function absorbToShade() {
+        if (!root.host.active || root.handedOff || root.absorbing || root.t < 0.9 || !root.lead)
+            return false
+        const parts = [{ n: root.lead, item: box }]
+        for (let i = 0; i < deckRep.count; i++) {
+            const q = deckRep.itemAt(i)
+            if (q && q.visible && q.opacity > 0.05 && q.card.height > 2)
+                parts.push({ n: q.modelData, item: q.card })
+        }
+        let u = null
+        for (const p of parts) {
+            const r = p.item.mapToItem(null, 0, 0, p.item.width, p.item.height)
+            p.rect = r
+            if (!u) {
+                u = r
+            } else {
+                const x = Math.min(u.x, r.x), y = Math.min(u.y, r.y)
+                u = Qt.rect(x, y, Math.max(u.x + u.width, r.x + r.width) - x, Math.max(u.y + u.height, r.y + r.height) - y)
+            }
+        }
+        root.absorbing = true
+        const list = []
+        let pending = parts.length
+        let done = false
+        const finish = () => {
+            if (done)
+                return
+            done = true
+            absorbGuard.stop()
+            root.absorbing = false
+            root.snapT = true
+            root.handedOff = true
+            root.snapT = false
+            handoffReset.restart()
+            BarLayout.handOff("notifications", u, list.slice(), null, true)
+        }
+        absorbGuard.finish = finish
+        absorbGuard.restart()
+        for (const p of parts) {
+            const key = "notif:" + (p.n?.appName ?? "")
+            const r = p.rect
+            const ok = p.item.grabToImage(res => {
+                list.push({ key: key, url: res.url, grab: res, rect: r })
+                if (--pending === 0)
+                    finish()
+            })
+            if (!ok && --pending === 0)
+                finish()
+        }
+        return true
+    }
+
+    Timer {
+        id: absorbGuard
+        property var finish: null
+        interval: 120
+        onTriggered: if (absorbGuard.finish) absorbGuard.finish()
     }
 
     onHoveringChanged: {
@@ -456,20 +566,24 @@ Item {
             for (const s of root.host.surfaces) {
                 if (!s || !s.visible || !s.present)
                     continue
-                for (const b of s.visibleBlocks) {
+                const pool = s.ghost ? (s.blockItems ?? []).filter(b => b && b.parent) : s.visibleBlocks
+                for (const b of pool) {
                     if (!b.hasItem(id))
                         continue
                     const rc = s.blockRect(b)
-                    const along = b.centerOfItem(id)
+                    const along = s.ghost ? 0 : b.centerOfItem(id)
                     const it = b.itemFor(id)
-                    if (it && it.width > 0)
-                        root.src = it.mapToItem(root, 0, 0, it.width, it.height)
+                    const edgeY = s.ghost ? (s.side === "top" ? 0 : root.height) : 0
                     switch (s.side) {
-                    case "top":    root.p = Qt.point(rc.x + along, rc.y + rc.height); break
-                    case "bottom": root.p = Qt.point(rc.x + along, rc.y); break
-                    case "left":   root.p = Qt.point(rc.x + rc.width, rc.y + along); break
-                    default:       root.p = Qt.point(rc.x, rc.y + along)
+                    case "top":    root.p = Qt.point(rc.x + along, s.ghost ? edgeY : rc.y + rc.height); break
+                    case "bottom": root.p = Qt.point(rc.x + along, s.ghost ? edgeY : rc.y); break
+                    case "left":   root.p = Qt.point(s.ghost ? 0 : rc.x + rc.width, rc.y + along); break
+                    default:       root.p = Qt.point(s.ghost ? root.width : rc.x, rc.y + along)
                     }
+                    if (it && it.width > 0 && !s.ghost)
+                        root.src = it.mapToItem(root, 0, 0, it.width, it.height)
+                    else
+                        root.src = Qt.rect(root.p.x - 20, root.p.y - 20, 40, 40)
                     root.dir = s.side
                     return
                 }
@@ -482,6 +596,8 @@ Item {
     }
 
     Component.onCompleted: {
+        if (!BarLayout.notifIsland)
+            BarLayout.notifIsland = root
         root.place()
         root.visKey = ServiceNotification.newVisibleKey()
         ServiceNotification.setVisible(root.visKey, root.onScreenList)
@@ -1193,6 +1309,7 @@ Item {
         }
 
         Repeater {
+            id: deckRep
             model: ScriptModel {
                 values: root.listDown ? root.queue : root.queue.slice().reverse()
             }
@@ -1201,6 +1318,7 @@ Item {
                 id: qi
                 required property var modelData
                 required property int index
+                readonly property Item card: qiCard
                 readonly property int step: root.listDown ? qi.index : root.queue.length - 1 - qi.index
                 readonly property bool last: qi.step === root.queue.length - 1
                 readonly property bool crit: qi.modelData?.isCritical ?? false

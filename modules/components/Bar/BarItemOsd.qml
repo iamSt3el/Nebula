@@ -7,7 +7,7 @@ BarButtonItem {
 
     readonly property bool verticalReady: true
 
-    shown: BarLayout.anchorsOnly(root.host)
+    shown: false
     icon: ServicePipewire.muted ? "volume_off"
         : ServicePipewire.volume > 0.6 ? "volume_up"
         : ServicePipewire.volume > 0.2 ? "volume_down"

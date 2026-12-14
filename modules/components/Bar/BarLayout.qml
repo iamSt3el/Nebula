@@ -60,12 +60,22 @@ Singleton {
 
     readonly property var anchorNames: ["left", "center", "right"]
 
-    function anchorsOnly(host) {
-        const ids = host && host.itemIds ? host.itemIds : []
-        return ids.length > 0 && ids.every(i => {
+    function anchorsOnlyIds(ids) {
+        return !!ids && ids.length > 0 && ids.every(i => {
             const b = root.baseId(i)
             return b === "popups" || b === "osd"
         })
+    }
+
+    readonly property var ghostEdges: root.sideNames.filter(s => {
+        if (GlobalStates.barEditMode)
+            return false
+        const on = root.allBlocks.filter(b => b.edge === s && b.items.length > 0)
+        return on.length > 0 && on.every(b => root.anchorsOnlyIds(b.items))
+    })
+
+    function ghostEdge(side) {
+        return root.ghostEdges.indexOf(side) >= 0
     }
 
     function baseId(id) {
@@ -128,9 +138,11 @@ Singleton {
 
     property var gapDraft: null
     property var panelHandoff: null
+    property Item notifIsland: null
+    property Item osdBlock: null
 
-    function handOff(kind, rect, heroes, block) {
-        root.panelHandoff = { kind: kind, rect: rect, heroes: heroes ?? [], block: block ?? null, at: Date.now() }
+    function handOff(kind, rect, heroes, block, free) {
+        root.panelHandoff = { kind: kind, rect: rect, heroes: heroes ?? [], block: block ?? null, at: Date.now(), free: free === true }
         GlobalStates.openPanel(kind)
     }
     readonly property bool gapDragging: root.gapDraft !== null
@@ -410,9 +422,12 @@ Singleton {
         function onApplying() { root.settled = false }
     }
 
-    readonly property bool launcherItemHost: root.allBlocks.some(b => b.items.indexOf("launcher") >= 0 && !root.edge(b.edge).hidden)
-    readonly property bool clipboardItemHost: root.allBlocks.some(b => b.items.indexOf("clipboard") >= 0)
-    readonly property bool wallpaperItemHost: root.allBlocks.some(b => b.items.indexOf("wallpaper") >= 0)
+    function itemPlacedVisible(id) {
+        return root.allBlocks.some(b => b.items.indexOf(id) >= 0 && !root.edge(b.edge).hidden)
+    }
+    readonly property bool launcherItemHost: root.itemPlacedVisible("launcher")
+    readonly property bool clipboardItemHost: root.itemPlacedVisible("clipboard")
+    readonly property bool wallpaperItemHost: root.itemPlacedVisible("wallpaper")
 
     function opensCentred(kind) {
         const g = SettingsConfig.general ?? {}
@@ -422,13 +437,25 @@ Singleton {
     }
 
     function panelItemHost(kind) {
-        return kind === "clipboard" ? root.clipboardItemHost : kind === "wallpaper" ? root.wallpaperItemHost : false
+        return kind === "clipboard" ? root.clipboardItemHost : kind === "wallpaper" ? root.wallpaperItemHost
+            : kind === "launcher" ? root.launcherItemHost : false
     }
 
-    readonly property bool sysPanelOpen: (GlobalStates.clipboardOpen && !root.clipboardItemHost)
+    property string familyLiveHost: ""
+    readonly property string sysCentreId: {
+        if (root.edge(root.sysEdge).hidden)
+            return "__sys"
+        const c = root.allBlocks.find(b => b.edge === root.sysEdge && b.anchor === "center")
+        return c ? c.id : "__sys"
+    }
+    readonly property bool familyAway: root.familyLiveHost !== "" && root.familyLiveHost !== root.sysCentreId
+    readonly property bool looseFamilyOpen: (GlobalStates.clipboardOpen && !root.clipboardItemHost)
         || (GlobalStates.wallpaperOpen && !root.wallpaperItemHost)
+        || ((GlobalStates.appLauncherOpen || GlobalStates.launcherPreview) && !root.launcherItemHost)
         || ((GlobalStates.panelPreview === "wallpaper" || GlobalStates.panelPreview === "clipboard")
             && !root.panelItemHost(GlobalStates.panelPreview))
+
+    readonly property bool sysPanelOpen: (root.looseFamilyOpen && !root.familyAway)
         || (GlobalStates.osdOpen && root.osdHostItem === "")
     readonly property bool needSysHost: root.sysPanelOpen
         && (root.edge(root.sysEdge).hidden || !root.allBlocks.some(b => b.edge === root.sysEdge && b.anchor === "center"))
@@ -707,6 +734,8 @@ Singleton {
     readonly property var shapes: root._stable("shapes", BarOps.blockShapes(root.gapCfg, SettingsConfig.general, root.allBlocks))
 
     function blockShape(blockId, edge) {
+        if (edge && root.ghostEdge(edge))
+            return "pill"
         if (root.isMore(blockId)) {
             const r = root.allBlocks.filter(b => b.anchor === "right" && b.edge === edge).pop()
             return BarOps.shapeIn(root.shapes, r ? r.id : blockId, edge)
@@ -823,7 +852,8 @@ Singleton {
     }
 
     function edgeShapes(edge) {
-        return root.shapes.edges[root.sideNames.indexOf(edge) >= 0 ? edge : "top"]
+        const list = root.shapes.edges[root.sideNames.indexOf(edge) >= 0 ? edge : "top"]
+        return root.ghostEdge(edge) && list ? list.map(() => "pill") : list
     }
 
     function isAnchorItem(id) {

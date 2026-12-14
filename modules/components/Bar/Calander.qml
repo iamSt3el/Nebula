@@ -84,7 +84,10 @@ ColumnLayout {
             radius: 16
             color: Colors.surfaceContainerHigh
 
+            HeroTag { key: "date"; item: compactDate; target: true }
+
             CustomText {
+                id: compactDate
                 anchors.centerIn: parent
                 content: ServiceClock.date
                 size: 24
@@ -98,7 +101,10 @@ ColumnLayout {
             Layout.alignment: Qt.AlignVCenter
             spacing: 0
 
+            HeroTag { key: "weekday"; item: compactDay; target: true }
+
             CustomText {
+                id: compactDay
                 Layout.fillWidth: true
                 content: ServiceClock.day
                 size: 12
@@ -165,7 +171,11 @@ ColumnLayout {
 
                 Item { Layout.fillHeight: true }
 
+                HeroTag { key: "weekday"; item: railDay; target: true }
+                HeroTag { key: "date"; item: railDate; target: true }
+
                 CustomText {
+                    id: railDay
                     Layout.fillWidth: true
                     content: ServiceClock.day
                     size: 12
@@ -175,6 +185,7 @@ ColumnLayout {
                 }
 
                 CustomText {
+                    id: railDate
                     Layout.topMargin: 2
                     content: ServiceClock.date
                     size: Math.round(56 * root.railW / 118)

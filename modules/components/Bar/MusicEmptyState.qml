@@ -18,7 +18,11 @@ Item {
         anchors.centerIn: parent
         spacing: 10
 
+        HeroTag { key: "idleIcon"; item: emptyIcon; target: true }
+        HeroTag { key: "idleText"; item: emptyText; target: true }
+
         Item {
+            id: emptyIcon
             Layout.alignment: Qt.AlignHCenter
             implicitWidth: 46
             implicitHeight: 46
@@ -38,6 +42,7 @@ Item {
         }
 
         CustomText {
+            id: emptyText
             Layout.alignment: Qt.AlignHCenter
             content: root.message
             size: 13

@@ -4,6 +4,7 @@ import Quickshell.Widgets
 import QtQuick
 import Qt5Compat.GraphicalEffects as GE
 import QtQuick.Shapes
+import Nebula
 import qs.modules.utils
 import qs.modules.settings
 import qs.modules.services
@@ -123,6 +124,10 @@ Item {
     property real drop: barBlock.gaps ? Math.max(0, barBlock.gaps.edge)
         : (barBlock.frame ? barBlock.frame.pillMargin : 0) * barBlock.pillT
     Behavior on drop { enabled: BarLayout.settled && barBlock.gaps !== null && !BarLayout.gapDragging; SpatialAnim { speed: "default" } }
+    readonly property real lean: barBlock.gaps ? Math.tan((barBlock.gaps.slant ?? 0) * Math.PI / 180) : 0
+    function leanMatrix(h) {
+        return Qt.matrix4x4(1, -barBlock.lean, 0, barBlock.lean * h / 2, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+    }
     property real pillRadius: {
         const r = barBlock.gaps ? barBlock.gaps.radius : BarLayout.blockStyle(barBlock.blockId, "radius", -1)
         return r < 0 ? barBlock.barH / 2 : Math.min(r, barBlock.barH / 2)
@@ -150,14 +155,12 @@ Item {
         barBlock.wantedBase, barBlock.leaving, barBlock.shape, barBlock.floating, barBlock.merged, barBlock.anchorSide,
         barBlock.clearT, barBlock.fadeK, barBlock.pillTintT, barBlock.pillTintRgb, barBlock.lineUp, barBlock.panelCorner]
     onGeomSigChanged: if (barBlock.frame && barBlock.frame.markGeom) barBlock.frame.markGeom()
-    readonly property var tabSig: [barBlock.tabX, barBlock.tabW, barBlock.tabH, barBlock.goo,
+    readonly property var tabSig: [barBlock.tabX, barBlock.tabW, barBlock.tabH, barBlock.floatGap, barBlock.goo,
         barBlock.gooX, barBlock.gooW, barBlock.gooH, barBlock.srcX, barBlock.srcW, barBlock.gooHost]
     onTabSigChanged: {
         if (!barBlock.frame)
             return
-        if (barBlock.gliding && barBlock.frame.recomputeTabs)
-            barBlock.frame.recomputeTabs()
-        else if (barBlock.frame.markTabs)
+        if (barBlock.frame.markTabs)
             barBlock.frame.markTabs()
     }
     readonly property bool centred: BarLayout.opensCentred(barBlock.shownKind !== "" ? barBlock.shownKind : barBlock.lastKind)
@@ -205,7 +208,18 @@ Item {
     readonly property real centreGap: Math.max(barBlock.panelGapSetting, (barBlock.frameH
         - barBlock.acrossOf(barBlock.shownKind !== "" ? barBlock.shownKind : barBlock.lastKind)) / 2
         - (barBlock.frame && barBlock.frame.blockTop ? barBlock.frame.blockTop(barBlock) : 0) - barBlock.barH)
-    readonly property real floatGap: barBlock.centred ? barBlock.centreGap
+    property bool gapGlide: false
+    property real floatGap: barBlock.floatGapTarget
+    Behavior on floatGap {
+        enabled: barBlock.gapGlide
+        NumberAnimation {
+            duration: barBlock.spanDuration
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: barBlock.spanCurve
+            onRunningChanged: if (!running) barBlock.gapGlide = false
+        }
+    }
+    readonly property real floatGapTarget: barBlock.centred ? barBlock.centreGap
         : barBlock.floating ? barBlock.panelGapSetting
         : barBlock.fusedHost ? 0
         : barBlock.merged ? Math.max(barBlock.panelGapSetting, barBlock.crowded || barBlock.fusedAttach ? 8 : 0) * Math.max(0, Math.min(1, (barBlock.tabH - barBlock.barH) / 24)) : 0
@@ -279,6 +293,11 @@ Item {
         if (!f || !f.visible || !f.present || !f.visibleBlocks || f.visibleBlocks.indexOf(barBlock) < 0)
             return
         BarLayout.panelHandoff = null
+        if (h.free) {
+            if (barBlock.sharedMotion)
+                barBlock.handoffHeroes = (h.heroes ?? []).map(x => Object.assign({ free: true }, x))
+            return
+        }
         if (!barBlock.sharedMotion || !barBlock.floating)
             return
         barBlock.gooFrom = barBlock.gooRectOf(h.rect)
@@ -310,13 +329,44 @@ Item {
     property string heroOwner: ""
     property string heroKind: ""
     readonly property bool heroFlying: heroAnim.running
-    onHeroFlyingChanged: if (!barBlock.heroFlying) barBlock.heroPairs = []
+    property var heroHeld: []
+    property bool heroLinger: false
+    onHeroFlyingChanged: {
+        if (barBlock.heroFlying) {
+            heroLingerTimer.stop()
+            barBlock.heroLinger = false
+            return
+        }
+        barBlock.heroHeld = heroAnim.to === 1 && barBlock.shownKind !== ""
+            ? barBlock.heroPairs.map(p => p.src).filter(s => !!s) : []
+        if (barBlock.heroPairs.length === 0)
+            return
+        barBlock.heroLinger = true
+        heroLingerTimer.restart()
+    }
+    Timer {
+        id: heroLingerTimer
+        interval: 48
+        onTriggered: {
+            barBlock.heroLinger = false
+            if (!barBlock.heroFlying)
+                barBlock.heroPairs = []
+        }
+    }
 
     NumberAnimation {
         id: heroAnim
         target: barBlock
         property: "heroT"
         easing.type: Easing.Linear
+    }
+
+    property int heroRetries: 0
+    Timer {
+        id: heroRetry
+        interval: 16
+        onTriggered: if (barBlock.shownKind !== "" && barBlock.shownKind === barBlock.heroKind && !heroAnim.running) barBlock.heroFly(true)
+            else barBlock.heroRetries = 0
     }
 
     function heroUnder(item, anc) {
@@ -331,20 +381,23 @@ Item {
         const to = opening ? 1 : 0
         heroAnim.stop()
         const passed = opening ? barBlock.handoffHeroes : []
-        barBlock.handoffHeroes = []
         if (!barBlock.sharedMotion || barBlock.quickMotion || barBlock.panelSwap || barBlock.phaseOn) {
+            barBlock.heroHeld = []
+            barBlock.handoffHeroes = []
             barBlock.heroT = to
             barBlock.heroPairs = []
             return
         }
         const pairs = []
-        const slot = [slotA, slotB].find(s => s.kind === barBlock.heroKind && s.item)
+        const slot = barBlock.slots.find(s => s.kind === barBlock.heroKind && s.item)
         if (slot && passed.length > 0) {
             const tags = GlobalStates.heroTags
             for (const h of passed) {
                 const d = tags.find(t => t.target && t.key === h.key && t.item && t.item.visible && barBlock.heroUnder(t.item, slot))
                 const o = barBlock.handoffRect
-                if (d && d.item.width > 0 && h.rect.width > 0 && o.width > 0 && o.height > 0)
+                if (h.free && d && d.item.width > 0 && h.rect.width > 0)
+                    pairs.push({ src: null, url: h.url, grab: h.grab, dst: d.item, clip: null, clipR: 0, abs: h.rect })
+                else if (d && d.item.width > 0 && h.rect.width > 0 && o.width > 0 && o.height > 0)
                     pairs.push({ src: null, url: h.url, grab: h.grab, dst: d.item, clip: null, clipR: 0,
                                  rel: Qt.rect((h.rect.x - o.x) / o.width, (h.rect.y - o.y) / o.height,
                                               h.rect.width / o.width, h.rect.height / o.height) })
@@ -355,15 +408,25 @@ Item {
                 if (s.target || !s.item || !s.owner || s.owner.host !== barBlock || s.owner.itemId !== barBlock.heroOwner)
                     continue
                 const d = tags.find(t => t.target && t.key === s.key && t.item && t.item.visible && barBlock.heroUnder(t.item, slot))
-                if (d && s.item.width > 0 && d.item.width > 0)
+                if (d && s.item.visible && s.item.width > 0 && d.item.width > 0)
                     pairs.push({ src: s.item, dst: d.item, clip: d.clip ?? null, clipR: d.clipRadius ?? 0 })
             }
         }
         if (pairs.length === 0) {
+            if (opening && slot && barBlock.heroRetries < 3) {
+                barBlock.heroRetries++
+                heroRetry.restart()
+                return
+            }
+            barBlock.heroRetries = 0
+            barBlock.handoffHeroes = []
+            barBlock.heroHeld = []
             barBlock.heroT = to
             barBlock.heroPairs = []
             return
         }
+        barBlock.heroRetries = 0
+        barBlock.handoffHeroes = []
         barBlock.heroPairs = pairs
         heroAnim.from = barBlock.heroT
         heroAnim.to = to
@@ -381,6 +444,7 @@ Item {
         if (barBlock.shownKind !== "" && !barBlock.panelSwap) {
             if (!heroAnim.running)
                 barBlock.heroT = 0
+            barBlock.heroRetries = 0
             Qt.callLater(() => barBlock.heroFly(true))
         } else if (barBlock.shownKind === "" && barBlock.heroKind !== "") {
             barBlock.heroFly(false)
@@ -486,8 +550,10 @@ Item {
         : Math.max(0, Math.min(1, barBlock.isPill ? barBlock.frame.reveal : barBlock.frame.bumpDepth))
     readonly property real hideLift: !barBlock.bumpHiding ? 0 : barBlock.isPill ? barBlock.frame.slide
         : (1 - barBlock.frame.bumpDepth) * (barBlock.barH + barBlock.frame.edgeInset)
-    y: barBlock.far ? barBlock.edgeH - barBlock.barH - barBlock.drop - barBlock.sink + barBlock.hideLift
-                    : barBlock.drop + barBlock.sink - barBlock.hideLift
+    readonly property real ghostLift: barBlock.ghostBlock
+        ? barBlock.drop + barBlock.sink + barBlock.barH + (barBlock.frame ? barBlock.frame.edgeInset : 0) : 0
+    y: barBlock.far ? barBlock.edgeH - barBlock.barH - barBlock.drop - barBlock.sink + barBlock.hideLift + barBlock.ghostLift
+                    : barBlock.drop + barBlock.sink - barBlock.hideLift - barBlock.ghostLift
     readonly property real edgeH: barBlock.edgeCfg.height
     readonly property real barH: {
         const v = BarLayout.blockStyle(barBlock.blockId, "height", -1)
@@ -571,7 +637,10 @@ Item {
     property string lastKind: ""
     property string shownKind: ""
     property int curSlot: 0
-    readonly property Item curSlotItem: barBlock.curSlot === 0 ? slotA : slotB
+    readonly property var slots: [slotA, slotB, slotC]
+    readonly property Item curSlotItem: barBlock.slots[barBlock.curSlot]
+    readonly property var familyKinds: ["launcher", "clipboard", "wallpaper"]
+    readonly property bool familyShown: barBlock.familyKinds.indexOf(barBlock.shownKind) >= 0
     property string openerId: ""
     property string pendingKind: ""
     property Item pendingItem: null
@@ -583,28 +652,35 @@ Item {
 
     readonly property bool hovering: blockHover.hovered || tabHover.hovered
     readonly property bool sysHost: barBlock.edge === BarLayout.sysEdge && layout.isPrimary && barBlock.blockId === BarLayout.sysHostId
-    function hostsSys(k) {
-        return BarLayout.panelItemHost(k) ? layout.isPrimary && !barBlock.leaving && barBlock.hasItem(k) : barBlock.sysHost
+    function hostsKind(k) {
+        if (!layout.isPrimary || barBlock.leaving)
+            return false
+        if (BarLayout.panelItemHost(k))
+            return barBlock.hasItem(k)
+        return BarLayout.familyAway ? barBlock.blockId === BarLayout.familyLiveHost : barBlock.sysHost
     }
-    readonly property string sysKind: GlobalStates.clipboardOpen && barBlock.hostsSys("clipboard") ? "clipboard"
-        : GlobalStates.wallpaperOpen && barBlock.hostsSys("wallpaper") ? "wallpaper"
-        : barBlock.sysHost && GlobalStates.osdOpen && BarLayout.osdHostItem === "" ? "osd" : ""
+    function sysKindNow() {
+        return GlobalStates.clipboardOpen && barBlock.hostsKind("clipboard") ? "clipboard"
+            : GlobalStates.wallpaperOpen && barBlock.hostsKind("wallpaper") ? "wallpaper"
+            : barBlock.sysHost && GlobalStates.osdOpen && BarLayout.osdHostItem === "" ? "osd" : ""
+    }
+    readonly property string sysKind: barBlock.sysKindNow()
     function isSys(k) {
         return k === "clipboard" || k === "wallpaper" || k === "osd"
     }
-    readonly property bool launchHost: layout.isPrimary && !barBlock.leaving && barBlock.hasItem("launcher")
+    readonly property bool launchHost: barBlock.hostsKind("launcher")
     function previewOpener(k) {
         return BarLayout.panelHostItem(k)
     }
     readonly property bool previewHost: layout.isPrimary && !barBlock.leaving && GlobalStates.panelPreview !== ""
-        && (GlobalStates.panelPreview === "wallpaper" || GlobalStates.panelPreview === "clipboard" ? barBlock.hostsSys(GlobalStates.panelPreview)
+        && (GlobalStates.panelPreview === "wallpaper" || GlobalStates.panelPreview === "clipboard" ? barBlock.hostsKind(GlobalStates.panelPreview)
             : barBlock.hasItem(barBlock.previewOpener(GlobalStates.panelPreview)))
     readonly property string panelKind: barBlock.launchHost && GlobalStates.launcherPreview ? "launcher"
         : barBlock.previewHost ? GlobalStates.panelPreview
         : barBlock.leaving ? ""
         : barBlock.editMode ? (!GlobalStates.barEditTest ? ""
-            : barBlock.osdWant || barBlock.sysKind === "osd" ? "osd" : "")
-        : barBlock.sysKind !== "" ? barBlock.sysKind
+            : barBlock.osdWant || barBlock.sysKindNow() === "osd" ? "osd" : "")
+        : barBlock.sysKindNow() !== "" ? barBlock.sysKindNow()
         : barBlock.launchHost && GlobalStates.appLauncherOpen ? "launcher"
         : barBlock.clickedKind !== "" ? barBlock.clickedKind
         : barBlock.hovering && barBlock.hoverKind !== "" ? barBlock.hoverKind
@@ -849,6 +925,32 @@ Item {
             barBlock.hoverKind = kind
     }
 
+    function yieldPanel() {
+        const k = barBlock.panelKind
+        if (k === "" || barBlock.isTransient(k) || barBlock.editMode)
+            return
+        if (barBlock.sysKindNow() === k) {
+            if (k === "clipboard")
+                GlobalStates.clipboardOpen = false
+            else if (k === "wallpaper")
+                GlobalStates.wallpaperOpen = false
+            return
+        }
+        if (k === "launcher" && GlobalStates.appLauncherOpen) {
+            GlobalStates.appLauncherOpen = false
+            return
+        }
+        barBlock.closePanel()
+    }
+
+    Connections {
+        target: layout
+        function onPanelYield(from) {
+            if (from !== barBlock)
+                barBlock.yieldPanel()
+        }
+    }
+
     function hoverOpen(kind, item) {
         if (barBlock.editMode || barBlock.clickedKind !== "")
             return
@@ -890,7 +992,17 @@ Item {
             barBlock.closePanel()
             return
         }
+        if (kind === "notifications" && barBlock.absorbIsland())
+            return
         barBlock.beginOpen(kind, item ?? null, true)
+    }
+
+    function absorbIsland() {
+        const h = BarLayout.panelHandoff
+        if (h && h.kind === "notifications" && Date.now() - h.at < 600)
+            return false
+        const isl = BarLayout.notifIsland
+        return !!isl && barBlock.sharedMotion && isl.absorbToShade()
     }
 
     function closePanel() {
@@ -1078,14 +1190,12 @@ Item {
     readonly property bool caeStyle: !barBlock.merged && !barBlock.floating && !barBlock.drawer
     readonly property bool caeMotion: barBlock.caeStyle && barBlock.panelMotion && !barBlock.quickMotion
     readonly property var caeCurve: [0.38, 1.21, 0.22, 1.0, 1, 1]
-    readonly property int sizeDuration: barBlock.gliding ? M3Motion.spatialDuration("move")
-        : barBlock.caeMotion ? M3Motion.scaled(500)
+    readonly property int sizeDuration: barBlock.caeMotion ? M3Motion.scaled(500)
         : barBlock.drawer && barBlock.panelMotion ? M3Motion.spatialDuration("default")
         : barBlock.quickMotion ? M3Motion.scaled(barBlock.motionClosing ? 240 : 380)
         : barBlock.panelMotion && !barBlock.motionClosing
         ? M3Motion.panel.openDuration : M3Motion.spatialDuration("fast")
-    readonly property var sizeCurve: barBlock.gliding ? M3Motion.spatialCurve("move")
-        : !barBlock.panelMotion ? M3Motion.spatialCurve("fast")
+    readonly property var sizeCurve: !barBlock.panelMotion ? M3Motion.spatialCurve("fast")
         : barBlock.caeMotion ? barBlock.caeCurve
         : barBlock.drawer ? M3Motion.spatialCurve("default")
         : barBlock.quickMotion ? (barBlock.motionClosing ? [0.3, 0.0, 1.0, 1.0, 1, 1] : [0.05, 0.7, 0.1, 1.0, 1, 1])
@@ -1098,7 +1208,7 @@ Item {
     readonly property int dropDuration: barBlock.spanDuration
     readonly property var dropCurve: barBlock.sizeCurve
 
-    readonly property string phaseWanted: barBlock.quickMotion || barBlock.editMode || barBlock.gliding
+    readonly property string phaseWanted: barBlock.quickMotion || barBlock.editMode
         || barBlock.revealMode === "start" || barBlock.revealMode === "end" ? ""
         : barBlock.panelStyle === "attached" && !barBlock.drawer && Settings.panelAttachedMotion === "unfold" ? "unfold"
         : barBlock.panelStyle === "merged" && Settings.panelJoinedMotion === "stretch" ? "stretch"
@@ -1112,7 +1222,7 @@ Item {
     readonly property bool phaseOn: barBlock.phaseMode !== ""
     readonly property int phaseDur: barBlock.phaseMode === "unfold" ? (barBlock.phaseOpening ? 460 : 300)
         : barBlock.phaseMode === "stretch" ? (barBlock.phaseOpening ? 500 : 300) : 0
-    readonly property real openAcross: barBlock.heightFollow ? barBlock.followAcross
+    readonly property real openAcross: barBlock.heightFollow ? Math.max(0, barBlock.liveAcross + barBlock.followOff)
         : barBlock.acrossOf(barBlock.shownKind) + barBlock.tuckShown
     readonly property var phaseRect: {
         if (barBlock.phaseMode === "")
@@ -1364,9 +1474,7 @@ Item {
 
     readonly property real tabBaseX: {
         const w = barBlock.tabNaturalW
-        const cx = barBlock.centred ? barBlock.frameW / 2 - barBlock.absX
-            : barBlock.merged && w > barBlock.width ? barBlock.width / 2 : barBlock.srcX + barBlock.srcW / 2
-        const x = barBlock.mergedSnap(barBlock.alignX(w, cx), w)
+        const x = barBlock.naturalX()
         if (barBlock.obstacles.length === 0)
             return x
         return barBlock.avoidX(x, w, barBlock.obstacles).x
@@ -1445,7 +1553,14 @@ Item {
     }
     onAbsXChanged: barBlock.queueSync()
     onClosingChanged: barBlock.queueSync()
-    Component.onDestruction: if (barBlock.frame && barBlock.frame.clearBody) barBlock.frame.clearBody(barBlock.blockId)
+    Component.onDestruction: {
+        if (barBlock.frame && barBlock.frame.clearBody)
+            barBlock.frame.clearBody(barBlock.blockId)
+        if (layout.isPrimary && BarLayout.familyLiveHost === barBlock.blockId)
+            BarLayout.familyLiveHost = ""
+        if (BarLayout.osdBlock === barBlock)
+            BarLayout.osdBlock = null
+    }
     readonly property real tabTargetW: {
         let l = barBlock.tabNaturalX
         let r = l + barBlock.tabNaturalW
@@ -1504,63 +1619,14 @@ Item {
     property real heldX: 0
     property real heldW: 0
     property bool spanSnap: false
-    property real handX: 0
-    property real handW: 0
-    property real handH: 0
     property bool gooSnap: false
     property int snapKick: 0
-    property bool handHold: false
-    property string handFor: ""
-    property bool gliding: false
-    property real closedAt: 0
 
-    Timer {
-        id: glideEnd
-        interval: M3Motion.spatialDuration("move") + 60
-        onTriggered: barBlock.gliding = false
-    }
-
-    function handoffSource() {
-        const f = barBlock.frame
-        if (!f || !f.visibleBlocks)
-            return null
-        const now = Date.now()
-        for (const b of f.visibleBlocks) {
-            if (b === barBlock || b.leaving || !b.tabOpen || b.panelKind !== "" || b.shownKind !== "")
-                continue
-            if (now - b.closedAt > 120)
-                continue
-            return b
-        }
-        return null
-    }
-
-    function tryHandoff() {
-        const k = barBlock.handFor
-        barBlock.handFor = ""
-        if (k === "" || barBlock.shownKind !== k)
-            return
-        const src = barBlock.handoffSource()
-        if (!src)
-            return
-        tabXAnim.stop()
-        tabWAnim.stop()
-        tabHAnim.stop()
-        gooAnim.stop()
-        barBlock.cancelPhase()
-        barBlock.handX = src.absX + src.tabX - barBlock.absX
-        barBlock.handW = src.tabW
-        barBlock.handH = Math.max(barBlock.barH, src.tabHRaw)
-        barBlock.gliding = true
-        glideEnd.restart()
-        barBlock.tabSnap = true
-        barBlock.gooSnap = true
-        barBlock.handHold = true
-        barBlock.snapKick++
-        barBlock.gooSnap = false
-        barBlock.tabSnap = false
-        barBlock.handHold = false
-        src.snapShut()
+    function naturalX() {
+        const w = barBlock.tabNaturalW
+        const cx = barBlock.centred ? barBlock.frameW / 2 - barBlock.absX
+            : barBlock.merged && w > barBlock.width ? barBlock.width / 2 : barBlock.srcX + barBlock.srcW / 2
+        return barBlock.mergedSnap(barBlock.alignX(w, cx), w)
     }
 
     function snapShut() {
@@ -1578,15 +1644,13 @@ Item {
     }
 
     readonly property bool morphHold: barBlock.morphFloat && barBlock.shownKind === "" && barBlock.goo > 0.001 && barBlock.gooW > 0
-    property real tabX: { barBlock.snapKick; return barBlock.handHold ? barBlock.handX
-        : barBlock.phaseRect ? barBlock.phaseRect.x
+    property real tabX: { barBlock.snapKick; return barBlock.phaseRect ? barBlock.phaseRect.x
         : barBlock.shownKind !== "" ? barBlock.tabTargetX
         : barBlock.morphHold ? barBlock.gooX
         : barBlock.caeStyle && !Settings.panelAttachedGrow && barBlock.revealMode === "" && barBlock.heldW > 0 ? barBlock.heldX
         : barBlock.revealMode === "" ? barBlock.srcEdgeX
         : barBlock.revealMode === "end" ? barBlock.revealX + barBlock.revealW : barBlock.revealX }
-    property real tabW: { barBlock.snapKick; return barBlock.handHold ? barBlock.handW
-        : barBlock.phaseRect ? barBlock.phaseRect.w
+    property real tabW: { barBlock.snapKick; return barBlock.phaseRect ? barBlock.phaseRect.w
         : barBlock.shownKind !== "" ? barBlock.tabTargetW
         : barBlock.morphHold ? barBlock.gooW
         : barBlock.caeStyle && !Settings.panelAttachedGrow && barBlock.revealMode === "" && barBlock.heldW > 0 ? barBlock.heldW
@@ -1594,7 +1658,7 @@ Item {
         : barBlock.revealMode === "across" ? barBlock.revealW : 0 }
     property bool heightFollow: false
     property bool followLock: false
-    property real followAcross: 0
+    property real followOff: 0
     property real followVel: 0
     property real followSeen: 0
     property real followMoved: 0
@@ -1604,7 +1668,16 @@ Item {
             barBlock.heroSpan = barBlock.liveAcross
         if (!barBlock.heightFollow)
             return
-        barBlock.followRun = true
+        const live = barBlock.liveAcross
+        const step = live - barBlock.followSeen
+        const now = Date.now()
+        const moving = now - barBlock.followMoved < 120
+        barBlock.followSeen = live
+        barBlock.followMoved = now
+        if (Math.abs(step) > 6 && !moving) {
+            barBlock.followOff -= step
+            barBlock.followRun = true
+        }
         barBlock.rememberHeight()
     }
     readonly property real liveAcross: barBlock.shownKind !== "" ? barBlock.acrossOf(barBlock.shownKind) + barBlock.tuckShown : 0
@@ -1613,7 +1686,7 @@ Item {
         if (barBlock.heightFollow || barBlock.shownKind === "" || barBlock.closing)
             return
         barBlock.followLock = true
-        barBlock.followAcross = barBlock.liveAcross
+        barBlock.followOff = 0
         barBlock.followSeen = barBlock.liveAcross
         barBlock.followMoved = 0
         barBlock.followVel = 0
@@ -1671,51 +1744,36 @@ Item {
         barBlock.followLock = false
         barBlock.followRun = false
         barBlock.heightFollow = false
+        barBlock.followOff = 0
+        barBlock.followVel = 0
     }
 
     FrameAnimation {
         running: barBlock.heightFollow && barBlock.followRun
         onTriggered: {
-            const live = barBlock.liveAcross
-            const step = live - barBlock.followSeen
-            const now = Date.now()
-            const moving = now - barBlock.followMoved < 120
-            barBlock.followSeen = live
-            if (Math.abs(step) > 120 && !moving && Math.abs(barBlock.followVel) < 2) {
-                barBlock.stopFollow()
-                return
-            }
-            let x = barBlock.followAcross
+            let x = barBlock.followOff
             let v = barBlock.followVel
-            if (Math.abs(step) > 0.01) {
-                if (Math.abs(step) <= 6 || (moving && Math.abs(step) <= 120))
-                    x += step
-                barBlock.followMoved = now
-            }
-            const w = 22
+            const w = 20
             const n = 3
             const dt = Math.min(frameTime, 1 / 30) / n
             for (let i = 0; i < n; i++) {
-                v += (w * w * (live - x) - 2 * w * v) * dt
+                v += (-w * w * x - 2 * w * v) * dt
                 x += v * dt
             }
-            if (Math.abs(live - x) < 0.25 && Math.abs(v) < 2) {
-                x = live
+            if (Math.abs(x) < 0.25 && Math.abs(v) < 2) {
+                x = 0
                 v = 0
+                barBlock.followRun = false
             }
             barBlock.followVel = v
-            if (x !== barBlock.followAcross)
-                barBlock.followAcross = x
-            if (x === live && v === 0 && Math.abs(step) <= 0.01)
-                barBlock.followRun = false
+            barBlock.followOff = x
         }
     }
 
     readonly property real tabH: Math.max(barBlock.barH, barBlock.tabHRaw)
     property bool swapSlide: false
     property int swapDir: 0
-    property real tabHRaw: { barBlock.snapKick; return barBlock.handHold ? barBlock.handH
-        : barBlock.phaseRect ? barBlock.barH + barBlock.phaseRect.a
+    property real tabHRaw: { barBlock.snapKick; return barBlock.phaseRect ? barBlock.barH + barBlock.phaseRect.a
         : barBlock.shownKind !== "" ? barBlock.barH + barBlock.openAcross
         : barBlock.morphHold ? barBlock.barH + barBlock.gooH
         : barBlock.revealMode === "start" || barBlock.revealMode === "end" ? barBlock.revealH : barBlock.barH }
@@ -1753,6 +1811,16 @@ Item {
     readonly property bool tabMoving: tabXAnim.running || tabWAnim.running || tabHAnim.running || phaseAnim.running
     readonly property bool tabOpen: barBlock.shownKind !== "" || barBlock.tabH > barBlock.barH + 0.5
         || (barBlock.floating && barBlock.goo > 0.001)
+    readonly property bool osdLive: barBlock.lastKind === "osd" && (barBlock.shownKind === "osd" || (barBlock.shownKind === "" && barBlock.tabOpen))
+    onOsdLiveChanged: {
+        if (barBlock.osdLive)
+            BarLayout.osdBlock = barBlock
+        else if (BarLayout.osdBlock === barBlock)
+            BarLayout.osdBlock = null
+    }
+    function panelSceneRect() {
+        return panelClip.mapToItem(null, 0, 0, panelClip.width, panelClip.height)
+    }
 
     readonly property real tabPathH: barBlock.tabH + (barBlock.merged ? barBlock.floatGap : 0)
 
@@ -1900,8 +1968,10 @@ Item {
     }
 
     readonly property bool emptyInEdit: barBlock.editing && barBlock.itemIds.length === 0
+    readonly property bool ghostBlock: !barBlock.editMode && BarLayout.anchorsOnlyIds(barBlock.itemIds)
     readonly property real naturalWidth: barBlock.emptyInEdit
         ? 96 + Math.max(0, barBlock.dragExtra)
+        : barBlock.ghostBlock ? 0
         : barBlock.slotLayout.total + barBlock.pad + barBlock.padR + barBlock.dragExtra
     readonly property real collapsedWidth: barBlock.maxWidth > 0
         ? Math.min(barBlock.naturalWidth, Math.max(barBlock.maxWidth, barBlock.fixedWidth))
@@ -1950,11 +2020,20 @@ Item {
 
     onPanelKindChanged: {
         const k = barBlock.panelKind
-        if (k === "" && barBlock.shownKind !== "")
-            barBlock.closedAt = Date.now()
+        const fresh = k !== "" && barBlock.shownKind === "" && !barBlock.isTransient(k) && !barBlock.editMode
+        if (layout.isPrimary) {
+            if (barBlock.familyKinds.indexOf(k) >= 0)
+                BarLayout.familyLiveHost = barBlock.blockId
+            else if (BarLayout.familyLiveHost === barBlock.blockId)
+                BarLayout.familyLiveHost = ""
+        }
         const opening = k !== "" && !barBlock.tabOpen
         barBlock.motionClosing = k === ""
-        if (k === "launcher" && (ServiceLauncher.position === "block" || barBlock.tabH <= barBlock.barH + 0.5)) {
+        if (k === "launcher" && (ServiceLauncher.position === "block" || barBlock.tabH <= barBlock.barH + 0.5
+                || barBlock.shownKind !== "")) {
+            barBlock.resyncSource()
+            barBlock.openerId = ""
+        } else if ((k === "clipboard" || k === "wallpaper") && barBlock.shownKind !== "") {
             barBlock.resyncSource()
             barBlock.openerId = ""
         } else if (barBlock.previewHost && k === GlobalStates.panelPreview) {
@@ -1996,6 +2075,7 @@ Item {
         if (caeOpen)
             barBlock.spanSnap = true
         barBlock.growContent(k)
+        barBlock.gapGlide = barBlock.panelSwap && !barBlock.editMode
         if (k !== "" && (!barBlock.tabOpen || (barBlock.phaseOn && !barBlock.phaseOpening)))
             barBlock.startPhase(true)
         else if (k === "" && barBlock.tabOpen)
@@ -2008,20 +2088,15 @@ Item {
             barBlock.swapDir = swapTo > swapFrom + 1 ? 1 : swapTo < swapFrom - 1 ? -1 : 0
         }
         barBlock.showContent(k)
-        if (opening) {
-            barBlock.handFor = k
-            Qt.callLater(barBlock.tryHandoff)
-        }
         if (k === "" && barBlock.handoffShutAt > 0 && Date.now() - barBlock.handoffShutAt < 800)
             barBlock.handoffSnap()
+        if (fresh)
+            layout.panelYield(barBlock)
     }
 
     function itemOf(k) {
-        if (slotA.kind === k && slotA.item)
-            return slotA.item
-        if (slotB.kind === k && slotB.item)
-            return slotB.item
-        return null
+        const s = barBlock.slots.find(x => x.kind === k && x.item)
+        return s ? s.item : null
     }
 
     property string residentKind: ""
@@ -2029,12 +2104,13 @@ Item {
     readonly property var warmKinds: ["calendar", "weather"]
 
     function preload(k) {
-        if (k === "" || barBlock.editMode || barBlock.kindWidth(k) <= 0 || slotA.kind === k || slotB.kind === k)
+        if (k === "" || barBlock.editMode || barBlock.kindWidth(k) <= 0 || barBlock.slots.some(s => s.kind === k))
             return
-        const cur = barBlock.curSlot === 0 ? slotA : slotB
-        const other = barBlock.curSlot === 0 ? slotB : slotA
         const idle = s => !s.shown && s.opacity < 0.02
-        const target = idle(other) ? other : idle(cur) ? cur : null
+        const cur = barBlock.slots[barBlock.curSlot]
+        const target = barBlock.slots.find(s => s !== cur && s.kind === "")
+            ?? barBlock.slots.find(s => s !== cur && idle(s))
+            ?? (idle(cur) ? cur : null)
         if (target)
             target.kind = k
     }
@@ -2065,34 +2141,31 @@ Item {
     function showContent(k) {
         if (k !== "")
             barBlock.residentKind = k
-        const cur = barBlock.curSlot === 0 ? slotA : slotB
-        const other = barBlock.curSlot === 0 ? slotB : slotA
+        const all = barBlock.slots
         if (k === "") {
-            cur.shown = false
-            other.shown = false
+            for (const s of all)
+                s.shown = false
             return
         }
-        if (cur.kind === k) {
-            cur.shown = true
-            other.shown = false
-            return
+        const cur = all[barBlock.curSlot]
+        let target = all.find(s => s.kind === k) ?? null
+        if (!target && (cur.kind === "" || (!cur.shown && cur.opacity < 0.02)))
+            target = cur
+        if (!target)
+            target = all.find(s => s !== cur && s.kind === "") ?? null
+        if (!target) {
+            const spare = all.filter(s => s !== cur)
+            target = spare.reduce((a, b) => a.usedAt <= b.usedAt ? a : b)
         }
-        if (other.kind === k) {
-            other.shown = true
-            cur.shown = false
-            barBlock.curSlot = 1 - barBlock.curSlot
-            return
+        if (target.kind !== k)
+            target.kind = k
+        target.usedAt = Date.now()
+        target.shown = true
+        for (const s of all) {
+            if (s !== target)
+                s.shown = false
         }
-        if (cur.kind === "" || (!cur.shown && cur.opacity < 0.02)) {
-            cur.kind = k
-            cur.shown = true
-            other.shown = false
-            return
-        }
-        other.kind = k
-        other.shown = true
-        cur.shown = false
-        barBlock.curSlot = 1 - barBlock.curSlot
+        barBlock.curSlot = all.indexOf(target)
     }
 
 
@@ -2209,9 +2282,9 @@ Item {
     Item {
         id: tabHost
         x: Math.round(barBlock.absX + barBlock.tabX) - barBlock.absX
-        y: barBlock.far ? barBlock.barH - Math.round(barBlock.tabH) - barBlock.floatGap : 0
+        y: barBlock.far ? barBlock.barH - Math.round(barBlock.tabH) - Math.round(barBlock.floatGap) : 0
         width: Math.round(barBlock.absX + barBlock.tabX + barBlock.tabW) - Math.round(barBlock.absX + barBlock.tabX)
-        height: Math.round(barBlock.tabH) + barBlock.floatGap
+        height: Math.round(barBlock.tabH) + Math.round(barBlock.floatGap)
         visible: barBlock.tabOpen
         clip: !panelClip.travel
 
@@ -2222,8 +2295,8 @@ Item {
 
         Item {
             id: panelClip
-            readonly property real areaY: barBlock.far ? 0 : barBlock.barH + barBlock.floatGap
-            readonly property real areaH: Math.max(0, tabHost.height - barBlock.barH - barBlock.floatGap)
+            readonly property real areaY: barBlock.far ? 0 : barBlock.barH + Math.round(barBlock.floatGap)
+            readonly property real areaH: Math.max(0, tabHost.height - barBlock.barH - Math.round(barBlock.floatGap))
             readonly property bool morphing: barBlock.morphFloat && barBlock.goo < 0.999
             readonly property bool travel: panelClip.morphing && barBlock.gooFrom !== null
             readonly property var box: {
@@ -2231,10 +2304,12 @@ Item {
                     return null
                 const g = barBlock.gooShape
                 const by = barBlock.far ? barBlock.barH - g.y - g.h : g.y
+                const l = Math.round(g.x - tabHost.x), r = Math.round(g.x + g.w - tabHost.x)
+                const t = Math.round(by - tabHost.y), b = Math.round(by + g.h - tabHost.y)
                 if (panelClip.travel)
-                    return { x: g.x - tabHost.x, y: by - tabHost.y, w: Math.max(0, g.w), h: Math.max(0, g.h) }
-                const x0 = Math.max(0, g.x - tabHost.x), x1 = Math.min(tabHost.width, g.x + g.w - tabHost.x)
-                const y0 = Math.max(panelClip.areaY, by - tabHost.y), y1 = Math.min(panelClip.areaY + panelClip.areaH, by + g.h - tabHost.y)
+                    return { x: l, y: t, w: Math.max(0, r - l), h: Math.max(0, b - t) }
+                const x0 = Math.max(0, l), x1 = Math.min(tabHost.width, r)
+                const y0 = Math.max(panelClip.areaY, t), y1 = Math.min(panelClip.areaY + panelClip.areaH, b)
                 return { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) }
             }
             readonly property real morphS: panelClip.box ? panelClip.box.w / Math.max(1, tabHost.width) : 1
@@ -2257,6 +2332,7 @@ Item {
 
             PanelSlot { id: slotA }
             PanelSlot { id: slotB }
+            PanelSlot { id: slotC }
 
             Loader {
                 id: tuckRow
@@ -2439,17 +2515,21 @@ Item {
 
     Item {
         id: rowClip
+        readonly property real overhang: Math.ceil(Math.abs(barBlock.lean) * barBlock.barH / 2)
+        x: -rowClip.overhang
         y: (barBlock.far ? -barBlock.lineUp : barBlock.lineUp) / 2
-        width: barBlock.width
+        width: barBlock.width + 2 * rowClip.overhang
         height: barBlock.barH
         clip: !barBlock.split
 
         Rectangle {
-            x: 2
+            x: 2 + rowClip.overhang
             y: 4
-            width: Math.max(0, rowClip.width - 4)
+            width: Math.max(0, barBlock.width - 4)
             height: Math.max(0, barBlock.barH - 8)
             radius: barBlock.isPill ? Math.min(height / 2, Math.max(0, barBlock.pillRadius - 4)) : height / 2
+            antialiasing: true
+            transform: Matrix4x4 { matrix: barBlock.leanMatrix(barBlock.barH - 8) }
             color: Qt.alpha(BarLayout.roleColor(barBlock.tintRole === "none" ? "primary" : barBlock.tintRole), 0.18)
             opacity: barBlock.tintShown ? 1 : 0
             visible: opacity > 0.01
@@ -2461,7 +2541,7 @@ Item {
 
         Item {
             id: row
-            x: barBlock.pad
+            x: barBlock.pad + rowClip.overhang
             width: barBlock.slotLayout.total
             height: barBlock.barH
 
@@ -2495,7 +2575,9 @@ Item {
                 y: glidePill.last.y
                 width: glidePill.last.width
                 height: glidePill.last.height
-                radius: glidePill.lastRadius
+                radius: barBlock.lean !== 0 ? Math.min(glidePill.lastRadius, barBlock.pillRadius) : glidePill.lastRadius
+                antialiasing: true
+                transform: Matrix4x4 { matrix: barBlock.leanMatrix(glidePill.height) }
                 color: Colors.primaryContainer
                 opacity: glidePill.target ? 1 : 0
                 visible: glidePill.opacity > 0.01
@@ -2628,6 +2710,8 @@ Item {
                         plateColor: slot.loaded && loader.item.plateOn === true
                                     ? loader.item.plateColor : "transparent"
                         hovered: slotHover.hovered && slot.tinted && !BarLayout.isGroup(slot.itemId)
+                        lean: barBlock.lean
+                        leanRadius: barBlock.pillRadius
                     }
 
                     HoverHandler {
@@ -2837,6 +2921,7 @@ Item {
         id: slot
         property string kind: ""
         property bool shown: false
+        property real usedAt: 0
         property real homeX: 0
         readonly property real clipX: tabHost.x + panelClip.x
         readonly property real clipY: tabHost.y + panelClip.areaY
@@ -3003,7 +3088,15 @@ Item {
         Timer {
             id: slotCache
             interval: 30000
-            onTriggered: if (!slot.shown && slot.kind !== barBlock.residentKind) slot.kind = ""
+            onTriggered: {
+                if (slot.shown || slot.kind === barBlock.residentKind)
+                    return
+                if (barBlock.familyShown && barBlock.familyKinds.indexOf(slot.kind) >= 0) {
+                    slotCache.restart()
+                    return
+                }
+                slot.kind = ""
+            }
         }
 
         Behavior on opacity {
@@ -3024,13 +3117,27 @@ Item {
         z: 60
         width: barBlock.vertical ? barBlock.height : barBlock.width
         height: barBlock.vertical ? barBlock.width : barBlock.height
-        visible: barBlock.heroFlying
+        visible: barBlock.heroFlying || barBlock.heroLinger
         transform: barBlock.vertical ? [heroFlip] : []
 
         Matrix4x4 { id: heroFlip; matrix: Qt.matrix4x4(0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
 
         Repeater {
-            model: barBlock.heroFlying ? barBlock.heroPairs : []
+            model: barBlock.heroHeld
+
+            delegate: ShaderEffectSource {
+                required property var modelData
+                visible: false
+                width: 0
+                height: 0
+                live: false
+                sourceItem: modelData
+                hideSource: true
+            }
+        }
+
+        Repeater {
+            model: barBlock.heroFlying || barBlock.heroLinger ? barBlock.heroPairs : []
 
             delegate: Item {
                 id: flight
@@ -3075,7 +3182,10 @@ Item {
                     const s = flight.modelData.src, d = flight.modelData.dst
                     if ((!s && !flight.still) || !d)
                         return
-                    if (flight.still) {
+                    if (flight.still && flight.modelData.abs) {
+                        const a = flight.modelData.abs
+                        flight.sr = heroLayer.mapFromItem(null, a.x, a.y, a.width, a.height)
+                    } else if (flight.still) {
                         const r = flight.modelData.rel
                         const b = heroLayer.mapFromItem(panelClip, 0, 0, panelClip.width, panelClip.height)
                         flight.sr = Qt.rect(b.x + r.x * b.width, b.y + r.y * b.height, r.width * b.width, r.height * b.height)
@@ -3120,8 +3230,37 @@ Item {
                     opacity: 1 - flight.k
                 }
 
+                readonly property Item srcItem: flight.modelData.src ?? null
+                readonly property Item dstItem: flight.modelData.dst ?? null
+                readonly property bool morphing: !flight.still && !!flight.srcItem && !!flight.dstItem
+                    && flight.srcItem.heroShape !== undefined && flight.dstItem.heroShape !== undefined
+
+                Item {
+                    visible: flight.morphing
+                    anchors.fill: parent
+
+                    ShapePainter {
+                        anchors.centerIn: parent
+                        width: Math.max(1, Math.round(parent.width))
+                        height: Math.max(1, Math.round(parent.height))
+                        stretchToFill: true
+                        fromShape: flight.morphing ? flight.srcItem.heroShape : "circle"
+                        toShape: flight.morphing ? flight.dstItem.heroShape : "circle"
+                        progress: flight.p
+                        color: flight.morphing ? Qt.tint(flight.srcItem.heroColor, Qt.alpha(flight.dstItem.heroColor, flight.p)) : "transparent"
+                    }
+
+                    MaterialIconSymbol {
+                        anchors.centerIn: parent
+                        content: !flight.morphing ? "" : flight.p < 0.5 ? flight.srcItem.heroIcon : flight.dstItem.heroIcon
+                        iconSize: flight.morphing ? Math.round(flight.srcItem.heroIconSize + (flight.dstItem.heroIconSize - flight.srcItem.heroIconSize) * flight.p) : 12
+                        fill: flight.morphing ? (flight.srcItem.heroIconFill ?? 0) + ((flight.dstItem.heroIconFill ?? 0) - (flight.srcItem.heroIconFill ?? 0)) * flight.p : 0
+                        customColor: flight.morphing ? Qt.tint(flight.srcItem.heroIconColor, Qt.alpha(flight.dstItem.heroIconColor, flight.p)) : "transparent"
+                    }
+                }
+
                 ShaderEffectSource {
-                    visible: !flight.still
+                    visible: !flight.still && !flight.morphing
                     x: flight.srcBox.x
                     y: flight.srcBox.y
                     width: flight.srcBox.width
@@ -3138,6 +3277,7 @@ Item {
 
                 ClippingRectangle {
                     id: dstClip
+                    visible: !flight.morphing
                     x: flight.clipped ? flight.cr.x - flight.x : flight.dstBox.x
                     y: flight.clipped ? flight.cr.y - flight.y : flight.dstBox.y
                     width: flight.clipped ? flight.cr.width : flight.dstBox.width
@@ -3153,7 +3293,7 @@ Item {
                         height: flight.dstBox.height
                         sourceItem: flight.modelData.dst
                         sourceRect: flight.dLocal
-                        hideSource: true
+                        hideSource: !barBlock.heroLinger
                         live: true
                         smooth: true
                         mipmap: true

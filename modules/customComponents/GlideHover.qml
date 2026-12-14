@@ -11,6 +11,9 @@ Rectangle {
     property real inset: 0
     property bool enabledGlide: Settings.hoverGlide
     property int clearDelay: 70
+    property real lean: 0
+    property real leanRadius: -1
+    property bool leanVertical: false
 
     readonly property bool engaged: root.enabledGlide
     readonly property bool targetUsable: !!root.target && root.target.enabled && root.target.visible
@@ -51,9 +54,11 @@ Rectangle {
     function measure() {
         if (!root.target || !root.parent)
             return Qt.rect(0, 0, 0, 0)
-        return root.target.mapToItem(root.parent, Qt.rect(root.inset, root.inset,
-                                                          Math.max(0, root.target.width - 2 * root.inset),
-                                                          Math.max(0, root.target.height - 2 * root.inset)))
+        const t = root.target
+        const box = Qt.rect(root.inset, root.inset, Math.max(0, t.width - 2 * root.inset), Math.max(0, t.height - 2 * root.inset))
+        if (root.lean !== 0 && t.parent)
+            return t.parent.mapToItem(root.parent, Qt.rect(t.x + box.x, t.y + box.y, box.width, box.height))
+        return t.mapToItem(root.parent, box)
     }
 
     function place(r) {
@@ -86,7 +91,7 @@ Rectangle {
         } else {
             root.last = r
         }
-        const half = Math.min(r.width, r.height) / 2
+        const half = Math.min(Math.min(r.width, r.height) / 2, root.lean !== 0 && root.leanRadius >= 0 ? root.leanRadius : Infinity)
         const rad = Math.min(half, root.radiusOverride >= 0 ? root.radiusOverride : (root.target.radius ?? half))
         root.lastRadius = rad
         const corner = v => (v === undefined || v === null || v < 0) ? rad : Math.min(half, v)
@@ -135,6 +140,12 @@ Rectangle {
     width: Math.max(0, root.last.width + root.ow)
     height: Math.max(0, root.last.height + root.oh)
     radius: root.lastRadius
+    antialiasing: true
+    transform: Matrix4x4 {
+        matrix: root.lean === 0 ? Qt.matrix4x4()
+            : root.leanVertical ? Qt.matrix4x4(1, 0, 0, 0, -root.lean, 1, 0, root.lean * root.width / 2, 0, 0, 1, 0, 0, 0, 0, 1)
+            : Qt.matrix4x4(1, -root.lean, 0, root.lean * root.height / 2, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+    }
     color: Colors.primaryContainer
     opacity: root.target ? 1 : 0
     visible: root.opacity > 0.01

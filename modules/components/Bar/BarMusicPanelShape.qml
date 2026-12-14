@@ -36,13 +36,14 @@ Item {
                 anchors.fill: parent
                 roundedPolygon: art.shape
                 color: "transparent"
-                strokeProgress: root.progress
+                strokeProgress: root.progress * shapeSweep.value
                 strokeWidth: 4
                 strokeColor: Colors.primary
                 strokeTrackColor: Colors.surfaceContainerHighest
             }
 
             HeroTag { key: "art"; item: art; target: true }
+            OpenSweep { id: shapeSweep }
 
             MusicShapeArt {
                 id: art
@@ -85,6 +86,8 @@ Item {
             CustomText {
                 Layout.fillWidth: true
                 Layout.topMargin: 5
+                id: heroArtist
+                HeroTag { key: "artist"; item: heroArtist; target: true }
                 content: ServiceMusic.activeTrack?.artist ?? ""
                 size: 13
                 weight: 500
@@ -105,12 +108,16 @@ Item {
             RowLayout {
                 spacing: 8
                 MusicRoundButton {
+                    id: heroPrev
+                    HeroTag { key: "prev"; item: heroPrev; target: true }
                     icon: "skip_previous"
                     side: 42
                     usable: ServiceMusic.canGoPrevious
                     onTapped: ServiceMusic.previous()
                 }
                 MusicRoundButton {
+                    id: heroPlay
+                    HeroTag { key: "play"; item: heroPlay; target: true }
                     icon: ServiceMusic.isPlaying ? "pause" : "play_arrow"
                     side: 60
                     filled: true
@@ -119,6 +126,8 @@ Item {
                     onTapped: ServiceMusic.togglePlaying()
                 }
                 MusicRoundButton {
+                    id: heroNext
+                    HeroTag { key: "next"; item: heroNext; target: true }
                     icon: "skip_next"
                     side: 42
                     usable: ServiceMusic.canGoNext
