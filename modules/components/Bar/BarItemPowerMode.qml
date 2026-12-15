@@ -42,7 +42,9 @@ Item {
             anchors.centerIn: parent
             spacing: root.gapPx
 
+            HeroTag { key: "heading"; item: modeIcon; owner: root }
             MaterialIconSymbol {
+                id: modeIcon
                 content: root.entry.icon
                 iconSize: root.iconPx
                 customColor: hov.containsMouse ? Colors.primaryContainerText

@@ -17,6 +17,7 @@ Item {
     property real spacing: 2
     property real lean: 0
     property real leanRadius: -1
+    property Item heroOwner: null
 
     readonly property int total: ServiceSystemTray.items ? ServiceSystemTray.items.values.length : 0
     readonly property bool overflowing: root.limit >= 0 && root.total > root.limit
@@ -62,7 +63,13 @@ Item {
                 Component.onDestruction: trayGlide.hover(trayItem, false)
                 Behavior on color { ColorAnimation { duration: 150 } }
 
+                HeroTag {
+                    key: root.heroOwner && root.heroOwner.host && root.heroOwner.host.trayMenuItem === trayItem.modelData ? "trayIcon" : "-"
+                    item: trayIconImg
+                    owner: root.heroOwner
+                }
                 CustomIconImage {
+                    id: trayIconImg
                     anchors.centerIn: parent
                     isColor: false
                     source: trayItem.modelData.icon

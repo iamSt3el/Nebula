@@ -74,6 +74,7 @@ Rectangle {
         spacing: root.gapPx
 
         Loader {
+            id: glyphLoader
             anchors.verticalCenter: parent.verticalCenter
             sourceComponent: root.glyph ?? symbolComp
         }
@@ -109,6 +110,8 @@ Rectangle {
             customColor: root.ink
         }
     }
+
+    HeroTag { key: "heading"; item: glyphLoader; owner: root }
 
     MouseArea {
         id: hov

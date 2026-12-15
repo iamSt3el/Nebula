@@ -20,6 +20,10 @@ WidgetHost {
     outlined: false
 
     MusicNow { id: m; preview: root.preview }
+    function handoffParts() {
+        return m.handoff(root, art, "circle", titleText, artistText)
+    }
+
 
     readonly property real cap: Math.min(root.width, root.height) / 2
     readonly property real inner: 14
@@ -109,6 +113,7 @@ WidgetHost {
                 columnSpacing: 12
 
                 MusicArt {
+                    id: art
                     Layout.alignment: Qt.AlignCenter
                     Layout.preferredWidth: Math.round(Math.min(root.width, root.height) * 0.62)
                     Layout.preferredHeight: Layout.preferredWidth
@@ -123,6 +128,7 @@ WidgetHost {
                     spacing: 2
 
                     CustomText {
+                        id: titleText
                         Layout.fillWidth: true
                         horizontalAlignment: root.turned ? Text.AlignHCenter : Text.AlignLeft
                         wrapMode: root.turned ? Text.WordWrap : Text.NoWrap
@@ -133,6 +139,7 @@ WidgetHost {
                         customColor: center.ink
                     }
                     CustomText {
+                        id: artistText
                         Layout.fillWidth: true
                         horizontalAlignment: root.turned ? Text.AlignHCenter : Text.AlignLeft
                         wrapMode: root.turned ? Text.WordWrap : Text.NoWrap

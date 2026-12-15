@@ -18,6 +18,7 @@ Item {
 
     signal backClicked
     property bool showBack: true
+    property bool heroHeading: false
 
     property bool scanning: false
     property bool passwordPrompt: false
@@ -367,7 +368,9 @@ Item {
                 onClicked: root.backClicked()
             }
 
+            HeroTag { key: root.heroHeading ? "heading" : "-"; item: wifiHeading; target: true }
             CustomText {
+                id: wifiHeading
                 Layout.fillWidth: true
                 content: "Wi-Fi"
                 family: root.displayFamily

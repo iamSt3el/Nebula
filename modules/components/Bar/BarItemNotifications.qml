@@ -39,7 +39,9 @@ Rectangle {
     color: root.plateless ? Qt.alpha(root.plateColor, 0) : root.plateColor
     Behavior on color { ColorAnimation { duration: 150 } }
 
+    HeroTag { key: "bell"; item: bellIcon; owner: root }
     MaterialIconSymbol {
+        id: bellIcon
         anchors.centerIn: parent
         content: root.dnd ? "notifications_paused" : root.count > 0 ? "notifications_active" : "notifications"
         iconSize: root.iconPx
@@ -48,7 +50,9 @@ Rectangle {
         Behavior on customColor { ColorAnimation { duration: 150 } }
     }
 
+    HeroTag { key: badge.visible ? "count" : "-"; item: badge; owner: root }
     Rectangle {
+        id: badge
         Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         visible: root.count > 0 && !root.dnd
         anchors.right: parent.right

@@ -10,6 +10,7 @@ Item {
     property string subtitle: ""
     property int subtitleElide: Text.ElideRight
     property string iconSource: ""
+    property string heroKey: ""
     property string thumbSource: ""
     property string glyph: ""
     property var actions: []
@@ -66,7 +67,9 @@ Item {
                     }
                 }
 
+                HeroTag { key: root.heroKey !== "" ? root.heroKey : "-"; item: menuBodyIcon; target: true }
                 Image {
+                    id: menuBodyIcon
                     visible: root.thumbSource === "" && root.iconSource !== ""
                     Layout.preferredWidth: 32
                     Layout.preferredHeight: 32

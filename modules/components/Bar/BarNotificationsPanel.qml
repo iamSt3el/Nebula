@@ -41,6 +41,7 @@ Item {
     }
     readonly property var fresh: root.sorted.filter(g => (g.latest?.arrivalTimestamp ?? 0) > root.seenMark)
     readonly property var older: root.sorted.filter(g => (g.latest?.arrivalTimestamp ?? 0) <= root.seenMark)
+    readonly property int freshCount: root.fresh.reduce((n, g) => n + (g.notifications?.filter(x => (x.arrivalTimestamp ?? 0) > root.seenMark).length ?? 0), 0)
 
     property string dragSection: ""
     property int dragIndex: -1
@@ -117,8 +118,88 @@ Item {
     readonly property real listHeight: root.isEmpty ? 150
         : Math.min(Math.max(80, root.maxHeight - root.fixedHeight), listCol.implicitHeight)
 
+    property real shownH: 150
+    property bool wasEmpty: true
+    property bool settling: false
+    onListHeightChanged: {
+        const crossed = root.isEmpty !== root.wasEmpty
+        root.wasEmpty = root.isEmpty
+        if (root.visible && (crossed || root.settling || heightFx.running)) {
+            heightFx.stop()
+            heightFx.from = root.shownH
+            heightFx.to = root.listHeight
+            heightFx.start()
+        } else {
+            root.shownH = root.listHeight
+        }
+    }
+    NumberAnimation {
+        id: heightFx
+        target: root
+        property: "shownH"
+        duration: M3Motion.scaled(440)
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1, 1]
+    }
+    Timer {
+        id: settleTimer
+        interval: 700
+        onTriggered: root.settling = false
+    }
+
+    property real countShow: root.count > 0 ? 1 : 0
+    Behavior on countShow {
+        enabled: root.visible
+        NumberAnimation { duration: M3Motion.scaled(420); easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1, 1] }
+    }
+    property int lastCount: 0
+    onCountChanged: if (root.count > 0) root.lastCount = root.count
+    readonly property string subText: root.freshCount === 0 ? "Nothing new"
+        : root.freshCount === root.count ? "All new"
+        : root.freshCount + " new, " + (root.count - root.freshCount) + " earlier"
+    property string lastSub: ""
+    onSubTextChanged: if (root.count > 0) root.lastSub = root.subText
+
+    property real emptyShape: 1
+    property real emptyIcon: 1
+    property real emptyT1: 1
+    property real emptyT2: 1
+    onIsEmptyChanged: {
+        if (root.isEmpty && root.visible)
+            emptyFx.restart()
+        else
+            emptyFx.complete()
+    }
+    SequentialAnimation {
+        id: emptyFx
+        ScriptAction {
+            script: {
+                root.emptyShape = 0
+                root.emptyIcon = 0
+                root.emptyT1 = 0
+                root.emptyT2 = 0
+            }
+        }
+        PauseAnimation { duration: M3Motion.scaled(110) }
+        ParallelAnimation {
+            NumberAnimation { target: root; property: "emptyShape"; to: 1; duration: M3Motion.scaled(560); easing.type: Easing.OutBack; easing.overshoot: 1.6 }
+            SequentialAnimation {
+                PauseAnimation { duration: M3Motion.scaled(100) }
+                NumberAnimation { target: root; property: "emptyIcon"; to: 1; duration: M3Motion.scaled(460); easing.type: Easing.OutBack; easing.overshoot: 2 }
+            }
+            SequentialAnimation {
+                PauseAnimation { duration: M3Motion.scaled(180) }
+                NumberAnimation { target: root; property: "emptyT1"; to: 1; duration: M3Motion.scaled(420); easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1, 1] }
+            }
+            SequentialAnimation {
+                PauseAnimation { duration: M3Motion.scaled(240) }
+                NumberAnimation { target: root; property: "emptyT2"; to: 1; duration: M3Motion.scaled(420); easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1, 1] }
+            }
+        }
+    }
+
     implicitWidth: 400
-    implicitHeight: root.fixedHeight + root.listHeight
+    implicitHeight: root.fixedHeight + root.shownH
 
     function nextMorning() {
         const d = new Date()
@@ -192,6 +273,8 @@ Item {
     Timer {
         id: clearTimer
         onTriggered: {
+            root.settling = true
+            settleTimer.restart()
             ServiceNotification.clear()
             root.clearing = false
         }
@@ -205,6 +288,10 @@ Item {
             root.cascadeHead()
             root.openSeq++
         } else {
+            heightFx.stop()
+            root.shownH = root.listHeight
+            root.wasEmpty = root.isEmpty
+            emptyFx.complete()
             readyTimer.stop()
             root.ready = false
             root.dndOpen = false
@@ -228,6 +315,10 @@ Item {
     }
 
     Component.onCompleted: {
+        root.lastCount = root.count
+        root.lastSub = root.subText
+        root.wasEmpty = root.isEmpty
+        root.shownH = root.listHeight
         root.seenMark = ServiceNotification.seenAt
         root.morning = root.nextMorning()
         root.syncCount()
@@ -257,18 +348,53 @@ Item {
         opacity: root.headFade
         transform: Translate { y: root.headLift }
 
-        CustomText {
-            content: "Notifications"
-            size: 17
-            weight: 700
+        HeroTag { key: root.count > 0 ? "count" : "-"; item: bigCount; target: true }
+        Item {
+            visible: root.countShow > 0.001
+            clip: true
+            Layout.preferredWidth: Math.round((bigCount.implicitWidth + 4) * root.countShow)
+            Layout.preferredHeight: Math.round(bigCount.implicitHeight * root.countShow)
+
+            CustomText {
+                id: bigCount
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                opacity: root.countShow
+                content: String(root.count > 0 ? root.count : root.lastCount)
+                size: 32
+                family: SettingsConfig.general.displayFont || "Titan One"
+                renderType: Text.QtRendering
+                customColor: Colors.primary
+            }
         }
 
-        CustomText {
+        ColumnLayout {
             Layout.fillWidth: true
-            content: root.count > 0 ? String(root.count) : ""
-            size: 13
-            weight: 500
-            customColor: Colors.outline
+            spacing: 0
+
+            HeroTag { key: "bell"; item: notifTitle; target: true }
+            CustomText {
+                id: notifTitle
+                Layout.fillWidth: true
+                content: "Notifications"
+                size: 17
+                weight: 700
+                elide: Text.ElideRight
+            }
+
+            CustomText {
+                id: subLine
+                visible: root.countShow > 0.001
+                clip: true
+                opacity: root.countShow
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.round(subLine.implicitHeight * root.countShow)
+                content: root.count > 0 ? root.subText : root.lastSub
+                size: 11
+                weight: 500
+                customColor: Colors.outline
+                elide: Text.ElideRight
+            }
         }
 
         Rectangle {
@@ -305,8 +431,10 @@ Item {
         }
 
         Rectangle {
-            visible: root.count > 0
-            Layout.preferredWidth: clearText.implicitWidth + 28
+            visible: root.countShow > 0.001
+            clip: true
+            opacity: root.countShow
+            Layout.preferredWidth: Math.round((clearText.implicitWidth + 28) * root.countShow)
             Layout.preferredHeight: 36
             radius: 18
             color: clearMa.containsMouse ? Qt.alpha(Colors.primary, 0.10) : Qt.alpha(Colors.primary, 0)
@@ -376,7 +504,7 @@ Item {
     Flickable {
         id: body
         anchors { left: parent.left; right: parent.right; top: dndWrap.bottom; topMargin: 12; leftMargin: 12; rightMargin: 12 }
-        height: root.listHeight
+        height: root.shownH
         contentWidth: width
         contentHeight: listCol.implicitHeight
         clip: true
@@ -465,23 +593,34 @@ Item {
         visible: root.isEmpty
         spacing: 8
 
-        MaterialShapes.ShapeCanvas {
+        Item {
             Layout.alignment: Qt.AlignHCenter
             Layout.preferredWidth: 56
             Layout.preferredHeight: 56
-            roundedPolygon: MatrialShapeFn.getSunny()
-            color: Colors.surfaceContainerHigh
+
+            MaterialShapes.ShapeCanvas {
+                anchors.centerIn: parent
+                width: Math.max(1, Math.round(56 * root.emptyShape))
+                height: width
+                rotation: -120 * (1 - root.emptyShape)
+                opacity: Math.min(1, root.emptyShape * 4)
+                roundedPolygon: MatrialShapeFn.getSunny()
+                color: Colors.surfaceContainerHigh
+            }
 
             MaterialIconSymbol {
                 anchors.centerIn: parent
                 content: root.dnd ? "notifications_paused" : "done_all"
-                iconSize: 22
+                iconSize: Math.max(1, Math.round(8 + 14 * root.emptyIcon))
+                opacity: Math.min(1, root.emptyIcon * 3)
                 customColor: Colors.primary
             }
         }
 
         CustomText {
             Layout.alignment: Qt.AlignHCenter
+            opacity: root.emptyT1
+            transform: Translate { y: 10 * (1 - root.emptyT1) }
             content: "You're all caught up"
             size: 13
             weight: 600
@@ -489,6 +628,8 @@ Item {
 
         CustomText {
             Layout.alignment: Qt.AlignHCenter
+            opacity: root.emptyT2
+            transform: Translate { y: 10 * (1 - root.emptyT2) }
             content: root.dnd ? "New ones will wait here quietly" : "New notifications will show up here"
             size: 11
             customColor: Colors.outline

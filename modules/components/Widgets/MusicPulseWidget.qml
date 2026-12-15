@@ -15,6 +15,10 @@ WidgetHost {
     backdropRadius: Math.min(root.width, root.height) / 2
 
     MusicNow { id: m; preview: root.preview }
+    function handoffParts() {
+        return m.handoff(root, null, "", titleText, artistText)
+    }
+
 
     readonly property var frames: ["softBurst", "cookie9", "pentagon", "pill", "sunny", "cookie4", "oval"]
     property int frame: 0
@@ -61,6 +65,7 @@ WidgetHost {
                 spacing: 1
 
                 CustomText {
+                    id: titleText
                     Layout.fillWidth: true
                     horizontalAlignment: root.turned ? Text.AlignHCenter : Text.AlignLeft
                     wrapMode: root.turned ? Text.WordWrap : Text.NoWrap
@@ -71,6 +76,7 @@ WidgetHost {
                     customColor: m.playing ? Colors.surfaceText : Colors.surfaceVariantText
                 }
                 CustomText {
+                    id: artistText
                     Layout.fillWidth: true
                     visible: m.hasTrack
                     horizontalAlignment: root.turned ? Text.AlignHCenter : Text.AlignLeft

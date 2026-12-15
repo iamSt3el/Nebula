@@ -29,6 +29,10 @@ WidgetHost {
     readonly property var bars: [3, 4, 2, 2, 2, 1, 2, 3, 2, 2, 4, 1, 2, 3, 3, 2, 2, 4, 1, 3, 1, 1, 3, 2, 1, 2, 4, 1]
 
     MusicNow { id: m; preview: root.preview }
+    function handoffParts() {
+        return m.handoff(root, null, "", title, artistText)
+    }
+
 
     component Field: Column {
         id: fld
@@ -101,6 +105,7 @@ WidgetHost {
                 customColor: root.ink
             }
             CustomText {
+                id: artistText
                 anchors.top: title.bottom
                 width: parent.width
                 content: m.artist

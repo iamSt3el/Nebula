@@ -18,6 +18,13 @@ Item {
     property bool handoff: false
     property real handoffReveal: 1
     property bool handoffDate: false
+    property var handoffRoles: []
+
+    readonly property bool _handArt: root.handoff && root._music && root.handoffRoles.indexOf("art") >= 0
+    readonly property bool _handTitle: root.handoff && root._music && root.handoffRoles.indexOf("title") >= 0
+    readonly property bool _handArtist: root.handoff && root._music && root.handoffRoles.indexOf("artist") >= 0
+    readonly property bool _handClock: root.handoff && root.handoffRoles.indexOf("hours") >= 0
+    readonly property bool _handMusic: root._handArt || root._handTitle || root._handArtist
 
     readonly property Item authField: auth
     readonly property var handoffTargets: ({
@@ -26,9 +33,14 @@ Item {
         hours: clockText.hourItem,
         colon: clockText.colonItem,
         minutes: clockText.minuteItem,
-        date: root.handoffDate && root.cfg.showDate !== false ? dateText : null
+        date: root.handoffDate && root.cfg.showDate !== false ? dateText : null,
+        roles: ["title", "artist"],
+        artShape: "cookie12",
+        art: root._handArt ? pillArt : null,
+        title: root._handTitle ? pillTitle : null,
+        artist: root._handArtist ? pillArtist : null
     })
-    readonly property int _lead: root.handoff ? 580 : 0
+    readonly property int _lead: root._handClock ? 580 : 0
     readonly property bool _animated: !root.preview
     readonly property real u: Math.min(root.width / 1920, root.height / 1080)
     readonly property string _family: SettingsConfig.general.defaultFont ?? "Rubik"
@@ -75,7 +87,7 @@ Item {
         x: root.width - width - 72 * root.u
         y: 64 * root.u
         dy: -16 * root.u
-        at: 420 + root._lead
+        at: root._handMusic ? 300 : 420 + root._lead
         dur: 440
 
         Rectangle {
@@ -93,6 +105,8 @@ Item {
                 spacing: 16 * root.u
 
                 LockShapeImage {
+                    id: pillArt
+                    opacity: root._handArt ? root.handoffReveal : 1
                     Layout.preferredWidth: 56 * root.u
                     Layout.preferredHeight: 56 * root.u
                     source: ServiceMusic.activeTrack?.artUrl ?? ""
@@ -105,12 +119,16 @@ Item {
                 ColumnLayout {
                     spacing: 0
                     CustomText {
+                        id: pillTitle
+                        opacity: root._handTitle ? root.handoffReveal : 1
                         Layout.maximumWidth: 320 * root.u
                         content: ServiceMusic.activeTrack?.title ?? ""
                         size: Math.round(22 * root.u)
                         weight: 600
                     }
                     CustomText {
+                        id: pillArtist
+                        opacity: root._handArtist ? root.handoffReveal : 1
                         Layout.maximumWidth: 320 * root.u
                         content: ServiceMusic.activeTrack?.artist ?? ""
                         size: Math.round(17 * root.u)
@@ -163,7 +181,7 @@ Item {
             at: 160
             dur: 660
             outDur: 340
-            still: root.handoff
+            still: root._handClock
             opacity: still ? root.handoffReveal : 1
 
             LockTimeText {

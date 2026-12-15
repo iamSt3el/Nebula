@@ -12,6 +12,7 @@ Item {
     anchors.fill: parent
 
     property string style: "sheet"
+    property int pingSeq: 0
 
     property int vy: new Date().getFullYear()
     property int vm: new Date().getMonth()
@@ -168,7 +169,9 @@ Item {
     component Header: RowLayout {
         property bool hero: false
         spacing: 2
+        HeroTag { key: "month"; item: monthText; target: true; onLanded: root.pingSeq++ }
         CustomText {
+            id: monthText
             Layout.fillWidth: !parent.hero
             content: ServiceClock.getMonthName(root.vm)
             size: parent.hero ? 26 : 16
@@ -236,6 +239,35 @@ Item {
             border.width: dc.selected && !dc.isToday ? 1.5 : 0
             border.color: Colors.primary
             Behavior on color { EffectsColorAnim {} }
+        }
+
+        property real ping: 0
+        Connections {
+            target: root
+            function onPingSeqChanged() {
+                if (dc.isToday && !dc.other && !dc.plain)
+                    pingFx.restart()
+            }
+        }
+        NumberAnimation {
+            id: pingFx
+            target: dc
+            property: "ping"
+            from: 0
+            to: 1
+            duration: M3Motion.scaled(900)
+            easing.type: Easing.OutCubic
+            onStopped: dc.ping = 0
+        }
+        Rectangle {
+            visible: dc.ping > 0
+            anchors.centerIn: parent
+            width: Math.round(Math.min(dc.width - 4, 40) + 24 * dc.ping)
+            height: Math.round(Math.min(dc.height - 2, 36) + 24 * dc.ping)
+            radius: height / 2
+            color: "transparent"
+            border.width: 2
+            border.color: Qt.alpha(Colors.primary, 0.6 * (1 - dc.ping))
         }
 
         CustomText {

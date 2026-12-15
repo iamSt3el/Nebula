@@ -325,6 +325,12 @@ Item {
     property real heroSpan: 1
     readonly property real heroP: barBlock.floating ? barBlock.emph(barBlock.heroT)
         : Math.max(0, Math.min(1, (barBlock.tabH - barBlock.barH) / Math.max(1, barBlock.heroSpan)))
+    onHeroPChanged: {
+        if (!heroAnim.running || barBlock.floating)
+            return
+        if (heroAnim.to === 0 ? barBlock.heroP <= 0.001 : barBlock.heroP >= 0.999)
+            heroAnim.complete()
+    }
     property var heroPairs: []
     property string heroOwner: ""
     property string heroKind: ""
@@ -341,6 +347,8 @@ Item {
             ? barBlock.heroPairs.map(p => p.src).filter(s => !!s) : []
         if (barBlock.heroPairs.length === 0)
             return
+        if (heroAnim.to === 1 && barBlock.shownKind !== "")
+            barBlock.heroPairs.forEach(p => { if (p.tag) p.tag.landed() })
         barBlock.heroLinger = true
         heroLingerTimer.restart()
     }
@@ -405,12 +413,14 @@ Item {
         } else if (slot) {
             const tags = GlobalStates.heroTags
             for (const s of tags) {
-                if (s.target || !s.item || !s.owner || s.owner.host !== barBlock || s.owner.itemId !== barBlock.heroOwner)
+                if (s.target || !s.key || s.key === "-" || !s.item || !s.owner || s.owner.host !== barBlock || s.owner.itemId !== barBlock.heroOwner)
                     continue
                 const d = tags.find(t => t.target && t.key === s.key && t.item && t.item.visible && barBlock.heroUnder(t.item, slot))
                 if (d && s.item.visible && s.item.width > 0 && d.item.width > 0)
-                    pairs.push({ src: s.item, dst: d.item, clip: d.clip ?? null, clipR: d.clipRadius ?? 0 })
+                    pairs.push({ src: s.item, dst: d.item, clip: d.clip ?? null, clipR: d.clipRadius ?? 0, tag: d, fallback: s.key === "heading" })
             }
+            if (pairs.some(p => !p.fallback))
+                pairs.splice(0, pairs.length, ...pairs.filter(p => !p.fallback))
         }
         if (pairs.length === 0) {
             if (opening && slot && barBlock.heroRetries < 3) {
@@ -438,7 +448,7 @@ Item {
 
     onShownKindChanged: {
         if (barBlock.shownKind !== "") {
-            barBlock.heroOwner = barBlock.openerId
+            barBlock.heroOwner = barBlock.openerId !== "" ? barBlock.openerId : barBlock.heroOpener
             barBlock.heroKind = barBlock.shownKind
         }
         if (barBlock.shownKind !== "" && !barBlock.panelSwap) {
@@ -642,6 +652,7 @@ Item {
     readonly property var familyKinds: ["launcher", "clipboard", "wallpaper"]
     readonly property bool familyShown: barBlock.familyKinds.indexOf(barBlock.shownKind) >= 0
     property string openerId: ""
+    property string heroOpener: ""
     property string pendingKind: ""
     property Item pendingItem: null
     property bool pendingClicked: false
@@ -908,6 +919,7 @@ Item {
             barBlock.sourceFrom(item)
             barBlock.flushSource(kind)
             barBlock.openerId = barBlock.slotIdOf(item)
+            barBlock.heroOpener = barBlock.openerId === "" ? barBlock.ownerIdOf(item) : ""
             if (clicked) {
                 barBlock.clickedKind = kind
             } else {
@@ -919,6 +931,7 @@ Item {
         barBlock.snapSource(item, kind)
         barBlock.takeHandoff(kind)
         barBlock.openerId = barBlock.slotIdOf(item)
+        barBlock.heroOpener = barBlock.openerId === "" ? barBlock.ownerIdOf(item) : ""
         if (clicked)
             barBlock.clickedKind = kind
         else
@@ -2178,6 +2191,13 @@ Item {
     }
 
     property string dockAppId: ""
+    onDockAppIdChanged: if (barBlock.heroHeld.length > 0) Qt.callLater(barBlock.reholdDock)
+    function reholdDock() {
+        if (barBlock.heroFlying || barBlock.heroHeld.length === 0 || ["dockPreview", "dockMenu"].indexOf(barBlock.shownKind) < 0)
+            return
+        barBlock.heroHeld = GlobalStates.heroTags.filter(t => !t.target && t.key === "dockIcon" && t.item
+            && t.owner && t.owner.host === barBlock).map(t => t.item)
+    }
     readonly property var dockAppEntry: {
         if (barBlock.dockAppId === "")
             return null
@@ -3270,11 +3290,10 @@ Item {
                     height: flight.srcBox.height
                     sourceItem: flight.modelData.src
                     sourceRect: flight.sLocal
-                    hideSource: true
+                    hideSource: barBlock.heroFlying
                     live: true
                     smooth: true
-                    mipmap: true
-                    textureSize: Qt.size(Math.ceil(flight.dr.width * 1.2), Math.ceil(flight.dr.width * 1.2 * flight.sr.height / Math.max(1, flight.sr.width)))
+                    textureSize: Qt.size(Math.max(1, Math.ceil(width)), Math.max(1, Math.ceil(height)))
                     opacity: 1 - flight.k
                 }
 
@@ -3296,7 +3315,7 @@ Item {
                         height: flight.dstBox.height
                         sourceItem: flight.modelData.dst
                         sourceRect: flight.dLocal
-                        hideSource: !barBlock.heroLinger
+                        hideSource: barBlock.heroFlying
                         live: true
                         smooth: true
                         mipmap: true

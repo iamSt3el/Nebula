@@ -115,6 +115,39 @@ function arc(pos, leaving, S, D) {
     return out
 }
 
+function music(pos, leaving, S, D) {
+    const L = leaving
+    const out = { reveal: ramp(0.93, 0.995, pos) }
+    const face = 1 - ramp(0.95, 1, pos)
+    if (S.art && D.art)
+        out.art = {
+            rect: arcRect(S.art, D.art, phase(pos, 0, 0.84, decel, L), phase(pos, 0, 0.88, late, L), phase(pos, 0, 0.92, soft, L)),
+            shape: phase(pos, 0.12, 0.86, standard, L),
+            face: face, copy: 0
+        }
+    const line = (role, a, b) => {
+        if (!S[role] || !D[role])
+            return
+        out[role] = {
+            rect: leftRect(S[role], D[role], phase(pos, a, b, standard, L)),
+            face: 1 - ramp(a + 0.14, a + 0.32, pos),
+            copy: ramp(a + 0.12, a + 0.3, pos)
+        }
+    }
+    line("title", 0.06, 0.9)
+    line("artist", 0.12, 0.96)
+    return out
+}
+
 function plan(style, pos, leaving, S, D) {
-    return style === "arc" ? arc(pos, leaving, S, D) : glide(pos, leaving, S, D)
+    if (style === "music")
+        return music(pos, leaving, S, D)
+    const out = style === "arc" ? arc(pos, leaving, S, D) : glide(pos, leaving, S, D)
+    if (S.art || S.title || S.artist) {
+        const m = music(pos, leaving, S, D)
+        for (const role of ["art", "title", "artist"])
+            if (m[role])
+                out[role] = m[role]
+    }
+    return out
 }

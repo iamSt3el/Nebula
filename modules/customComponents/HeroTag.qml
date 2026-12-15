@@ -11,6 +11,8 @@ QtObject {
     property Item clip: null
     property real clipRadius: 0
 
+    signal landed()
+
     Component.onCompleted: GlobalStates.registerHero(tag)
     Component.onDestruction: GlobalStates.unregisterHero(tag)
 }

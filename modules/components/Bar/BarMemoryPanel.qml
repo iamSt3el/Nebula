@@ -141,7 +141,8 @@ Item {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 2
-                CustomText { Layout.fillWidth: true; content: "Memory"; size: 20; weight: 600 }
+                HeroTag { key: "heading"; item: memHeading; target: true }
+                CustomText { id: memHeading; Layout.fillWidth: true; content: "Memory"; size: 20; weight: 600 }
                 CustomText {
                     Layout.fillWidth: true
                     content: root.usedGb.toFixed(1) + " of " + root.totalGb.toFixed(1) + " GB in use, " + root.readyGb.toFixed(1) + " GB ready"

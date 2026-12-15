@@ -1085,6 +1085,8 @@ Item {
                 id: b.blockId,
                 x: bx + b.tabX,
                 w: b.tabW,
+                gl: b.shownKind !== "" ? b.tabTargetX : b.srcEdgeX,
+                gr: b.width - (b.shownKind !== "" ? b.tabTargetX + b.tabTargetW : b.srcEdgeX + b.srcEdgeW),
                 bot: bridge + (top + b.tabPathH - bridge) * p,
                 bx: bx,
                 bw: b.width,
@@ -1219,6 +1221,17 @@ Item {
                         Object.assign(plate, { gooKey: key, gooK: t.k, solo: true })
                 } else if (host && host.o) {
                     Object.assign(host.o, { gooKey: key, gooK: t.k })
+                }
+            }
+            const crispHost = tab && !t.goo && !t.merged ? items.find(it => it.b.blockId === t.id && it.o && it.o.crisp) : null
+            if (crispHost) {
+                const l = Math.max(t.x, crispHost.x)
+                const r = Math.min(t.x + t.w, crispHost.x + crispHost.w)
+                const neck = push(l, crispHost.bot - 1, r - l, Math.min(crispHost.bot + surface.disX + 1, t.bot - rad), 0)
+                if (neck) {
+                    const key = surface.edge + ":" + t.id
+                    Object.assign(neck, { gooKey: key, gooK: surface.disX, solo: true })
+                    Object.assign(crispHost.o, { gooKey: key, gooK: surface.disX })
                 }
             }
             if (t.merged && (t.conL ?? 0) > 0.5) {

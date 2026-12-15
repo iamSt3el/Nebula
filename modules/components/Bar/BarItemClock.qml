@@ -114,7 +114,7 @@ Item {
     }
 
     readonly property bool faceFlies: root.vertical || ["inline", "stack", "datefirst", "long", "tab", "side"].indexOf(root.style) < 0
-    HeroTag { key: root.faceFlies ? "date" : "-"; item: face.item; owner: root }
+    HeroTag { key: !root.faceFlies ? "-" : root.style === "display" ? "month" : "date"; item: face.item; owner: root }
 
     Grid {
         id: faceRow

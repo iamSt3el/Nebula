@@ -129,7 +129,9 @@ Item {
                 onTone: BarLayout.onRoleColor(BarLayout.opt(root.itemId, "color") ?? "primary")
             }
 
+            HeroTag { key: "heading"; item: sunIcon.visible ? sunIcon : sunCookie; owner: root }
             MaterialIconSymbol {
+                id: sunIcon
                 Layout.alignment: Qt.AlignHCenter
                 visible: !root.meter
                 content: root.level > 0.66 ? "brightness_7" : root.level > 0.33 ? "brightness_6" : "brightness_5"

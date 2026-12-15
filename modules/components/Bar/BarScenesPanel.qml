@@ -59,7 +59,8 @@ Item {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 0
-                    CustomText { content: "Scenes"; size: 16; weight: 600 }
+                    HeroTag { key: "heading"; item: scenesHeading; target: true }
+                    CustomText { id: scenesHeading; content: "Scenes"; size: 16; weight: 600 }
                     CustomText {
                         Layout.fillWidth: true
                         content: ServiceScenes.status !== "" ? ServiceScenes.status

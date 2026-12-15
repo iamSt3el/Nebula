@@ -454,7 +454,9 @@ Item {
                 onClicked: root.backClicked()
             }
 
+            HeroTag { key: "heading"; item: btHeading; target: true }
             CustomText {
+                id: btHeading
                 Layout.fillWidth: true
                 content: "Bluetooth"
                 family: root.displayFamily

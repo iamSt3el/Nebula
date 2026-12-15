@@ -273,7 +273,16 @@ Item {
                 }
             }
 
+            HeroTag {
+                key: !!root.host && root.host.dockAppId === (dockItem.modelData.appId ?? "")
+                     && ["dockPreview", "dockMenu"].indexOf(root.host.panelKind !== "" ? root.host.panelKind : root.host.heroKind) >= 0
+                     ? "dockIcon" : "-"
+                item: dockIconImg
+                owner: root
+            }
+
             Image {
+                id: dockIconImg
                 anchors.centerIn: parent
                 anchors.horizontalCenterOffset: root.vertical ? dockItem.hop * dockItem.hopDir : 0
                 anchors.verticalCenterOffset: root.vertical ? 0 : dockItem.hop * dockItem.hopDir

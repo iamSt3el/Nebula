@@ -56,7 +56,9 @@ Item {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
+                        HeroTag { key: "heading"; item: soundscapeHeading; target: true }
                         CustomText {
+                            id: soundscapeHeading
                             content: "Soundscape"
                             size: 16
                             weight: 600

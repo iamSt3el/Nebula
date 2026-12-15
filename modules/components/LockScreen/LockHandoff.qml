@@ -48,13 +48,23 @@ QtObject {
         }
     }
 
-    function find() {
+    function hostFor(kind) {
+        if (kind === "music") {
+            if (ServiceMusic.activePlayer === null || (SettingsConfig.lockscreen?.showMusic ?? true) === false)
+                return null
+            return WidgetLayout.hosts.find(h => String(h.configKey ?? "").startsWith("music") && typeof h.handoffParts === "function"
+                && h.visible && h.opacity >= 0.99) ?? null
+        }
+        return WidgetLayout.hosts.find(h => h.configKey === "clock" && h.handoffParts !== undefined) ?? null
+    }
+
+    function find(kind) {
         const scr = root.shellScreen
         if (!scr || root.wallUrl === "" || GlobalStates.editMode || KindleMode.wallpaper === "blank")
             return null
         if ((SettingsConfig.widgets.showWidgets ?? true) === false)
             return null
-        const host = WidgetLayout.hosts.find(h => h.configKey === "clock" && h.handoffParts !== undefined)
+        const host = root.hostFor(kind)
         if (!host || !host.visible || host.opacity < 0.99)
             return null
         const win = host.QsWindow.window
@@ -67,19 +77,32 @@ QtObject {
         const mon = Hyprland.monitorFor(scr)
         if (root.covered(mon, box))
             return null
-        const parts = host.handoffParts.filter(p => p.rect.width > 0 && p.rect.height > 0).map(p => ({
+        const raw = typeof host.handoffParts === "function" ? host.handoffParts() : host.handoffParts
+        const parts = raw.filter(p => p.rect.width > 0 && p.rect.height > 0).map(p => ({
             role: p.role,
-            face: p.face,
+            face: p.face ?? null,
+            item: p.item ?? null,
+            url: p.url ?? "",
+            shape: p.shape ?? "",
             local: p.rect,
             screen: host.mapToItem(null, p.rect.x, p.rect.y, p.rect.width, p.rect.height)
         }))
         if (parts.length === 0)
             return null
-        return { parts: parts, box: box, wall: root.wallFor(mon, scr.width) }
+        return { parts: parts, box: box, fade: kind === "music", wall: root.wallFor(mon, scr.width) }
     }
 
-    function capture() {
-        root.source = root.find()
+    function capture(kinds) {
+        const found = String(kinds ?? "clock").split("+").map(k => root.find(k)).filter(f => f !== null)
+        if (found.length === 0) {
+            root.source = null
+            return
+        }
+        root.source = {
+            parts: found.reduce((all, f) => all.concat(f.parts), []),
+            boxes: found.filter(f => f.box !== null).map(f => ({ rect: f.box, fade: f.fade })),
+            wall: found[0].wall
+        }
     }
 
     function wall() {

@@ -153,7 +153,8 @@ Item {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 2
-                    CustomText { Layout.fillWidth: true; content: "Network"; size: 20; weight: 600 }
+                    HeroTag { key: "heading"; item: netHeading; target: true }
+                    CustomText { id: netHeading; Layout.fillWidth: true; content: "Network"; size: 20; weight: 600 }
                     CustomText {
                         Layout.fillWidth: true
                         content: root.status
@@ -529,6 +530,7 @@ Item {
         sourceComponent: Component {
             Wifi {
                 showBack: true
+                heroHeading: true
                 onBackClicked: root.page = "main"
             }
         }

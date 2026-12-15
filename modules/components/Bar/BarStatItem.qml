@@ -75,6 +75,7 @@ Item {
         verticalItemAlignment: Grid.AlignVCenter
 
         MaterialIconSymbol {
+            id: statIcon
             visible: root.showIcon && root.style === "text"
             content: root.icon
             iconSize: root.iconPx
@@ -117,6 +118,8 @@ Item {
             weight: 700
         }
     }
+
+    HeroTag { key: "heading"; item: statIcon.visible ? statIcon : content; owner: root }
 
     Loader {
         id: bigMeter

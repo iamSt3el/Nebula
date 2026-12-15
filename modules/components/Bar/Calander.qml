@@ -230,7 +230,9 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 0
 
+                HeroTag { key: "month"; item: railMonth; target: true }
                 CustomText {
+                    id: railMonth
                     Layout.fillWidth: true
                     content: ServiceClock.getMonthName(root.currentMonth)
                     size: Math.round(17 * root.gridScale)

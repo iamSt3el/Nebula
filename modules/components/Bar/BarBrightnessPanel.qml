@@ -64,7 +64,9 @@ Item {
             Layout.leftMargin: 4
             spacing: 10
 
+            HeroTag { key: "heading"; item: brightHeading; target: true }
             CustomText {
+                id: brightHeading
                 Layout.fillWidth: true
                 content: "Brightness"
                 family: root.displayFamily

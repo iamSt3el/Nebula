@@ -27,6 +27,20 @@ QtObject {
     readonly property bool shuffle: root.preview ? false : ServiceMusic.hasShuffle
     readonly property string key: root.title + "|" + root.artist
 
+    function handoff(host, art, shape, title, artist) {
+        if (root.preview || !host || ServiceMusic.activePlayer === null)
+            return []
+        const out = []
+        const line = it => it.mapToItem(host, 0, 0, it.width, it.height / Math.max(1, it.lineCount))
+        if (art && art.visible && art.width > 0 && root.artUrl !== "")
+            out.push({ role: "art", rect: art.mapToItem(host, 0, 0, art.width, art.height), url: root.artUrl, shape: shape })
+        if (title && title.visible && title.width > 0 && title.text !== "")
+            out.push({ role: "title", rect: line(title), item: title })
+        if (artist && artist.visible && artist.width > 0 && artist.text !== "")
+            out.push({ role: "artist", rect: line(artist), item: artist })
+        return out
+    }
+
     function toggle() {
         if (!root.preview)
             ServiceMusic.togglePlaying()

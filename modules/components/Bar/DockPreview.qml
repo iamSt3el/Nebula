@@ -47,7 +47,9 @@ Item {
             Layout.rightMargin: 4
             spacing: 8
 
+            HeroTag { key: "dockIcon"; item: previewIcon; target: true }
             Image {
+                id: previewIcon
                 Layout.preferredWidth: 20
                 Layout.preferredHeight: 20
                 source: IconUtil.themeIcon(

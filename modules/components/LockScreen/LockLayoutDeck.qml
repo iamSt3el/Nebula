@@ -17,6 +17,21 @@ Item {
     property bool exiting: false
     property bool greeter: false
     property var cfg: LockSession.cfg
+    property bool handoff: false
+    property real handoffReveal: 1
+    property var handoffRoles: []
+
+    readonly property bool _handArt: root.handoff && root.handoffRoles.indexOf("art") >= 0
+    readonly property bool _handTitle: root.handoff && root.handoffRoles.indexOf("title") >= 0
+    readonly property bool _handArtist: root.handoff && root.handoffRoles.indexOf("artist") >= 0
+    readonly property var handoffTargets: ({
+        restyle: true,
+        roles: ["title", "artist"],
+        art: root._handArt ? artImg : null,
+        title: root._handTitle ? titleText : null,
+        artist: root._handArtist ? artistText : null
+    })
+    readonly property real artTurn: ((disc.rotation % 360) + 540) % 360 - 180
 
     readonly property Item authField: auth
     readonly property bool _animated: !root.preview
@@ -35,6 +50,12 @@ Item {
     }
 
     readonly property real ringIn: tl.span(320, 620, tl.standard, 0, 320)
+
+    LockTimeline {
+        id: still
+        animated: false
+        exiting: false
+    }
 
     Timer {
         interval: 1000
@@ -77,7 +98,7 @@ Item {
 
 
     LockPart {
-        line: tl
+        line: root._handArt ? still : tl
         x: 120 * root.u
         y: 120 * root.u
         width: 640 * root.u
@@ -97,7 +118,7 @@ Item {
             anchors.fill: parent
 
             RotationAnimation on rotation {
-                running: root._animated && !root.exiting
+                running: root._animated && !root.exiting && !(root._handArt && root.handoffReveal < 1)
                 paused: !root._playing && root._music
                 from: 0; to: 360
                 duration: 48000
@@ -105,7 +126,9 @@ Item {
             }
 
             LockShapeImage {
+                id: artImg
                 anchors.fill: parent
+                opacity: root._handArt ? root.handoffReveal : 1
                 source: root._music ? (ServiceMusic.activeTrack?.artUrl ?? "") : WallpaperTheme.wallpaperScreen
                 trackKey: root._music ? (ServiceMusic.activeTrack?.title ?? "") + "|" + (ServiceMusic.activeTrack?.artist ?? "") : ""
                 shapeName: "cookie12"
@@ -152,7 +175,7 @@ Item {
         }
 
         LockPart {
-            line: tl
+            line: root._handTitle ? still : tl
             Layout.topMargin: 10 * root.u
             Layout.fillWidth: true
             at: 360
@@ -161,6 +184,8 @@ Item {
 
             Text {
                 Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
+                id: titleText
+                opacity: root._handTitle ? root.handoffReveal : 1
                 width: 580 * root.u
                 text: root._music ? (ServiceMusic.activeTrack?.title ?? "") : LockSession.greeting + ","
                 color: Colors.surfaceText
@@ -177,13 +202,15 @@ Item {
         }
 
         LockPart {
-            line: tl
+            line: root._handArtist ? still : tl
             Layout.topMargin: 14 * root.u
             at: 420
             dur: 460
             dx: 48 * root.u
 
             CustomText {
+                id: artistText
+                opacity: root._handArtist ? root.handoffReveal : 1
                 width: Math.min(implicitWidth, 580 * root.u)
                 content: root._music ? (ServiceMusic.activeTrack?.artist ?? "") : LockSession.user
                 size: Math.round(36 * root.u)

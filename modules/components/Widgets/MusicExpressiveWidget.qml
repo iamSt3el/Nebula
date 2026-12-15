@@ -22,6 +22,10 @@ WidgetHost {
     readonly property string display: SettingsConfig.general?.displayFont || "Titan One"
 
     MusicNow { id: m; preview: root.preview }
+    function handoffParts() {
+        return m.handoff(root, art, "square", title, artistText)
+    }
+
 
     WidgetDesignStage {
         id: designStage
@@ -82,6 +86,7 @@ WidgetHost {
                     weight: 400
                 }
                 CustomText {
+                    id: artistText
                     anchors.top: title.bottom
                     width: parent.width
                     content: m.artist

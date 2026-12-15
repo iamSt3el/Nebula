@@ -18,6 +18,10 @@ WidgetHost {
     readonly property real seam: 203
 
     MusicNow { id: m; preview: root.preview }
+    function handoffParts() {
+        return m.handoff(root, art, "square", title, artistText)
+    }
+
 
     WidgetDesignStage {
         id: designStage
@@ -25,6 +29,7 @@ WidgetHost {
         design: Qt.size(420, 145)
 
         MusicArt {
+            id: art
             x: 0
             y: 0
             width: 200
@@ -63,6 +68,7 @@ WidgetHost {
             }
 
             CustomText {
+                id: artistText
                 x: 44
                 anchors.top: title.bottom
                 anchors.topMargin: 1

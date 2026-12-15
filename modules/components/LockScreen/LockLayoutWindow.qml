@@ -23,6 +23,13 @@ Item {
     property bool handoff: false
     property real handoffReveal: 1
     property bool handoffDate: false
+    property var handoffRoles: []
+
+    readonly property bool _handClock: root.handoff && root.handoffRoles.indexOf("hours") >= 0
+    readonly property bool _handArt: root.handoff && root._music && root.handoffRoles.indexOf("art") >= 0
+    readonly property bool _handTitle: root.handoff && root._music && root.handoffRoles.indexOf("title") >= 0
+    readonly property bool _handArtist: root.handoff && root._music && root.handoffRoles.indexOf("artist") >= 0
+    readonly property bool _handMusic: root._handArt || root._handTitle || root._handArtist
 
     readonly property Item authField: auth
     readonly property bool fieldGate: !root.preview
@@ -146,8 +153,17 @@ Item {
         enabled: root.fieldGate && root.fieldOpen
         onActivated: root.foldField()
     }
-    readonly property var handoffTargets: ({ restyle: false, clock: cutClock, date: root.handoffDate && root.cfg.showDate !== false ? dateText : null })
-    readonly property int _lead: root.handoff ? 300 : 0
+    readonly property var handoffTargets: ({
+        restyle: false,
+        clock: root._handClock ? cutClock : null,
+        date: root.handoffDate && root.cfg.showDate !== false ? dateText : null,
+        roles: ["title", "artist"],
+        artShape: "circle",
+        art: root._handArt ? pillArt : null,
+        title: root._handTitle ? pillTitle : null,
+        artist: root._handArtist ? pillArtist : null
+    })
+    readonly property int _lead: root._handClock ? 300 : 0
     readonly property bool _animated: !root.preview
     readonly property real u: Math.min(root.width / 1920, root.height / 1080)
     readonly property string _family: SettingsConfig.general.defaultFont ?? "Rubik"
@@ -499,14 +515,14 @@ Item {
             dy: 90 * root.u
             fromScale: 0.92
             speed: "default"
-            animated: root._animated && !root.handoff
-            exiting: root.exiting && !root.handoff
+            animated: root._animated && !root._handClock
+            exiting: root.exiting && !root._handClock
 
             LockCutClock {
                 id: cutClock
-                opacity: root.handoff ? root.handoffReveal : 1
+                opacity: root._handClock ? root.handoffReveal : 1
                 animated: root._animated
-                handoff: root.handoff
+                handoff: root._handClock
                 reveal: root.handoffReveal
                 exiting: root.exiting
                 enterDelay: 300
@@ -656,7 +672,7 @@ Item {
         visible: root._music
         x: powerBox.x - width - 16 * root.u
         y: 64 * root.u
-        delay: 520 + root._lead
+        delay: root._handMusic ? 200 : 520 + root._lead
         dy: -24 * root.u
         speed: "default"
         animated: root._animated
@@ -677,6 +693,8 @@ Item {
                 spacing: 14 * root.u
 
                 LockShapeImage {
+                    id: pillArt
+                    opacity: root._handArt ? root.handoffReveal : 1
                     Layout.preferredWidth: 48 * root.u
                     Layout.preferredHeight: 48 * root.u
                     source: ServiceMusic.activeTrack?.artUrl ?? ""
@@ -689,12 +707,16 @@ Item {
                 ColumnLayout {
                     spacing: 0
                     CustomText {
+                        id: pillTitle
+                        opacity: root._handTitle ? root.handoffReveal : 1
                         Layout.maximumWidth: 280 * root.u
                         content: ServiceMusic.activeTrack?.title ?? ""
                         size: Math.round(19 * root.u)
                         weight: 600
                     }
                     CustomText {
+                        id: pillArtist
+                        opacity: root._handArtist ? root.handoffReveal : 1
                         Layout.maximumWidth: 280 * root.u
                         content: ServiceMusic.activeTrack?.artist ?? ""
                         size: Math.round(15 * root.u)

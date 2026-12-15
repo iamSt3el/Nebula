@@ -57,7 +57,7 @@ Item {
         case "phoneCall": return phoneCallComp
         case "dockPreview": return dockPreviewComp
         case "dockMenu":  return dockMenuComp
-        case "weather":   return BarLayout.opt("weather", "panel") === "daynight" ? weatherDayNightComp : weatherComp
+        case "weather":   return weatherComp
         case "clipboard": return (SettingsConfig.general.clipboardStyle ?? "list") === "fan" ? clipFanComp
             : (SettingsConfig.general.clipboardStyle ?? "list") === "board" ? clipBoardComp : clipComp
         case "wallpaper": return wallComp
@@ -122,6 +122,7 @@ Item {
         id: dockMenuComp
         CustomContextMenu {
             appEntry: panels.block.dockAppEntry
+            heroKey: "dockIcon"
             onClose: panels.block.closePanel()
         }
     }
@@ -212,6 +213,7 @@ Item {
             handle: panels.block.trayMenuAlive ? panels.block.trayMenuItem.menu : null
             title: panels.block.trayMenuAlive ? (panels.block.trayMenuItem.tooltipTitle || panels.block.trayMenuItem.title
                                              || panels.block.trayMenuItem.id || "") : ""
+            icon: panels.block.trayMenuAlive ? (panels.block.trayMenuItem.icon ?? "") : ""
             maxHeight: Math.max(160, panels.block.openHeight - panels.block.barH - 40)
             onDone: panels.block.closePanel()
         }
@@ -219,16 +221,6 @@ Item {
     Component {
         id: weatherComp
         WeatherPanel {
-            topLeftRadius: panels.block.contentCorner("tl", 20)
-            topRightRadius: panels.block.contentCorner("tr", 20)
-            bottomLeftRadius: panels.block.contentCorner("bl", 20)
-            bottomRightRadius: panels.block.contentCorner("br", 20)
-            onClosed: panels.block.closePanel()
-        }
-    }
-    Component {
-        id: weatherDayNightComp
-        WeatherPanelDayNight {
             topLeftRadius: panels.block.contentCorner("tl", 20)
             topRightRadius: panels.block.contentCorner("tr", 20)
             bottomLeftRadius: panels.block.contentCorner("bl", 20)

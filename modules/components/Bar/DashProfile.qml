@@ -16,7 +16,9 @@ RowLayout {
 
     spacing: 14
 
+    HeroTag { key: "avatar"; item: avatarImg; target: true }
     LockShapeImage {
+        id: avatarImg
         Layout.preferredWidth: root.avatarSize
         Layout.preferredHeight: root.avatarSize
         source: SettingsConfig.general.profile ?? ""

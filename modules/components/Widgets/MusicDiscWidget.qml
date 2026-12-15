@@ -13,6 +13,10 @@ WidgetHost {
     defaultPos: Qt.point(475, 165)
 
     MusicNow { id: m; preview: root.preview }
+    function handoffParts() {
+        return m.handoff(root, art, art.shape, titleText, artistText)
+    }
+
 
     WidgetCard {
         anchors.fill: parent
@@ -85,6 +89,7 @@ WidgetHost {
             spacing: 1
 
             CustomText {
+                id: titleText
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 content: m.hasTrack ? m.title : "Nothing playing"
@@ -93,6 +98,7 @@ WidgetHost {
                 customColor: m.playing ? Colors.surfaceText : Colors.surfaceVariantText
             }
             CustomText {
+                id: artistText
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 content: !m.hasTrack ? "" : m.playing ? m.artist : "Paused · " + m.elapsedText

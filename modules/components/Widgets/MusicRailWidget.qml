@@ -16,6 +16,10 @@ WidgetHost {
     backdropRadius: Math.min(root.width, root.height) / 2
 
     MusicNow { id: m; preview: root.preview }
+    function handoffParts() {
+        return m.handoff(root, art, "circle", null, null)
+    }
+
 
     WidgetCard {
         anchors.fill: parent
@@ -49,6 +53,7 @@ WidgetHost {
                 }
 
                 MusicShapeArt {
+                    id: art
                     anchors.centerIn: parent
                     width: 52
                     height: 52

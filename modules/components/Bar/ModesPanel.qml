@@ -39,7 +39,9 @@ Flickable {
         height: Math.max(root.height - 28, implicitHeight)
         spacing: 8
 
+        HeroTag { key: "heading"; item: modesHeading; target: true }
         CustomText {
+            id: modesHeading
             Layout.fillWidth: true
             Layout.bottomMargin: 4
             content: "Modes"

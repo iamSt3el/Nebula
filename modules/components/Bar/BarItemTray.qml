@@ -30,6 +30,7 @@ Item {
             limit: root.limit
             lean: root.host ? (root.host.lean ?? 0) : 0
             leanRadius: root.host ? (root.host.pillRadius ?? -1) : -1
+            heroOwner: root
             onOverflowHovered: src => {
                 if (root.host && root.host.openTrayOverflow)
                     root.host.openTrayOverflow(src, root.limit, false)

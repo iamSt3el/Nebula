@@ -9,6 +9,8 @@ import qs.modules.settings
 import qs.modules.customComponents
 import qs.modules.services
 import qs.modules.components.LockScreen
+import Nebula
+import "../../MatrialShapes/" as MaterialShapes
 
 Item {
     id: root
@@ -103,6 +105,15 @@ Item {
     function iconOf(p) {
         const m = root.mergeOf(p)
         return m ? m.icon : (Settings.pages[p]?.icon ?? "")
+    }
+
+    readonly property var pageShapes: ({
+        0: "flower", 3: "cookie4", 14: "clover4", 1: "softBurst", 2: "cookie6", 12: "gem", 20: "cookie7",
+        15: "slanted", 16: "puffyDiamond", 17: "cookie12", 4: "sunny", 5: "softBoom", 6: "cookie9", 8: "clover8", 19: "circle"
+    })
+
+    function shapeOf(p) {
+        return root.pageShapes[root.leadOf(p)] ?? "cookie9"
     }
 
     function placeOf(p) {
@@ -319,7 +330,7 @@ Item {
             return
         const mid = root.midFlight()
         const src = root.flySource(next)
-        root.flyGhost = src ? { icon: root.iconOf(root.headPage), name: root.nameOf(root.headPage), at: mid } : null
+        root.flyGhost = src ? { icon: root.iconOf(root.headPage), name: root.nameOf(root.headPage), shape: root.shapeOf(root.headPage), at: mid } : null
         flyAnim.stop()
         root.headPage = next
         if (!src) {
@@ -1098,16 +1109,20 @@ Item {
                     Layout.rightMargin: 4
                     spacing: 8
 
-                    Rectangle {
-                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
+                    Item {
                         id: headIconBox
                         Layout.preferredWidth: 52
                         Layout.preferredHeight: 52
                         Layout.rightMargin: 6
                         Layout.alignment: Qt.AlignVCenter
-                        radius: 18
-                        color: Colors.primaryContainer
                         opacity: root.flying ? 0 : 1
+
+                        MaterialShapes.ShapeCanvas {
+                            anchors.fill: parent
+                            roundedPolygon: root.shapeOf(root.headPage)
+                            color: Colors.primaryContainer
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
+                        }
 
                         MaterialIconSymbol {
                             id: headIcon
@@ -1707,17 +1722,22 @@ Item {
             return Qt.rgba(railFlyer.mix(a.r, b.r), railFlyer.mix(a.g, b.g), railFlyer.mix(a.b, b.b), railFlyer.mix(a.a, b.a))
         }
 
-        Rectangle {
-            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
+        Item {
             readonly property var g: railFlyer.ghostAt
             visible: root.flyGhost !== null && railFlyer.dst !== null
             x: g ? g.bx : railFlyer.dst ? railFlyer.dst.bx : 0
             y: (g ? g.by : railFlyer.dst ? railFlyer.dst.by : 0) - 8 * railFlyer.ramp(0, 0.3)
-            width: g ? g.bw : railFlyer.dst ? railFlyer.dst.bw : 0
-            height: g ? g.bh : railFlyer.dst ? railFlyer.dst.bh : 0
-            radius: g ? g.br : 18
-            color: g ? g.fill : Colors.primaryContainer
+            width: Math.round(g ? g.bw : railFlyer.dst ? railFlyer.dst.bw : 0)
+            height: Math.round(g ? g.bh : railFlyer.dst ? railFlyer.dst.bh : 0)
             opacity: 1 - railFlyer.ramp(0, 0.24)
+
+            ShapePainter {
+                anchors.fill: parent
+                fromShape: root.flyGhost ? root.flyGhost.shape : "circle"
+                toShape: root.flyGhost ? root.flyGhost.shape : "circle"
+                progress: 1
+                color: parent.g ? parent.g.fill : Colors.primaryContainer
+            }
 
             MaterialIconSymbol {
                 anchors.centerIn: parent
@@ -1742,16 +1762,21 @@ Item {
             opacity: 1 - railFlyer.ramp(0, 0.24)
         }
 
-        Rectangle {
-            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
+        Item {
             visible: railFlyer.src !== null && railFlyer.dst !== null
             x: railFlyer.src && railFlyer.dst ? railFlyer.mix(railFlyer.src.bx, railFlyer.dst.bx) : 0
             y: railFlyer.src && railFlyer.dst ? railFlyer.mix(railFlyer.src.by, railFlyer.dst.by) : 0
-            width: railFlyer.src && railFlyer.dst ? railFlyer.mix(railFlyer.src.bw, railFlyer.dst.bw) : 0
-            height: railFlyer.src && railFlyer.dst ? railFlyer.mix(railFlyer.src.bh, railFlyer.dst.bh) : 0
-            radius: railFlyer.src ? railFlyer.mix(railFlyer.src.br, 18) : 18
-            color: railFlyer.tone(Colors.primary, Colors.primaryContainer)
+            width: Math.round(railFlyer.src && railFlyer.dst ? railFlyer.mix(railFlyer.src.bw, railFlyer.dst.bw) : 0)
+            height: Math.round(railFlyer.src && railFlyer.dst ? railFlyer.mix(railFlyer.src.bh, railFlyer.dst.bh) : 0)
             opacity: railFlyer.ramp(0, 0.1)
+
+            ShapePainter {
+                anchors.fill: parent
+                fromShape: root.flyPage === 19 ? "circle" : "square"
+                toShape: root.shapeOf(root.flyPage)
+                progress: railFlyer.ramp(0.05, 0.85)
+                color: railFlyer.tone(Colors.primary, Colors.primaryContainer)
+            }
 
             Text {
                 Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }

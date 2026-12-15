@@ -19,8 +19,6 @@ Item {
     readonly property bool passwordPrompt: sub.item ? (sub.item.passwordPrompt ?? false) : false
 
     readonly property real availH: root.fixedH > 0 ? Math.min(root.fixedH, root.room) : root.room
-    property string mode: ""
-    readonly property string wideStyle: SettingsConfig.general.dashWideStyle ?? "rail"
     readonly property real homeH: content.item ? content.item.implicitHeight : 600
 
     readonly property bool inPage: root.page !== "home"
@@ -31,14 +29,13 @@ Item {
 
     implicitWidth: root.inPage ? root.pageW : 460
     implicitHeight: root.inPage ? root.pageH : root.homeH
-    readonly property real maxContentH: root.fixedH > 0 || root.mode !== "sidebar" ? root.room : root.implicitHeight
+    readonly property real maxContentH: root.fixedH > 0 ? root.room : root.implicitHeight
 
     function settle() {
         if (root.inPage || root.width <= 0)
             return
         root.homeW = root.width
         root.homeHt = root.height
-        root.mode = root.width >= 720 ? "wide" : root.availH < 640 ? "quick" : "sidebar"
     }
 
     onWidthChanged: Qt.callLater(root.settle)
@@ -48,8 +45,6 @@ Item {
 
     Component.onCompleted: {
         ServiceDashData.retainSystem()
-        if (Features.events)
-            ServiceEvents.retain()
         root.settle()
         root.remember()
     }
@@ -61,8 +56,6 @@ Item {
     }
     Component.onDestruction: {
         ServiceDashData.releaseSystem()
-        if (Features.events)
-            ServiceEvents.release()
     }
 
     Item {
@@ -79,7 +72,7 @@ Item {
         Loader {
             id: content
             anchors.fill: parent
-            sourceComponent: root.mode === "wide" ? root.wideComp : root.mode === "quick" ? quickComp : root.mode === "sidebar" ? sidebarComp : null
+            sourceComponent: sidebarComp
         }
     }
 
@@ -97,68 +90,6 @@ Item {
     Component {
         id: sidebarComp
         DashSidebar {
-            actions: root.actions
-            onOpened: key => root.page = key
-        }
-    }
-
-    Component {
-        id: quickComp
-        DashQuick {
-            actions: root.actions
-            onOpened: key => root.page = key
-        }
-    }
-
-    readonly property Component wideComp: root.wideStyle === "ribbon" ? ribbonComp
-        : root.wideStyle === "instruments" ? instrumentsComp
-        : root.wideStyle === "poster" ? posterComp
-        : root.wideStyle === "stage" ? stageComp
-        : root.wideStyle === "planner" ? plannerComp : railComp
-
-    Component {
-        id: railComp
-        DashRail {
-            actions: root.actions
-            onOpened: key => root.page = key
-        }
-    }
-
-    Component {
-        id: ribbonComp
-        DashRibbon {
-            actions: root.actions
-            onOpened: key => root.page = key
-        }
-    }
-
-    Component {
-        id: instrumentsComp
-        DashInstruments {
-            actions: root.actions
-            onOpened: key => root.page = key
-        }
-    }
-
-    Component {
-        id: posterComp
-        DashPoster {
-            actions: root.actions
-            onOpened: key => root.page = key
-        }
-    }
-
-    Component {
-        id: stageComp
-        DashStage {
-            actions: root.actions
-            onOpened: key => root.page = key
-        }
-    }
-
-    Component {
-        id: plannerComp
-        DashPlanner {
             actions: root.actions
             onOpened: key => root.page = key
         }

@@ -9,6 +9,7 @@ Item {
 
     property var handle: null
     property string title: ""
+    property string icon: ""
     property real maxHeight: 600
     signal done
 
@@ -137,6 +138,15 @@ Item {
                         content: "arrow_back"
                         iconSize: 18
                         customColor: Colors.primary
+                    }
+
+                    HeroTag { key: root.stack.length === 0 && root.icon !== "" ? "trayIcon" : "-"; item: menuIcon; target: true }
+                    CustomIconImage {
+                        id: menuIcon
+                        visible: root.stack.length === 0 && root.icon !== ""
+                        isColor: false
+                        source: root.icon
+                        size: 18
                     }
 
                     CustomText {

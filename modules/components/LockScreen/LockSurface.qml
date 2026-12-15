@@ -26,7 +26,7 @@ Item {
     readonly property Item layoutItem: layoutLoader.item
     readonly property bool _desk: deskImage.status === Image.Ready
     readonly property var _entry: LockCatalog.entry(root.variantStyle)
-    readonly property bool _clearing: !root.greeter && root._desk && root._entry.clear === true
+    readonly property bool _clearing: !root.greeter && root._desk && (root._entry.clear === true || (root._entry.clearHand === true && root.handing))
     readonly property bool _bare: root._clearing && root._entry.bareWall === true
     readonly property bool _deskBlur: root._entry.deskBlur !== false && !root._clearing
     readonly property int _deskFade: root._entry.deskFade ?? 460
@@ -41,6 +41,7 @@ Item {
     property bool _flying: false
     property bool _faces: false
     property real flyPos: 0
+    property real _artTurn: 0
     property bool _leaving: false
     property real clear: 0
     property real barOut: 0
@@ -58,8 +59,14 @@ Item {
         const d = root._dst.hours
         return s && d ? Math.max(1, Math.min(4, d.height / Math.max(1, s.height))) : 3.5
     }
-    readonly property var _copyRoles: root.handing && root._faces && root._targets && root._targets.restyle === true
-        ? ["hours", "colon", "minutes", "date"].filter(r => root._targets[r] && (r !== "date" || root._hasDate)) : []
+    readonly property var _copyRoles: !(root.handing && root._faces && root._targets) ? []
+        : (root._targets.restyle === true ? ["hours", "colon", "minutes", "date"].filter(r => root._targets[r] && (r !== "date" || root._hasDate)) : [])
+            .concat((root._targets.roles ?? []).filter(r => root._targets[r] && root._src[r] !== undefined))
+    readonly property var _artPart: root.handing && root._faces ? (handoff.source.parts.find(p => p.role === "art") ?? null) : null
+    readonly property var handoffRoles: handoff.source ? handoff.source.parts.map(p => p.role) : []
+    function lineRect(item) {
+        return Qt.rect(0, 0, item.width, item.height / Math.max(1, item.lineCount ?? 1))
+    }
 
     readonly property string clockFace: {
         const f = root._cfg.clockScreen ?? "display"
@@ -247,6 +254,13 @@ Item {
             out.colon = root.sceneRect(t.colon)
         if (t.date && root._hasDate)
             out.date = root.sceneRect(t.date)
+        if (t.art)
+            out.art = root.sceneRect(t.art)
+        for (const role of (t.roles ?? []))
+            if (t[role]) {
+                const r = root.sceneRect(t[role])
+                out[role] = Qt.rect(r.x, r.y, r.width, root.lineRect(t[role]).height)
+            }
         return out
     }
 
@@ -282,6 +296,7 @@ Item {
         handEnter.stop()
         handGuard.stop()
         root._leaving = true
+        root._artTurn = root._artPart && layoutLoader.item ? (layoutLoader.item.artTurn ?? 0) : 0
         exitAnim.start()
         if (root.handing)
             handExit.start()
@@ -484,30 +499,51 @@ Item {
             }
         }
 
-        DeskCut {
-            area: handoff.source ? handoff.source.box : Qt.rect(0, 0, 0, 0)
-            visible: root.handing && root._clearing && !root._flying
+        Image {
+            id: patchWall
+            visible: false
+            width: handoff.source ? handoff.source.wall.width : root.width
+            height: root.height
+            source: root.handing ? handoff.wallUrl : ""
+            fillMode: handoff.source ? handoff.source.wall.fillMode : Image.PreserveAspectCrop
+            asynchronous: true
+            cache: true
         }
 
-        Item {
-            readonly property rect box: handoff.source ? handoff.source.box : Qt.rect(0, 0, 0, 0)
-            x: box.x
-            y: box.y
-            width: box.width
-            height: box.height
-            clip: true
-            visible: root._flying && patchWall.status === Image.Ready
+        Repeater {
+            model: root.handing && handoff.source ? handoff.source.boxes : []
 
-            Image {
-                id: patchWall
-                x: (handoff.source ? handoff.source.wall.x : 0) - parent.x
-                y: -parent.y
-                width: handoff.source ? handoff.source.wall.width : root.width
+            delegate: Item {
+                id: hand
+                required property var modelData
+                width: root.width
                 height: root.height
-                source: root.handing ? handoff.wallUrl : ""
-                fillMode: handoff.source ? handoff.source.wall.fillMode : Image.PreserveAspectCrop
-                asynchronous: true
-                cache: true
+
+                DeskCut {
+                    area: hand.modelData.rect
+                    visible: root._clearing && (!root._flying || hand.modelData.fade)
+                }
+
+                Item {
+                    x: hand.modelData.rect.x
+                    y: hand.modelData.rect.y
+                    width: hand.modelData.rect.width
+                    height: hand.modelData.rect.height
+                    clip: true
+                    visible: root._flying && patchWall.status === Image.Ready && opacity > 0.001
+                    opacity: hand.modelData.fade ? root.ramp(0, 0.22, root.flyPos) : 1
+
+                    Image {
+                        x: (handoff.source ? handoff.source.wall.x : 0) - parent.x
+                        y: -parent.y
+                        width: patchWall.width
+                        height: root.height
+                        source: patchWall.source
+                        fillMode: patchWall.fillMode
+                        asynchronous: true
+                        cache: true
+                    }
+                }
             }
         }
     }
@@ -547,6 +583,7 @@ Item {
             handoff: root.handing
             handoffReveal: root.handing ? root.handReveal : 1
             handoffDate: root.handing && root._hasDate
+            handoffRoles: root.handing ? root.handoffRoles : []
             sources: root.carry
             desk: root.desk
             bar: root.primary ? root.bar : ""
@@ -620,8 +657,11 @@ Item {
                 required property var modelData
                 readonly property string role: face.modelData.role
                 readonly property var st: root._flight[face.role] ?? null
-                readonly property var at: face.st ? root.placeOf(face.st.rect, face.modelData.local, face.role === "date") : null
-                sourceComponent: face.modelData.face
+                readonly property rect local: face.modelData.face ? face.modelData.local
+                    : face.modelData.item ? root.lineRect(face.modelData.item) : Qt.rect(0, 0, 1, 1)
+                readonly property var at: face.st ? root.placeOf(face.st.rect, face.local, face.role === "date" || !face.modelData.face) : null
+                active: face.modelData.face !== null || face.modelData.item !== null
+                sourceComponent: face.modelData.face ?? textFace
                 visible: root._flying && face.at !== null && opacity > 0.001
                 opacity: face.st ? face.st.face : 0
                 x: face.at ? face.at.x : 0
@@ -629,12 +669,58 @@ Item {
                 transform: Scale { xScale: face.at ? face.at.s : 1; yScale: face.at ? face.at.s : 1 }
                 onLoaded: {
                     const it = face.item
+                    if (it.src !== undefined)
+                        it.src = face.modelData.item
                     root.sharpen(it, root._zoom)
                     if (it.strength !== undefined) {
                         it.strength = Qt.binding(() => root._lift)
                         it.layer.enabled = Qt.binding(() => it.strength > 0.002)
                     }
                 }
+            }
+        }
+
+        Loader {
+            id: artFly
+            readonly property var st: root._flight.art ?? null
+            readonly property rect dst: root._dst.art ?? Qt.rect(0, 0, 1, 1)
+            active: root._artPart !== null && root._dst.art !== undefined
+            visible: active && root._flying && artFly.st !== null && artFly.st.face > 0.001
+            x: artFly.st ? artFly.st.rect.x : 0
+            y: artFly.st ? artFly.st.rect.y : 0
+            width: Math.round(artFly.dst.width)
+            height: Math.round(artFly.dst.height)
+            opacity: artFly.st ? artFly.st.face : 0
+            transform: Scale {
+                xScale: artFly.st ? artFly.st.rect.width / Math.max(1, artFly.width) : 1
+                yScale: artFly.st ? artFly.st.rect.height / Math.max(1, artFly.height) : 1
+            }
+
+            sourceComponent: LockShapeImage {
+                rotation: root._artTurn * root.ramp(0.3, 1, root.flyPos)
+                source: root._artPart ? root._artPart.url : ""
+                sourceSize: 1024
+                shapeName: artFly.st && artFly.st.shape > 0.45 ? (root._targets ? (root._targets.artShape ?? "cookie12") : "cookie12")
+                    : (root._artPart ? (root._artPart.shape || "square") : "square")
+                fallbackIcon: "music_note"
+            }
+        }
+
+        Component {
+            id: textFace
+
+            Text {
+                property Item src: null
+                width: src ? src.width : 0
+                text: src ? src.text : ""
+                color: src ? src.color : "transparent"
+                font: src ? src.font : Qt.font({})
+                lineHeight: src ? src.lineHeight : 1
+                wrapMode: src ? src.wrapMode : Text.NoWrap
+                maximumLineCount: src ? src.maximumLineCount : 1
+                elide: src ? src.elide : Text.ElideNone
+                horizontalAlignment: src ? src.horizontalAlignment : Text.AlignLeft
+                renderType: Text.CurveRendering
             }
         }
 
@@ -646,10 +732,16 @@ Item {
                 required property string modelData
                 readonly property Item target: root._targets ? (root._targets[copy.modelData] ?? null) : null
                 readonly property var st: root._flight[copy.modelData] ?? null
+                readonly property bool wrapped: !!copy.target && !!root._targets && (root._targets.roles ?? []).indexOf(copy.modelData) >= 0
                 readonly property rect local: !copy.target ? Qt.rect(0, 0, 1, 1)
+                    : copy.wrapped ? root.lineRect(copy.target)
                     : (copy.modelData === "hours" || copy.modelData === "minutes") && root._targets.ink
                     ? root._targets.ink.inkOf(copy.target) : Qt.rect(0, 0, copy.target.width, copy.target.height)
-                readonly property var at: copy.st ? root.placeOf(copy.st.rect, copy.local, copy.modelData === "date") : null
+                readonly property var at: copy.st ? root.placeOf(copy.st.rect, copy.local, copy.modelData === "date" || copy.wrapped) : null
+                width: copy.wrapped ? copy.target.width : implicitWidth
+                wrapMode: copy.wrapped ? copy.target.wrapMode : Text.NoWrap
+                maximumLineCount: copy.wrapped ? copy.target.maximumLineCount : 1000000
+                elide: copy.wrapped ? copy.target.elide : Text.ElideNone
                 text: copy.target ? copy.target.text : ""
                 color: copy.target ? copy.target.color : "transparent"
                 font: copy.target ? copy.target.font : Qt.font({})
@@ -668,13 +760,13 @@ Item {
         root._t0 = Date.now()
         if (!root.greeter && root._desk && root._entry.carry === true)
             root.carry = handoff.anchors()
+        if (root._handoffWanted) {
+            handoff.capture(root._entry.handoffFrom ?? "clock")
+            root.handing = handoff.ready
+        }
         if (root._clearing) {
             root._wall = handoff.wall()
             root._bands = root.primary && root.bar.toString() !== "" ? handoff.bands(root.width, root.height) : []
-        }
-        if (root._handoffWanted) {
-            handoff.capture()
-            root.handing = handoff.ready
         }
         if (root.handing) {
             handGuard.start()
