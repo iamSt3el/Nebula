@@ -1131,6 +1131,7 @@ PanelWindow{
                 anchors.fill: parent
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     x: mark.flat ? mark.x0 : mark.x0 - 1
                     y: mark.flat ? mark.y0 - 1 : mark.y0
                     width: mark.flat ? mark.x1 - mark.x0 : 2
@@ -1142,6 +1143,7 @@ PanelWindow{
                 Repeater {
                     model: 2
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         required property int index
                         readonly property real at: mark.flat ? (index ? mark.x1 : mark.x0) : (index ? mark.y1 : mark.y0)
                         x: mark.flat ? at - 1 : mark.x0 - 5
@@ -1154,6 +1156,7 @@ PanelWindow{
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     readonly property real cx: (mark.x0 + mark.x1) / 2
                     readonly property real cy: (mark.y0 + mark.y1) / 2
                     x: mark.flat ? cx - width / 2 : (cx > mark.width / 2 ? cx - width - 8 : cx + 8)
@@ -1176,6 +1179,7 @@ PanelWindow{
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             z: 250
             visible: barEditor.caretX >= 0 && (barEditor.mode === "block"
                 || (barEditor.mode === "item" && barEditor.dropBlock.indexOf("+") === 0 && !barEditor.overDrawer))
@@ -1360,6 +1364,7 @@ PanelWindow{
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: liftBox
                 visible: dragGhost.useImage
                 width: barEditor.liftW + 12
@@ -1386,6 +1391,7 @@ PanelWindow{
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: labelPill
                 visible: !dragGhost.useImage
                 width: ghostRow.implicitWidth + 20

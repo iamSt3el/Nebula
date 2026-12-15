@@ -81,7 +81,7 @@ PanelWindow{
             width: widgetScreen.width
             height: widgetScreen.height
 
-            readonly property string wanted: WallpaperTheme.wallpaperScreen !== "" ? "file://" + WallpaperTheme.wallpaperScreen : ""
+            readonly property string wanted: WallpaperTheme.wallpaperScreen !== "" ? WallpaperTheme.wallpaperScreen : ""
             property bool aTop: true
             readonly property Image shown: backdropRaw.aTop ? backA : backB
             readonly property Image spare: backdropRaw.aTop ? backB : backA
@@ -148,6 +148,7 @@ PanelWindow{
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 anchors.fill: parent
                 z: 2
                 visible: KindleMode.wallpaper === "blank"
@@ -194,12 +195,14 @@ PanelWindow{
     readonly property real scrimT: Math.max(0, Math.min(1, widgetScreen.reveal * 2.5))
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.fill: parent
         z: -1
         visible: widgetScreen.reveal > 0.001
         color: Qt.alpha(Colors.surface, 0.45 * widgetScreen.scrimT)
 
         ClippingRectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: canvasFace
             x: studio.stageX
             y: studio.stageY
@@ -212,7 +215,7 @@ PanelWindow{
 
             Image {
                 anchors.fill: parent
-                source: WallpaperTheme.wallpaperScreen !== "" ? "file://" + WallpaperTheme.wallpaperScreen : ""
+                source: WallpaperTheme.wallpaperScreen !== "" ? WallpaperTheme.wallpaperScreen : ""
                 fillMode: Image.PreserveAspectCrop
                 sourceSize.width: 1600
                 sourceSize.height: 900
@@ -220,6 +223,7 @@ PanelWindow{
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 anchors.fill: parent
                 color: Qt.alpha(Colors.scrim, 0.16)
             }

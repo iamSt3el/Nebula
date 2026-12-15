@@ -463,6 +463,7 @@ Item {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         anchors.fill: parent
                         radius: 24
                         color: Colors.surfaceContainer

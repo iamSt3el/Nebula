@@ -95,6 +95,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 width: 7
                 height: 7
                 radius: 3.5

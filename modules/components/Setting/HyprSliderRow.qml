@@ -80,6 +80,7 @@ CustomCard {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             Layout.preferredWidth: 64
             Layout.preferredHeight: 34
             radius: 10

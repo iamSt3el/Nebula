@@ -86,6 +86,7 @@ Item {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: menuCard
             anchors.fill: parent
             radius: 18

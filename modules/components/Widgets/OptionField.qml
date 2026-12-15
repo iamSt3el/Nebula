@@ -4,6 +4,7 @@ import qs.modules.settings
 import qs.modules.customComponents
 
 Rectangle {
+    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
     id: optionField
 
     property alias text: fieldInput.text
@@ -18,6 +19,7 @@ Rectangle {
     border.color: Colors.primary
 
     TextInput {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: fieldInput
         anchors.fill: parent
         anchors.leftMargin: 10

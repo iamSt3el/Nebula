@@ -49,6 +49,7 @@ ColumnLayout {
         spacing: 7
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             implicitWidth: 8; implicitHeight: 8
             radius: 4
             color: Colors.error
@@ -144,6 +145,7 @@ ColumnLayout {
                 Behavior on color { EffectsColorAnim { speed: "fast" } }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     anchors.centerIn: parent
                     width: 15; height: 15; radius: 3
                     color: stopMa.containsMouse ? Colors.errorContainerText : Colors.errorText
@@ -192,6 +194,7 @@ ColumnLayout {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         Layout.fillWidth: true
         Layout.preferredHeight: 1
         color: Colors.outlineVariant
@@ -258,6 +261,7 @@ ColumnLayout {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             Layout.fillWidth: true
             Layout.preferredHeight: 6
             radius: 3

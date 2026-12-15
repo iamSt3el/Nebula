@@ -72,6 +72,7 @@ Item {
                     spacing: 8
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         implicitWidth: upText.implicitWidth + 24
                         implicitHeight: 28
                         radius: 14
@@ -146,6 +147,7 @@ Item {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     Layout.fillWidth: true
                     Layout.topMargin: 14
                     implicitHeight: 78
@@ -177,6 +179,7 @@ Item {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     Layout.fillWidth: true
                     Layout.topMargin: 8
                     implicitHeight: 58

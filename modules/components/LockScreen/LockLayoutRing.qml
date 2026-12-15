@@ -402,6 +402,7 @@ Item {
             model: 5
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 required property int index
                 readonly property real back: index * 2.6 * Math.PI / 180
                 width: (12 - index * 1.6) * root.u
@@ -527,6 +528,7 @@ Item {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             anchors.horizontalCenter: parent.horizontalCenter
             visible: root.nextEvent !== null
             opacity: root.centerIn
@@ -542,6 +544,7 @@ Item {
                 spacing: 10 * root.u
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     anchors.verticalCenter: parent.verticalCenter
                     width: 32 * root.u
                     height: width
@@ -683,6 +686,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         visible: root._music
         x: root.width - width - 64 * root.u
         y: root.height - height - 64 * root.u
@@ -747,6 +751,7 @@ Item {
     }
 
     component SunChip: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: chip
         required property real h
         required property string icon

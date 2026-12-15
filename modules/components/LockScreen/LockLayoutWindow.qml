@@ -361,6 +361,7 @@ Item {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: fill
             anchors.fill: parent
             visible: false
@@ -662,6 +663,7 @@ Item {
         exiting: root.exiting
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             width: musicRow.implicitWidth + 28 * root.u
             height: 64 * root.u
             radius: height / 2
@@ -724,6 +726,7 @@ Item {
         opacity: whoEnter.opacity
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             readonly property real fullW: Math.max(0, root.gateTo.width - root._btnW - root._gap)
             readonly property real w: fullW * root.gateUnfurl
             visible: w > 1

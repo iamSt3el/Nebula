@@ -68,6 +68,7 @@ CustomCard {
             spacing: 14
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 visible: row.icon !== ""
                 Layout.preferredWidth: 40
                 Layout.preferredHeight: 40
@@ -84,6 +85,7 @@ CustomCard {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     visible: row.badge !== ""
                     x: parent.width - width + 6
                     y: -6
@@ -185,6 +187,7 @@ CustomCard {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         parent: row
         anchors.fill: parent
         z: -2

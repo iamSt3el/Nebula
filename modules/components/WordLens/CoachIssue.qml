@@ -76,6 +76,7 @@ Rectangle {
         }
 
         Text {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             visible: root.canFix && (root.issue.text ?? "") !== ""
             width: parent.width
             wrapMode: Text.WordWrap

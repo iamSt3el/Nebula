@@ -8,6 +8,7 @@ import qs.modules.services
 import qs.modules.customComponents
 
 Rectangle {
+    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
     id: root
 
     required property var lens
@@ -388,6 +389,7 @@ Rectangle {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 visible: root.revealed
                 width: parent.width
                 height: revealCol.implicitHeight + 24
@@ -408,6 +410,7 @@ Rectangle {
                         size: 14
                     }
                     Text {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         visible: (root.card?.ctx ?? "") !== ""
                         width: parent.width
                         wrapMode: Text.WordWrap

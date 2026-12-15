@@ -195,6 +195,7 @@ Singleton{
     property bool fileDialogOpen: false
     property bool wallpaperShown: false
     property var wallJumpOrigin: null
+    property int wallpaperMoves: 0
     property var camFocus: ({})
 
     function setCamFocus(key, rect) {

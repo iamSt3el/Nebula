@@ -41,6 +41,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: hub
         anchors.centerIn: parent
         width: 64

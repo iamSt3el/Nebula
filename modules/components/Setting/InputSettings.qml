@@ -98,6 +98,7 @@ Item {
             spacing: 14
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 Layout.preferredWidth: 48
                 Layout.preferredHeight: 48
                 radius: 16
@@ -355,6 +356,7 @@ Item {
                         model: root.layoutCodes
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             id: layoutChip
                             required property string modelData
                             required property int index
@@ -370,6 +372,7 @@ Item {
                                 MaterialIconSymbol { content: "language"; iconSize: 16; customColor: Colors.secondaryContainerText }
                                 CustomText { content: root.layoutName(layoutChip.modelData); size: 13; customColor: Colors.secondaryContainerText }
                                 Rectangle {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     visible: layoutChip.index === 0
                                     implicitWidth: defaultText.implicitWidth + 12
                                     implicitHeight: 18
@@ -453,6 +456,7 @@ Item {
                         model: root.groupNames
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             id: groupTile
                             required property string modelData
                             readonly property int n: root.keyCountIn(groupTile.modelData)
@@ -669,6 +673,7 @@ Item {
                             model: root.layoutCodes
 
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 id: chip
                                 required property string modelData
                                 required property int index
@@ -684,6 +689,7 @@ Item {
                                     MaterialIconSymbol { content: "language"; iconSize: 16; customColor: Colors.secondaryContainerText }
                                     CustomText { content: root.layoutName(chip.modelData); size: 13; customColor: Colors.secondaryContainerText }
                                     Rectangle {
+                                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                         visible: chip.index === 0
                                         implicitWidth: defText.implicitWidth + 12
                                         implicitHeight: 18
@@ -979,6 +985,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 Layout.fillWidth: true
                 implicitHeight: recCol.implicitHeight + 36
                 radius: 20
@@ -1025,6 +1032,7 @@ Item {
                         Layout.alignment: Qt.AlignHCenter
                         spacing: 8
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             visible: editor.listening
                             implicitWidth: 8; implicitHeight: 8; radius: 4
                             color: Colors.primary
@@ -1062,6 +1070,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 visible: !!editor.conflict
                 Layout.fillWidth: true
                 implicitHeight: conflictCol.implicitHeight + 28
@@ -1115,6 +1124,7 @@ Item {
                                 border.width: 2
                                 border.color: Colors.errorContainerText
                                 Rectangle {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     anchors.centerIn: parent
                                     visible: editor.resolution === opt.modelData.value
                                     width: 10; height: 10; radius: 5
@@ -1191,6 +1201,7 @@ Item {
             spacing: 14
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 implicitWidth: 36
                 implicitHeight: 36
                 radius: 18
@@ -1217,6 +1228,7 @@ Item {
                         CustomText { content: "on lock screen"; size: 11; customColor: Colors.tertiary }
                     }
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         visible: !!row.entry.changed && !row.entry.unset
                         implicitWidth: chText.implicitWidth + 12
                         implicitHeight: 18
@@ -1292,6 +1304,7 @@ Item {
     }
 
     component DialogField: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: field
         property string placeholder: ""
         property alias text: input.text
@@ -1304,6 +1317,7 @@ Item {
         border.color: input.activeFocus ? Colors.primary : Colors.outlineVariant
 
         TextInput {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: input
             anchors.fill: parent
             anchors.leftMargin: 14

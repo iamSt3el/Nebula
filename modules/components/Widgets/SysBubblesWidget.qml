@@ -28,6 +28,7 @@ WidgetHost {
         anchors.fill: parent
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             x: 10
             y: 10
             width: root.dia(sys.memUsed, 104, 64)
@@ -60,6 +61,7 @@ WidgetHost {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             width: root.dia(sys.memCache, 96, 56)
             height: width
             x: card.width - width - 10
@@ -92,6 +94,7 @@ WidgetHost {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             width: Math.min(52, root.dia(sys.memFree, 96, 38))
             height: width
             x: card.width - width - 20

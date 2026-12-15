@@ -80,6 +80,7 @@ Rectangle {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 visible: ServiceClaudeCode.live
                 anchors.right: parent.right
                 anchors.top: parent.top

@@ -157,10 +157,21 @@ def _tracked(sections: dict) -> dict:
     return {k: v for k, v in sections.items() if k in SECTIONS}
 
 
+def _matches(key: str, now, saved) -> bool:
+    if key == "bar":
+        if not isinstance(now, dict) or not isinstance(saved, dict):
+            return now == saved
+        return ("bar" not in saved or now.get("bar") == saved["bar"]) \
+            and _covers(now.get("general") or {}, saved.get("general") or {})
+    if key == "panels":
+        return _covers(now, saved)
+    return now == saved
+
+
 def _differs(sections: dict, now=None) -> bool:
     sections = _tracked(sections)
     now = now if now is not None else capture(list(sections.keys()))
-    return any(not _covers(now.get(k), v) for k, v in sections.items())
+    return any(not _matches(k, now.get(k), v) for k, v in sections.items())
 
 
 def save(name: str, only=None) -> int:

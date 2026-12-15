@@ -76,6 +76,7 @@ Item {
         }
 
         Text {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             anchors.centerIn: parent
             opacity: tl.span(dg.at + 220, 260, tl.standard, dg._back, 120)
             text: dg.value
@@ -127,6 +128,7 @@ Item {
                 Repeater {
                     model: 2
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         width: 30 * root.u
                         height: width
                         radius: width / 2
@@ -254,6 +256,7 @@ Item {
         dx: -30 * root.u
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             width: musicRow.implicitWidth + 34 * root.u
             height: 84 * root.u
             radius: 26 * root.u

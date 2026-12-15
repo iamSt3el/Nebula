@@ -111,7 +111,7 @@ Item {
         id: folderPicker
         title: "Select wallpaper directory"
         onAccepted: {
-            const path = folder.toString().replace(/^file:\/\//, "")
+            const path = Paths.fromUrl(folder)
             SettingsConfig.general = Object.assign({}, SettingsConfig.general, { wallpaperDir: path })
             GlobalStates.fileDialogOpen = false
         }
@@ -435,6 +435,7 @@ Item {
                             spacing: 4
 
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 Layout.fillWidth: true
                                 implicitHeight: 32
                                 topLeftRadius: 16
@@ -491,6 +492,7 @@ Item {
                         sub: "Optional. Needed for adult content and faster searches"
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             Layout.fillWidth: true
                             implicitHeight: 32
                             radius: 16
@@ -505,6 +507,7 @@ Item {
                                 MaterialIconSymbol { content: "key"; iconSize: 16; customColor: Colors.outline }
 
                                 TextInput {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     id: apiKeyInput
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true

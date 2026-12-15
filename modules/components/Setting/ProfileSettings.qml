@@ -79,7 +79,7 @@ Item {
         title: "Select a profile image"
         nameFilters: ["Image files (*.png *.jpg *.jpeg *.webp *.gif)"]
         onAccepted: {
-            root.setGeneral({ profile: imagePicker.file.toString().replace(/^file:\/\//, "") })
+            root.setGeneral({ profile: Paths.fromUrl(imagePicker.file) })
             GlobalStates.fileDialogOpen = false
         }
         onRejected: GlobalStates.fileDialogOpen = false
@@ -115,6 +115,7 @@ Item {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     anchors.top: parent.top
                     anchors.right: parent.right
                     anchors.margins: 16
@@ -153,6 +154,7 @@ Item {
                         Layout.preferredHeight: 128
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             anchors.fill: parent
                             anchors.margins: -5
                             radius: width / 2

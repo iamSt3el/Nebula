@@ -148,6 +148,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 readonly property bool flat: !lane.surf.vertical
                 opacity: 1 - lane.openT
                 visible: opacity > 0.01

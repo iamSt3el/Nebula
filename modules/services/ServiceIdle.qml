@@ -17,7 +17,7 @@ import qs.modules.settings
 Singleton {
     id: root
 
-    readonly property string confPath: Quickshell.env("HOME") + "/.config/hypr/hypridle.conf"
+    readonly property string confPath: Paths.hyprDir + "/hypridle.conf"
     readonly property string backupPath: root.confPath + ".bak"
 
     readonly property var cfg: SettingsConfig.sleep

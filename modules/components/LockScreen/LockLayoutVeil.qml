@@ -79,6 +79,7 @@ Item {
         dur: 440
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             width: musicRow.implicitWidth + 40 * root.u
             height: 80 * root.u
             radius: height / 2

@@ -97,6 +97,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         visible: root.gripW > 1
         x: root.vertical ? (parent.width - width) / 2 : 2
         y: root.vertical ? 2 : (parent.height - height) / 2
@@ -263,6 +264,7 @@ Item {
                 Behavior on color { ColorAnimation { duration: 150 } }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     anchors.fill: parent
                     radius: parent.radius
                     color: Colors.surfaceText
@@ -291,6 +293,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 visible: dockItem.offer
                 x: parent.width / 2 + root.icon / 2 - width + 4
                 y: parent.height / 2 - root.icon / 2 - 4
@@ -308,6 +311,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 visible: dockItem.notifCount > 0 && !dockItem.offer && !root.badgeCount
                 x: parent.width / 2 + root.icon / 2 - width + 2
                 y: parent.height / 2 - root.icon / 2 - 2
@@ -318,6 +322,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 visible: dockItem.notifCount > 0 && !dockItem.offer && root.badgeCount
                 x: parent.width / 2 + root.icon / 2 - width + 6
                 y: parent.height / 2 - root.icon / 2 - 6

@@ -18,7 +18,7 @@ ColumnLayout {
 
     readonly property var info: Kinds.fileInfo(file.notif)
     readonly property bool ok: file.info.isFile
-    readonly property string home: Quickshell.env("HOME") ?? ""
+    readonly property string home: Paths.home
     readonly property string guess: file.info.path !== "" ? file.info.path
         : file.info.name !== "" ? file.home + "/Downloads/" + file.info.name : ""
     property string found: ""
@@ -60,6 +60,7 @@ ColumnLayout {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         Layout.fillWidth: true
         Layout.preferredHeight: 112
         radius: 18

@@ -151,6 +151,7 @@ Item {
                         Behavior on color { EffectsColorAnim {} }
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             visible: !st.active && !st.occupied
                             anchors.centerIn: parent
                             width: 6 * root.k
@@ -272,6 +273,7 @@ Item {
                         Behavior on color                 { ColorAnimation  { duration: 200 } }
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             visible: !occupiedHere
                             implicitWidth: 6 * root.k
                             implicitHeight: 6 * root.k
@@ -492,6 +494,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 visible: nums.activeIndex >= 0
                 x: Math.max(0, nums.activeIndex) * nums.cell + (nums.cell - width) / 2
                 y: 25 * root.k

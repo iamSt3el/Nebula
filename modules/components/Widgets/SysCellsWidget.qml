@@ -38,6 +38,7 @@ WidgetHost {
                 model: (sys.cores ?? []).length
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: cell
                     readonly property int entry: (sys.cores ?? [])[cell.index] ?? 0
                     required property int index
@@ -58,6 +59,7 @@ WidgetHost {
                     Behavior on width { SpatialAnim {} }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         x: 5
                         width: parent.width - 10
                         anchors.bottom: parent.bottom

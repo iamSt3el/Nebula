@@ -54,6 +54,7 @@ Scope {
             Behavior on _op    { EffectsAnim { speed: "default" } }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: card
                 anchors { right: parent.right; bottom: parent.bottom; margins: 16 }
                 width: 288
@@ -70,6 +71,7 @@ Scope {
                     spacing: 10
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.fillWidth: true
                         Layout.preferredHeight: 104
                         radius: 14
@@ -78,13 +80,14 @@ Scope {
 
                         Image {
                             anchors.fill: parent
-                            source: "file://" + scope.path
+                            source: scope.path
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             sourceSize.width: 576
                         }
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             anchors.top: parent.top
                             anchors.right: parent.right
                             anchors.margins: 6
@@ -153,6 +156,7 @@ Scope {
     }
 
     component PreviewAction: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: pa
         implicitHeight: 52
         radius: 14
@@ -164,6 +168,7 @@ Scope {
         signal triggered()
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             anchors.fill: parent
             radius: parent.radius
             color: pa.danger ? Colors.error : Colors.surfaceText

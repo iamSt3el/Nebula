@@ -197,6 +197,7 @@ Item {
                     Behavior on color { EffectsColorAnim {} }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         anchors.fill: parent
                         topLeftRadius: parent.topLeftRadius
                         topRightRadius: parent.topRightRadius
@@ -271,6 +272,7 @@ Item {
                 clip: true
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     anchors.fill: parent
                     topLeftRadius: parent.topLeftRadius
                     bottomLeftRadius: parent.bottomLeftRadius
@@ -305,6 +307,7 @@ Item {
                 Behavior on color { EffectsColorAnim {} }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     anchors.fill: parent
                     topLeftRadius: 4
                     bottomLeftRadius: 4
@@ -407,6 +410,7 @@ Item {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: backing
                     anchors.fill: parent
                     topLeftRadius: 4

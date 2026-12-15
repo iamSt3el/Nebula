@@ -25,7 +25,7 @@ ShellRoot {
             return
         root.fill = Settings.wallpaperFillOrDefault(SettingsConfig.general.wallpaperFill)
         root.overscan = (SettingsConfig.general.wallpaperGlide ?? true) && root.fill !== "full" ? 0.25 : 0
-        root.source = "file://" + WallpaperTheme.wallpaperScreen
+        root.source = WallpaperTheme.wallpaperScreen
     }
 
     Connections {

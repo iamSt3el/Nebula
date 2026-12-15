@@ -8,19 +8,13 @@ import qs.modules.services
 import qs.modules.customComponents
 
 Rectangle{
+    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
     id: root
     radius: 10
     color: Colors.surfaceContainerHigh
     implicitWidth: row.implicitWidth + 20
     signal clicked
 
-    // Loader{
-    //     active: root.isWeatherPanelClicked
-    //     visible: active
-    //     sourceComponent: WeatherPanel{
-    //         onClose: root.isWeatherPanelClicked = false
-    //     }
-    // }
 
     RowLayout{
         id: row
@@ -28,15 +22,6 @@ Rectangle{
         spacing: 10
         anchors.leftMargin: 10
         anchors.rightMargin: 10
-        // CustomIconImage{
-        //     icon: ServiceWeather.weatherIconPath
-        //     size: 14
-        //     bright: 1
-        // }
-        // MaterialIconSymbol{
-        //     content: ServiceWeather.weatherIconPath.icon
-        //     iconSize: 16
-        // }
         Image{
             width: 16
             height: 16

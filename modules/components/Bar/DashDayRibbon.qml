@@ -41,6 +41,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         x: root.pad
         y: root.skyTop
         width: root.width - 2 * root.pad
@@ -70,6 +71,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         x: root.pad
         y: root.horizon - 1
         width: root.width - 2 * root.pad
@@ -85,6 +87,7 @@ Item {
             required property var modelData
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 x: root.xOf(mark.modelData.h) - 4
                 y: root.horizon - 4
                 width: 8
@@ -105,6 +108,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         visible: root.bootH >= 0
         x: root.xOf(Math.max(0, root.bootH))
         y: root.horizon + 8
@@ -126,6 +130,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         x: root.xOf(root.nowH) - 1
         y: root.skyTop + 12
         width: 2
@@ -134,6 +139,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         x: root.xOf(root.nowH) - width / 2
         y: root.skyTop - 2
         width: 50

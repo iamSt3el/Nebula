@@ -60,6 +60,7 @@ PanelWindow{
             spacing: 10
 
             Rectangle{
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 Layout.preferredWidth: 60
                 Layout.preferredHeight: 36
                 radius: 15

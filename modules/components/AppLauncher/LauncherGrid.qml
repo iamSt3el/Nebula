@@ -115,6 +115,7 @@ GridView {
                 Layout.preferredHeight: cell.box
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     anchors.fill: parent
                     visible: grid.plate !== "none"
                     radius: grid.plate === "shape" ? (cell.index % 3 === 0 ? width * 0.34 : width / 2) : Math.round(width * 0.3)
@@ -129,6 +130,7 @@ GridView {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     anchors.right: parent.right
                     anchors.top: parent.top
                     width: 8

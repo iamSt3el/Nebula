@@ -96,6 +96,7 @@ Item {
             spacing: 8
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 Layout.fillWidth: true
                 implicitHeight: 34
                 radius: 17
@@ -104,6 +105,7 @@ Item {
                 border.color: Colors.primary
 
                 TextInput {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: msgIn
                     anchors.fill: parent
                     anchors.leftMargin: 14
@@ -216,6 +218,7 @@ Item {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: divider
             Layout.fillWidth: true
             visible: root.call !== null && root.missed.length > 0

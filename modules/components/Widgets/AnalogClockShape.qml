@@ -41,6 +41,7 @@ WidgetHost {
 
     // Hour hand
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.verticalCenter
         width: 10
@@ -58,6 +59,7 @@ WidgetHost {
 
     // Minute hand
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.verticalCenter
         width: 6
@@ -70,6 +72,7 @@ WidgetHost {
 
     // Second hand
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.verticalCenter
         width: 2
@@ -85,12 +88,14 @@ WidgetHost {
 
     // Center cap
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.centerIn: parent
         width: 14; height: 14; radius: 7
         color: Colors.primary
         z: 10
     }
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.centerIn: parent
         width: 6; height: 6; radius: 3
         color: Colors.primaryText

@@ -57,6 +57,7 @@ Item {
     }
 
     component PreviewCard: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: card
 
         property string layoutStyle: ""
@@ -302,6 +303,7 @@ Item {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         x: 0
                         y: timeline.trackY - 4
                         width: parent.width
@@ -335,6 +337,7 @@ Item {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         x: -7
                         y: timeline.trackY - 7
                         width: 14
@@ -370,6 +373,7 @@ Item {
                             }
 
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 id: node
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 y: timeline.trackY - height / 2
@@ -449,6 +453,7 @@ Item {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     visible: !root.orderOk
                     Layout.fillWidth: true
                     implicitHeight: 46
@@ -472,6 +477,7 @@ Item {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: lockCard
                     Layout.fillWidth: true
                     Layout.topMargin: 8

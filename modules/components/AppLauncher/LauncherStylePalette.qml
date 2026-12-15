@@ -764,6 +764,7 @@ Item {
                                             }
 
                                             Rectangle {
+                                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                                 anchors.fill: parent
                                                 visible: entry.iconPath === ""
                                                 radius: entry.modelData.kind === "web" ? 18 : 12
@@ -853,6 +854,7 @@ Item {
                                                     }
 
                                                     Rectangle {
+                                                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                                         anchors.fill: parent
                                                         visible: (heroBox.d.iconPath ?? "") === ""
                                                         radius: 16
@@ -897,6 +899,7 @@ Item {
                                                     spacing: 2
 
                                                     Rectangle {
+                                                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                                         id: openBtn
                                                         width: openRow.implicitWidth + 30
                                                         height: 44
@@ -1058,6 +1061,7 @@ Item {
                                                     Behavior on opacity { EffectsAnim {} }
 
                                                     Rectangle {
+                                                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                                         Layout.fillWidth: true
                                                         Layout.topMargin: 2
                                                         Layout.bottomMargin: 6
@@ -1103,6 +1107,7 @@ Item {
                                                         spacing: 2
 
                                                         Rectangle {
+                                                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                                             id: pinBtn
                                                             readonly property bool pinned: detailsBox.app ? ServiceApps.isPinned(detailsBox.app) : false
                                                             Layout.fillWidth: true
@@ -1212,6 +1217,7 @@ Item {
                                 }
 
                                 Rectangle {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     anchors.fill: parent
                                     visible: entry.iconPath === ""
                                     radius: width / 3

@@ -107,7 +107,7 @@ Item {
     property real pillTintT: barBlock.isPill && barBlock.tintRole !== "none" && !barBlock.split ? 1 : 0
     Behavior on pillTintT { EffectsAnim { speed: "default" } }
     property color pillTintColor: BarLayout.roleColor(barBlock.tintRole === "none" ? "primary" : barBlock.tintRole)
-    Behavior on pillTintColor { EffectsColorAnim {} }
+    Behavior on pillTintColor { enabled: !Colors.shifting; EffectsColorAnim {} }
     readonly property real pillOpacity: Math.max(0, Math.min(100, BarLayout.blockStyle(barBlock.blockId, "opacity", 100))) / 100
     property real fadeK: barBlock.isPill && !barBlock.split ? 1 - barBlock.pillOpacity : 0
     Behavior on fadeK { EffectsAnim { speed: "default" } }
@@ -2489,6 +2489,7 @@ Item {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: sizeBubble
             visible: barBlock.resizing
             anchors.centerIn: parent
@@ -2546,6 +2547,7 @@ Item {
             height: barBlock.barH
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: glidePill
 
                 readonly property Item target: barBlock.glideTarget
@@ -2798,6 +2800,7 @@ Item {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         visible: slot.ghost && slot.anchorPin && slot.revealT > 0.001
                         opacity: slot.revealT
                         x: slot.margin[0] + 1

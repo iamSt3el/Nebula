@@ -228,7 +228,7 @@ Item {
         target: ServiceNetwork
         enabled: root.showQr
         function onQrGenerated(path) {
-            root.qrSource = "file://" + path + "?" + Date.now()
+            root.qrSource = path + "?" + Date.now()
         }
         function onQrFailed() {
             root.qrFailed = true
@@ -376,6 +376,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 visible: root.wifiOn
                 Layout.preferredHeight: 40
                 Layout.preferredWidth: addRow.implicitWidth + 28
@@ -501,6 +502,7 @@ Item {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         id: card
                         Layout.fillWidth: true
                         visible: root.current !== null
@@ -604,6 +606,7 @@ Item {
                                 spacing: 2
 
                                 Rectangle {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     Layout.fillWidth: true
                                     Layout.preferredWidth: 1
                                     Layout.preferredHeight: 40
@@ -679,6 +682,7 @@ Item {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.fillWidth: true
                         implicitHeight: 64
                         visible: root.wifiOn && root.current === null
@@ -896,6 +900,7 @@ Item {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.fillWidth: true
                         implicitHeight: 56
                         visible: root.wifiOn && root.rows.length === 0
@@ -963,6 +968,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: qrSheet
         anchors.fill: parent
         anchors.margins: 8
@@ -1039,6 +1045,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 Layout.alignment: Qt.AlignHCenter
                 Layout.topMargin: 4
                 implicitWidth: doneText.implicitWidth + 40

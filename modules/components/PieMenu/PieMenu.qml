@@ -196,6 +196,7 @@ Scope {
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 anchors.fill: parent
                 color: Qt.alpha(Colors.scrim, 0.12)
             }
@@ -284,6 +285,7 @@ Scope {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     anchors.centerIn: parent
                     width: pie.inner * 2 - 12
                     height: width

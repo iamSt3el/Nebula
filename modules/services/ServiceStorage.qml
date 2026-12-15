@@ -2,13 +2,14 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 
 import Quickshell
+import qs.modules.settings
 import Quickshell.Io
 import QtQuick
 
 Singleton {
     id: root
 
-    readonly property string home: Quickshell.env("HOME")
+    readonly property string home: Paths.home
     readonly property string cli: Quickshell.shellDir + "/bin/nebula"
 
     property var drives: []

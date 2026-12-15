@@ -49,10 +49,6 @@ Singleton{
                 }
                 root.holidayData = Array.isArray(parsed) ? parsed : [];
                 root.holidaysLoaded = root.holidayData.length > 0;
-                if (root.holidaysLoaded)
-                    console.log("Holidays loaded for", root.currentHolidayYear + ":", root.holidayData.length, "holidays");
-                else
-                    console.log("No holidays available for", root.currentHolidayYear, root.holidayCountry);
             }
         }
     }

@@ -257,6 +257,7 @@ Scope {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 width: 24
                 height: 24
                 radius: 12
@@ -589,7 +590,7 @@ Scope {
                 anchors.fill: parent
                 z: 3
                 visible: false
-                fragmentShader: Qt.resolvedUrl("../../../shaders/qsb/notegoo.frag.qsb")
+                fragmentShader: Qt.resolvedUrl(Quickshell.shellPath("shaders/qsb/notegoo.frag.qsb"))
             }
 
             Item {

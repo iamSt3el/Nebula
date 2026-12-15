@@ -101,6 +101,7 @@ Item {
             HyprTargetRow { area: "displays" }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: arena
                 Layout.fillWidth: true
                 Layout.preferredHeight: 230
@@ -125,6 +126,7 @@ Item {
                     model: root.mons
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         id: mon
                         required property var modelData
                         required property int index
@@ -150,6 +152,7 @@ Item {
                             RowLayout {
                                 spacing: 8
                                 Rectangle {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     implicitWidth: 22; implicitHeight: 22; radius: 11
                                     color: mon.isSel ? Colors.primary : Colors.inverseSurface
                                     CustomText {
@@ -323,6 +326,7 @@ Item {
                             model: 10
 
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 id: wsChip
                                 required property int index
                                 readonly property int ws: wsChip.index + 1
@@ -381,6 +385,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         visible: !!ServiceHyprConfig.pendingMonitor
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom

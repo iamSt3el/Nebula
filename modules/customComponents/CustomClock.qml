@@ -36,7 +36,6 @@ Item{
 
 
 
-    //color: "transparent"
     RowLayout {
         id: row
         anchors.centerIn: parent

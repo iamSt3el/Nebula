@@ -7,6 +7,7 @@ import qs.modules.settings
 import qs.modules.customComponents
 
 Rectangle {
+    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
     id: tip
 
     property bool desktop: false
@@ -58,6 +59,7 @@ Rectangle {
             spacing: 12
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 implicitWidth: 40
                 implicitHeight: 40
                 radius: 14

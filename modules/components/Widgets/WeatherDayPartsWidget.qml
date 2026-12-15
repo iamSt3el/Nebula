@@ -39,6 +39,7 @@ WidgetHost {
                 model: (wx.dayParts ?? []).length
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: part
                     readonly property var entry: (wx.dayParts ?? [])[part.index] ?? ({})
                     required property int index

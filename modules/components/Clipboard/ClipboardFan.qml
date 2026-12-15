@@ -259,6 +259,7 @@ Rectangle {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: front
                 property real dealX: 0
                 property real dealRot: 0
@@ -306,6 +307,7 @@ Rectangle {
                         spacing: 8
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             implicitWidth: badgeRow.implicitWidth + 22
                             implicitHeight: 28
                             radius: 14
@@ -373,6 +375,7 @@ Rectangle {
                             boundsBehavior: Flickable.StopAtBounds
 
                             TextEdit {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 id: previewEdit
                                 width: textFlick.width
                                 readOnly: true
@@ -457,6 +460,7 @@ Rectangle {
                                             family: (SettingsConfig.ai ?? {}).codeFont ?? "monospace"
                                         }
                                         Rectangle {
+                                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                             implicitWidth: 28
                                             implicitHeight: 28
                                             radius: 14
@@ -574,6 +578,7 @@ Rectangle {
                         }
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             visible: container.toast !== ""
                             implicitWidth: toastText.implicitWidth + 28
                             implicitHeight: 32
@@ -631,6 +636,7 @@ Rectangle {
             spacing: 10
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 Layout.fillWidth: true
                 Layout.preferredHeight: 46
                 radius: 23
@@ -661,6 +667,7 @@ Rectangle {
                         }
 
                         TextInput {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             id: searchInput
                             anchors.fill: parent
                             verticalAlignment: TextInput.AlignVCenter
@@ -710,6 +717,7 @@ Rectangle {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         width: 28
                         height: 28
                         radius: 14

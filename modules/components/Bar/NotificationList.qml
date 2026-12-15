@@ -241,6 +241,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: shelf
         anchors.left: parent.left
         anchors.right: parent.right

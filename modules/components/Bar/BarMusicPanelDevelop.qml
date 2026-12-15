@@ -42,6 +42,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 x: Math.round(cover.width * seek.shown) - 1
                 width: 1
                 height: cover.height
@@ -50,6 +51,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 x: Math.round(cover.width * seek.shown) - width / 2
                 anchors.verticalCenter: parent.verticalCenter
                 width: seek.active ? 6 : 5
@@ -62,6 +64,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: bubble
                 x: Math.max(8, Math.min(cover.width - bubble.width - 8, cover.width * seek.shown + 10))
                 y: 12
@@ -81,6 +84,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 anchors.margins: 12
@@ -111,6 +115,7 @@ Item {
             spacing: 0
 
             Text {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: devTitle
                 Layout.fillWidth: true
                 text: ServiceMusic.activeTrack?.title ?? ""

@@ -90,6 +90,7 @@ WidgetHost {
                 model: root.bars
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: bar
                     required property real modelData
                     required property int index

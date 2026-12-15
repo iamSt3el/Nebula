@@ -34,7 +34,7 @@ M3ContextMenu {
         : root.deleteConfirm ? "Delete this file permanently?"
         : root.originalPath
     subtitleElide: root.online || root.deleteConfirm ? Text.ElideRight : Text.ElideLeft
-    thumbSource: !root.target ? "" : root.online ? (root.target.thumbUrl ?? "") : "file://" + root.target
+    thumbSource: !root.target ? "" : root.online ? (root.target.thumbUrl ?? "") : root.target
 
     readonly property var localActions: [
         { icon: "wallpaper", tone: "primary", label: "Set as Wallpaper",

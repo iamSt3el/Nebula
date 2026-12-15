@@ -108,6 +108,7 @@ Scope {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: card
                 x: Math.max(12, Math.min(win.width - card.width - 12, root.at.x + 6))
                 y: win.below ? root.at.y + 10 : Math.max(12, root.at.y - card.height - 10)
@@ -141,6 +142,7 @@ Scope {
                     spacing: 2
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.fillWidth: true
                         Layout.preferredHeight: 42
                         Layout.bottomMargin: 6
@@ -172,6 +174,7 @@ Scope {
                                 }
 
                                 TextInput {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     id: search
                                     anchors.fill: parent
                                     verticalAlignment: TextInput.AlignVCenter
@@ -236,6 +239,7 @@ Scope {
                                 spacing: 10
 
                                 Rectangle {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     Layout.preferredWidth: 22
                                     Layout.preferredHeight: 22
                                     radius: 7
@@ -305,6 +309,7 @@ Scope {
         property string label: ""
         spacing: 6
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             anchors.verticalCenter: parent.verticalCenter
             width: keyText.implicitWidth + 12
             height: 20

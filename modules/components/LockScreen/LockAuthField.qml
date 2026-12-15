@@ -164,6 +164,7 @@ ColumnLayout {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.preferredWidth: (root.context?.capsLockOn ?? false) ? splitCaps.implicitWidth + 18 : 0
                         Layout.preferredHeight: 28
                         Layout.alignment: Qt.AlignVCenter
@@ -342,6 +343,7 @@ ColumnLayout {
 
                 // Caps lock warning — slides in from the trailing edge
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     Layout.preferredWidth: (root.context?.capsLockOn ?? false) ? capsRow.implicitWidth + 18 : 0
                     Layout.preferredHeight: 28
                     Layout.alignment: Qt.AlignVCenter

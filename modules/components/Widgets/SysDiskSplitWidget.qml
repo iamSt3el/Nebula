@@ -36,6 +36,7 @@ WidgetHost {
                 Math.min(width - 3 - bar.usedMin, (width - 3) * (100 - sys.disk) / 100))
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: used
                 width: bar.width - 3 - bar.freeW
                 height: parent.height
@@ -82,6 +83,7 @@ WidgetHost {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 anchors.right: parent.right
                 width: bar.freeW
                 height: parent.height

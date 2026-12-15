@@ -149,6 +149,7 @@ Item {
                             }
 
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
                                 width: app.winCount === 1 ? 6 : app.winCount === 2 ? 12 : 18
                                 height: 4

@@ -242,6 +242,7 @@ WidgetHost {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     Layout.alignment: Qt.AlignHCenter
                     visible: root.modelSplit !== ""
                     implicitWidth: Math.min(112, splitText.implicitWidth + 16)
@@ -286,6 +287,7 @@ WidgetHost {
                         customColor: Colors.surfaceVariantText
                     }
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         width: 6; height: 6; radius: 3
                         color: root.live ? Colors.tertiary : Colors.outline
                     }
@@ -324,6 +326,7 @@ WidgetHost {
 
                             Item { Layout.fillHeight: true }
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: Math.max(4, 25 * (root.peak > 0 ? (day.modelData.tokens ?? 0) / root.peak : 0))
                                 radius: 6

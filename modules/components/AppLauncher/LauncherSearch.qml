@@ -6,6 +6,7 @@ import qs.modules.settings
 import qs.modules.customComponents
 
 Rectangle {
+    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
     id: root
 
     required property Item launcher
@@ -62,6 +63,7 @@ Rectangle {
             }
 
             TextInput {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: input
                 anchors.fill: parent
                 verticalAlignment: TextInput.AlignVCenter
@@ -78,6 +80,7 @@ Rectangle {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             Layout.preferredWidth: 28
             Layout.preferredHeight: 28
             radius: 10

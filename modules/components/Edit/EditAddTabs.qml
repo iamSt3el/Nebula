@@ -7,6 +7,7 @@ import qs.modules.settings
 import qs.modules.customComponents
 
 Rectangle {
+    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
     id: tabs
     property string current: "parts"
 
@@ -71,6 +72,7 @@ Rectangle {
                         customColor: tab.on ? Colors.secondaryContainerText : Colors.surfaceText
                     }
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         visible: tab.hits >= 0
                         implicitWidth: Math.max(20, hitText.implicitWidth + 10)
                         implicitHeight: 18

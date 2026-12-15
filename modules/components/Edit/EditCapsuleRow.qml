@@ -60,6 +60,7 @@ RowLayout {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         implicitHeight: 44
         implicitWidth: layerRow.implicitWidth + 6
         radius: 22
@@ -123,6 +124,7 @@ RowLayout {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         Layout.leftMargin: 4
         Layout.rightMargin: 2
         implicitWidth: 1

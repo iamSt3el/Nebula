@@ -26,6 +26,7 @@ StageRow {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         Layout.preferredWidth: row.fieldWidth
         Layout.preferredHeight: 36
         radius: 12
@@ -47,6 +48,7 @@ StageRow {
             }
 
             TextInput {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: input
                 Layout.fillWidth: true
                 Layout.fillHeight: true

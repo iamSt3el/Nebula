@@ -3,6 +3,7 @@ import qs.modules.utils
 import QtQuick.Effects 
 
 Rectangle{
+    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
     id: root
     property bool checkState: false
     implicitWidth: 18
@@ -25,14 +26,5 @@ Rectangle{
             radius: height / 2
         }
     }
-
-    // MouseArea{
-    //     anchors.fill: parent
-    //     cursorShape: Qt.PointingHandCursor
-    //     onClicked:{
-    //         root.checkState = !root.checkState
-    //         root.state()
-    //     }
-    // }
 
 }

@@ -132,6 +132,7 @@ Item {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             width: root.dragging ? 22 : 18
             height: width
             radius: width / 2

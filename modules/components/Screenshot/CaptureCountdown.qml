@@ -33,6 +33,7 @@ Scope {
                 Keys.onEscapePressed: ServiceTools.cancelCountdown()
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: ring
                     anchors.centerIn: parent
                     width: 132; height: 132

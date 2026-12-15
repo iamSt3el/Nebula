@@ -25,6 +25,7 @@ WidgetHost {
         anchors.fill: parent
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: top
             x: 12
             y: 12
@@ -47,6 +48,7 @@ WidgetHost {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             x: 12
             anchors.top: top.bottom
             anchors.topMargin: 4

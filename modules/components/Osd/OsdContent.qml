@@ -27,6 +27,7 @@ Item {
     NumberAnimation on opacity { from: 0; to: 1; duration: 220; running: true; easing.type: Easing.OutCubic }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.fill: parent
         visible: osdRoot.expressive
         radius: osdRoot.outerRadius >= 0 ? osdRoot.outerRadius : Math.min(width, height) / 2
@@ -267,6 +268,7 @@ Item {
         readonly property real lead: pill.shown > 0.98 ? 0 : Math.min(4, pill.fillLen / 2)
 
         ClippingRectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: track
             anchors.fill: parent
             radius: pill.r

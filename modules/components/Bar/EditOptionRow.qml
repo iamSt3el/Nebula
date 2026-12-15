@@ -212,12 +212,14 @@ ColumnLayout {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     anchors.fill: parent
                     radius: 18
                     clip: true
                     color: sw.modelData.value === "auto" ? Colors.primary : row.toneColor(sw.modelData.value)
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         visible: sw.modelData.value === "auto"
                         x: parent.width / 2
                         width: parent.width / 2
@@ -291,6 +293,7 @@ ColumnLayout {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         visible: row.kind === "text"
         Layout.fillWidth: true
         Layout.preferredHeight: 40
@@ -300,6 +303,7 @@ ColumnLayout {
         border.color: Colors.primary
 
         TextInput {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: field
             anchors.fill: parent
             anchors.leftMargin: 12

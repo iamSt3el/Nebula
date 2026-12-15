@@ -27,6 +27,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         visible: root.days.length > 0
         x: 2
         width: root.col - 4
@@ -79,6 +80,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: root.yOf(day.modelData.hi) - 24
                 width: hiText.implicitWidth + 6
@@ -90,6 +92,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: root.yOf(day.modelData.hi) - 3
                 width: 6

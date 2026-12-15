@@ -83,6 +83,7 @@ Item {
                             spacing: 14
 
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 Layout.preferredWidth: 36
                                 Layout.preferredHeight: 36
                                 radius: 18
@@ -244,6 +245,7 @@ Item {
                     Item { Layout.fillHeight: true }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.fillWidth: true
                         implicitHeight: 48
                         radius: 16

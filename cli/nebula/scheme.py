@@ -556,7 +556,7 @@ def _apply_app_templates(our_colors: dict, wallpaper: str, enabled=None) -> None
             _report(name, "missing", "Not installed")
             continue
 
-        written, backups, errors = 0, 0, []
+        written, backups, errors, current = 0, 0, [], 0
         for input_path, output_path in theme_apps.targets(app):
             if not input_path.exists():
                 print(f"[gen_colors] skip {name}: template not found ({input_path})", flush=True)
@@ -567,6 +567,12 @@ def _apply_app_templates(our_colors: dict, wallpaper: str, enabled=None) -> None
                 continue
             try:
                 rendered = _render_template(input_path.read_text(), matugen, wallpaper)
+                try:
+                    if output_path.read_text() == rendered:
+                        current += 1
+                        continue
+                except OSError:
+                    pass
                 if theme_apps.backup_if_user_file(app, output_path, manifest):
                     backups += 1
                     print(f"[gen_colors] backup {name}: {output_path}.bak", flush=True)
@@ -594,6 +600,8 @@ def _apply_app_templates(our_colors: dict, wallpaper: str, enabled=None) -> None
                 _report(name, "error", errors[0], backups)
             elif written:
                 _report(name, "ok", f"{written} file{'s' if written != 1 else ''} written", backups)
+            elif current:
+                _report(name, "ok", "Up to date", backups)
             else:
                 _report(name, "skipped", "Nothing to write")
 
@@ -1010,6 +1018,47 @@ def _write_colors_json(content: str) -> None:
 
 # ── Entry point ────────────────────────────────────────────────────────────────
 
+ALT_PATH = CACHE_DIR / "colors-alt.json"
+
+
+def _write_alt(image_path: str, raw_variant: str, variant: str, is_dark: bool,
+               theme_section: dict, display_path: str, source_path: str,
+               img_hash: str = "") -> None:
+    try:
+        t0 = time.time()
+        alt_dark = not is_dark
+        alt_mode = "dark" if alt_dark else "light"
+        if variant == "kindle":
+            colors = _fixed_scheme(variant, alt_dark)
+        else:
+            colors = theme_presets.from_settings(theme_section, alt_dark)
+            if not colors:
+                if not os.path.isfile(image_path):
+                    return
+                img_hash = img_hash or _image_hash(image_path)
+                seed_idx = _chosen_seed(img_hash)
+                cache_base = CACHE_DIR / "color_cache" / img_hash
+                cache = cache_base / (f"{variant}_{alt_mode}_s{seed_idx}.json" if seed_idx else f"{variant}_{alt_mode}.json")
+                if cache.exists():
+                    colors = json.loads(cache.read_text())
+                else:
+                    primary = seed_primary(image_path, img_hash, seed_idx)
+                    if primary is None:
+                        primary = Hct.from_int(int((cache_base / "score.txt").read_text()))
+                    colors = _build_scheme(primary, variant, alt_dark)
+                    colors["wallpaper"] = image_path
+                    cache_base.mkdir(parents=True, exist_ok=True)
+                    cache.write_text(json.dumps(colors, indent=4))
+        colors = dict(colors)
+        colors["wallpaper"] = display_path
+        colors["sourceWallpaper"] = source_path
+        colors["altFor"] = {"source": source_path, "variant": raw_variant, "mode": alt_mode}
+        _atomic_write(ALT_PATH, json.dumps(colors, indent=4))
+        print(f"[gen_colors] alt {alt_mode} ready ({(time.time()-t0)*1000:.0f}ms)", flush=True)
+    except Exception as e:
+        print(f"[gen_colors] alt palette skipped: {e}", file=sys.stderr)
+
+
 def _flag(name: str, default: str) -> str:
     if name in sys.argv[4:]:
         idx = sys.argv.index(name)
@@ -1053,6 +1102,7 @@ def main() -> None:
         sys.exit(1)
 
     image_path = sys.argv[1]
+    raw_variant = sys.argv[2]
     variant    = sys.argv[2].removeprefix("scheme-").replace("-", "")
     mode       = sys.argv[3].lower()
     is_dark    = mode != "light"
@@ -1081,6 +1131,7 @@ def main() -> None:
         _apply_fonts(enabled)
         _sync_papirus_colors(our_colors["primary"], mode,
                              keep_icons or _kindle_setting("kindleGreyIcons", True), enabled)
+        _write_alt(image_path, raw_variant, variant, is_dark, {}, display_path, source_path)
         return
 
     try:
@@ -1099,6 +1150,7 @@ def main() -> None:
         _apply_fonts(enabled)
         preset_mode = "dark" if our_colors.get("presetIsDark", is_dark) else "light"
         _sync_papirus_colors(our_colors["primary"], preset_mode, keep_icons, enabled)
+        _write_alt(image_path, raw_variant, variant, is_dark, theme_section, display_path, source_path)
         return
 
     if image_missing:
@@ -1123,6 +1175,7 @@ def main() -> None:
         _apply_app_templates(our_colors, display_path, enabled)
         _apply_fonts(enabled)
         _sync_papirus_colors(our_colors.get("primary", ""), mode, keep_icons, enabled)
+        _write_alt(image_path, raw_variant, variant, is_dark, theme_section, display_path, source_path, img_hash)
         return
 
     # ── Medium path: primary HCT cached ───────────────────────────────────
@@ -1166,6 +1219,7 @@ def main() -> None:
     _apply_app_templates(our_colors, display_path, enabled)
     _apply_fonts(enabled)
     _sync_papirus_colors(our_colors.get("primary", ""), mode, keep_icons, enabled)
+    _write_alt(image_path, raw_variant, variant, is_dark, theme_section, display_path, source_path, img_hash)
 
 
 if __name__ == "__main__":

@@ -235,6 +235,7 @@ Item {
         opacity: 1 - Math.min(1, Math.abs(swipe.x) / (root.width || 1))
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: groupCard
             anchors.left: parent.left
             anchors.right: parent.right
@@ -279,6 +280,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: headerSeg
                 visible: root.multiple
                 Layout.fillWidth: true
@@ -316,6 +318,7 @@ Item {
                     spacing: 10
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.preferredWidth: 36
                         Layout.preferredHeight: 36
                         radius: 18
@@ -373,6 +376,7 @@ Item {
                     Item { Layout.fillWidth: true }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         implicitWidth: chipRow.implicitWidth + 14
                         implicitHeight: 24
                         radius: 12
@@ -505,6 +509,7 @@ Item {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         id: childBg
                         y: 0
                         x: childSlot.xOffset

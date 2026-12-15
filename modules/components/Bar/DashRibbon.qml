@@ -165,6 +165,7 @@ Item {
                     Item { Layout.fillHeight: true }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.fillWidth: true
                         implicitHeight: 48
                         radius: 18
@@ -221,6 +222,7 @@ Item {
                     Item { Layout.fillHeight: true }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.fillWidth: true
                         implicitHeight: 52
                         radius: 16

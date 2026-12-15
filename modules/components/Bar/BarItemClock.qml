@@ -236,6 +236,7 @@ Item {
     }
 
     component Tile: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         property string ch: ""
         property bool minute: false
         width: 17
@@ -265,6 +266,7 @@ Item {
                 font.features: { "tnum": 1 }
             }
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 anchors.verticalCenter: parent.verticalCenter
                 width: 4
                 height: 4
@@ -348,6 +350,7 @@ Item {
                 font.features: { "tnum": 1 }
             }
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 anchors.verticalCenter: parent.verticalCenter
                 width: 2
                 height: 15
@@ -398,6 +401,7 @@ Item {
         Row {
             HeroTag { key: "weekday"; item: tabDay; owner: root }
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 width: tabDay.implicitWidth + 20
                 height: 28
                 topLeftRadius: 14
@@ -416,6 +420,7 @@ Item {
                 }
             }
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 width: tabTime.implicitWidth + 22
                 height: 28
                 topRightRadius: 14
@@ -448,6 +453,7 @@ Item {
                 Repeater {
                     model: 2
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: 3
                         height: 3
@@ -477,6 +483,7 @@ Item {
                 elide: Text.ElideNone
             }
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 anchors.verticalCenter: parent.verticalCenter
                 width: 2
                 height: 22
@@ -594,6 +601,7 @@ Item {
                 customColor: Colors.primary
             }
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 anchors.verticalCenter: parent.verticalCenter
                 visible: root.event === "volume"
                 width: 110
@@ -602,6 +610,7 @@ Item {
                 color: Colors.surfaceContainerHighest
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     width: parent.width * (ServicePipewire.muted ? 0 : Math.max(0, Math.min(1, ServicePipewire.volume)))
                     height: parent.height
                     radius: 3
@@ -620,6 +629,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 anchors.verticalCenter: parent.verticalCenter
                 visible: root.event === "notif"
                 width: 20

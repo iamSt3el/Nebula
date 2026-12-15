@@ -102,6 +102,7 @@ Item {
         spacing: 6
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             anchors.verticalCenter: parent.verticalCenter
             visible: root.showCaps && root.capsOn
             width: capsRow.implicitWidth + 10

@@ -9,6 +9,7 @@ import qs.modules.services
 import qs.modules.customComponents
 
 Rectangle {
+    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
     id: root
     color: Qt.alpha(Colors.surface, 0.5)
     radius: 20
@@ -34,7 +35,7 @@ Rectangle {
     Connections {
         target: ServiceNetwork
         function onQrGenerated(path) {
-            qrImage.source = "file://" + path
+            qrImage.source = path
         }
         function onQrFailed() {
             statusText.visible = true
@@ -42,6 +43,7 @@ Rectangle {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         width: 240
         height: 240
         radius: 20
@@ -70,6 +72,7 @@ Rectangle {
         }
 
         Text {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: statusText
             anchors.centerIn: parent
             text: qrImage.source !== "" ? "" : (statusText.visible ? "Failed to generate QR" : "Generating...")

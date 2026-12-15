@@ -62,6 +62,7 @@ ToolTip{
         implicitHeight: tooltipTextObject.height + 2 * root.verticalPadding
 
         Rectangle{
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             implicitHeight: tooltipTextObject.height + 2 * padding
             implicitWidth: tooltipTextObject.width + 2 * padding
             anchors.bottom: contentItemBackground.bottom

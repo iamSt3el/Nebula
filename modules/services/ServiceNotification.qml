@@ -179,7 +179,13 @@ Singleton {
         readonly property real arrivalTimestamp: Date.now()
 
         property bool retired: false
-        readonly property bool sticky: notifItem.isCritical && (SettingsConfig.notifications?.urgentSticky ?? true)
+        readonly property int progressValue: {
+            const v = notifItem.notification?.hints?.value
+            return typeof v === "number" && v >= 0 && v <= 100 ? Math.round(v) : -1
+        }
+        readonly property string progressDetail: String(notifItem.notification?.hints?.["x-nebula-detail"] ?? "")
+        readonly property bool sticky: notifItem.progressValue >= 0
+            || (notifItem.isCritical && (SettingsConfig.notifications?.urgentSticky ?? true))
         readonly property bool onScreen: root.visiblePopups === null || root.visiblePopups.indexOf(notifItem) >= 0
         readonly property real lifeMs: {
             const asked = notifItem.notification?.expireTimeout ?? 0

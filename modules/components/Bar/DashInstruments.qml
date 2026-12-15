@@ -83,6 +83,7 @@ Item {
                 model: 4
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: chip
                     required property int index
                     readonly property var modelData: root.chips[index] ?? ({})
@@ -221,6 +222,7 @@ Item {
                         spacing: 16
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             radius: 14
@@ -229,6 +231,7 @@ Item {
                             Repeater {
                                 model: 3
                                 Rectangle {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     required property int index
                                     x: 0
                                     y: parent.height * (index + 1) / 4
@@ -267,6 +270,7 @@ Item {
                                     model: root.cores.length
 
                                     Rectangle {
+                                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                         id: coreBar
                                         required property int index
                                         Layout.fillWidth: true
@@ -275,6 +279,7 @@ Item {
                                         color: Colors.surfaceContainerHighest
 
                                         Rectangle {
+                                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                             anchors.bottom: parent.bottom
                                             width: parent.width
                                             height: Math.max(6, parent.height * Math.max(0, Math.min(1, root.cores[coreBar.index] ?? 0)))
@@ -289,6 +294,7 @@ Item {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.fillWidth: true
                         implicitHeight: 1
                         color: Colors.surfaceContainerHighest

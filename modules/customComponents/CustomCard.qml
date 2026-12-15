@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import qs.modules.utils
 
 Rectangle {
+    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
     id: root
 
     // Marker so adjacent siblings can detect this as a card

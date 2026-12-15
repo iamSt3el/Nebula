@@ -6,6 +6,7 @@ import qs.modules.settings
 import qs.modules.customComponents
 
 Rectangle {
+    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
     anchors.fill: parent
     topLeftRadius: Appearance.radius.large
     topRightRadius: Appearance.radius.extraLarge

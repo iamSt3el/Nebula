@@ -16,7 +16,7 @@ Item {
     readonly property string version: ServiceUpdates.version !== "" ? ServiceUpdates.version : "1.1.0"
     property bool copied: false
 
-    readonly property string home: Quickshell.env("HOME") ?? ""
+    readonly property string home: Paths.home
     readonly property string shellDir: Quickshell.shellDir ?? ""
     readonly property string prettyDir: root.home !== "" && root.shellDir.startsWith(root.home)
         ? "~" + root.shellDir.slice(root.home.length) : root.shellDir
@@ -95,15 +95,14 @@ Item {
         return out.filter(s => s.bytes > 0)
     }
 
-    Process {
-        running: true
-        command: ["cat", "/proc/sys/kernel/hostname"]
-        stdout: StdioCollector {
-            onStreamFinished: root.hostname = text.trim()
-        }
+    FileView {
+        path: "/proc/sys/kernel/hostname"
+        blockLoading: false
+        onLoaded: root.hostname = text().trim()
     }
 
     component SpecTile: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: tile
         property string icon: ""
         property string title: ""
@@ -177,6 +176,7 @@ Item {
         implicitHeight: 34
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             visible: !spec.first
             anchors.top: parent.top
             width: parent.width
@@ -285,6 +285,7 @@ Item {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     Layout.columnSpan: 2
                     Layout.fillWidth: true
                     implicitHeight: storageCol.implicitHeight + 32
@@ -431,7 +432,7 @@ Item {
                     target: "config"
 
                     SpecRow { first: true; label: "Shell"; value: root.prettyDir }
-                    SpecRow { label: "Folder"; value: "Open in files"; url: "file://" + root.shellDir }
+                    SpecRow { label: "Folder"; value: "Open in files"; url: Qt.resolvedUrl(root.shellDir) }
                 }
 
                 SpecTile {
@@ -639,6 +640,7 @@ Item {
                             spacing: 8
 
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 implicitWidth: 32; implicitHeight: 32
                                 radius: 16
                                 color: Colors.surfaceContainerHighest
@@ -740,6 +742,7 @@ Item {
                             }
 
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 id: rootSwitch
                                 implicitWidth: rootRow.implicitWidth + 22
                                 implicitHeight: 32
@@ -776,6 +779,7 @@ Item {
                             }
 
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 implicitWidth: openRow.implicitWidth + 22
                                 implicitHeight: 32
                                 radius: 16

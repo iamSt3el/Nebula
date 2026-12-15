@@ -32,6 +32,7 @@ WidgetHost {
         radius: height / 2
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: track
             anchors.fill: parent
             anchors.margins: 16
@@ -45,6 +46,7 @@ WidgetHost {
             readonly property bool fits: !inside || thumbX - 28 >= labels.implicitWidth
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 width: track.fillW
                 height: parent.height
                 radius: height / 2
@@ -75,6 +77,7 @@ WidgetHost {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 x: track.thumbX
                 anchors.verticalCenter: parent.verticalCenter
                 width: track.thumbSize

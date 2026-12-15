@@ -489,6 +489,7 @@ Item {
                         }
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             id: chip
                             anchors.centerIn: parent
                             width: parent.width + 8

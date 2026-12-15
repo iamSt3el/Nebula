@@ -54,7 +54,6 @@ Scope {
         target: Greetd
 
         function onAuthMessage(message, error, responseRequired, echoResponse) {
-            console.log("Auth message:", message, "Error:", error, "Response required:", responseRequired)
 
             if (responseRequired) {
                 // Send the password
@@ -63,7 +62,7 @@ Scope {
         }
 
         function onAuthFailure(message) {
-            console.log("Auth failed:", message)
+            console.warn("Auth failed:", message)
             root.currentText = ""
             root.showFailure = true
             root.unlockInProgress = false
@@ -72,12 +71,7 @@ Scope {
         }
 
         function onReadyToLaunch() {
-            console.log("Ready to launch!")
             root.readyToLaunch()
-        }
-
-        function onLaunched() {
-            console.log("Session launched!")
         }
 
         function onError(error) {
@@ -85,10 +79,6 @@ Scope {
             root.showFailure = true
             root.unlockInProgress = false
             root.failed()
-        }
-
-        function onStateChanged() {
-            console.log("Greetd state:", Greetd.state)
         }
     }
 }

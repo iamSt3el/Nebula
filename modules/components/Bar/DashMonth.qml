@@ -65,6 +65,7 @@ GridLayout {
             Layout.preferredHeight: root.cellH
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 anchors.centerIn: parent
                 width: cell.side
                 height: cell.side
@@ -94,6 +95,7 @@ GridLayout {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 visible: cell.modelData.mark
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.verticalCenter: parent.verticalCenter

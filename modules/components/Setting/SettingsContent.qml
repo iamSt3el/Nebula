@@ -774,6 +774,7 @@ Item {
         id: flashComponent
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: flash
             z: 50
             color: Colors.primary
@@ -895,6 +896,7 @@ Item {
         implicitHeight: 12
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             anchors.centerIn: parent
             width: 4 + Math.max(0, parent.width - 28) * root.islandP
             height: 4 - 3 * root.islandP
@@ -904,6 +906,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.fill: parent
         radius: 20
         color: Colors.surface
@@ -914,6 +917,7 @@ Item {
             anchors.margins: 8
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: island
                 anchors.verticalCenter: parent.verticalCenter
                 width: root.islandW
@@ -953,6 +957,7 @@ Item {
                             }
 
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 anchors.fill: parent
                                 radius: width / 2
                                 color: Colors.surfaceContainer
@@ -1094,6 +1099,7 @@ Item {
                     spacing: 8
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         id: headIconBox
                         Layout.preferredWidth: 52
                         Layout.preferredHeight: 52
@@ -1139,6 +1145,7 @@ Item {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         id: searchField
                         Layout.preferredWidth: 260
                         Layout.preferredHeight: 44
@@ -1156,6 +1163,7 @@ Item {
                             MaterialIconSymbol { content: "search"; iconSize: 18; customColor: Colors.outline }
 
                             TextInput {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 id: searchInput
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
@@ -1440,6 +1448,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: statusMenu
                 z: 21
                 x: root.menuAt.x - width
@@ -1534,6 +1543,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: resultsPanel
                 visible: root.searchOpen && root.query.trim().length >= 2
                 x: root.searchAt.x - width
@@ -1625,6 +1635,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: railTip
                 visible: opacity > 0.01
                 opacity: root.tipShown && root.tipText !== "" ? 1 : 0
@@ -1697,6 +1708,7 @@ Item {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             readonly property var g: railFlyer.ghostAt
             visible: root.flyGhost !== null && railFlyer.dst !== null
             x: g ? g.bx : railFlyer.dst ? railFlyer.dst.bx : 0
@@ -1731,6 +1743,7 @@ Item {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             visible: railFlyer.src !== null && railFlyer.dst !== null
             x: railFlyer.src && railFlyer.dst ? railFlyer.mix(railFlyer.src.bx, railFlyer.dst.bx) : 0
             y: railFlyer.src && railFlyer.dst ? railFlyer.mix(railFlyer.src.by, railFlyer.dst.by) : 0
@@ -1741,6 +1754,7 @@ Item {
             opacity: railFlyer.ramp(0, 0.1)
 
             Text {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 anchors.centerIn: parent
                 text: root.iconOf(root.flyPage)
                 renderType: Text.QtRendering
@@ -1751,6 +1765,7 @@ Item {
         }
 
         Text {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             visible: railFlyer.src !== null && railFlyer.dst !== null && railFlyer.src.wide
             text: root.nameOf(root.flyPage)
             renderType: Text.QtRendering

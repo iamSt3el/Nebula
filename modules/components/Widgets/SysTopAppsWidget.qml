@@ -56,6 +56,7 @@ WidgetHost {
                 model: root.apps
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: app
                     required property var modelData
                     required property int index
@@ -73,6 +74,7 @@ WidgetHost {
                     bottomRightRadius: app.bottomR
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         visible: !app.lead
                         width: Math.max(28, Math.round(parent.width * Math.min(1, app.modelData.cpu / root.peak)))
                         height: parent.height

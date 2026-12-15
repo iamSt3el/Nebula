@@ -34,7 +34,7 @@ Item {
         title: "Select a notification sound file"
         nameFilters: ["WAV files (*.wav)"]
         onAccepted: {
-            root.patch({ soundPath: soundPicker.file.toString().replace(/^file:\/\//, "") })
+            root.patch({ soundPath: Paths.fromUrl(soundPicker.file) })
             GlobalStates.fileDialogOpen = false
         }
         onRejected: GlobalStates.fileDialogOpen = false

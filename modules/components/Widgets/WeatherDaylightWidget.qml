@@ -43,6 +43,7 @@ WidgetHost {
         radius: height / 2
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: track
             visible: wx.ready && root.known
             anchors.fill: parent
@@ -57,6 +58,7 @@ WidgetHost {
             readonly property bool fits: inside || width - fillW - 36 >= labels.implicitWidth
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 width: track.fillW
                 height: parent.height
                 radius: height / 2
@@ -87,6 +89,7 @@ WidgetHost {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 x: track.thumbX
                 anchors.verticalCenter: parent.verticalCenter
                 width: track.thumbSize

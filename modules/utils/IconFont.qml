@@ -11,11 +11,11 @@ Singleton {
 
     FontLoader {
         id: darkFont
-        source: "file://" + Quickshell.shellPath("assets/fonts/NebulaSymbolsDark.ttf")
+        source: Quickshell.shellPath("assets/fonts/NebulaSymbolsDark.ttf")
     }
 
     FontLoader {
         id: filledFont
-        source: "file://" + Quickshell.shellPath("assets/fonts/NebulaSymbolsFilled.ttf")
+        source: Quickshell.shellPath("assets/fonts/NebulaSymbolsFilled.ttf")
     }
 }

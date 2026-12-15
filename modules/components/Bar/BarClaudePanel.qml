@@ -51,6 +51,7 @@ Item {
             HeroTag { key: "claude"; item: claudeTile; target: true }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: claudeTile
                 Layout.preferredWidth: 40
                 Layout.preferredHeight: 40
@@ -79,6 +80,7 @@ Item {
                     spacing: 6
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.preferredWidth: 7
                         Layout.preferredHeight: 7
                         radius: 4

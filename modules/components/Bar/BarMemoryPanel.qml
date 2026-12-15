@@ -274,12 +274,14 @@ Item {
                             }
 
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 5
                                 radius: 3
                                 color: Colors.surfaceContainerHighest
 
                                 Rectangle {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     width: Math.max(4, parent.width * app.modelData.mb / root.maxMb)
                                     height: parent.height
                                     radius: 3
@@ -294,6 +296,7 @@ Item {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             Layout.fillWidth: true
             implicitHeight: 58
             radius: 20

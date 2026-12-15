@@ -178,6 +178,7 @@ Item {
 
 
     component DeviceRow: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: dr
         property var device: null
         property bool first: false
@@ -289,6 +290,7 @@ Item {
             Behavior on opacity { EffectsAnim {} }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 Layout.fillWidth: true
                 Layout.preferredHeight: 1
                 color: Colors.outlineVariant
@@ -461,6 +463,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: pairBtn
                 visible: root.bluetoothOn
                 Layout.preferredHeight: 40
@@ -709,6 +712,7 @@ Item {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.fillWidth: true
                         implicitHeight: 56
                         visible: root.bluetoothOn && root.fresh.length === 0

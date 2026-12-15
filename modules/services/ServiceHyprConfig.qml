@@ -9,7 +9,7 @@ import qs.modules.settings
 Singleton {
     id: root
 
-    readonly property string hyprDir: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/hypr"
+    readonly property string hyprDir: Paths.hyprDir
     readonly property string mainPath: root.hyprDir + "/hyprland.lua"
     readonly property var areas: ["displays", "windows", "input", "binds"]
     readonly property var areaNames: ({ displays: "Displays", windows: "Windows", input: "Keyboard & mouse", binds: "Shortcuts" })
@@ -98,7 +98,7 @@ Singleton {
     }
 
     function prettyPath(p) {
-        const home = Quickshell.env("HOME")
+        const home = Paths.home
         return p.indexOf(home) === 0 ? "~" + p.slice(home.length) : p
     }
 

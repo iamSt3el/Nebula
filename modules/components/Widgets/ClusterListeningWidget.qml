@@ -151,6 +151,7 @@ WidgetHost {
             anchors.bottomMargin: 16
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: deviceChip
                 visible: root.outputCount > 0
                 readonly property real maxW: info.width - sourceText.implicitWidth - 12
@@ -361,6 +362,7 @@ WidgetHost {
                 model: root.historyCount
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: entryRow
                     required property int index
                     readonly property var entry: root.history[index] ?? ({})
@@ -556,6 +558,7 @@ WidgetHost {
                 model: 28
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     required property int index
                     readonly property real level: {
                         if (root.preview)

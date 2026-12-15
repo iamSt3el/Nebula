@@ -69,6 +69,7 @@ WidgetHost {
                 spacing: 14
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: body
                     Layout.preferredWidth: 58
                     Layout.preferredHeight: Math.min(100, parent.height)
@@ -125,6 +126,7 @@ WidgetHost {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: 7
                         width: 16
@@ -174,6 +176,7 @@ WidgetHost {
                         customColor: Colors.surfaceVariantText
                     }
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.topMargin: 4
                         visible: root.near && root.notifs > 0
                         implicitWidth: notifRow.implicitWidth + 16

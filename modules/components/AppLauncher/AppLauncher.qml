@@ -229,6 +229,7 @@ Scope{
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 z: 61
                 visible: panelWindow.resizing
                 x: container.x + (container.width - width) / 2
@@ -271,6 +272,7 @@ Scope{
         onCanceled: handle.win.endResize()
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             anchors.centerIn: parent
             width: handle.vertical ? 5 : (handle.containsMouse || handle.pressed ? 60 : 46)
             height: handle.vertical ? (handle.containsMouse || handle.pressed ? 60 : 46) : 5

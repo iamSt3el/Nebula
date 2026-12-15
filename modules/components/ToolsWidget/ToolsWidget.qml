@@ -68,6 +68,7 @@ Scope {
             mask: panelWindow.shouldOpen ? panelWindow.allInput : panelWindow.noInput
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: scrim
                 anchors.fill: parent
                 color: Colors.scrim

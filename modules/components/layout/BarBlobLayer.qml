@@ -65,6 +65,8 @@ BlobField {
 
     fillColor: Colors.surface
     edgeColor: Colors.outline
+    Behavior on fillColor { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
+    Behavior on edgeColor { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
     edgeWidth: KindleMode.outlines ? KindleMode.edge : 0
     shadowColor: BarLayout.shadowTone
     shadowSize: BarLayout.shadowReach

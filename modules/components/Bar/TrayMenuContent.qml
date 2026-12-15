@@ -119,6 +119,7 @@ Item {
             spacing: 6
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 width: col.width
                 height: 34
                 radius: 12

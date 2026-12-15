@@ -12,7 +12,7 @@ import qs.modules.utils
 Singleton {
     id: root
 
-    readonly property string pluginPath: Quickshell.env("HOME") + "/.local/lib/hyprland/genie.so"
+    readonly property string pluginPath: Paths.home + "/.local/lib/hyprland/genie.so"
     readonly property string ctlPath: Quickshell.shellDir + "/plugins/HyprGenie/genie-ctl.sh"
     property bool loaded: false
     property bool missing: false

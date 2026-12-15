@@ -48,7 +48,7 @@ Rectangle {
 
         onExited: (exitCode, exitStatus) => {
             if (exitCode === 0) {
-                clipImage.source = "file://" + clipImage.imagePath
+                clipImage.source = clipImage.imagePath
             }
         }
     }

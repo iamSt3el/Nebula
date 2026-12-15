@@ -114,6 +114,7 @@ PopupWindow {
 
             // ── Input ──────────────────────────────────────────────────────
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 Layout.fillWidth: true
                 Layout.topMargin: 18
                 implicitHeight: 1
@@ -202,6 +203,7 @@ PopupWindow {
 
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: track
             anchors.fill: parent
             radius: height / 2

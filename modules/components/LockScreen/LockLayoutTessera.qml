@@ -158,6 +158,7 @@ Item {
             spacing: 22 * root.u
 
             Text {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 text: LockSession.dayNum
                 color: Colors.surfaceText
                 font.family: root._display
@@ -315,12 +316,14 @@ Item {
                 CustomText { Layout.fillWidth: true; content: ServiceMusic.activeTrack?.title ?? ""; size: Math.round(34 * root.u); renderType: root.preview ? Text.CurveRendering : Text.NativeRendering; weight: 700 }
                 CustomText { Layout.fillWidth: true; content: ServiceMusic.activeTrack?.artist ?? ""; size: Math.round(22 * root.u); weight: 400; customColor: Colors.surfaceVariantText }
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     Layout.topMargin: 16 * root.u
                     Layout.fillWidth: true
                     Layout.preferredHeight: 10 * root.u
                     radius: height / 2
                     color: Colors.surfaceContainerHighest
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         height: parent.height
                         radius: height / 2
                         color: Colors.primary

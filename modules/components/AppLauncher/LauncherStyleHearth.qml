@@ -120,6 +120,7 @@ Item {
     }
 
     ClippingRectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: hero
         anchors.left: parent.left
         anchors.right: parent.right
@@ -356,6 +357,7 @@ Item {
     }
 
     component HeroChip: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: chip
         property string icon: ""
         property string label: ""

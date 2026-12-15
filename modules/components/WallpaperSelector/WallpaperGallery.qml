@@ -48,8 +48,8 @@ Item {
     readonly property bool pickedVideo: !root.online && ServiceVideoWall.isVideo(root.pickedFile)
     readonly property var pickedPreview: root.pickedVideo ? ServiceVideoWall.previews[root.pickedFile] ?? null : null
     readonly property string pickedStill: !root.pickedVideo ? ""
-        : root.pickedPreview ? "file://" + root.pickedPreview.still
-        : typeof root.picked === "string" && root.picked !== "" ? "file://" + root.picked : ""
+        : root.pickedPreview ? root.pickedPreview.still
+        : typeof root.picked === "string" && root.picked !== "" ? root.picked : ""
     onPickedFileChanged: {
         ServiceWallpaper.requestInfo(root.pickedFile)
         if (root.pickedVideo)
@@ -140,7 +140,7 @@ Item {
     function thumbOf(it) {
         if (!it) return ""
         if (root.online) return ServiceWallpaper.onlineThumbUrl(it)
-        return typeof it === "string" ? "file://" + it : ""
+        return typeof it === "string" ? it : ""
     }
 
     function indexOfItem(it) {
@@ -768,7 +768,7 @@ Item {
                 }
                 CustomText {
                     Layout.fillWidth: true
-                    content: ServiceWallpaper.wallpaperDir.replace(Quickshell.env("HOME"), "~")
+                    content: ServiceWallpaper.wallpaperDir.replace(Paths.home, "~")
                     size: 13
                     weight: 500
                     elide: Text.ElideMiddle
@@ -1613,6 +1613,7 @@ Item {
                     readonly property bool isKey: ServiceWallpaper.onlineErrorKind === "key"
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.alignment: Qt.AlignHCenter
                         Layout.bottomMargin: 4
                         implicitWidth: 72
@@ -1883,7 +1884,7 @@ Item {
                     visible: !root.online || root.pickedLocal !== ""
 
                     readonly property string wanted: !heroFull.visible || root.pickedFile === "" ? ""
-                        : root.pickedVideo ? root.pickedStill : "file://" + root.pickedFile
+                        : root.pickedVideo ? root.pickedStill : root.pickedFile
                     property Image front: null
 
                     function other(img) {
@@ -1971,7 +1972,7 @@ Item {
                         anchors.fill: parent
                         z: 2
                         readonly property string anim: root.pickedPreview ? root.pickedPreview.anim : ""
-                        source: heroAnim.anim !== "" ? "file://" + heroAnim.anim : ""
+                        source: heroAnim.anim !== "" ? heroAnim.anim : ""
                         cache: false
                         asynchronous: true
                         fillMode: Image.PreserveAspectCrop

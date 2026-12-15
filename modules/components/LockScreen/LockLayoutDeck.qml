@@ -160,6 +160,7 @@ Item {
             dx: 48 * root.u
 
             Text {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 width: 580 * root.u
                 text: root._music ? (ServiceMusic.activeTrack?.title ?? "") : LockSession.greeting + ","
                 color: Colors.surfaceText
@@ -266,6 +267,7 @@ Item {
             spacing: 0
 
             Text {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 anchors.right: parent.right
                 text: LockSession.hourPad
                 color: Colors.surfaceText
@@ -277,6 +279,7 @@ Item {
                 renderType: root.preview ? Text.CurveRendering : Text.NativeRendering
             }
             Text {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 anchors.right: parent.right
                 text: LockSession.minute
                 color: Colors.primary

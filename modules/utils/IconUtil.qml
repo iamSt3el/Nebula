@@ -33,7 +33,7 @@ Item {
     }
 
     FileView {
-        path: iconStart.reading ? Quickshell.env("HOME") + "/.config/qt6ct/qt6ct.conf" : ""
+        path: iconStart.reading ? Paths.home + "/.config/qt6ct/qt6ct.conf" : ""
         onLoaded: {
             const m = text().match(/^icon_theme=(.*)$/m)
             iconStart.theme = m ? m[1].trim() : ""
@@ -44,7 +44,7 @@ Item {
 
     FileView {
         path: iconStart.theme.startsWith("nebula-grey-")
-            ? Quickshell.env("HOME") + "/.cache/quickshell/grey-icons/assets/source-index.json" : ""
+            ? Paths.cache("grey-icons/assets/source-index.json") : ""
         watchChanges: true
         onFileChanged: reload()
         onLoaded: {
@@ -59,7 +59,7 @@ Item {
     function themeIcon(name, fallback) {
         const file = KindleMode.recolorIcons ? greyIndex[name ?? ""] : colourIndex[name ?? ""]
         if (file)
-            return "file://" + file
+            return file
         return fallback === undefined ? Quickshell.iconPath(name) : Quickshell.iconPath(name, fallback)
     }
 
@@ -92,7 +92,7 @@ Item {
 
     function imageSource(src) {
         const s = src ?? ""
-        return s.startsWith("image://icon//") ? "file://" + s.slice(13) : s
+        return s.startsWith("image://icon//") ? s.slice(13) : s
     }
 
     function getIconPath(windowClass, fallback = "application-x-executable") {
@@ -108,16 +108,16 @@ Item {
 
     function getSystemIcon(iconName) {
         if (KindleMode.recolorIcons && KindleMode.iconAssets !== "")
-            return "file://" + KindleMode.iconAssets + "/" + iconName + ".svg"
-        return Qt.resolvedUrl("../../assets/" + iconName + ".svg")
+            return KindleMode.iconAssets + "/" + iconName + ".svg"
+        return Quickshell.shellPath("assets/" + iconName + ".svg")
     }
 
     function getSystemIconPng(iconName){
-        return Qt.resolvedUrl("../../assets/" + iconName + ".png")
+        return Quickshell.shellPath("assets/" + iconName + ".png")
     }
 
     function getImage(name){
-        return Qt.resolvedUrl("../../assets/" + name)
+        return Quickshell.shellPath("assets/" + name)
     }
 }
 

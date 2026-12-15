@@ -233,6 +233,7 @@ Item {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             visible: !!root.target
             Layout.fillWidth: true
             Layout.preferredHeight: wsCol.implicitHeight + 24

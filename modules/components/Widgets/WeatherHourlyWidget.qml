@@ -209,6 +209,7 @@ WidgetHost {
 
             // ── Next days ─────────────────────────────────────────────
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 visible: root.showForecast
                 Layout.fillWidth: true
                 Layout.rightMargin: 6

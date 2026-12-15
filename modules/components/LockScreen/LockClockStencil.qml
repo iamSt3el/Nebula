@@ -81,6 +81,7 @@ Item {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: slab
             anchors.fill: parent
             color: Colors.primaryContainer

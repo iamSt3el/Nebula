@@ -546,6 +546,7 @@ Scope {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     anchors.fill: parent
                     color: Qt.alpha(Colors.surface, 0.36)
                 }
@@ -687,6 +688,7 @@ Scope {
                         }
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             Layout.fillWidth: true
                             Layout.preferredHeight: 30 * win.u
                             visible: win.renamingId === slot.modelData
@@ -696,6 +698,7 @@ Scope {
                             border.color: Colors.primary
 
                             TextInput {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 id: renameField
                                 anchors.fill: parent
                                 anchors.leftMargin: 10 * win.u
@@ -836,6 +839,7 @@ Scope {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.preferredWidth: 320 * win.u
                         Layout.preferredHeight: 46 * win.u
                         radius: height / 2
@@ -856,6 +860,7 @@ Scope {
                             }
 
                             TextInput {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 id: searchField
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
@@ -913,6 +918,7 @@ Scope {
                     visible: !win.moveMode
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.preferredWidth: Math.max(38 * win.u, selNum.implicitWidth + 16 * win.u)
                         Layout.preferredHeight: 38 * win.u
                         radius: 12 * win.u
@@ -1031,6 +1037,7 @@ Scope {
                         spacing: 8 * win.u
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             visible: modelData.keys !== ""
                             Layout.preferredWidth: keyText.implicitWidth + 16 * win.u
                             Layout.preferredHeight: 24 * win.u
@@ -1094,6 +1101,7 @@ Scope {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     anchors.fill: parent
                     radius: height / 2
                     color: Colors.primaryContainer
@@ -1128,6 +1136,7 @@ Scope {
     }
 
     component TopButton: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: tb
 
         property real u: 1

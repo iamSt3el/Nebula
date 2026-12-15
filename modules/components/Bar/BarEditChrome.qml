@@ -501,6 +501,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: altHint
         z: 3
         readonly property bool shown: chrome.editing && !chrome.dragging && !chrome.shelfOpen && !chrome.stage
@@ -524,6 +525,7 @@ Item {
             spacing: 8
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 anchors.verticalCenter: parent.verticalCenter
                 width: altKey.implicitWidth + 12
                 height: 20
@@ -721,6 +723,7 @@ Item {
                     spacing: 8
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         implicitWidth: 26
                         implicitHeight: 26
                         radius: 8
@@ -769,6 +772,7 @@ Item {
                     model: toolbar.colorSpec ? toolbar.colorSpec.choices : chrome.tints
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         id: dot
                         required property var modelData
                         readonly property bool on: toolbar.colorSpec ? toolbar.colorValue === dot.modelData.value
@@ -1167,6 +1171,7 @@ Item {
             model: dots.choices
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: tdot
                 required property var modelData
                 readonly property bool on: dots.current === tdot.modelData.value
@@ -1728,6 +1733,7 @@ Item {
 
                 EditCornerStep { key: "tl"; card: cornersCard }
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     Layout.rowSpan: 2
                     Layout.alignment: Qt.AlignCenter
                     implicitWidth: 64

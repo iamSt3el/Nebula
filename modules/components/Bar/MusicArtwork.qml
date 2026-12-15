@@ -45,6 +45,7 @@ Item {
 
     // ── Hover overlay ─────────────────────────────────────────────────
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.fill: parent
         radius: root.cornerRadius
         color: Qt.alpha(Colors.scrim, 0.45)

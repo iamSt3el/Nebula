@@ -42,6 +42,7 @@ Item {
 
     // Bar background — same surface color as the primary bar
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.fill: parent
         color: Colors.surface
     }
@@ -54,6 +55,7 @@ Item {
 
         // ── Workspaces ──────────────────────────────────────────────────────
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             Layout.preferredHeight: 30
             implicitWidth: wsRow.implicitWidth + 6
             radius: 15
@@ -98,6 +100,7 @@ Item {
 
                         // Dot for empty workspace
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             visible: !wsItem.isOccupied
                             anchors.centerIn: parent
                             width: 5; height: 5; radius: 3
@@ -192,6 +195,7 @@ Item {
 
         // ── Status icons: network + battery ─────────────────────────────────
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             Layout.preferredHeight: 30
             implicitWidth: statusRow.implicitWidth + 8
             radius: 15

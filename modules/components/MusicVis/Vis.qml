@@ -275,7 +275,7 @@ PanelWindow {
             id: wave
             anchors.fill: parent
             visible: !panelWindow.chartShown && panelWindow.presence > 0.003
-            fragmentShader: Qt.resolvedUrl("../../../shaders/qsb/musicvis.frag.qsb")
+            fragmentShader: Qt.resolvedUrl(Quickshell.shellPath("shaders/qsb/musicvis.frag.qsb"))
             opacity: panelWindow.intensity
 
             property size itemSize: Qt.size(width, height)

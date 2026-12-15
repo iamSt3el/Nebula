@@ -84,6 +84,7 @@ Scope {
 
             // Scrim — click anywhere outside the card to dismiss
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 anchors.fill: parent
                 color: Qt.alpha(Colors.surface, 0.78)
                 opacity: win.openProgress
@@ -95,6 +96,7 @@ Scope {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: card
                 anchors.centerIn: parent
                 opacity: win.openProgress
@@ -119,6 +121,7 @@ Scope {
                         spacing: 14
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             implicitWidth: 40; implicitHeight: 40
                             radius: 13
                             color: Colors.primaryContainer
@@ -147,6 +150,7 @@ Scope {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.fillWidth: true
                         Layout.topMargin: 20
                         implicitHeight: 1
@@ -207,6 +211,7 @@ Scope {
                                                 }
 
                                                 Rectangle {
+                                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                                     Layout.fillWidth: true
                                                     implicitHeight: 1
                                                     color: Colors.primary
@@ -306,6 +311,7 @@ Scope {
 
     // ── Key cap ───────────────────────────────────────────────────────────
     component KeyCap: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: cap
         property string text: ""
 

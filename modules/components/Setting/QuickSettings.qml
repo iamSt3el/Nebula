@@ -74,6 +74,7 @@ Scope {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 anchors.fill: parent
                 color: Colors.scrim
                 opacity: 0.4 * Math.max(0, Math.min(1, morph.timeT))
@@ -132,6 +133,7 @@ Scope {
                         spacing: 12
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             Layout.preferredWidth: 40
                             Layout.preferredHeight: 40
                             radius: 14

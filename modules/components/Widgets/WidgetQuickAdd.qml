@@ -89,6 +89,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         x: root.cellX
         y: root.cellY
         width: root.cellSide
@@ -125,6 +126,7 @@ Item {
             speed: "fast"
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 implicitWidth: 312
                 implicitHeight: body.implicitHeight + 28
                 radius: 26
@@ -169,6 +171,7 @@ Item {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.fillWidth: true
                         implicitHeight: 36
                         radius: 18
@@ -189,6 +192,7 @@ Item {
                             }
 
                             TextInput {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 id: quickInput
                                 Layout.fillWidth: true
                                 clip: true
@@ -246,6 +250,7 @@ Item {
                                     spacing: 10
 
                                     Rectangle {
+                                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                         Layout.preferredWidth: 32
                                         Layout.preferredHeight: 32
                                         radius: 12

@@ -225,7 +225,8 @@ Item {
             if (root.base !== "" && root.current !== "") root.reload()
         }
         function onPullFinished(copied, failed) {
-            root.toast = failed === 0 ? "Copied " + copied + " to " + ServicePhone.baseName(ServicePhone.downloads)
+            root.toast = copied === 0 && failed === 0 ? "Copy cancelled"
+                       : failed === 0 ? "Copied " + copied + " to " + ServicePhone.baseName(ServicePhone.downloads)
                        : copied === 0 ? "Couldn't copy " + (failed === 1 ? "the file" : failed + " files")
                        : "Copied " + copied + ", " + failed + " failed"
             toastTimer.restart()
@@ -328,6 +329,7 @@ Item {
         spacing: 10
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             Layout.fillHeight: true
             Layout.preferredWidth: 220
             radius: 22
@@ -425,6 +427,7 @@ Item {
                 Item { Layout.fillHeight: true }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     Layout.fillWidth: true
                     visible: ServicePhone.mountError !== ""
                     implicitHeight: warnCol.implicitHeight + 20
@@ -504,6 +507,7 @@ Item {
                                 }
 
                                 Rectangle {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: crumbText.implicitWidth + 18
                                     height: 30
@@ -534,6 +538,7 @@ Item {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     Layout.preferredWidth: 210
                     Layout.preferredHeight: 38
                     radius: 19
@@ -550,6 +555,7 @@ Item {
                         MaterialIconSymbol { content: "search"; iconSize: 17; customColor: Colors.outline }
 
                         TextInput {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             id: search
                             Layout.fillWidth: true
                             Layout.fillHeight: true
@@ -708,6 +714,7 @@ Item {
                             Behavior on color { EffectsColorAnim {} }
 
                             ClippingRectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 id: art
                                 x: 6
                                 y: 6
@@ -719,7 +726,7 @@ Item {
                                 Image {
                                     anchors.fill: parent
                                     visible: tile.thumb !== ""
-                                    source: tile.thumb !== "" ? "file://" + tile.thumb : ""
+                                    source: tile.thumb !== "" ? tile.thumb : ""
                                     sourceSize.width: 320
                                     sourceSize.height: 320
                                     fillMode: Image.PreserveAspectCrop
@@ -736,6 +743,7 @@ Item {
                                 }
 
                                 Rectangle {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     visible: root.isVideo(tile.fileName)
                                     anchors.right: parent.right
                                     anchors.bottom: parent.bottom
@@ -755,6 +763,7 @@ Item {
                                 }
 
                                 Rectangle {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     visible: !tile.fileIsDir && (tile.picked || tileMouse.containsMouse)
                                     x: 6
                                     y: 6
@@ -852,6 +861,7 @@ Item {
                             spacing: 12
 
                             ClippingRectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 Layout.preferredWidth: 38
                                 Layout.preferredHeight: 38
                                 radius: 10
@@ -860,7 +870,7 @@ Item {
                                 Image {
                                     anchors.fill: parent
                                     visible: row.thumb !== ""
-                                    source: row.thumb !== "" ? "file://" + row.thumb : ""
+                                    source: row.thumb !== "" ? row.thumb : ""
                                     sourceSize.width: 96
                                     sourceSize.height: 96
                                     fillMode: Image.PreserveAspectCrop
@@ -922,6 +932,7 @@ Item {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: 8

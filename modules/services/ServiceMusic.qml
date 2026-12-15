@@ -84,7 +84,7 @@ Singleton{
         property string file: ""
         onExited: code => {
             if (code === 0)
-                root._applyHd(diskCheck.forKey, "file://" + diskCheck.file)
+                root._applyHd(diskCheck.forKey, diskCheck.file)
             else
                 artLookup.running = true
         }
@@ -188,14 +188,14 @@ Singleton{
         }
     }
 
-    readonly property string _artDir: Quickshell.env("HOME") + "/.cache/quickshell/art"
+    readonly property string _artDir: Paths.cache("art")
 
     Process {
         id: artFetch
         property string forKey: ""
         property string file: ""
         onExited: code => {
-            root._applyHd(artFetch.forKey, code === 0 ? "file://" + artFetch.file : "")
+            root._applyHd(artFetch.forKey, code === 0 ? artFetch.file : "")
             hdKick.restart()
         }
     }

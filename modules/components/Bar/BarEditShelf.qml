@@ -102,6 +102,7 @@ EditKit.Card {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 Layout.preferredWidth: 260
                 implicitHeight: 40
                 radius: 20
@@ -122,6 +123,7 @@ EditKit.Card {
                     }
 
                     TextInput {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         id: partSearch
                         Layout.fillWidth: true
                         clip: true
@@ -178,6 +180,7 @@ EditKit.Card {
                     model: ["All"].concat(BarLayout.groups)
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         id: grp
                         required property string modelData
                         readonly property bool on: shelf.needle === "" && shelf.group === grp.modelData
@@ -231,6 +234,7 @@ EditKit.Card {
                         model: shelf.visible ? shelf.parts : []
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             id: part
                             required property string modelData
                             required property int index
@@ -270,6 +274,7 @@ EditKit.Card {
                                 spacing: 8
 
                                 Rectangle {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     id: partPreview
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 58
@@ -404,6 +409,7 @@ EditKit.Card {
         spacing: 8
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             Layout.alignment: Qt.AlignHCenter
             implicitWidth: 56
             implicitHeight: 56

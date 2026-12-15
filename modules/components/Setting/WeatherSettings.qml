@@ -43,7 +43,7 @@ Item {
         title: "Select a shutter sound file"
         nameFilters: ["WAV files (*.wav)"]
         onAccepted: {
-            root.patchShot({ soundPath: soundFilePicker.file.toString().replace(/^file:\/\//, "") })
+            root.patchShot({ soundPath: Paths.fromUrl(soundFilePicker.file) })
             GlobalStates.fileDialogOpen = false
         }
         onRejected: GlobalStates.fileDialogOpen = false
@@ -53,7 +53,7 @@ Item {
         id: recFolderPicker
         title: "Select recording output folder"
         onAccepted: {
-            root.patchRec({ outputPath: recFolderPicker.folder.toString().replace(/^file:\/\//, "") })
+            root.patchRec({ outputPath: Paths.fromUrl(recFolderPicker.folder) })
             GlobalStates.fileDialogOpen = false
         }
         onRejected: GlobalStates.fileDialogOpen = false
@@ -63,7 +63,7 @@ Item {
         id: shotFolderPicker
         title: "Select screenshot output folder"
         onAccepted: {
-            root.patchShot({ outputPath: shotFolderPicker.folder.toString().replace(/^file:\/\//, "") })
+            root.patchShot({ outputPath: Paths.fromUrl(shotFolderPicker.folder) })
             GlobalStates.fileDialogOpen = false
         }
         onRejected: GlobalStates.fileDialogOpen = false
@@ -150,6 +150,7 @@ Item {
                     spacing: 8
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         visible: Features.weather
                         Layout.fillWidth: true
                         Layout.preferredWidth: 3
@@ -230,6 +231,7 @@ Item {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.fillWidth: true
                         Layout.preferredWidth: 2
                         implicitHeight: 132
@@ -248,6 +250,7 @@ Item {
                                 model: root.shotTiles
 
                                 ClippingRectangle {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     required property var modelData
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
@@ -256,7 +259,7 @@ Item {
 
                                     Image {
                                         anchors.fill: parent
-                                        source: "file://" + (modelData.thumb !== "" ? modelData.thumb : modelData.path)
+                                        source: (modelData.thumb !== "" ? modelData.thumb : modelData.path)
                                         sourceSize: Qt.size(240, 140)
                                         fillMode: Image.PreserveAspectCrop
                                         asynchronous: true
@@ -271,6 +274,7 @@ Item {
                             }
 
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 visible: root.shots.length > 4
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
@@ -310,6 +314,7 @@ Item {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
                         implicitHeight: 132

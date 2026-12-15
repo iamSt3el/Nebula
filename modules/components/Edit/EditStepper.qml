@@ -42,6 +42,7 @@ RowLayout {
     }
 
     component Nudge: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: nb
         property int dir: 1
         width: 34
@@ -143,6 +144,7 @@ RowLayout {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: box
         implicitWidth: 132
         implicitHeight: 34
@@ -186,6 +188,7 @@ RowLayout {
         }
 
         TextInput {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: field
             visible: false
             anchors.centerIn: parent

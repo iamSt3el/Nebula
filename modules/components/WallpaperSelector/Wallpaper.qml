@@ -18,8 +18,6 @@ Scope{
         property bool animation: false
         sourceComponent:PanelWindow{
             id: panelWindow
-            //anchors.left: true
-            //anchors.right: true
             implicitHeight: Appearance.size.wallpaperPanelHeight
             implicitWidth: Appearance.size.wallpaperPanelWidth
             anchors.bottom: true

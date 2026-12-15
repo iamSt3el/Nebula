@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import Quickshell.Services.Pipewire
 import QtQuick
 import qs.modules.settings
 import WfRecorder
@@ -135,7 +136,7 @@ Singleton{
     function playShutterSound() {
         const p = SettingsConfig.screenshot.soundPath || ""
         if (SettingsConfig.screenshot.soundEnabled && p !== "")
-            Quickshell.execDetached(["paplay", p.replace("~", Quickshell.env("HOME"))])
+            Quickshell.execDetached(["paplay", Paths.expand(p)])
     }
 
     // Captures the path grimblast prints to stdout, then sends a notification with actions
@@ -559,7 +560,7 @@ Singleton{
             String(now.getHours()).padStart(2, "0") + "." +
             String(now.getMinutes()).padStart(2, "0") + "." +
             String(now.getSeconds()).padStart(2, "0")
-        var dir = SettingsConfig.recording.outputPath.replace("~", Quickshell.env("HOME"))
+        var dir = Paths.expand(SettingsConfig.recording.outputPath)
         var ext = SettingsConfig.recording.muxer
         return dir + "/recording_" + timestamp + "." + ext
     }
@@ -570,37 +571,41 @@ Singleton{
             return
         }
 
-        var rec = SettingsConfig.recording
-        var dir = rec.outputPath.replace("~", Quickshell.env("HOME"))
-        var filename = generateFilename()
-        var base = `wf-recorder --codec ${rec.codec} --pixel-format ${rec.pixelFormat} -r ${rec.framerate}`
-        var cmd = ""
-
-        if (mode === "Screen") {
-            cmd = `mkdir -p '${dir}' && ${base} -o ${root._shq(geometry || Hyprland.focusedMonitor.name)} -f '${filename}'`
-        } else if (mode === "Area") {
+        if (mode === "Screen")
+            root._startRecording(mode, "-o " + root._shq(geometry || Hyprland.focusedMonitor.name))
+        else if (mode === "Area")
             // slurp must run after the tools widget fully closes and releases its focus grab
-            cmd = `mkdir -p '${dir}' && ${base} -g "$(slurp)" -f '${filename}'`
-        }
+            root._startRecording(mode, `-g "$(slurp)"`)
+    }
 
-        if (rec.audioEnabled) {
-            var audioCodecFlags = ` --audio-codec ${rec.audioCodec} --audio-bitrate ${rec.audioBitrate} --sample-rate ${rec.audioSampleRate}`
-            if (rec.audioSource === "system") {
-                cmd += ` --audio=$(pactl get-default-sink).monitor` + audioCodecFlags
-            } else if (rec.audioSource === "both") {
-                // Create a temporary virtual combined sink, loopback both sources into it,
-                // run wf-recorder, then unload modules on exit (; runs even if wf-recorder fails)
-                cmd = `NULL_MOD=$(pactl load-module module-null-sink sink_name=qsrec_combined sink_properties=device.description=QuickshellCombined) && ` +
-                      `SYS_MOD=$(pactl load-module module-loopback source=$(pactl get-default-sink).monitor sink=qsrec_combined latency_msec=1) && ` +
-                      `MIC_MOD=$(pactl load-module module-loopback source=$(pactl get-default-source) sink=qsrec_combined latency_msec=1) && ` +
-                      cmd + ` --audio=qsrec_combined.monitor` + audioCodecFlags +
-                      ` ; pactl unload-module $MIC_MOD ; pactl unload-module $SYS_MOD ; pactl unload-module $NULL_MOD`
-            } else {
-                cmd += ` --audio` + audioCodecFlags
-            }
-        }
+    function _recordCommand(target, filename) {
+        const rec = SettingsConfig.recording
+        const q = v => root._shq(v)
+        const dir = Paths.expand(rec.outputPath)
+        const sink = Pipewire.defaultAudioSink?.name ?? ""
+        const source = Pipewire.defaultAudioSource?.name ?? ""
+        const monitorRef = sink !== "" ? q(sink + ".monitor") : `"$(pactl get-default-sink).monitor"`
+        const sourceRef = source !== "" ? q(source) : `"$(pactl get-default-source)"`
+        const cmd = `mkdir -p ${q(dir)} && wf-recorder --codec ${q(rec.codec)} --pixel-format ${q(rec.pixelFormat)} -r ${q(rec.framerate)} ${target} -f ${q(filename)}`
+        if (!rec.audioEnabled)
+            return cmd
+        const audioCodecFlags = ` --audio-codec ${q(rec.audioCodec)} --audio-bitrate ${q(rec.audioBitrate)} --sample-rate ${q(rec.audioSampleRate)}`
+        if (rec.audioSource === "system")
+            return cmd + ` --audio=${monitorRef}` + audioCodecFlags
+        if (rec.audioSource === "both")
+            // Create a temporary virtual combined sink, loopback both sources into it,
+            // run wf-recorder, then unload modules on exit (; runs even if wf-recorder fails)
+            return `NULL_MOD=$(pactl load-module module-null-sink sink_name=qsrec_combined sink_properties=device.description=QuickshellCombined) && ` +
+                   `SYS_MOD=$(pactl load-module module-loopback source=${monitorRef} sink=qsrec_combined latency_msec=1) && ` +
+                   `MIC_MOD=$(pactl load-module module-loopback source=${sourceRef} sink=qsrec_combined latency_msec=1) && ` +
+                   cmd + ` --audio=qsrec_combined.monitor` + audioCodecFlags +
+                   ` ; pactl unload-module $MIC_MOD ; pactl unload-module $SYS_MOD ; pactl unload-module $NULL_MOD`
+        return cmd + ` --audio` + audioCodecFlags
+    }
 
-        WfRecorder.start(cmd, mode, filename)
+    function _startRecording(mode, target) {
+        const filename = root.generateFilename()
+        WfRecorder.start(root._recordCommand(target, filename), mode, filename)
         ServiceNotification.sendNotification("Recording Started", "Recording " + mode, "Recording", "camera-video")
     }
 
@@ -627,7 +632,7 @@ Singleton{
     }
 
     function _doAreaScreenshot(geo) {
-        root._grimToFile("-g '" + geo + "'")
+        root._grimToFile("-g " + root._shq(geo))
     }
 
     function _newShotPath() {
@@ -638,7 +643,7 @@ Singleton{
                   String(now.getHours()).padStart(2, "0") + "." +
                   String(now.getMinutes()).padStart(2, "0") + "." +
                   String(now.getSeconds()).padStart(2, "0")
-        var dir  = SettingsConfig.screenshot.outputPath.replace("~", Quickshell.env("HOME"))
+        var dir  = Paths.expand(SettingsConfig.screenshot.outputPath)
         return { dir: dir, path: dir + "/screenshot_" + ts + ".png" }
     }
 
@@ -648,35 +653,13 @@ Singleton{
         var path = out.path
         root._areaScreenshotPath = path
         areaScreenshotProc.command = ["sh", "-c",
-            "mkdir -p '" + dir + "' && sleep 0.4 && grim " + grimArgs + " '" + path + "' && wl-copy < '" + path + "'"]
+            "mkdir -p " + root._shq(dir) + " && sleep 0.4 && grim " + grimArgs + " " + root._shq(path) + " && wl-copy < " + root._shq(path)]
         areaScreenshotProc.running = true
     }
 
     // Start recording with a geometry string provided by the in-shell area selector
     function startWithGeometry(mode, geometry) {
-        var rec      = SettingsConfig.recording
-        var dir      = rec.outputPath.replace("~", Quickshell.env("HOME"))
-        var filename = generateFilename()
-        var base     = `wf-recorder --codec ${rec.codec} --pixel-format ${rec.pixelFormat} -r ${rec.framerate}`
-        var cmd      = `mkdir -p '${dir}' && ${base} -g "${geometry}" -f '${filename}'`
-        if (rec.audioEnabled) {
-            var audioCodecFlags = ` --audio-codec ${rec.audioCodec} --audio-bitrate ${rec.audioBitrate} --sample-rate ${rec.audioSampleRate}`
-            if (rec.audioSource === "system") {
-                cmd += ` --audio=$(pactl get-default-sink).monitor` + audioCodecFlags
-            } else if (rec.audioSource === "both") {
-                // Create a temporary virtual combined sink, loopback both sources into it,
-                // run wf-recorder, then unload modules on exit (; runs even if wf-recorder fails)
-                cmd = `NULL_MOD=$(pactl load-module module-null-sink sink_name=qsrec_combined sink_properties=device.description=QuickshellCombined) && ` +
-                      `SYS_MOD=$(pactl load-module module-loopback source=$(pactl get-default-sink).monitor sink=qsrec_combined latency_msec=1) && ` +
-                      `MIC_MOD=$(pactl load-module module-loopback source=$(pactl get-default-source) sink=qsrec_combined latency_msec=1) && ` +
-                      cmd + ` --audio=qsrec_combined.monitor` + audioCodecFlags +
-                      ` ; pactl unload-module $MIC_MOD ; pactl unload-module $SYS_MOD ; pactl unload-module $NULL_MOD`
-            } else {
-                cmd += ` --audio` + audioCodecFlags
-            }
-        }
-        WfRecorder.start(cmd, mode, filename)
-        ServiceNotification.sendNotification("Recording Started", "Recording " + mode, "Recording", "camera-video")
+        root._startRecording(mode, "-g " + root._shq(geometry))
     }
 
     function getFormattedRecordingTime() {

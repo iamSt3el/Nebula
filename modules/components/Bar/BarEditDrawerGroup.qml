@@ -14,6 +14,7 @@ ColumnLayout {
     spacing: 8
 
     component Chip: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: bchip
         property var entry: null
         property bool adding: false
@@ -95,6 +96,7 @@ ColumnLayout {
     }
 
     component MemberChip: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: mchip
         property var entry: null
         property bool canLeft: false

@@ -31,6 +31,7 @@ Rectangle {
         spacing: 10
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             Layout.preferredWidth: 40
             Layout.preferredHeight: 40
             radius: 20

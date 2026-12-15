@@ -97,6 +97,7 @@ Item {
     }
 
     ClippingRectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.fill: parent
         visible: m.capsule
         radius: Math.min(width, height) / 2

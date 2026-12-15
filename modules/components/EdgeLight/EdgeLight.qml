@@ -139,7 +139,7 @@ Scope {
                 property real radius: 16
                 property real tailA: (100 - win.tail * 1.6) / 100
                 property real tailB: (100 - win.tail * 0.6) / 100
-                fragmentShader: Qt.resolvedUrl("../../../shaders/qsb/edgelight.frag.qsb")
+                fragmentShader: Qt.resolvedUrl(Quickshell.shellPath("shaders/qsb/edgelight.frag.qsb"))
             }
 
             Rectangle {

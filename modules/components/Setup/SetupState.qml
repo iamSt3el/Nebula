@@ -23,7 +23,7 @@ Item {
 
     readonly property string shellDir: Quickshell.shellDir
     readonly property string cli: root.shellDir + "/bin/nebula"
-    readonly property string home: Quickshell.env("HOME")
+    readonly property string home: Paths.home
     readonly property string hyprDir: ServiceKeybinds.hyprDir
 
     property bool probed: false
@@ -254,7 +254,7 @@ Item {
 
     FileView {
         id: colorsFile
-        path: root.home + "/.cache/quickshell/colors.json"
+        path: Paths.cache("colors.json")
         onLoaded: if (SettingsConfig.settingsReady) root.initLook(colorsFile.text())
         onLoadFailed: if (SettingsConfig.settingsReady) root.initLook("")
     }

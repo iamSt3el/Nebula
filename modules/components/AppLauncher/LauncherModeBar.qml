@@ -20,6 +20,7 @@ Item {
         spacing: 8
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             Layout.preferredWidth: chipRow.implicitWidth + 18
             Layout.preferredHeight: 24
             radius: 8

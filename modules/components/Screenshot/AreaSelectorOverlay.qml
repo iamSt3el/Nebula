@@ -251,6 +251,7 @@ Scope {
 
                     // Area info box (drag progress)
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         id: infoBox
                         visible: !overlay.isWindowMode && !overlay.isScreenMode && overlay.dragging && overlay.selW > 4 && overlay.selH > 4
 
@@ -335,6 +336,7 @@ Scope {
 
                                 // Window label (shown when hovered)
                                 Rectangle {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     visible: overlay.hoveredIdx === index
                                     anchors { bottom: parent.top; horizontalCenter: parent.horizontalCenter; bottomMargin: 8 }
                                     width: wndLabelRow.implicitWidth + 16; height: 28
@@ -415,6 +417,7 @@ Scope {
                     // MODE BADGE  (near cursor — both modes, before drag)
                     // ════════════════════════════════════════════════════════════
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         id: modeBadge
                         visible: overlay.pointerHere && !overlay.isScreenMode && (overlay.isWindowMode || !overlay.dragging)
 

@@ -101,6 +101,7 @@ WidgetHost {
                     model: [{ icon: "chevron_left", step: -1 }, { icon: "chevron_right", step: 1 }]
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         id: nav
                         required property var modelData
                         required property int index
@@ -203,6 +204,7 @@ WidgetHost {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         anchors.centerIn: parent
                         visible: cell.holiday
                         width: Math.min(grid.cellH - 4, 30)

@@ -178,7 +178,7 @@ Item {
     }
 
     function importVpn(file) {
-        const path = file.toString().replace(/^file:\/\//, "")
+        const path = Paths.fromUrl(file)
         root.nm(["connection", "import", "type", path.endsWith(".ovpn") ? "openvpn" : "wireguard", "file", decodeURIComponent(path)])
     }
 

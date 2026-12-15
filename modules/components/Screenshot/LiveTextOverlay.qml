@@ -161,6 +161,7 @@ Scope {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     visible: overlay.isDragSelecting
                     x: overlay.selX; y: overlay.selY
                     width: overlay.selW; height: overlay.selH
@@ -171,6 +172,7 @@ Scope {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     visible: overlay.captured && overlay.scanning
                     anchors.centerIn: parent
                     width: scanRow.implicitWidth + 32
@@ -197,6 +199,7 @@ Scope {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: hintPill
                     visible: overlay.captured && !overlay.scanning && !overlay.dragging
 

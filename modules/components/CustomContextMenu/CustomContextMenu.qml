@@ -64,6 +64,7 @@ MenuBody {
         id: workspaceFooter
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             implicitHeight: workspaceCol.implicitHeight + 20
             radius: 14
             color: Colors.surfaceContainerHigh

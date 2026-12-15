@@ -13,8 +13,7 @@ Singleton {
     onLocationChanged: Qt.callLater(root.fetchWeather)
     readonly property string geoFile: (SettingsConfig.weather.geoFile ?? "").trim()
     onGeoFileChanged: if (root.fromFile) Qt.callLater(root.fetchWeather)
-    readonly property string geoPath: (root.geoFile !== "" ? root.geoFile : "~/.cache/quickshell/geo")
-        .replace(/^~(?=\/|$)/, Quickshell.env("HOME"))
+    readonly property string geoPath: Paths.expand(root.geoFile !== "" ? root.geoFile : "~/.cache/quickshell/geo")
     property bool useMetric: SettingsConfig.weather.useMetric ?? true
     property int refreshInterval: Math.max(5, SettingsConfig.weather.refreshInterval ?? 15) * 60000
     property bool isLoading: false
@@ -22,7 +21,7 @@ Singleton {
     property var lastUpdated: null
 
     readonly property string cli: Quickshell.shellDir + "/bin/nebula"
-    readonly property string cachePath: Quickshell.env("HOME") + "/.cache/quickshell/weather.json"
+    readonly property string cachePath: Paths.cache("weather.json")
 
     // Weather data properties
     property var currentCondition: null

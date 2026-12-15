@@ -20,6 +20,7 @@ Item {
     implicitHeight: 32
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.centerIn: parent
         visible: root.style !== "gap"
         width: root.style === "dot" ? root.thickness + 3 : root.style === "accent" ? root.thickness + 1 : root.thickness

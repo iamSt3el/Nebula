@@ -71,6 +71,7 @@ Item {
             HeroTag { key: "title"; item: shapeTitle; target: true }
 
             Text {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: shapeTitle
                 Layout.fillWidth: true
                 text: ServiceMusic.activeTrack?.title ?? ""
@@ -94,6 +95,7 @@ Item {
                 customColor: Colors.surfaceVariantText
             }
             Text {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 Layout.topMargin: 6
                 textFormat: Text.StyledText
                 text: "<font color=\"" + Colors.primary + "\">" + ServiceMusic.formatTime(root.elapsed)

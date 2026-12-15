@@ -87,6 +87,7 @@ WidgetHost {
             readonly property color sub: m.playing ? Colors.surfaceVariantText : Qt.alpha(Colors.primaryText, 0.75)
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 y: root.turned ? center.height - height : 0
                 width: root.turned ? center.width : center.width * m.progress
                 height: root.turned ? center.height * m.progress : center.height

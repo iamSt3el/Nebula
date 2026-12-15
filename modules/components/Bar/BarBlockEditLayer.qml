@@ -182,6 +182,7 @@ Item {
         visible: edits.block.revealT > 0.001 && gripPill.slide > 0.01
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: gripPill
             readonly property bool shown: edits.block.handlesIn && !edits.block.tabOpen && !BarLayout.isMore(edits.block.blockId)
                 && GlobalStates.panelPreview === "" && !GlobalStates.launcherPreview
@@ -213,6 +214,7 @@ Item {
                 spacing: 2
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     width: 24
                     height: 24
                     radius: 12

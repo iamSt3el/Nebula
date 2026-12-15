@@ -37,6 +37,7 @@ WeatherTileHost {
             model: root.wx.hours.slice(0, 5)
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: slot
                 required property var modelData
                 Layout.fillWidth: true

@@ -63,6 +63,7 @@ Item {
         }
 
         TextInput {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: field
             anchors {
                 left: glass.right; leftMargin: 8

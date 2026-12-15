@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import QtQuick.Effects
 import Quickshell.Widgets
 import qs.modules.utils
@@ -107,7 +108,7 @@ Item {
             readonly property real outsideAlpha: 0
             readonly property real outer: 0
             readonly property color lineColor: Colors.outline
-            fragmentShader: Qt.resolvedUrl("../../../shaders/qsb/silhouette.frag.qsb")
+            fragmentShader: Qt.resolvedUrl(Quickshell.shellPath("shaders/qsb/silhouette.frag.qsb"))
         }
     }
 
@@ -317,6 +318,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         z: -4
         visible: root.dragging
         x: root.landing.x - root.x
@@ -331,6 +333,7 @@ Item {
 
     // Footprint marker — inside the bounds, so it never shifts placement
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.fill: parent
         z: 99
         visible: root.revealT > 0.001
@@ -352,6 +355,7 @@ Item {
             : [Qt.point(0, 0), Qt.point(1, 0), Qt.point(0, 1), Qt.point(1, 1)]
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             required property point modelData
             z: 101
             x: modelData.x * root.width - width / 2
@@ -366,6 +370,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         z: 101
         y: root.height + 8
         opacity: root.hoverLift && !root.selected && root.knobsIn ? 1 : 0
@@ -398,6 +403,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         z: 101
         visible: root.locked && root.revealT > 0.001
         opacity: root.revealT
@@ -479,6 +485,7 @@ Item {
         height: 36
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             anchors.centerIn: parent
             width: !root.knobsIn ? 10 : resizeArea.pressed ? 30 : resizeArea.containsMouse ? 28 : 26
             height: width
@@ -541,6 +548,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         z: 102
         visible: root.resizing
         anchors.centerIn: parent

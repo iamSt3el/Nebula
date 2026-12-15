@@ -47,7 +47,7 @@ def make(src: str, out: str) -> str:
 
     im = Image.open(srcp).convert("RGB")
     w, h = im.size
-    s = 518 / min(w, h)
+    s = 392 / min(w, h)
     iw = max(14, round(w * s / 14) * 14)
     ih = max(14, round(h * s / 14) * 14)
     x = np.asarray(im.resize((iw, ih), Image.BICUBIC), dtype=np.float32) / 255.0

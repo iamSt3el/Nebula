@@ -18,7 +18,7 @@ SetupSection {
 
     FolderListModel {
         id: userWalls
-        folder: "file://" + root.folder
+        folder: Qt.resolvedUrl(root.folder)
         nameFilters: ["*.jpg", "*.jpeg", "*.png", "*.webp", "*.JPG", "*.JPEG", "*.PNG", "*.WEBP"]
         showDirs: false
         sortField: FolderListModel.Time
@@ -26,7 +26,7 @@ SetupSection {
 
     FolderListModel {
         id: starterWalls
-        folder: "file://" + root.setup.shellDir + "/assets/wallpapers"
+        folder: Qt.resolvedUrl(root.setup.shellDir + "/assets/wallpapers")
         nameFilters: ["*.jpg", "*.jpeg", "*.png", "*.webp"]
         showDirs: false
     }
@@ -90,7 +90,7 @@ SetupSection {
                 anchors.fill: parent
                 anchors.margins: thumb.picked ? 4 : 1
                 radius: thumb.picked ? 12 : 9
-                source: "file://" + thumb.filePath
+                source: thumb.filePath
                 sourceSize: Qt.size(200, 124)
                 asynchronous: true
             }

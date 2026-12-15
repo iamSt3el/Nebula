@@ -9,6 +9,7 @@ import qs.modules.services
 import qs.modules.customComponents
 
 ClippingRectangle {
+    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
     id: root
 
     required property int wsId
@@ -164,6 +165,7 @@ ClippingRectangle {
             opacity: (root.hideTiles ? 0 : tile.dragging ? 0.35 : root.matches(tile.modelData) ? 1 : 0.3) * tile.arrive
 
             ClippingRectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 anchors.fill: parent
                 radius: Math.max(2, 14 * root.k)
                 color: tile.ready ? Colors.surfaceContainerHigh : Qt.alpha(Colors.surfaceContainerHigh, root.ui)
@@ -201,6 +203,7 @@ ClippingRectangle {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: badge
                 anchors.centerIn: parent
                 width: Math.min(52, tile.width * 0.34, tile.height * 0.5)

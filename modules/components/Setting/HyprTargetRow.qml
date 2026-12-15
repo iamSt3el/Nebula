@@ -74,12 +74,12 @@ ColumnLayout {
     FileDialog {
         id: picker
         title: "Choose the file for " + (ServiceHyprConfig.areaNames[row.area] ?? row.area)
-        folder: "file://" + ServiceHyprConfig.hyprDir
+        folder: Qt.resolvedUrl(ServiceHyprConfig.hyprDir)
         nameFilters: ["Lua files (*.lua)"]
         fileMode: FileDialog.OpenFile
         onAccepted: {
             GlobalStates.fileDialogOpen = false
-            ServiceHyprConfig.setTarget(row.area, "own", picker.file.toString().replace(/^file:\/\//, ""))
+            ServiceHyprConfig.setTarget(row.area, "own", Paths.fromUrl(picker.file))
         }
         onRejected: GlobalStates.fileDialogOpen = false
     }

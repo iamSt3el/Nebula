@@ -8,6 +8,7 @@ import qs.modules.services
 import qs.modules.customComponents
 
 Rectangle{
+    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
     color: Colors.surfaceContainerHigh
     radius: 8
     property string icon:{

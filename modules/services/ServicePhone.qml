@@ -2,6 +2,7 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 
 import Quickshell
+import qs.modules.settings
 import Quickshell.Io
 import QtQuick
 
@@ -39,7 +40,7 @@ Singleton {
     property int minutesToFull: -1
     property bool looking: false
     property string error: ""
-    property string downloads: Quickshell.env("HOME") + "/Downloads"
+    property string downloads: Paths.home + "/Downloads"
     property var transfers: []
 
     readonly property bool found: root.deviceId !== ""
@@ -295,7 +296,7 @@ Singleton {
                             fresh.push(id)
                     }
                     list.push({ id: id, app: p.appName ?? "", title: p.title ?? "", text: p.text ?? "",
-                                ticker: p.ticker ?? "", icon: p.hasIcon && p.iconPath ? "file://" + p.iconPath : "",
+                                ticker: p.ticker ?? "", icon: p.hasIcon && p.iconPath ? p.iconPath : "",
                                 replyId: p.replyId ?? "", dismissable: p.dismissable !== false, silent: !!p.silent })
                 }
                 for (const k in seen)
@@ -462,13 +463,7 @@ Singleton {
         if (pullProc.running || root._pullQueue.length === 0) return
         const batch = root._pullQueue
         root._pullQueue = []
-        pullProc.command = ["bash", "-c",
-            "d=\"$1\"; shift; mkdir -p -- \"$d\" || exit 1;"
-            + "for f in \"$@\"; do n=${f##*/}; b=${n%.*}; e=; [ \"$b\" != \"$n\" ] && [ -n \"$b\" ] && e=.${n##*.} || b=$n;"
-            + "t=$d/$n; k=1; while [ -e \"$t\" ] || [ -e \"$t.part\" ]; do t=\"$d/$b ($k)$e\"; k=$((k+1)); done;"
-            + "if cp --preserve=timestamps -- \"$f\" \"$t.part\" && mv -- \"$t.part\" \"$t\"; then printf 'ok\\t%s\\n' \"$t\";"
-            + "else rm -f -- \"$t.part\"; printf 'fail\\t%s\\n' \"$f\"; fi; done",
-            "pull", root.downloads].concat(batch)
+        pullProc.command = ["python3", Quickshell.shellPath("scripts/phone_pull.py"), root.downloads, root.label].concat(batch)
         pullProc.running = true
     }
 
@@ -476,6 +471,7 @@ Singleton {
     property int pullTotal: 0
     property int pullDone: 0
     property int pullFailed: 0
+    property int pullCancelled: 0
     readonly property bool pulling: root.pullDone < root.pullTotal
     signal pullFinished(int copied, int failed)
 
@@ -486,8 +482,11 @@ Singleton {
                 const i = line.indexOf("\t")
                 if (i < 0) return
                 const path = line.slice(i + 1)
-                if (line.slice(0, i) === "ok") {
+                const tag = line.slice(0, i)
+                if (tag === "ok") {
                     root.noteReceived(path)
+                } else if (tag === "cancel") {
+                    root.pullCancelled++
                 } else {
                     root.pullFailed++
                     root._push({ kind: "in", name: root.baseName(path), path: "", ok: false })
@@ -502,10 +501,12 @@ Singleton {
             }
             const total = root.pullTotal
             const failed = root.pullFailed + Math.max(0, total - root.pullDone)
+            const cancelled = root.pullCancelled
             root.pullTotal = 0
             root.pullDone = 0
             root.pullFailed = 0
-            root.pullFinished(total - failed, failed)
+            root.pullCancelled = 0
+            root.pullFinished(total - failed - cancelled, failed)
         }
     }
 
@@ -660,7 +661,7 @@ Singleton {
                 const kind = monitor.pending
                 monitor.pending = ""
                 if (kind === "shareReceived") {
-                    const path = decodeURIComponent(s[1].replace(/^file:\/\//, ""))
+                    const path = Paths.fromUrl(s[1])
                     root._push({ kind: "in", name: root.baseName(path), path: path })
                     root.received(path)
                 } else if (kind === "textShareReceived") {
@@ -675,6 +676,46 @@ Singleton {
         id: restartMonitor
         interval: 5000
         onTriggered: monitor.running = true
+    }
+
+    property var jobs: []
+
+    function _jobEvent(line) {
+        let e
+        try {
+            e = JSON.parse(line)
+        } catch (err) {
+            return
+        }
+        if (e.ev === "progress") {
+            const row = { id: e.id, dir: e.dir, name: e.name, files: e.files, pct: e.pct }
+            const rest = root.jobs.filter(j => j.id !== e.id)
+            root.jobs = rest.length === root.jobs.length ? root.jobs.concat([row]) : root.jobs.map(j => j.id === e.id ? row : j)
+        } else if (e.ev === "end") {
+            root.jobs = root.jobs.filter(j => j.id !== e.id)
+            if (e.dir === "in" && !e.ok && !e.cancelled)
+                root._push({ kind: "in", name: e.name || "File", path: "", ok: false })
+        }
+    }
+
+    Process {
+        id: jobServer
+        running: true
+        command: ["python3", Quickshell.shellPath("scripts/kdeconnect_jobs.py")]
+        stdout: SplitParser {
+            onRead: line => root._jobEvent(line)
+        }
+        onExited: code => {
+            root.jobs = []
+            if (code !== 3)
+                restartJobs.restart()
+        }
+    }
+
+    Timer {
+        id: restartJobs
+        interval: 5000
+        onTriggered: jobServer.running = true
     }
 
     Timer {

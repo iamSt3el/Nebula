@@ -36,6 +36,7 @@ Item {
     clip: true
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.fill: parent
         radius: pill.rad
         color: Colors.surface
@@ -71,6 +72,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.centerIn: parent
         width: 10
         height: 10

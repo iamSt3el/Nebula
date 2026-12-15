@@ -7,6 +7,7 @@ import qs.modules.utils
 import qs.modules.customComponents
 
 Rectangle {
+    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
     id: root
 
     required property var lens
@@ -220,6 +221,7 @@ Rectangle {
         spacing: 10
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             visible: root.lens.fixCount > 0
             width: parent.width
             height: Math.min(fixedPreview.implicitHeight, 84) + 20

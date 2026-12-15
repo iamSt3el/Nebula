@@ -57,6 +57,7 @@ Item {
     // Only appears once the bar is live, so a non-seekable stream doesn't
     // advertise a control it hasn't got
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         width: root.handleSize
         height: root.handleSize
         radius: width / 2

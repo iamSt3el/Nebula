@@ -349,11 +349,13 @@ Item {
                             elide: Text.ElideRight
                         }
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             Layout.preferredWidth: 90
                             Layout.preferredHeight: 6
                             radius: 3
                             color: Colors.surfaceContainerHighest
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 width: Math.max(4, parent.width * Math.min(1, proc.modelData.share / proc.peak))
                                 height: parent.height
                                 radius: 3

@@ -116,16 +116,14 @@ Item {
         }
     }
 
-    Process {
-        running: true
-        command: ["cat", "/proc/uptime"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const s = Math.floor(Number(text.split(" ")[0]) || 0)
-                const h = Math.floor(s / 3600)
-                const m = Math.floor((s % 3600) / 60)
-                root.uptime = h > 0 ? "Up " + h + " h " + m + " m" : "Up " + m + " m"
-            }
+    FileView {
+        path: "/proc/uptime"
+        blockLoading: false
+        onLoaded: {
+            const s = Math.floor(Number(text().split(" ")[0]) || 0)
+            const h = Math.floor(s / 3600)
+            const m = Math.floor((s % 3600) / 60)
+            root.uptime = h > 0 ? "Up " + h + " h " + m + " m" : "Up " + m + " m"
         }
     }
 
@@ -154,6 +152,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.fill: parent
         color: Qt.alpha(Colors.surface, 0.5)
     }

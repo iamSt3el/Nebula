@@ -25,6 +25,7 @@ GridLayout {
         model: grid.tiles
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: tile
 
             required property var modelData

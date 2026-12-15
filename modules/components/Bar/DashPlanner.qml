@@ -183,6 +183,7 @@ Item {
                                 model: root.agenda.length
 
                                 Rectangle {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     id: item
                                     required property int index
                                     readonly property var e: root.agenda[item.index] ?? ({})
@@ -203,6 +204,7 @@ Item {
                                         spacing: 12
 
                                         Rectangle {
+                                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                             Layout.preferredWidth: 36
                                             Layout.preferredHeight: 36
                                             radius: 11
@@ -254,6 +256,7 @@ Item {
                         spacing: 0
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             Layout.fillWidth: true
                             implicitHeight: 52
                             radius: 18

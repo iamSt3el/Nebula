@@ -346,6 +346,7 @@ Item {
         Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             visible: !!gimbal.geo
             x: gimbal.geo ? gimbal.geo.box.x : 0
             y: gimbal.geo ? gimbal.geo.box.y : 0
@@ -412,6 +413,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: tipBox
         readonly property point at: {
             const g = gimbal.geo

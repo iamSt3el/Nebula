@@ -37,6 +37,7 @@ WidgetHost {
                         { icon: "arrow_upward", bps: sys.up, word: "up", share: 1 }]
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: half
                     required property var modelData
                     required property int index

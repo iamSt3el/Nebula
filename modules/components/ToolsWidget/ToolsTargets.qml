@@ -133,6 +133,7 @@ ColumnLayout {
     }
 
     component TargetCard: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: tc
         implicitHeight: 56
         radius: 16
@@ -145,6 +146,7 @@ ColumnLayout {
         signal activated()
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             anchors.fill: parent; radius: parent.radius
             color: Colors.surfaceText
             opacity: tcMa.pressed ? 0.12 : tcMa.containsMouse ? 0.08 : 0

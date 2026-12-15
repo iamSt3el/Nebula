@@ -61,6 +61,7 @@ ShapeWidget {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 Layout.fillWidth: true
                 implicitHeight: 56
                 radius: 18
@@ -112,7 +113,7 @@ ShapeWidget {
                 title: "Select a photo"
                 nameFilters: ["Image files (*.png *.jpg *.jpeg *.webp *.gif)"]
                 onAccepted: {
-                    root.setWidgetKey({ photoFrameImage: photoPicker.file.toString().replace(/^file:\/\//, "") })
+                    root.setWidgetKey({ photoFrameImage: Paths.fromUrl(photoPicker.file) })
                     GlobalStates.fileDialogOpen = false
                 }
                 onRejected: GlobalStates.fileDialogOpen = false

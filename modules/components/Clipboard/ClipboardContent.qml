@@ -123,6 +123,7 @@ Rectangle {
         spacing: 10
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             Layout.fillWidth: true
             Layout.preferredHeight: 52
             radius: 26
@@ -135,6 +136,7 @@ Rectangle {
                 spacing: 8
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     Layout.fillWidth: true
                     Layout.preferredHeight: 36
                     radius: 18
@@ -165,6 +167,7 @@ Rectangle {
                             }
 
                             TextInput {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 id: searchInput
                                 anchors.fill: parent
                                 verticalAlignment: TextInput.AlignVCenter
@@ -211,6 +214,7 @@ Rectangle {
                         }
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             width: 26
                             height: 26
                             radius: 13
@@ -246,6 +250,7 @@ Rectangle {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     width: 36
                     height: 36
                     radius: 18
@@ -270,6 +275,7 @@ Rectangle {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     implicitWidth: container.confirmWipe ? wipeRow.implicitWidth + 24 : 36
                     height: 36
                     radius: 18
@@ -327,6 +333,7 @@ Rectangle {
             spacing: 10
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 Layout.preferredWidth: 440
                 Layout.fillHeight: true
                 radius: 22
@@ -376,6 +383,7 @@ Rectangle {
                             spacing: 10
 
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 Layout.preferredWidth: 32
                                 Layout.preferredHeight: 32
                                 radius: 10
@@ -401,6 +409,7 @@ Rectangle {
                             }
 
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 Layout.preferredWidth: 28
                                 Layout.preferredHeight: 28
                                 radius: 14
@@ -476,6 +485,7 @@ Rectangle {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 radius: 22
@@ -555,6 +565,7 @@ Rectangle {
                             boundsBehavior: Flickable.StopAtBounds
 
                             TextEdit {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 id: previewEdit
                                 width: textFlick.width
                                 readOnly: true

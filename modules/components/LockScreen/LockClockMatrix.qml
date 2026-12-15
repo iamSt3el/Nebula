@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs.modules.utils
 
 Item {
@@ -65,6 +66,6 @@ Item {
         property color colonColor: Colors.tertiary
         property color dimColor: Qt.alpha(Colors.surfaceText, 0.14)
 
-        fragmentShader: Qt.resolvedUrl("../../../shaders/qsb/lockmatrix.frag.qsb")
+        fragmentShader: Qt.resolvedUrl(Quickshell.shellPath("shaders/qsb/lockmatrix.frag.qsb"))
     }
 }

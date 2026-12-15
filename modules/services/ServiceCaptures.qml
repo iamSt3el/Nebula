@@ -9,7 +9,7 @@ import qs.modules.settings
 Singleton {
     id: root
 
-    readonly property string cacheDir: Quickshell.env("HOME") + "/.cache/quickshell/capture-thumbs"
+    readonly property string cacheDir: Paths.cache("capture-thumbs")
 
     property var  items: []
     property bool scanning: scanProc.running
@@ -29,7 +29,7 @@ Singleton {
     }
 
     function _expand(p) {
-        return String(p ?? "").replace("~", Quickshell.env("HOME"))
+        return Paths.expand(p)
     }
 
     function humanSize(bytes) {

@@ -4,6 +4,7 @@ import qs.modules.utils
 import qs.modules.customComponents
 
 ClippingRectangle {
+    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
     id: root
 
     property string source: ""
@@ -12,6 +13,7 @@ ClippingRectangle {
     color: Colors.primaryContainer
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         visible: art.status !== Image.Ready
         x: parent.width * 0.4
         y: parent.height * 0.14
@@ -22,6 +24,7 @@ ClippingRectangle {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         visible: art.status !== Image.Ready
         anchors.left: parent.left
         anchors.right: parent.right

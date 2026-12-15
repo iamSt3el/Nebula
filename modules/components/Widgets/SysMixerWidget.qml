@@ -70,6 +70,7 @@ WidgetHost {
                     height: deck.height
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: 0
                         width: deck.trackW
@@ -83,6 +84,7 @@ WidgetHost {
                         Behavior on height { SpatialAnim {} }
                     }
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: ch.restH + 4
                         width: deck.handleW
@@ -93,6 +95,7 @@ WidgetHost {
                         Behavior on y { SpatialAnim {} }
                     }
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: ch.restH + 12
                         width: deck.trackW

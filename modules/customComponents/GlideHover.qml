@@ -3,6 +3,7 @@ import qs.modules.utils
 import qs.modules.settings
 
 Rectangle {
+    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
     id: root
 
     property Item target: null

@@ -9,7 +9,7 @@ import qs.modules.settings
 Singleton {
     id: root
 
-    readonly property string hyprDir: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/hypr"
+    readonly property string hyprDir: Paths.hyprDir
     readonly property var sources: {
         const out = [
             { file: "nebula", path: root.hyprDir + "/nebula/keybinds.lua" },

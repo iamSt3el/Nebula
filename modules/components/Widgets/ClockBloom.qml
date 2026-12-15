@@ -83,6 +83,7 @@ WidgetHost {
         }
 
         Text {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             anchors.centerIn: parent
             text: dg.value
             color: dg.index < 2 ? Colors.primaryText : Colors.primaryContainerText

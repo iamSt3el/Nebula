@@ -37,7 +37,7 @@ ColumnLayout {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: Quickshell.execDetached(["xdg-open",
-                    String(SettingsConfig.screenshot.outputPath).replace("~", Quickshell.env("HOME"))])
+                    Paths.expand(SettingsConfig.screenshot.outputPath)])
             }
         }
     }
@@ -77,6 +77,7 @@ ColumnLayout {
                 readonly property bool isVideo: cell.modelData.kind === "video"
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     Layout.fillWidth: true
                     Layout.preferredHeight: 76
                     radius: 14
@@ -89,7 +90,7 @@ ColumnLayout {
                     Image {
                         id: thumb
                         anchors.fill: parent
-                        source: cell.modelData.thumb !== "" ? "file://" + cell.modelData.thumb : ""
+                        source: cell.modelData.thumb !== "" ? cell.modelData.thumb : ""
                         sourceSize: Qt.size(320, 180)
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
@@ -114,6 +115,7 @@ ColumnLayout {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         anchors { right: parent.right; bottom: parent.bottom; margins: 6 }
                         visible: cell.isVideo && cell.modelData.duration > 0 && !tileHover.hovered
                         implicitWidth: durText.implicitWidth + 10
@@ -131,6 +133,7 @@ ColumnLayout {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         anchors.fill: parent
                         radius: parent.radius
                         color: Qt.alpha(Colors.surfaceContainerLowest, 0.82)

@@ -39,6 +39,7 @@ Item {
     implicitHeight: 32
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.fill: parent
         visible: root.tint
         radius: height / 2
@@ -50,6 +51,7 @@ Item {
     HeroTag { key: "winApp"; item: winAppText; owner: root }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: appPlate
         x: root.vertical ? (parent.width - width) / 2 : root.tint ? 4 : 0
         anchors.verticalCenter: parent.verticalCenter

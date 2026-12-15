@@ -1,6 +1,7 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 import Quickshell
+import qs.modules.settings
 import Quickshell.Io
 import QtQuick
 
@@ -69,13 +70,13 @@ Singleton {
         command: [
             "inotifywait", "-m", "-e", "close_write",
             "--format", "%f",
-            Quickshell.env("HOME") + "/Pictures"
+            Paths.home + "/Pictures"
         ]
         stdout: SplitParser {
             onRead: line => {
                 const f = line.trim()
                 if (!f.match(/\.(png|jpg|jpeg|webp)$/i)) return
-                root.latestPath = Quickshell.env("HOME") + "/Pictures/" + f
+                root.latestPath = Paths.home + "/Pictures/" + f
                 root.hasNew     = true
             }
         }

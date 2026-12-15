@@ -73,6 +73,7 @@ WidgetHost {
                         { icon: "hard_drive", value: sys.disk, ink: Colors.surfaceVariantText }]
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: seg
                     required property var modelData
                     required property int index

@@ -1,4 +1,5 @@
 import Quickshell
+import Quickshell.Io
 import Quickshell.Widgets
 import QtQuick
 import QtQuick.Layouts
@@ -20,7 +21,7 @@ Item {
     readonly property string presetName: ({ catppuccin: "Catppuccin", dracula: "Dracula", nord: "Nord", gruvbox: "Gruvbox",
         tokyonight: "Tokyo Night", rosepine: "Rosé Pine", everforest: "Everforest", kanagawa: "Kanagawa", onedark: "One",
         solarized: "Solarized" })[root.theme.preset ?? "catppuccin"] ?? "Catppuccin"
-    readonly property string wallpaperDir: SettingsConfig.general.wallpaperDir ?? (Quickshell.env("HOME") + "/wallpaper")
+    readonly property string wallpaperDir: SettingsConfig.general.wallpaperDir ?? (Paths.home + "/wallpaper")
     readonly property string fill: Settings.wallpaperFillOrDefault(SettingsConfig.general.wallpaperFill)
     readonly property var appNames: ({
         kitty: "kitty", tmux: "tmux", starship: "Starship", btop: "btop", hyprland: "Hyprland borders",
@@ -30,6 +31,65 @@ Item {
     readonly property var followers: {
         const ids = root.theme.themeApps
         return Array.isArray(ids) ? ids.map(id => root.appNames[id] ?? id) : ["Every installed app"]
+    }
+
+    property var themeApps: []
+    readonly property var appGroups: [
+        { id: "terminal", title: "Terminal and shell" },
+        { id: "desktop", title: "Desktop" },
+        { id: "apps", title: "Apps" }
+    ]
+    readonly property var appsPicked: {
+        const ids = root.theme.themeApps
+        if (Array.isArray(ids))
+            return ids
+        return root.themeApps.filter(a => a.installed).map(a => a.id)
+    }
+
+    function appOn(id) {
+        return root.appsPicked.indexOf(id) >= 0
+    }
+
+    function setApp(id, on) {
+        const order = root.themeApps.map(a => a.id)
+        let next = root.appsPicked.filter(x => x !== id)
+        if (on)
+            next.push(id)
+        next.sort((a, b) => order.indexOf(a) - order.indexOf(b))
+        root.patchTheme({ themeApps: next })
+        if (on) {
+            applyAppProc.queue = applyAppProc.queue.concat([id])
+            if (!applyAppProc.running)
+                applyAppProc.next()
+        }
+    }
+
+    Process {
+        id: appsListProc
+        command: [ServiceWallpaper.cli, "apps", "list", "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.themeApps = JSON.parse(text)
+                } catch (e) {
+                    root.themeApps = []
+                }
+            }
+        }
+    }
+
+    Process {
+        id: applyAppProc
+        property var queue: []
+        function next() {
+            if (applyAppProc.queue.length === 0)
+                return
+            const ids = applyAppProc.queue.join(",")
+            applyAppProc.queue = []
+            applyAppProc.command = [ServiceWallpaper.cli, "scheme", "apply", "--apps", ids]
+            applyAppProc.running = true
+        }
+        onExited: applyAppProc.next()
     }
 
     function prettyScheme(s) {
@@ -79,6 +139,7 @@ Item {
 
 
     component SchemeChip: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: chip
         required property var modelData
         readonly property string value: chip.modelData.name
@@ -136,6 +197,7 @@ Item {
     }
 
     component Pin: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: pin
         property string number: ""
         property string label: ""
@@ -152,6 +214,7 @@ Item {
             spacing: 7
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 anchors.verticalCenter: parent.verticalCenter
                 width: 22
                 height: 22
@@ -193,7 +256,7 @@ Item {
         id: folderPicker
         title: "Select wallpaper directory"
         onAccepted: {
-            root.patchGeneral({ wallpaperDir: folderPicker.folder.toString().replace(/^file:\/\//, "") })
+            root.patchGeneral({ wallpaperDir: Paths.fromUrl(folderPicker.folder) })
             GlobalStates.fileDialogOpen = false
         }
         onRejected: GlobalStates.fileDialogOpen = false
@@ -242,6 +305,7 @@ Item {
                 readonly property string greeting: clock.hours < 12 ? "Good morning" : clock.hours < 18 ? "Good afternoon" : "Good evening"
 
                 ClippingRectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: desk
                     Layout.fillWidth: true
                     implicitHeight: 340
@@ -252,8 +316,8 @@ Item {
                         anchors.fill: parent
                         visible: preview.hasWallpaper
                         source: !preview.hasWallpaper ? ""
-                            : KindleMode.wallpaper !== "keep" && WallpaperTheme.wallpaperScreen !== "" ? "file://" + WallpaperTheme.wallpaperScreen
-                            : "file://" + preview.wpPath
+                            : KindleMode.wallpaper !== "keep" && WallpaperTheme.wallpaperScreen !== "" ? WallpaperTheme.wallpaperScreen
+                            : preview.wpPath
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         sourceSize: Qt.size(1280, 680)
@@ -268,6 +332,7 @@ Item {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         x: 12
                         y: 10
                         width: parent.width - 24
@@ -288,6 +353,7 @@ Item {
                                 Repeater {
                                     model: preview.wsCount
                                     Rectangle {
+                                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                         required property int index
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: index === 0 ? 18 : 8
@@ -315,6 +381,7 @@ Item {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         id: deskPanel
                         x: 22
                         y: parent.height - height - 22
@@ -378,6 +445,7 @@ Item {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.preferredWidth: 22
                         Layout.preferredHeight: 22
                         radius: 11
@@ -780,6 +848,61 @@ Item {
                         }
                     }
                 }
+
+                StageGap {}
+
+                StageNavRow {
+                    icon: "apps"
+                    title: "Apps that follow your colours"
+                    subtitle: Array.isArray(root.theme.themeApps)
+                        ? (root.followers.length > 0 ? root.followers.join(", ") : "None, only the shell changes")
+                        : "Every installed app"
+                    target: "themeapps"
+                }
+            }
+        }
+
+        StageLazy {
+            stageId: "themeapps"
+
+            StagePage {
+                stageId: "themeapps"
+                title: "App theming"
+
+                Component.onCompleted: appsListProc.running = true
+
+                StageNote {
+                    text: "Picked apps get your colours whenever the theme changes. Turning one off leaves its current colours in place."
+                }
+
+                Repeater {
+                    model: root.themeApps.length > 0 ? root.appGroups : []
+
+                    ColumnLayout {
+                        id: appGroup
+                        required property var modelData
+                        readonly property var apps: root.themeApps.filter(a => a.group === appGroup.modelData.id)
+                        Layout.fillWidth: true
+                        spacing: 0
+
+                        StageHeading { text: appGroup.modelData.title }
+
+                        Repeater {
+                            model: appGroup.apps
+
+                            StageSwitchRow {
+                                id: appRow
+                                required property var modelData
+                                title: appRow.modelData.name
+                                subtitle: appRow.modelData.installed ? appRow.modelData.note
+                                    : (appRow.modelData.hint || "Not installed")
+                                locked: !appRow.modelData.installed
+                                checked: appRow.modelData.installed && root.appOn(appRow.modelData.id)
+                                onToggled: on => root.setApp(appRow.modelData.id, on)
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -861,6 +984,7 @@ Item {
                         Repeater {
                             model: root.followers
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 required property var modelData
                                 width: appRow.implicitWidth + 24
                                 height: 30

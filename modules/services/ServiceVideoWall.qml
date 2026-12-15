@@ -101,7 +101,12 @@ Singleton {
         gate.restart()
         root.sync()
     }
-    onPrepKeyChanged: Qt.callLater(root.prepare)
+    onPrepKeyChanged: {
+        convDelay.stop()
+        if (convProc.running && convProc.key !== root.prepKey)
+            convProc.running = false
+        Qt.callLater(root.prepare)
+    }
     onWantedChanged: {
         Qt.callLater(root.prepare)
         root.sync()
@@ -180,7 +185,7 @@ Singleton {
                     convProc.key = prepProc.key
                     convProc.command = root.prepCommand(false)
                     root.converting = true
-                    convProc.running = true
+                    root.kickConvert()
                 } else {
                     root.errorText = "Couldn't read this video"
                 }
@@ -193,14 +198,37 @@ Singleton {
         }
     }
 
+    onGateOpenChanged: root.kickConvert()
+
+    function kickConvert() {
+        if (!root.converting || convProc.running || !root.gateOpen)
+            return
+        convDelay.restart()
+    }
+
+    Timer {
+        id: convDelay
+        interval: 1500
+        onTriggered: {
+            if (root.converting && !convProc.running && root.gateOpen && convProc.key === root.prepKey)
+                convProc.running = true
+            else if (convProc.key !== root.prepKey)
+                root.converting = false
+        }
+    }
+
     Process {
         id: convProc
         property string key: ""
         stdout: StdioCollector { id: convOut }
         onExited: code => {
+            if (convProc.key !== root.prepKey) {
+                root.kickConvert()
+                return
+            }
             root.converting = false
             const out = convOut.text.trim().split("\n").pop()
-            if (code !== 0 || out === "" || convProc.key !== root.prepKey || out === root.playable)
+            if (code !== 0 || out === "" || out === root.playable)
                 return
             if (engineProc.running && engineProc.file === root.playable) {
                 engineProc.file = out

@@ -155,6 +155,7 @@ Item {
             HeroTag { key: "idleIcon"; item: idleIcon; owner: root }
             HeroTag { key: "idleText"; item: idleText; owner: root }
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: idleIcon
                 Layout.preferredWidth: 24
                 Layout.preferredHeight: 24
@@ -180,6 +181,7 @@ Item {
     Component {
         id: pillComp
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             implicitWidth: pillRow.implicitWidth + 10
             implicitHeight: root.h - 10
             radius: implicitHeight / 2
@@ -293,6 +295,7 @@ Item {
             readonly property real segH: root.h - 8
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 width: leadRow.implicitWidth + 14
                 height: split.segH
                 topLeftRadius: split.segH / 2
@@ -362,6 +365,7 @@ Item {
     Component {
         id: developComp
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             implicitWidth: devRow.implicitWidth + 17
             implicitHeight: root.h - 10
             radius: implicitHeight / 2

@@ -72,6 +72,7 @@ WidgetHost {
                         }
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             id: meter
 
                             readonly property real inset: 4
@@ -90,6 +91,7 @@ WidgetHost {
                                 color: "transparent"
 
                                 Rectangle {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     anchors.bottom: parent.bottom
                                     width: parent.width
                                     height: well.height * goal.frac

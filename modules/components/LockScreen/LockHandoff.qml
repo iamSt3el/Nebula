@@ -14,7 +14,7 @@ QtObject {
     property var shellScreen: null
     property var source: null
     readonly property bool ready: root.source !== null
-    readonly property string wallUrl: WallpaperTheme.wallpaperScreen !== "" ? "file://" + WallpaperTheme.wallpaperScreen : ""
+    readonly property string wallUrl: WallpaperTheme.wallpaperScreen !== "" ? WallpaperTheme.wallpaperScreen : ""
 
     function overlaps(a, b) {
         return a.x < b.x + b.width && b.x < a.x + a.width

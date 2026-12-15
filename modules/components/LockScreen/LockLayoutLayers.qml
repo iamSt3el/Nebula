@@ -23,7 +23,7 @@ Item {
     readonly property bool _animated: !root.preview
     readonly property real u: Math.min(root.width / 1920, root.height / 1080)
     readonly property real ox: (root.width - 1920 * root.u) / 2
-    readonly property string _wallUrl: WallpaperTheme.wallpaperScreen !== "" ? "file://" + WallpaperTheme.wallpaperScreen : ""
+    readonly property string _wallUrl: WallpaperTheme.wallpaperScreen !== "" ? WallpaperTheme.wallpaperScreen : ""
     readonly property bool _hasDesk: String(root.desk) !== ""
     readonly property bool _hasBar: String(root.bar) !== ""
     readonly property var _wall: root.sources?.wall ?? null
@@ -94,6 +94,7 @@ Item {
         transform: Matrix4x4 { matrix: root.sheet(root.p0, root._lifts[0]) }
 
         ClippingRectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             anchors.fill: parent
             radius: 72 * root.u * root.p0
             color: Colors.surfaceContainer
@@ -176,6 +177,7 @@ Item {
         transform: Matrix4x4 { matrix: root.sheet(root.p2, root._lifts[2]) }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             anchors.fill: parent
             radius: 60 * root.u
             color: Qt.alpha(Colors.primary, 0.07)
@@ -214,6 +216,7 @@ Item {
             outDur: 140
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 width: tagText.implicitWidth + 36 * root.u
                 height: 46 * root.u
                 radius: height / 2

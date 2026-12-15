@@ -45,15 +45,10 @@ Scope{
         function onVolumeChanged() {
             GlobalStates.osdOpen = true
             timer.restart()
-            //root.triggerOsd()
         }
         function onMutedChanged(){
             GlobalStates.osdOpen = true
             timer.restart()
         }
-        // function onMutedChanged() {
-        //     if (!ServicePipewire.ready) return
-        //     //root.triggerOsd()
-        // }
     }
 }

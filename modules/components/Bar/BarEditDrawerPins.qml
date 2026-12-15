@@ -50,6 +50,7 @@ ColumnLayout {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     Layout.fillWidth: true
                     Layout.preferredHeight: 36
                     radius: 18
@@ -68,6 +69,7 @@ ColumnLayout {
                     }
 
                     TextInput {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         id: pinInput
                         anchors.left: pinSearchIcon.right
                         anchors.leftMargin: 8

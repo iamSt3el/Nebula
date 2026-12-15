@@ -6,6 +6,7 @@ import qs.modules.utils
 import qs.modules.settings
 import qs.modules.customComponents
 import qs.modules.services
+import qs.modules.components.NotifKit
 
 Item {
     id: row
@@ -279,6 +280,13 @@ Item {
                     elide: Text.ElideRight
                     maximumLineCount: 1
                 }
+
+                NotifProgress {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 6
+                    opacity: row.cFade * (1 - row.lineT)
+                    notif: row.notifData
+                }
             }
 
             Item {
@@ -378,6 +386,13 @@ Item {
                         content: row.notifData?.body ?? ""
                         size: 12
                         wrapMode: Text.WordWrap
+                    }
+
+                    NotifProgress {
+                        Layout.fillWidth: true
+                        Layout.topMargin: 6
+                        opacity: row.fFade
+                        notif: row.notifData
                     }
                 }
 
@@ -504,6 +519,7 @@ Item {
                     transform: Translate { y: 8 * (1 - row.fFade) }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.fillWidth: true
                         Layout.preferredHeight: 40
                         radius: 20
@@ -526,6 +542,7 @@ Item {
                         }
 
                         TextInput {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             id: replyInput
                             anchors.fill: parent
                             anchors.leftMargin: 16
@@ -574,6 +591,7 @@ Item {
             height: 36
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 anchors.fill: parent
                 visible: row.showIcon
                 radius: 18
@@ -689,6 +707,7 @@ Item {
         }
 
         ClippingRectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             visible: row.bigImage
             x: row.lerp(compact.x + thumbSlot.x, full.x + extraCol.x + heroSlot.x, row.ex)
             y: row.lerp(compact.y + thumbSlot.y, full.y + extraCol.y + heroSlot.y, row.ex)
@@ -707,6 +726,7 @@ Item {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             visible: opacity > 0.001
             opacity: 1 - row.lineT
             x: row.lerp(compact.x + cChev.x, full.x + fRow.x + fChev.x, row.ex)

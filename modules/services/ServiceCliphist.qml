@@ -16,7 +16,7 @@ Singleton {
     property real items: entries.length
 
     // Temp directory for decoded images
-    property string cliphistDecodeDir: `${Quickshell.env("HOME")}/.cache/cliphist-decode`
+    property string cliphistDecodeDir: Paths.home + "/.cache/cliphist-decode"
 
     property string currentSearchText: ""
     readonly property var filteredEntries: root.currentSearchText.length > 0
@@ -138,7 +138,6 @@ Singleton {
 
     // Decode image entry to temp file
     function decodeImage(entry, callback) {
-        const escaped = entry.replace(/'/g, "'\\''")
         const imagePath = getImagePath(entry)
 
         if (!imagePath) {
@@ -149,7 +148,7 @@ Singleton {
         // Check if already decoded, if not decode it
         Quickshell.execDetached([
             "bash", "-c",
-            `mkdir -p '${cliphistDecodeDir}' && [ -f '${imagePath}' ] || printf '%s' '${escaped}' | cliphist decode > '${imagePath}'`
+            `mkdir -p ${Paths.shq(cliphistDecodeDir)} && [ -f ${Paths.shq(imagePath)} ] || printf '%s' ${Paths.shq(entry)} | cliphist decode > ${Paths.shq(imagePath)}`
         ])
 
         if (callback) callback(imagePath)
@@ -159,7 +158,7 @@ Singleton {
     function cleanupImage(entry) {
         const imagePath = getImagePath(entry)
         if (imagePath) {
-            Quickshell.execDetached(["bash", "-c", `rm -f '${imagePath}'`])
+            Quickshell.execDetached(["rm", "-f", imagePath])
         }
     }
 

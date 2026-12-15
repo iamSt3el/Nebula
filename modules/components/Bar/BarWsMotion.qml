@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs.modules.utils
 import qs.modules.services
 import qs.modules.customComponents
@@ -97,7 +98,7 @@ Item {
                 readonly property color color: Colors.primary
                 readonly property real k: 7 * motion.k
                 readonly property real neck: Math.max(0, (5.8 - Math.abs(goo.headX - goo.tailX) / motion.k * 0.055) * motion.k)
-                fragmentShader: Qt.resolvedUrl("../../../shaders/qsb/goo.frag.qsb")
+                fragmentShader: Qt.resolvedUrl(Quickshell.shellPath("shaders/qsb/goo.frag.qsb"))
             }
         }
     }
@@ -143,6 +144,7 @@ Item {
                 Behavior on x { NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.45, 0.05, 0.3, 1, 1, 1] } }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: ballShape
                     width: bounce.ball
                     height: bounce.ball

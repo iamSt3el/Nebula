@@ -45,6 +45,7 @@ MouseArea {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: _ripple
             width: 0; height: 0
             radius: width / 2

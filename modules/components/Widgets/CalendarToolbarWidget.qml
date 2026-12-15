@@ -53,6 +53,7 @@ WidgetHost {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: chip
             visible: !!cal.next && root.width >= 400
             anchors.right: parent.right

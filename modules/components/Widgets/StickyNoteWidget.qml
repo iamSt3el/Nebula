@@ -47,6 +47,7 @@ WidgetHost {
         bottomRightRadius: root.fold + 12
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             width: root.fold

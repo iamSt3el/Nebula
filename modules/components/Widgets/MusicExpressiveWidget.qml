@@ -52,6 +52,7 @@ WidgetHost {
                 anchors.bottomMargin: 10
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: chip
                     visible: chipText.content !== ""
                     width: Math.min(parent.width, chipText.implicitWidth + 18)

@@ -91,6 +91,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 Layout.fillWidth: true
                 visible: root.showMedia
                 implicitHeight: media.implicitHeight + 24
@@ -108,6 +109,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 Layout.fillWidth: true
                 visible: root.showStats
                 implicitHeight: statCol.implicitHeight + 24

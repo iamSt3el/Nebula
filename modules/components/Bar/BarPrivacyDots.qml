@@ -25,6 +25,7 @@ Row {
         spacing: 3
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             anchors.verticalCenter: parent.verticalCenter
             width: 6
             height: 6
@@ -45,6 +46,7 @@ Row {
         spacing: 3
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             anchors.verticalCenter: parent.verticalCenter
             width: 6
             height: 6

@@ -271,6 +271,7 @@ Item {
     }
 
     component WindowPreview: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: pv
         radius: 20
         color: Colors.surfaceContainerLowest
@@ -308,6 +309,7 @@ Item {
     }
 
     component PreviewWindow: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: w
         property bool active: false
         property real dimOpacity: 1

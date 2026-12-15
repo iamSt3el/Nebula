@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 
 Item {
     id: root
@@ -22,6 +23,6 @@ Item {
         property vector2d itemSize: Qt.vector2d(width, height)
         property vector2d imageSize: Qt.vector2d(img.implicitWidth, img.implicitHeight)
         property real radius: root.radius
-        fragmentShader: Qt.resolvedUrl("../../shaders/qsb/roundimage.frag.qsb")
+        fragmentShader: Qt.resolvedUrl(Quickshell.shellPath("shaders/qsb/roundimage.frag.qsb"))
     }
 }

@@ -378,12 +378,14 @@ Item {
                 anchors.right: parent.right
                 anchors.topMargin: 12
                 anchors.rightMargin: 12
-                readonly property real remaining: Math.max(0, 1 - (pc.lead?.progress ?? 0))
+                readonly property real remaining: (pc.lead?.progressValue ?? -1) >= 0 ? pc.lead.progressValue / 100
+                                                                                     : Math.max(0, 1 - (pc.lead?.progress ?? 0))
                 readonly property bool showX: pc.sticky || cardMa.containsMouse || ringMa.containsMouse
                 implicitWidth: 24
                 implicitHeight: 24
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     anchors.centerIn: parent
                     visible: pc.kind !== "plain"
                     width: 32
@@ -472,6 +474,7 @@ Item {
                         }
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             anchors.fill: parent
                             visible: appIcon.status !== Image.Ready
                             radius: 18
@@ -504,6 +507,7 @@ Item {
                             }
 
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 visible: pc.multi
                                 implicitWidth: countText.implicitWidth + 14
                                 implicitHeight: 20
@@ -530,6 +534,13 @@ Item {
                             wrapMode: Text.Wrap
                             maximumLineCount: 2
                             elide: Text.ElideRight
+                        }
+
+                        NotifProgress {
+                            Layout.fillWidth: true
+                            Layout.topMargin: 6
+                            notif: pc.multi ? null : pc.lead
+                            subInk: pc.subInk
                         }
 
                         Repeater {
@@ -562,6 +573,7 @@ Item {
                     }
 
                     ClippingRectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         visible: pc.hasImage && !pc.multi && pc.kind === "plain"
                         Layout.preferredWidth: 44
                         Layout.preferredHeight: 44

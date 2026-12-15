@@ -35,6 +35,7 @@ RowLayout {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         implicitWidth: 48
         implicitHeight: 30
         radius: 10

@@ -48,6 +48,7 @@ Item {
                 spacing: 4
 
                 Text {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: beadsTitle
                     Layout.fillWidth: true
                     text: ServiceMusic.activeTrack?.title ?? ""

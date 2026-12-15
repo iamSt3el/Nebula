@@ -17,7 +17,7 @@ Singleton {
     readonly property string filter: Shaders.byId(root.cfg.filter) ? root.cfg.filter : "warm"
     readonly property string filterName: Shaders.byId(root.filter).name
     readonly property string source: Shaders.source(root.filter, root.cfg)
-    readonly property string dir: Quickshell.env("HOME") + "/.cache/quickshell/reading"
+    readonly property string dir: Paths.cache("reading")
 
     property int _slot: 0
     property bool _dirty: false

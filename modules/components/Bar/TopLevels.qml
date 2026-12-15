@@ -49,14 +49,10 @@ Item{
                 id: icon
                 anchors.centerIn: parent
                 implicitSize: 16 * toplevels.k
-                //source: modelData && modelData.lastIpcObject ? IconUtil.getIconPath(modelData.lastIpcObject.class) : ""
                 source: IconUtil.themeIcon(DesktopEntries.heuristicLookup(modelData.wayland?.appId)?.icon, "image-missing")
 
             }
 
-            //Drag.active: dragArea.drag.active
-            //Drag.hotSpot.x: width / 2
-            //Drag.hotSpot.y: height / 2
 
             /*MouseArea{
                  id: dragArea

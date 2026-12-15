@@ -668,6 +668,7 @@ Item {
         implicitHeight: av.box
 
         ClippingRectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             anchors.fill: parent
             visible: av.img !== ""
             radius: av.box / 2
@@ -844,7 +845,8 @@ Item {
                 anchors.fill: parent
                 visible: !face.sticky
                 stroke: 2.5
-                remaining: Math.max(0, 1 - (face.notif?.progress ?? 0))
+                remaining: (face.notif?.progressValue ?? -1) >= 0 ? face.notif.progressValue / 100
+                                                                  : Math.max(0, 1 - (face.notif?.progress ?? 0))
                 ink: face.ink
                 accent: face.critical ? Colors.errorContainerText : Colors.primary
             }
@@ -953,7 +955,14 @@ Item {
                     lineHeight: 1.1
                 }
 
+                NotifProgress {
+                    Layout.fillWidth: true
+                    notif: face.notif
+                    subInk: face.subInk
+                }
+
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     visible: face.reply && face.bodyText !== ""
                     Layout.preferredWidth: Math.min(cardBody.width - 40, bubbleText.implicitWidth + 28)
                     Layout.preferredHeight: bubbleText.implicitHeight + 22
@@ -1025,6 +1034,7 @@ Item {
                     spacing: 8
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.fillWidth: true
                         Layout.preferredHeight: 48
                         radius: 24
@@ -1392,6 +1402,7 @@ Item {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: qiCard
                     width: root.lerp(root.capW - 28 * (qi.step + 1), qiFace.width, qi.ft)
                     height: root.lerp(qi.peekH, qiFace.height, qi.ft)
@@ -1465,6 +1476,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         z: 2
         visible: clearBtn.visible && root.hiddenN > 0
         opacity: clearBtn.opacity

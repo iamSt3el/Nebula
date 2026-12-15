@@ -182,6 +182,7 @@ Item {
         spacing: 8
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: lastCard
             Layout.alignment: Qt.AlignRight
             Layout.bottomMargin: 4
@@ -201,6 +202,7 @@ Item {
                 spacing: 12
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     Layout.preferredWidth: 92
                     Layout.preferredHeight: 58
                     radius: 14
@@ -210,7 +212,7 @@ Item {
                     Image {
                         id: lastThumb
                         anchors.fill: parent
-                        source: root.last && root.last.thumb !== "" ? "file://" + root.last.thumb : ""
+                        source: root.last && root.last.thumb !== "" ? root.last.thumb : ""
                         sourceSize: Qt.size(184, 116)
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
@@ -315,6 +317,7 @@ Item {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: toolbar
             Layout.alignment: Qt.AlignRight
             visible: !root.rec
@@ -355,6 +358,7 @@ Item {
                     width: 9; height: 24
                     color: "transparent"
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         anchors.centerIn: parent
                         width: 1; height: 20
                         color: Colors.outlineVariant
@@ -392,7 +396,7 @@ Item {
                     tip: "Open folder"
                     onClicked: {
                         Quickshell.execDetached(["xdg-open",
-                            String(SettingsConfig.screenshot.outputPath).replace("~", Quickshell.env("HOME"))])
+                            Paths.expand(SettingsConfig.screenshot.outputPath)])
                         root.close()
                     }
                 }
@@ -426,6 +430,7 @@ Item {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: consoleCard
             Layout.alignment: Qt.AlignRight
             visible: root.rec
@@ -503,6 +508,7 @@ Item {
     }
 
     component Lift: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         z: -1
         anchors.fill: parent
         anchors.topMargin: 3
@@ -569,6 +575,7 @@ Item {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             anchors.fill: parent
             anchors.topMargin: 3
             anchors.bottomMargin: -3

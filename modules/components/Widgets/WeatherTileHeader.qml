@@ -21,6 +21,7 @@ RowLayout {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         Layout.fillWidth: true
         Layout.fillHeight: true
         radius: 16

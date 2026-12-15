@@ -48,6 +48,7 @@ ColumnLayout {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         Layout.fillWidth: true
         implicitHeight: grid.implicitHeight + 36
         color: Colors.surfaceContainerHigh
@@ -71,6 +72,7 @@ ColumnLayout {
             Stepper { side: "left"; label: "Left"; Layout.alignment: Qt.AlignCenter }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: preview
                 Layout.fillWidth: true
                 Layout.preferredHeight: 170
@@ -82,6 +84,7 @@ ColumnLayout {
                 readonly property real barT: 12
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     visible: root.mode === "windows"
                     color: Colors.surfaceContainerHighest
                     x: root.barSide === "right" ? parent.width - preview.barT : 0
@@ -95,6 +98,7 @@ ColumnLayout {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: area
                     readonly property real insL: 8 + (root.mode === "windows" && root.barSide === "left" ? preview.barT : 0) + root.valueOf("left") * preview.k
                     readonly property real insR: 8 + (root.mode === "windows" && root.barSide === "right" ? preview.barT : 0) + root.valueOf("right") * preview.k
@@ -117,6 +121,7 @@ ColumnLayout {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     visible: root.mode === "pill"
                     x: 8
                     y: area.y + area.height + 10
@@ -146,6 +151,7 @@ ColumnLayout {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         Layout.fillWidth: true
         implicitHeight: 56
         color: Colors.surfaceContainerHigh
@@ -197,6 +203,7 @@ ColumnLayout {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             Layout.alignment: Qt.AlignHCenter
             implicitWidth: stepRow.implicitWidth + 8
             implicitHeight: 40

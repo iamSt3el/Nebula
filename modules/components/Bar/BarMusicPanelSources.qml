@@ -37,6 +37,7 @@ Item {
         visible: root.hasTrack
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             Layout.preferredWidth: 80
             Layout.fillHeight: true
             radius: 26
@@ -89,6 +90,7 @@ Item {
                                 }
 
                                 Rectangle {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     anchors.right: parent.right
                                     anchors.top: parent.top
                                     width: 12
@@ -174,6 +176,7 @@ Item {
                 readonly property real split: Math.round(track.width * seek.shown)
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.max(0, track.split - 6)
                     height: 10
@@ -184,6 +187,7 @@ Item {
                     visible: width > 0
                 }
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     x: track.split - 2
                     anchors.verticalCenter: parent.verticalCenter
                     width: 4
@@ -193,6 +197,7 @@ Item {
                     Behavior on height { SpatialAnim { speed: "fast" } }
                 }
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     x: track.split + 6
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.max(0, track.width - x)

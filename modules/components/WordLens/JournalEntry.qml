@@ -123,6 +123,7 @@ Rectangle {
         }
 
         Text {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             visible: (root.entry.ctx ?? "") !== "" && (root.selected || (root.entry.def ?? "") === "")
             width: parent.width
             wrapMode: Text.WordWrap
@@ -145,6 +146,7 @@ Rectangle {
                 customColor: Colors.tertiary
             }
             Text {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 width: parent.width - 22
                 wrapMode: Text.WordWrap
                 textFormat: Text.StyledText
@@ -161,6 +163,7 @@ Rectangle {
             spacing: 6
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 width: parent.width
                 height: Math.max(40, input.contentHeight + 20)
                 radius: 12
@@ -169,6 +172,7 @@ Rectangle {
                 border.color: Colors.primary
 
                 TextEdit {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: input
                     x: 12
                     y: 10

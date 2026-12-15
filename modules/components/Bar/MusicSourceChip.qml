@@ -8,6 +8,7 @@ import qs.modules.customComponents
 // MPRIS clients alive at once, the transport buttons are otherwise acting on an
 // invisible choice.
 Rectangle {
+    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
     id: root
 
     readonly property string identity: ServiceMusic.activeTrack?.identity ?? ""

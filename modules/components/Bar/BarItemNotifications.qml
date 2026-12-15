@@ -49,6 +49,7 @@ Rectangle {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         visible: root.count > 0 && !root.dnd
         anchors.right: parent.right
         anchors.top: parent.top

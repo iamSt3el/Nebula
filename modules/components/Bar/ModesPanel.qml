@@ -134,6 +134,7 @@ Flickable {
             Item { Layout.fillWidth: true }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 Layout.preferredHeight: 40
                 Layout.preferredWidth: doneLabel.implicitWidth + 40
                 radius: 20

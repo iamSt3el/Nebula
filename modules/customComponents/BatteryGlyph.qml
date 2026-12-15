@@ -267,6 +267,7 @@ Item {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             visible: root.missing
             x: root.p(13)
             y: root.p(11)
@@ -313,6 +314,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         visible: root.missing && root.isRing
         x: root.p(9.5)
         y: root.p(11)
@@ -337,6 +339,7 @@ Item {
             }
         }
         Text {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             visible: root.numberShown
             width: root.p(18)
             height: root.size
@@ -389,6 +392,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         readonly property real d: Math.max(9, Math.round(root.size * 0.46))
         readonly property var at: root.isTall ? [0.74, 0.8] : root.isPill ? [0.86, 0.74]
             : root.outlined ? [0.8, 0.7] : [0.8, 0.8]

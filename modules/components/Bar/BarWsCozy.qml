@@ -99,6 +99,7 @@ Item {
                     height: 32 * cozy.k
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         x: -2 * cozy.k
                         y: lan.sy + 1 * cozy.k
                         width: 24 * cozy.k
@@ -126,6 +127,7 @@ Item {
                         }
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             x: 9.5 * cozy.k
                             width: 1 * cozy.k
                             height: 4 * cozy.k
@@ -147,6 +149,7 @@ Item {
                             Behavior on color { EffectsColorAnim {} }
 
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 anchors.centerIn: parent
                                 visible: st.occupied && !st.active
                                 width: 4 * cozy.k
@@ -167,6 +170,7 @@ Item {
                         }
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             x: 7 * cozy.k
                             y: 2.5 * cozy.k
                             width: 6 * cozy.k
@@ -222,6 +226,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: chimney
                 x: hf.width - 27 * cozy.k
                 y: 4 * cozy.k
@@ -277,6 +282,7 @@ Item {
                         height: hf.win
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             anchors.centerIn: parent
                             width: hf.win + 6 * cozy.k
                             height: hf.win + 6 * cozy.k
@@ -297,6 +303,7 @@ Item {
                         }
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             x: hf.win / 2 - 0.5 * cozy.k
                             width: 1 * cozy.k
                             height: hf.win
@@ -305,6 +312,7 @@ Item {
                         }
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             y: hf.win / 2 - 0.5 * cozy.k
                             width: hf.win
                             height: 1 * cozy.k
@@ -373,6 +381,7 @@ Item {
                     height: 18 * cozy.k
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         anchors.centerIn: parent
                         width: 18 * cozy.k
                         height: 18 * cozy.k
@@ -415,6 +424,7 @@ Item {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         anchors.centerIn: parent
                         visible: star.rad === 0
                         width: 2.6 * cozy.k
@@ -479,6 +489,7 @@ Item {
                         Behavior on height { SpatialAnim { speed: "fast" } }
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             anchors.fill: parent
                             radius: fr.shownFull ? 4.5 * cozy.k : 2.5 * cozy.k
                             color: st.active ? Qt.alpha(Colors.primary, 0.16)
@@ -550,6 +561,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 x: 3 * cozy.k
                 y: 3 * cozy.k
                 width: 26 * cozy.k
@@ -570,6 +582,7 @@ Item {
                     rotation: df.ang(tick.index)
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         x: 15 * cozy.k
                         y: -1 * cozy.k
                         width: 3.5 * cozy.k
@@ -588,6 +601,7 @@ Item {
                 Behavior on rotation { SpatialAnim {} }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     x: -1.5 * cozy.k
                     y: -1.5 * cozy.k
                     width: 12 * cozy.k
@@ -598,6 +612,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 x: 12.8 * cozy.k
                 y: 12.8 * cozy.k
                 width: 6.4 * cozy.k

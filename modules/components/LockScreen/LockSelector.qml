@@ -254,6 +254,7 @@ Scope {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         anchors.fill: parent
                         color: Qt.alpha(Colors.surface, LockSession.light ? 0.5 : 0.35)
                     }
@@ -331,6 +332,7 @@ Scope {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         implicitWidth: applyRow.implicitWidth + 56 * root.u
                         implicitHeight: 52 * root.u
                         radius: applyArea.containsMouse ? 16 * root.u : height / 2
@@ -453,6 +455,7 @@ Scope {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         x: 24 * root.u
                         y: 22 * root.u
                         width: badgeRow.implicitWidth + 30 * root.u
@@ -562,6 +565,7 @@ Scope {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: handleRow.implicitWidth + 48 * root.u
                         height: 44 * root.u
@@ -707,6 +711,7 @@ Scope {
                                         }
                                         Item { Layout.fillWidth: true }
                                         Rectangle {
+                                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                             visible: thumb.index === root.appliedIndex
                                             implicitWidth: inUse.implicitWidth + 20 * root.u
                                             implicitHeight: 26 * root.u
@@ -735,6 +740,7 @@ Scope {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: 48 * root.u - (1 - root.toast) * 24 * root.u
                     visible: root.toast > 0

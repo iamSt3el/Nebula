@@ -60,6 +60,7 @@ Item {
     ]
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.fill: parent
         color: Qt.alpha(Colors.scrim, 0.35 * sheet.openT)
 
@@ -70,6 +71,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: card
         anchors.centerIn: parent
         width: Math.min(760, sheet.width - 48)

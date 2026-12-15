@@ -52,6 +52,7 @@ WidgetHost {
     }
 
     component Field: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: field
         property alias input: ti
         property string hint: ""
@@ -68,6 +69,7 @@ WidgetHost {
             customColor: Colors.outline
         }
         TextInput {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: ti
             anchors.fill: parent
             anchors.leftMargin: 10
@@ -306,6 +308,7 @@ WidgetHost {
                         input.onAccepted: root.tryAdd()
                     }
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.preferredWidth: 34
                         Layout.preferredHeight: 34
                         radius: 17

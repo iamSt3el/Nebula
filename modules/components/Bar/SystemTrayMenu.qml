@@ -11,7 +11,6 @@ PopupWindow{
     id: root
     implicitWidth: 240
     implicitHeight: container.implicitHeight + 10
-    //implicitHeight: 320
     visible: true
     signal close
     color: "transparent"
@@ -176,6 +175,7 @@ PopupWindow{
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         implicitWidth: 230
                         implicitHeight: groupCol.implicitHeight + 10
                         radius: 15
@@ -191,6 +191,7 @@ PopupWindow{
                                 model: modelData
 
                                 Rectangle {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     id: itemRow
                                     property var entry: modelData
                                     width: 220

@@ -99,6 +99,7 @@ Item {
                 Repeater {
                     model: root.presets
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         id: preset
                         required property var modelData
                         Layout.fillWidth: true
@@ -155,6 +156,7 @@ Item {
                             spacing: 10
 
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 Layout.preferredWidth: 34
                                 Layout.preferredHeight: 34
                                 radius: 12

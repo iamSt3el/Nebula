@@ -71,12 +71,14 @@ QtObject {
     }
 
     component Divider: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         implicitWidth: 1
         implicitHeight: 24
         color: Colors.outlineVariant
     }
 
     component Card: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         color: Colors.surfaceContainer
         border.width: 1
         border.color: Qt.alpha(Colors.outline, 0.18)

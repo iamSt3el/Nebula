@@ -93,6 +93,7 @@ WidgetHost {
                     height: bars.height
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         id: bar
                         anchors.left: parent.left
                         anchors.right: parent.right

@@ -107,37 +107,40 @@ Singleton {
         repeat: true
         triggeredOnStart: true
         running: root._refCount > 0
-        onTriggered: fanProc.running = true
+        onTriggered: fanFile.reload()
     }
 
-    Process {
-        id: fanProc
-        command: ["cat", "/run/nebula-fans"]
-        property var next: []
-        stdout: SplitParser {
-            onRead: data => fanProc.next = data.trim().split(/\s+/).map(v => parseInt(v)).filter(v => !isNaN(v))
+    FileView {
+        id: fanFile
+        path: "/run/nebula-fans"
+        blockLoading: false
+        printErrors: false
+        onLoaded: {
+            const lines = text().trim().split("\n")
+            root.fanRpms = lines[lines.length - 1].trim().split(/\s+/).map(v => parseInt(v)).filter(v => !isNaN(v))
         }
-        onExited: {
-            root.fanRpms = fanProc.next
-            fanProc.next = []
-        }
+        onLoadFailed: root.fanRpms = []
     }
 
     function getUptime() {
-        uptimeProc.running = true
+        uptimeFile.reload()
         return uptime
     }
 
-    Process {
-        id: uptimeProc
-        command: ["bash", "-c", "uptime -p | sed 's/up //' | sed 's/ hours*/h/' | sed 's/ minutes*/m/' | sed 's/,//g'"]
-
-        property string buffer: ""
-
-        stdout: SplitParser {
-            onRead: data => uptimeProc.buffer = data
+    FileView {
+        id: uptimeFile
+        path: "/proc/uptime"
+        blockLoading: false
+        onLoaded: {
+            const s = Math.floor(Number(text().split(" ")[0]) || 0)
+            const d = Math.floor(s / 86400)
+            const h = Math.floor((s % 86400) / 3600)
+            const m = Math.floor((s % 3600) / 60)
+            const parts = []
+            if (d > 0) parts.push(d + (d === 1 ? " day" : " days"))
+            if (h > 0) parts.push(h + "h")
+            if (m > 0 || parts.length === 0) parts.push(m + "m")
+            root.uptime = parts.join(" ")
         }
-
-        onExited: root.uptime = uptimeProc.buffer
     }
 }

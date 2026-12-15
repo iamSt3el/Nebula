@@ -210,7 +210,7 @@ Item {
         nameFilters: ["Nebula layouts (*.json)"]
         onAccepted: {
             GlobalStates.fileDialogOpen = false
-            root.run(["import", importPicker.file.toString().replace(/^file:\/\//, "")], "Layout imported")
+            root.run(["import", Paths.fromUrl(importPicker.file)], "Layout imported")
         }
         onRejected: GlobalStates.fileDialogOpen = false
     }
@@ -422,7 +422,7 @@ Item {
                     icon: "ios_share"
                     title: "Export"
                     subtitle: "Copies the layout file to Downloads"
-                    onClicked: root.run(["export", root.selectedId, Quickshell.env("HOME") + "/Downloads"], "Copied to Downloads")
+                    onClicked: root.run(["export", root.selectedId, Paths.home + "/Downloads"], "Copied to Downloads")
                 }
 
                 StageRow {

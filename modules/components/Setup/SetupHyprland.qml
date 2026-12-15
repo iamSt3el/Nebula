@@ -67,6 +67,7 @@ SetupSection {
             model: root.setup.conflicts.slice(0, 4)
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: clash
 
                 required property var modelData

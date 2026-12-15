@@ -61,6 +61,7 @@ WidgetHost {
                     spacing: 6
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         implicitWidth: 28
                         implicitHeight: 28
                         radius: 14

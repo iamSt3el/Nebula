@@ -121,6 +121,7 @@ Item {
                     spacing: 6
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.preferredWidth: 6
                         Layout.preferredHeight: 6
                         radius: 3
@@ -138,6 +139,7 @@ Item {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         visible: row.workspace > 0
                         implicitWidth: wsLabel.implicitWidth + 14
                         implicitHeight: 20
@@ -155,6 +157,7 @@ Item {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.preferredWidth: 28
                         Layout.preferredHeight: 28
                         radius: 14

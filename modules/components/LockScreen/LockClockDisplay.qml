@@ -117,6 +117,7 @@ Item {
         scale: 0.4 + 0.6 * root.p
 
         Text {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             text: ":"
             color: Colors.primary
             font.family: root.family

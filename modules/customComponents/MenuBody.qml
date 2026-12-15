@@ -35,6 +35,7 @@ Item {
         spacing: 6
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             visible: root.title !== ""
             Layout.fillWidth: true
             implicitHeight: 52
@@ -48,6 +49,7 @@ Item {
                 spacing: 10
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     visible: root.thumbSource !== ""
                     Layout.preferredWidth: 44
                     Layout.preferredHeight: 36
@@ -108,6 +110,7 @@ Item {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             visible: root.actions.length > 0
             Layout.fillWidth: true
             implicitHeight: menuBodyActions.implicitHeight

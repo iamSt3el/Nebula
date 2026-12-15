@@ -260,6 +260,7 @@ Item {
                 Rectangle { width: 4; height: 4; radius: 2; color: dc.isToday ? Colors.primaryText : Colors.primary }
             }
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 visible: dc.holiday
                 width: 4; height: 4; radius: 2
                 color: dc.isToday ? Colors.primaryText : Colors.tertiary
@@ -306,6 +307,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: sheet
                 readonly property var items: root.itemsOn(root.selDate)
                 readonly property bool isToday: root.same(root.selDate, root.todayDate)
@@ -430,6 +432,7 @@ Item {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     visible: parent.todayRow >= 0
                     x: 0
                     y: 20 + parent.todayRow * parent.rowH + 2
@@ -617,6 +620,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 readonly property var shown: root.hoverDate ?? root.selDate
                 readonly property var items: root.itemsOn(shown)
                 Layout.fillWidth: true

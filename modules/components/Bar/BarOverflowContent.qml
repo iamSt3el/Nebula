@@ -66,6 +66,7 @@ Item {
             model: root.blockIds
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: row
                 required property string modelData
                 readonly property var info: BarLayout.blockById(row.modelData)

@@ -216,12 +216,14 @@ Item {
     function redo() { EditSession.redo() }
 
     component Divider: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         implicitWidth: 1
         implicitHeight: 24
         color: Colors.outlineVariant
     }
 
     component Glass: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         color: Colors.surfaceContainer
         border.width: 1
         border.color: Qt.alpha(Colors.outline, 0.18)
@@ -286,6 +288,7 @@ Item {
         Repeater {
             model: guides.lines.v
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 required property real modelData
                 x: root.stageX + modelData * root.stageScale - 0.75
                 width: 1.5
@@ -297,6 +300,7 @@ Item {
         Repeater {
             model: guides.lines.h
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 required property real modelData
                 y: root.stageY + modelData * root.stageScale - 0.75
                 height: 1.5
@@ -315,12 +319,14 @@ Item {
                 width: modelData.w * root.stageScale
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     width: parent.width
                     height: 1.5
                     color: Colors.tertiary
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: 6
                     width: gapText.implicitWidth + 14
@@ -530,6 +536,7 @@ Item {
                     spacing: 8
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         implicitWidth: 26
                         implicitHeight: 26
                         radius: 8
@@ -568,6 +575,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: sizeGroup
                 readonly property var t: root.target
                 readonly property bool sizable: t !== null && t.resizable
@@ -603,6 +611,7 @@ Item {
                         model: sizeGroup.presets
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             id: preset
                             required property var modelData
                             readonly property bool on: sizeGroup.t !== null
@@ -710,6 +719,7 @@ Item {
                 model: root.hasStyles ? root.family.items : []
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: styleRowItem
                     required property var modelData
                     readonly property bool on: WidgetCatalog.isActive(styleRowItem.modelData)
@@ -796,6 +806,7 @@ Item {
                 Loader {
                     Layout.fillWidth: true
                     active: optionsCard.visible
+                    visible: active
                     sourceComponent: root.target ? root.target.optionsComponent : null
                 }
             }
@@ -844,6 +855,7 @@ Item {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     Layout.preferredWidth: 260
                     implicitHeight: 40
                     radius: 20
@@ -864,6 +876,7 @@ Item {
                         }
 
                         TextInput {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             id: trayInput
                             Layout.fillWidth: true
                             clip: true
@@ -1101,6 +1114,7 @@ Item {
                                 spacing: 8
 
                                 Rectangle {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     id: cardThumb
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
@@ -1121,6 +1135,7 @@ Item {
                                     }
 
                                     Rectangle {
+                                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                         visible: trayCard.active || trayCard.famOn
                                         anchors.left: parent.left
                                         anchors.top: parent.top
@@ -1153,6 +1168,7 @@ Item {
                                     }
 
                                     Rectangle {
+                                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                         implicitWidth: 28
                                         implicitHeight: 28
                                         radius: 14

@@ -93,7 +93,7 @@ Item {
     function paths(urls) {
         const out = []
         for (let i = 0; i < urls.length; i++)
-            out.push(decodeURIComponent(urls[i].toString().replace(/^file:\/\//, "")))
+            out.push(Paths.fromUrl(urls[i]))
         return out
     }
 
@@ -146,6 +146,7 @@ Item {
     }
 
     component Avatar: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: av
         property string name: ""
         property string photo: ""
@@ -181,6 +182,7 @@ Item {
     }
 
     component Field: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: field
         property string hint: ""
         property string doneHint: ""
@@ -208,6 +210,7 @@ Item {
             spacing: 8
 
             TextInput {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: input
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -359,6 +362,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 visible: tb.badge > 0
                 implicitWidth: Math.max(18, badgeText.implicitWidth + 8)
                 implicitHeight: 18
@@ -443,6 +447,7 @@ Item {
                     RowLayout {
                         spacing: 5
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             implicitWidth: 7
                             implicitHeight: 7
                             radius: 4
@@ -541,6 +546,7 @@ Item {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             Layout.fillWidth: true
             visible: root.ready
             implicitHeight: 44
@@ -574,6 +580,7 @@ Item {
                 spacing: 12
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     Layout.fillWidth: true
                     visible: root.call !== null
                     implicitHeight: callCol.implicitHeight + 24
@@ -592,6 +599,7 @@ Item {
                             spacing: 12
 
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 implicitWidth: 44
                                 implicitHeight: 44
                                 radius: 22
@@ -667,6 +675,7 @@ Item {
                         }
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             Layout.fillWidth: true
                             visible: root.callReply
                             implicitHeight: callReplies.implicitHeight + 20
@@ -758,6 +767,7 @@ Item {
                             }
 
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 Layout.fillWidth: true
                                 visible: miss.open
                                 implicitHeight: missReplies.implicitHeight + 20
@@ -793,6 +803,7 @@ Item {
                         }
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             Layout.fillWidth: true
                             implicitHeight: items.implicitHeight
                             radius: 18
@@ -815,6 +826,7 @@ Item {
                                         implicitHeight: noteCol.implicitHeight + 24
 
                                         Rectangle {
+                                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                             visible: note.index > 0
                                             x: 12
                                             width: parent.width - 24
@@ -990,6 +1002,7 @@ Item {
                     spacing: 8
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.alignment: Qt.AlignHCenter
                         implicitWidth: 56
                         implicitHeight: 56
@@ -1220,6 +1233,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 Layout.fillWidth: true
                 visible: root.mode === "waiting" || root.mode === "asked"
                 implicitHeight: 84
@@ -1243,12 +1257,14 @@ Item {
                 spacing: 10
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     Layout.fillWidth: true
                     implicitHeight: 4
                     radius: 2
                     color: Colors.surfaceContainerHighest
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         width: parent.width * Math.max(0, 1 - (root.now - ServicePhone.pairSince) / 30000)
                         height: parent.height
                         radius: 2
@@ -1270,6 +1286,7 @@ Item {
                 spacing: 10
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     Layout.alignment: Qt.AlignHCenter
                     implicitWidth: 84
                     implicitHeight: 84
@@ -1421,6 +1438,7 @@ Item {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.fill: parent
         anchors.margins: 8
         visible: root.dragging && root.tab !== "send"

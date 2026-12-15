@@ -453,6 +453,7 @@ Item {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             Layout.fillWidth: true
             implicitHeight: logCol.implicitHeight + 26
             radius: 24
@@ -615,6 +616,7 @@ Item {
                                 spacing: 10
 
                                 Rectangle {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     implicitWidth: 34
                                     implicitHeight: 34
                                     radius: 12

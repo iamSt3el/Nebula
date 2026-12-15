@@ -32,6 +32,7 @@ Item {
         visible: false
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             anchors.fill: parent
             color: Colors.primaryContainer
         }

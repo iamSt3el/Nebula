@@ -63,6 +63,7 @@ Scope {
                 model: ServiceTuck.tucked
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: tab
                     required property var modelData
                     readonly property bool hot: tabArea.containsMouse || win.hoverAddr === tab.modelData.address
@@ -94,6 +95,7 @@ Scope {
                             customColor: Colors.primary
                         }
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: 3
                             height: 16
@@ -129,6 +131,7 @@ Scope {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: card
             readonly property var entry: win.hovered
             visible: !!card.entry
@@ -160,6 +163,7 @@ Scope {
                 RowLayout {
                     spacing: 10
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.preferredWidth: 36
                         Layout.preferredHeight: 36
                         radius: 12
@@ -194,6 +198,7 @@ Scope {
                     Layout.fillWidth: true
                     spacing: 6
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.fillWidth: true
                         Layout.preferredHeight: 34
                         radius: 12

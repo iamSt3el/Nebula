@@ -79,6 +79,7 @@ ColumnLayout {
         spacing: 12
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             Layout.preferredWidth: 48
             Layout.preferredHeight: 48
             radius: 16
@@ -158,6 +159,7 @@ ColumnLayout {
         spacing: 10
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             Layout.preferredWidth: root.railW
             Layout.fillHeight: true
             visible: !root.compact
@@ -326,6 +328,7 @@ ColumnLayout {
                         }
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             anchors.bottom: parent.bottom
                             anchors.bottomMargin: 3
                             anchors.horizontalCenter: parent.horizontalCenter

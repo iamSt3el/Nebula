@@ -162,6 +162,7 @@ Item {
                                   Colors.primary, seg.lit)
 
                     Text {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         anchors.centerIn: parent
                         text: seg.modelData.toString()
                         font.family: SettingsConfig.general.defaultFont ?? "Rubik"
@@ -375,6 +376,7 @@ Item {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 visible: ex.present
                 width: wv.r * 2
                 height: wv.r * 2

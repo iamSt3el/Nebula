@@ -164,6 +164,7 @@ WidgetHost {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 x: 141 - width / 2
                 y: 141 - height / 2
                 width: 30
@@ -183,6 +184,7 @@ WidgetHost {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 visible: root.hasBattery
                 x: 58 - width / 2
                 y: 141 - height / 2
@@ -270,6 +272,7 @@ WidgetHost {
                 Behavior on color { EffectsColorAnim {} }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     anchors.centerIn: parent
                     width: 4
                     height: 4

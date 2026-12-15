@@ -17,6 +17,7 @@ Item {
     readonly property real shown: Math.max(0, Math.min(1, root.progress))
 
     ClippingRectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.fill: parent
         radius: root.cornerRadius
         color: Colors.surfaceContainerHighest
@@ -59,6 +60,7 @@ Item {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             x: Math.round(parent.width * root.shown) - 1
             width: 2
             height: parent.height

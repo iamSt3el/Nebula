@@ -170,6 +170,7 @@ Rectangle {
     }
 
     component SmallButton: Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: smb
         property string icon: ""
         property bool lit: false
@@ -204,6 +205,7 @@ Rectangle {
             spacing: 10
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 Layout.fillWidth: true
                 Layout.preferredHeight: 44
                 radius: 22
@@ -234,6 +236,7 @@ Rectangle {
                         }
 
                         TextInput {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             id: searchInput
                             anchors.fill: parent
                             verticalAlignment: TextInput.AlignVCenter
@@ -362,6 +365,7 @@ Rectangle {
                         spacing: 8
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             Layout.preferredWidth: 26
                             Layout.preferredHeight: 26
                             radius: 13
@@ -617,6 +621,7 @@ Rectangle {
                     spacing: 6
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         implicitWidth: keyText.implicitWidth + 12
                         implicitHeight: 20
                         radius: 6

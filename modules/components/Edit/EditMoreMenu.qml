@@ -7,6 +7,7 @@ import qs.modules.settings
 import qs.modules.customComponents
 
 Rectangle {
+    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
     id: menu
     property bool open: false
     property var entries: []
@@ -51,6 +52,7 @@ Rectangle {
                 spacing: 2
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     visible: entry.modelData.divider === true
                     Layout.fillWidth: true
                     Layout.leftMargin: 10
@@ -110,6 +112,7 @@ Rectangle {
                         }
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             visible: (entry.modelData.keys ?? "") !== ""
                             implicitHeight: 22
                             implicitWidth: keyText.implicitWidth + 14

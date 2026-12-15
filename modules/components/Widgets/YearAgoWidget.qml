@@ -37,6 +37,7 @@ WidgetHost {
                 Layout.fillHeight: true
 
                 ClippingRectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: frame
                     anchors.fill: parent
                     topLeftRadius: frame.width / 2
@@ -47,7 +48,7 @@ WidgetHost {
 
                     Image {
                         anchors.fill: parent
-                        source: root.pick ? "file://" + root.pick.path : (root.preview ? WallpaperTheme.wallpaper : "")
+                        source: root.pick ? root.pick.path : (root.preview ? WallpaperTheme.wallpaper : "")
                         sourceSize.width: 480
                         sourceSize.height: 480
                         fillMode: Image.PreserveAspectCrop

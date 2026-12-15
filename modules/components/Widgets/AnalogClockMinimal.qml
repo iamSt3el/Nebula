@@ -29,6 +29,7 @@ WidgetHost {
 
     // 12 o'clock dot — absolute y so it's independent of ShapeCanvas geometry
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         x: root.width  / 2 - width  / 2
         y: root.height / 2 - root.clockSize / 2 + 12
         width: 6; height: 6; radius: 3
@@ -37,6 +38,7 @@ WidgetHost {
 
     // Hour hand
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.verticalCenter
         width: 6
@@ -52,6 +54,7 @@ WidgetHost {
 
     // Minute hand
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.verticalCenter
         width: 3
@@ -64,6 +67,7 @@ WidgetHost {
 
     // Second hand
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.verticalCenter
         width: 2
@@ -79,6 +83,7 @@ WidgetHost {
 
     // Center dot
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.centerIn: parent
         width: 8; height: 8; radius: 4
         color: Colors.surfaceVariantText
@@ -87,6 +92,7 @@ WidgetHost {
 
     // Date badge — absolute position, ~65% radius at 4 o'clock direction
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: badge
         x: root.width  / 2 + root.clockSize * 0.36 - width  / 2
         y: root.height / 2 + root.clockSize * 0.04 - height / 2

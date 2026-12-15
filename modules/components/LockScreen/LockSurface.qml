@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Quickshell
 import QtQuick.Effects
 import QtQuick.Shapes
 import qs.modules.settings
@@ -453,7 +454,7 @@ Item {
             visible: root._bands.length > 0
             property var source: wipeWall
             property var mask: barImage
-            fragmentShader: Qt.resolvedUrl("../../../shaders/qsb/barwipe.frag.qsb")
+            fragmentShader: Qt.resolvedUrl(Quickshell.shellPath("shaders/qsb/barwipe.frag.qsb"))
         }
 
         Shape {

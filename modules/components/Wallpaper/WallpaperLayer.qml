@@ -1,7 +1,6 @@
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
-import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
 import qs.modules.utils
@@ -13,7 +12,7 @@ Scope {
     id: root
 
 
-    readonly property string source: WallpaperTheme.wallpaperScreen !== "" ? "file://" + WallpaperTheme.wallpaperScreen : ""
+    readonly property string source: WallpaperTheme.wallpaperScreen !== "" ? WallpaperTheme.wallpaperScreen : ""
     readonly property var effects: ({
         ink: { mode: 0, duration: 1600 },
         ember: { mode: 1, duration: 1900 },
@@ -165,7 +164,9 @@ Scope {
                 }
                 return a > 0 ? { cx: sx / a, cy: sy / a, area: a } : null
             }
-            readonly property bool camOn: root.cameraOn && win.camRect !== null
+            readonly property bool frontIsSnap: ServiceVideoWall.snapshot !== ""
+                && win.frontImg.source.toString() === ServiceVideoWall.snapshot
+            readonly property bool camOn: root.cameraOn && win.camRect !== null && !root.videoFrame && !win.frontIsSnap
                 && !ServiceFarewell.busy && ServiceArrival.idle
             property real cam: win.camOn ? 1 : 0
             Behavior on cam {
@@ -217,11 +218,42 @@ Scope {
                 const need = Math.max(0.6 * sxu / fx, 0.6 * syu / fy)
                 return Math.max(base, 1 / Math.max(0.5, 1 - need))
             }
-            readonly property bool depthOk: depthImg.status === Image.Ready && WallpaperTheme.wallpaperDepthFor !== ""
-                && win.frontImg.source.toString() === "file://" + WallpaperTheme.wallpaperDepthFor
-                && !swap.running && !win.jumping
-            property real depthMix: win.depthOk ? 1 : 0
-            Behavior on depthMix { NumberAnimation { duration: 350 } }
+            property string depthPath: ""
+            property string depthFor: ""
+            readonly property bool depthMatch: depthImg.status === Image.Ready && win.depthFor !== ""
+                && win.frontImg.source.toString() === win.depthFor
+            readonly property bool depthOk: win.depthMatch && !swap.running
+            property real depthMix: 0
+            onDepthOkChanged: {
+                depthAnim.stop()
+                depthAnim.to = win.depthOk ? 1 : 0
+                depthAnim.duration = win.depthOk ? 900 : 350
+                depthAnim.start()
+            }
+
+            NumberAnimation {
+                id: depthAnim
+                target: win
+                property: "depthMix"
+                easing.type: Easing.InOutCubic
+            }
+
+            function syncDepth() {
+                const p = WallpaperTheme.wallpaperDepth, f = WallpaperTheme.wallpaperDepthFor
+                if (p === "" || win.moving || (p === win.depthPath && f === win.depthFor))
+                    return
+                depthAnim.stop()
+                win.depthMix = 0
+                win.depthPath = p
+                win.depthFor = f
+            }
+
+            Connections {
+                target: WallpaperTheme
+                function onWallpaperDepthChanged() {
+                    win.syncDepth()
+                }
+            }
 
             property bool aFront: true
             readonly property Image frontImg: win.aFront ? imgA : imgB
@@ -233,6 +265,20 @@ Scope {
             property real swapSeed: 0
 
             property bool jumping: false
+            readonly property bool moving: swap.running || win.jumping
+            property bool counted: false
+            onMovingChanged: {
+                win.countMove(win.moving)
+                if (!win.moving)
+                    Qt.callLater(win.syncDepth)
+            }
+            Component.onDestruction: win.countMove(false)
+            function countMove(on) {
+                if (on === win.counted)
+                    return
+                win.counted = on
+                GlobalStates.wallpaperMoves = Math.max(0, GlobalStates.wallpaperMoves + (on ? 1 : -1))
+            }
             property string jumpKind: "slingshot"
             property var jumpGeom: null
             property real jumpT: 0
@@ -255,6 +301,7 @@ Scope {
             onLiveWsChanged: if (win.liveWs > 0) win.glideWs = win.liveWs
             Component.onCompleted: {
                 if (win.liveWs > 0) win.glideWs = win.liveWs
+                win.syncDepth()
                 win.load()
             }
 
@@ -319,7 +366,7 @@ Scope {
                     win.endJump()
                     win.finish()
                 }
-                win.backImg.source = "file://" + s
+                win.backImg.source = s
                 if (win.backImg.status === Image.Ready)
                     win.ready(win.backImg)
             }
@@ -347,7 +394,7 @@ Scope {
 
             function ready(img) {
                 if (img === win.backImg && ServiceVideoWall.handing && ServiceVideoWall.snapshot !== ""
-                        && img.source.toString() === "file://" + ServiceVideoWall.snapshot) {
+                        && img.source.toString() === ServiceVideoWall.snapshot) {
                     win.aFront = !win.aFront
                     win.backImg.source = ""
                     ServiceVideoWall.snapShown(win.modelData.name)
@@ -404,6 +451,8 @@ Scope {
                 win.jumpT = 0
                 win.jumping = true
                 launchTimer.restart()
+                if (win.flyerWarm && win.flyReady)
+                    Qt.callLater(win.launch)
             }
 
             function launch() {
@@ -472,7 +521,7 @@ Scope {
             Image {
                 id: depthImg
                 visible: false
-                source: WallpaperTheme.wallpaperDepth !== "" ? "file://" + WallpaperTheme.wallpaperDepth : ""
+                source: win.depthPath
                 asynchronous: true
                 cache: false
             }
@@ -493,9 +542,13 @@ Scope {
                     property vector2d shift: Qt.vector2d(win.camSx * win.camShift * win.height / Math.max(1, win.width),
                                                          win.camSy * win.camShift)
                     property real zoom: win.camZoom
-                    property real depthMix: win.depthMix
+                    property real depthMix: win.depthMatch ? win.depthMix : 0
                     property var depthTex: depthImg.status === Image.Ready ? depthImg : win.frontImg
-                    fragmentShader: Qt.resolvedUrl("../../../shaders/qsb/wallcam.frag.qsb")
+                    property vector4d hole: win.jf && win.jf.under && win.width > 0 && win.height > 0
+                        ? Qt.vector4d(win.jf.x / win.width, win.jf.y / win.height, win.jf.w / win.width, win.jf.h / win.height)
+                        : Qt.vector4d(0, 0, 0, 0)
+                    property real holeOn: win.jf && win.jf.under ? 1 : 0
+                    fragmentShader: Qt.resolvedUrl(Quickshell.shellPath("shaders/qsb/wallcam.frag.qsb"))
                 }
 
             Image {
@@ -542,7 +595,7 @@ Scope {
                 property vector4d toView: win.viewFor(win.backImg)
                 property var fromTex: win.frontImg
                 property var toTex: win.backImg
-                fragmentShader: Qt.resolvedUrl("../../../shaders/qsb/wallswap.frag.qsb")
+                fragmentShader: Qt.resolvedUrl(Quickshell.shellPath("shaders/qsb/wallswap.frag.qsb"))
             }
 
             ShaderEffect {
@@ -558,7 +611,7 @@ Scope {
                 property vector4d view: win.jumpView
                 property var fromTex: win.frontImg
                 property var toTex: win.backImg
-                fragmentShader: Qt.resolvedUrl("../../../shaders/qsb/walljump.frag.qsb")
+                fragmentShader: Qt.resolvedUrl(Quickshell.shellPath("shaders/qsb/walljump.frag.qsb"))
             }
             }
 
@@ -588,8 +641,25 @@ Scope {
                 opacity: win.arr ? win.arr.dark : 0
             }
 
+            property bool flyerWarm: false
+            property bool flyReady: false
+            onJumpingChanged: {
+                if (win.jumping) {
+                    flyerLinger.stop()
+                    win.flyerWarm = true
+                } else {
+                    flyerLinger.restart()
+                }
+            }
+
+            Timer {
+                id: flyerLinger
+                interval: 4000
+                onTriggered: win.flyerWarm = false
+            }
+
             Loader {
-                active: win.jumping
+                active: win.jumping || win.flyerWarm
                 sourceComponent: PanelWindow {
                     screen: win.modelData
                     anchors { top: true; left: true; right: true; bottom: true }
@@ -619,29 +689,42 @@ Scope {
                         height: flyer.f ? flyer.f.h : 0
                         rotation: flyer.f ? flyer.f.rot : 0
 
-                        RectangularShadow {
-                            anchors.fill: parent
-                            radius: face.radius
-                            offset.y: 22 * (flyer.f ? flyer.f.sh : 0)
-                            blur: 60 * (flyer.f ? flyer.f.sh : 0)
-                            color: Qt.rgba(0, 0, 0, 0.55 * (flyer.f ? flyer.f.sh : 0))
+                        Image {
+                            id: flyImg
+                            visible: false
+                            source: win.wanted
+                            sourceSize.width: Math.round(win.width * 0.3)
+                            mipmap: true
+                            asynchronous: true
+                            onStatusChanged: {
+                                win.flyReady = status === Image.Ready || status === Image.Error
+                                if (win.flyReady)
+                                    win.launch()
+                            }
+                            Component.onCompleted: {
+                                win.flyReady = status === Image.Ready
+                                if (win.flyReady)
+                                    win.launch()
+                            }
+                            Component.onDestruction: win.flyReady = false
                         }
 
-                        ClippingRectangle {
-                            id: face
-                            anchors.fill: parent
-                            radius: flyer.f ? Math.min(flyer.f.r, height / 2) : 0
-                            color: Colors.surfaceContainer
-
-                            Image {
-                                anchors.fill: parent
-                                source: win.wanted
-                                sourceSize.width: Math.round(win.width * 0.3)
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                                onStatusChanged: if (status === Image.Ready || status === Image.Error) win.launch()
-                                Component.onCompleted: if (status === Image.Ready) win.launch()
-                            }
+                        ShaderEffect {
+                            readonly property real sh: flyer.f ? flyer.f.sh : 0
+                            property real soft: 8 + 52 * sh
+                            property real drop: 22 * sh
+                            property real pad: Math.ceil(soft + drop + 4)
+                            x: -pad
+                            y: -pad
+                            width: flyer.width + 2 * pad
+                            height: flyer.height + 2 * pad
+                            visible: flyImg.status === Image.Ready
+                            property var source: flyImg
+                            property vector2d itemSize: Qt.vector2d(width, height)
+                            property vector2d imageSize: Qt.vector2d(flyImg.implicitWidth, flyImg.implicitHeight)
+                            property real radius: flyer.f ? flyer.f.r : 0
+                            property real shadow: sh
+                            fragmentShader: Qt.resolvedUrl(Quickshell.shellPath("shaders/qsb/wallfly.frag.qsb"))
                         }
                     }
                     }
@@ -649,6 +732,7 @@ Scope {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 anchors.fill: parent
                 visible: KindleMode.wallpaper === "blank"
                 color: Colors.surfaceContainer

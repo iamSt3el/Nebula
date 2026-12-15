@@ -13,6 +13,7 @@ Item {
     implicitHeight: 24
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.fill: parent
         visible: !!root.host && root.host.editing
         radius: 6

@@ -46,6 +46,7 @@ PanelWindow {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: scrim
         anchors.fill: parent
         color: Qt.alpha(Colors.scrim, 0.55)
@@ -65,6 +66,7 @@ PanelWindow {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: card
             anchors.centerIn: parent
             width: 380
@@ -100,6 +102,7 @@ PanelWindow {
                     spacing: 12
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         Layout.preferredWidth: 40
                         Layout.preferredHeight: 40
                         radius: 20
@@ -150,6 +153,7 @@ PanelWindow {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     Layout.fillWidth: true
                     Layout.preferredHeight: 52
                     visible: promptWindow.askName
@@ -182,6 +186,7 @@ PanelWindow {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     Layout.fillWidth: true
                     Layout.preferredHeight: 52
                     radius: 16

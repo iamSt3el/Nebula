@@ -45,6 +45,7 @@ Rectangle {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.centerIn: parent
         width: 400
         implicitHeight: body.implicitHeight + 48
@@ -110,6 +111,7 @@ Rectangle {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     Layout.fillWidth: true
                     implicitHeight: 52
                     topLeftRadius: 4
@@ -117,6 +119,7 @@ Rectangle {
                     color: Colors.surfaceContainerHighest
 
                     TextInput {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         id: field
 
                         anchors {
@@ -139,6 +142,7 @@ Rectangle {
                     }
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         anchors.bottom: parent.bottom
                         width: parent.width
                         height: field.activeFocus ? 2 : 1

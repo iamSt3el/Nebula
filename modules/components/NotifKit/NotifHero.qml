@@ -5,6 +5,7 @@ import qs.modules.utils
 import qs.modules.customComponents
 
 ClippingRectangle {
+    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
     id: hero
 
     property var notif: null
@@ -14,7 +15,7 @@ ClippingRectangle {
 
     readonly property string src: {
         const s = IconUtil.imageSource(hero.notif?.image)
-        return s.startsWith("file://") ? s : ""
+        return s.startsWith("file://") ? decodeURIComponent(s.slice(7)) : s.startsWith("/") ? s : ""
     }
     property int realW: 0
     property int realH: 0
@@ -36,9 +37,8 @@ ClippingRectangle {
         hero.realH = 0
         if (hero.src === "")
             return
-        const path = decodeURIComponent(hero.src.slice(7))
         dims.target = hero.src
-        dims.command = ["magick", "identify", "-ping", "-format", "%w %h", path + "[0]"]
+        dims.command = ["magick", "identify", "-ping", "-format", "%w %h", hero.src + "[0]"]
         dims.running = true
     }
 
@@ -65,6 +65,7 @@ ClippingRectangle {
     }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         visible: hero.showDims
         anchors.left: parent.left
         anchors.bottom: parent.bottom

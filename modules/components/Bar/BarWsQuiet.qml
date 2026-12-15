@@ -254,6 +254,7 @@ Item {
                         height: 6 * quiet.k
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             y: corner.atBottom ? parent.height - 2 * quiet.k : 0
                             width: parent.width
                             height: 2 * quiet.k
@@ -262,6 +263,7 @@ Item {
                         }
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             x: corner.atRight ? parent.width - 2 * quiet.k : 0
                             width: 2 * quiet.k
                             height: parent.height

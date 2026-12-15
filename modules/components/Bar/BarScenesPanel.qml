@@ -92,6 +92,7 @@ Item {
                             Layout.fillWidth: true
                             spacing: 10
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 Layout.preferredWidth: 38
                                 Layout.preferredHeight: 38
                                 radius: 13
@@ -129,6 +130,7 @@ Item {
                                 onClicked: ServiceScenes.remove(sc.modelData.id)
                             }
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 Layout.preferredWidth: restoreRow.implicitWidth + 22
                                 Layout.preferredHeight: 34
                                 radius: 12
@@ -158,6 +160,7 @@ Item {
                             Repeater {
                                 model: sc.modelData.apps
                                 Rectangle {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     id: chip
                                     required property var modelData
                                     width: chipRow.implicitWidth + 12
@@ -200,6 +203,7 @@ Item {
                         spacing: 8
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             Layout.preferredWidth: 38
                             Layout.preferredHeight: 38
                             radius: 13
@@ -219,11 +223,13 @@ Item {
                         }
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             Layout.fillWidth: true
                             Layout.preferredHeight: 38
                             radius: 12
                             color: Colors.surfaceContainerHighest
                             TextInput {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 id: nameIn
                                 anchors.fill: parent
                                 anchors.leftMargin: 12
@@ -255,6 +261,7 @@ Item {
                             customColor: Colors.outline
                         }
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             id: saveBtn
                             function go() {
                                 ServiceScenes.captureCurrent(nameIn.text.trim(), ServiceScenes.icons[root.iconIndex])

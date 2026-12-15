@@ -7,6 +7,7 @@ import qs.modules.utils
 import qs.modules.customComponents
 
 Rectangle {
+    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
     id: root
 
     required property var lens
@@ -353,12 +354,14 @@ Rectangle {
             }
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 width: parent.width
                 height: preview.implicitHeight + 20
                 radius: 16
                 color: Colors.surfaceContainerLow
 
                 Text {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: preview
                     x: 12
                     y: 10

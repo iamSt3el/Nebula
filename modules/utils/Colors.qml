@@ -7,6 +7,20 @@ import qs.modules.settings
 Item{
     id: colorProvider
 
+    property bool shifting: false
+    readonly property int shiftMs: 320
+
+    function beginShift() {
+        colorProvider.shifting = true
+        shiftEnd.restart()
+    }
+
+    Timer {
+        id: shiftEnd
+        interval: colorProvider.shiftMs + 60
+        onTriggered: colorProvider.shifting = false
+    }
+
     property var currentTheme: {
         switch(Settings.activeTheme) {
             case "Dark": return DarkTheme

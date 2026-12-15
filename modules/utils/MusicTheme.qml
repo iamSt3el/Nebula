@@ -1,5 +1,6 @@
 pragma Singleton
 import Quickshell
+import qs.modules.settings
 import QtQuick
 import Quickshell.Io
 
@@ -51,7 +52,7 @@ Item {
 
     FileView {
         id: colorFile
-        path: Quickshell.env("HOME") + "/.cache/quickshell/music_colors.json"
+        path: Paths.cache("music_colors.json")
         watchChanges: true
 
         onFileChanged: reload()

@@ -113,6 +113,7 @@ Item {
                 }
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     Layout.fillWidth: true
                     Layout.topMargin: 12
                     implicitHeight: 48
@@ -152,6 +153,7 @@ Item {
                         model: root.history.length
 
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             id: played
                             required property int index
                             readonly property var e: root.history[played.index] ?? ({})
@@ -170,6 +172,7 @@ Item {
                                 spacing: 10
 
                                 Rectangle {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     Layout.preferredWidth: 36
                                     Layout.preferredHeight: 36
                                     radius: 10
@@ -254,6 +257,7 @@ Item {
                         DashDisplayClock { Layout.alignment: Qt.AlignBottom; size: 58; maxWidth: 190 }
                         Item { Layout.fillWidth: true }
                         Rectangle {
+                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             Layout.alignment: Qt.AlignBottom
                             implicitWidth: upText.implicitWidth + 24
                             implicitHeight: 28

@@ -59,6 +59,7 @@ Item {
         spacing: 10
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             implicitWidth: 36
             implicitHeight: 36
             radius: 12
@@ -215,6 +216,7 @@ Item {
                                     Layout.fillWidth: true
                                     spacing: 6
                                     Rectangle {
+                                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                         visible: row.unread
                                         Layout.alignment: Qt.AlignVCenter
                                         implicitWidth: 8
@@ -275,6 +277,7 @@ Item {
                             spacing: 8
 
                             Rectangle {
+                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 Layout.fillWidth: true
                                 implicitHeight: 34
                                 radius: 17
@@ -283,6 +286,7 @@ Item {
                                 border.color: Colors.primary
 
                                 TextInput {
+                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                     id: replyIn
                                     anchors.fill: parent
                                     anchors.leftMargin: 14

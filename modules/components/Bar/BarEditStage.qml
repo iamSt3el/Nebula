@@ -464,6 +464,7 @@ EditKit.Card {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             Layout.fillWidth: true
             implicitHeight: 1
             color: Colors.outlineVariant

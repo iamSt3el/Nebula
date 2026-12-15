@@ -117,6 +117,7 @@ WidgetHost {
                     height: chart.height
 
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         width: parent.width
                         height: Math.max(3, Math.round(chart.downH * Math.min(1, (root.downs[col.index] ?? 0) / root.downPeak)))
                         y: chart.downH - height
@@ -124,6 +125,7 @@ WidgetHost {
                         color: Colors.primary
                     }
                     Rectangle {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         width: parent.width
                         y: chart.downH + 3
                         height: Math.max(3, Math.round(chart.upH * Math.min(1, (root.ups[col.index] ?? 0) / root.upPeak)))

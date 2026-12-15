@@ -50,6 +50,7 @@ SetupSection {
         spacing: 12
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             Layout.preferredWidth: 36
             Layout.preferredHeight: 36
             Layout.alignment: Qt.AlignTop
@@ -90,6 +91,7 @@ SetupSection {
             spacing: 12
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 Layout.preferredWidth: 8
                 Layout.preferredHeight: 8
                 radius: 4

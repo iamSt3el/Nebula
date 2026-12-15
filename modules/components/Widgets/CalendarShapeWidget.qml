@@ -50,6 +50,7 @@ WidgetHost {
         }
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             x: card.width - width - 7
             y: card.height - height - 7
             width: pillText.implicitWidth + 42
@@ -58,6 +59,7 @@ WidgetHost {
             color: Colors.surface
 
             Rectangle {
+                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 anchors.fill: parent
                 anchors.margins: 5
                 radius: height / 2

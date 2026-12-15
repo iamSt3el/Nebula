@@ -30,6 +30,7 @@ ColumnLayout {
     spacing: 12
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         visible: head.hasAbove
         Layout.fillWidth: true
         Layout.topMargin: 2

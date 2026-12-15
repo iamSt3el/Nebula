@@ -65,7 +65,7 @@ Singleton {
     property string _scaledFor: ""
     readonly property string wallpaperScreen: root._scaledFor === root.wallpaper ? root._scaled : ""
     readonly property string _cli: Quickshell.shellDir + "/bin/nebula"
-    readonly property string _scaleDir: Quickshell.env("HOME") + "/.cache/quickshell/wallpaper-screen"
+    readonly property string _scaleDir: Paths.cache("wallpaper-screen")
     readonly property size _coverSize: {
         let w = 0, h = 0
         for (const s of Quickshell.screens) {
@@ -77,13 +77,21 @@ Singleton {
     }
 
     readonly property bool cameraOn: SettingsConfig.general.wallpaperCamera ?? true
-    readonly property string _depthDir: Quickshell.env("HOME") + "/.cache/quickshell/wallpaper-depth"
+    readonly property string _depthDir: Paths.cache("wallpaper-depth")
     property string _depth: ""
     property string _depthFor: ""
     readonly property string wallpaperDepth: root._depthFor !== "" && root._depthFor === root.wallpaperScreen ? root._depth : ""
     readonly property string wallpaperDepthFor: root.wallpaperDepth !== "" ? root._depthFor : ""
 
-    onWallpaperScreenChanged: depthDelay.restart()
+    readonly property bool _videoSource: root.sourceWallpaper !== "" && root.sourceWallpaper !== root.wallpaper
+    onWallpaperScreenChanged: {
+        if (depthProc.running && depthProc.target !== root.wallpaperScreen) {
+            depthProc.pending = false
+            depthProc.running = false
+        }
+        depthDelay.interval = Object.keys(GlobalStates.camFocus ?? {}).length > 0 ? 250 : 3000
+        depthDelay.restart()
+    }
     onCameraOnChanged: Qt.callLater(root._makeDepth)
 
     Timer {
@@ -93,7 +101,7 @@ Singleton {
     }
     function _makeDepth() {
         const src = root.wallpaperScreen
-        if (src === "" || !root.cameraOn || root._depthFor === src)
+        if (src === "" || !root.cameraOn || root._videoSource || root._depthFor === src)
             return
         if (depthProc.running) {
             depthProc.pending = true
@@ -162,60 +170,85 @@ Singleton {
         }
     }
 
+    property bool _primed: false
+    readonly property var _roles: ["primary", "primaryText", "primaryContainer", "primaryContainerText", "secondary", "secondaryText", "secondaryContainer", "secondaryContainerText", "tertiary", "tertiaryText", "tertiaryContainer", "tertiaryContainerText", "error", "errorText", "errorContainer", "errorContainerText", "surface", "surfaceText", "surfaceVariant", "surfaceVariantText", "outline", "outlineVariant", "shadow", "scrim", "inverseSurface", "inverseSurfaceText", "inversePrimary", "surfaceDim", "surfaceBright", "surfaceContainerLowest", "surfaceContainerLow", "surfaceContainer", "surfaceContainerHigh", "surfaceContainerHighest"]
+
+    function _differs(c) {
+        for (const k of root._roles)
+            if (c[k] && !Qt.colorEqual(root[k], c[k]))
+                return true
+        return false
+    }
+
+    function _assign(c) {
+        for (const k of root._roles)
+            if (c[k])
+                root[k] = c[k]
+        root.applied()
+    }
+
     function _apply(json) {
         const elapsed = _reloadRequestedAt > 0
             ? (Date.now() - _reloadRequestedAt).toFixed(0) + "ms"
             : "startup"
         try {
             const c = JSON.parse(json)
-            if (c.primary)                  root.primary                  = c.primary
-            if (c.primaryText)              root.primaryText              = c.primaryText
-            if (c.primaryContainer)         root.primaryContainer         = c.primaryContainer
-            if (c.primaryContainerText)     root.primaryContainerText     = c.primaryContainerText
-            if (c.secondary)                root.secondary                = c.secondary
-            if (c.secondaryText)            root.secondaryText            = c.secondaryText
-            if (c.secondaryContainer)       root.secondaryContainer       = c.secondaryContainer
-            if (c.secondaryContainerText)   root.secondaryContainerText   = c.secondaryContainerText
-            if (c.tertiary)                 root.tertiary                 = c.tertiary
-            if (c.tertiaryText)             root.tertiaryText             = c.tertiaryText
-            if (c.tertiaryContainer)        root.tertiaryContainer        = c.tertiaryContainer
-            if (c.tertiaryContainerText)    root.tertiaryContainerText    = c.tertiaryContainerText
-            if (c.error)                    root.error                    = c.error
-            if (c.errorText)                root.errorText                = c.errorText
-            if (c.errorContainer)           root.errorContainer           = c.errorContainer
-            if (c.errorContainerText)       root.errorContainerText       = c.errorContainerText
-            if (c.surface)                  root.surface                  = c.surface
-            if (c.surfaceText)              root.surfaceText              = c.surfaceText
-            if (c.surfaceVariant)           root.surfaceVariant           = c.surfaceVariant
-            if (c.surfaceVariantText)       root.surfaceVariantText       = c.surfaceVariantText
-            if (c.outline)                  root.outline                  = c.outline
-            if (c.outlineVariant)           root.outlineVariant           = c.outlineVariant
-            if (c.shadow)                   root.shadow                   = c.shadow
-            if (c.scrim)                    root.scrim                    = c.scrim
-            if (c.inverseSurface)           root.inverseSurface           = c.inverseSurface
-            if (c.inverseSurfaceText)       root.inverseSurfaceText       = c.inverseSurfaceText
-            if (c.inversePrimary)           root.inversePrimary           = c.inversePrimary
-            if (c.surfaceDim)               root.surfaceDim               = c.surfaceDim
-            if (c.surfaceBright)            root.surfaceBright            = c.surfaceBright
-            if (c.surfaceContainerLowest)   root.surfaceContainerLowest   = c.surfaceContainerLowest
-            if (c.surfaceContainerLow)      root.surfaceContainerLow      = c.surfaceContainerLow
-            if (c.surfaceContainer)         root.surfaceContainer         = c.surfaceContainer
-            if (c.surfaceContainerHigh)     root.surfaceContainerHigh     = c.surfaceContainerHigh
-            if (c.surfaceContainerHighest)  root.surfaceContainerHighest  = c.surfaceContainerHighest
-            if (c.wallpaper)                root.wallpaper                = c.wallpaper
+            root._lastJson = json
+            if (c.wallpaper)
+                root.wallpaper = c.wallpaper
             root.sourceWallpaper = c.sourceWallpaper || c.wallpaper || root.sourceWallpaper
-            console.log("[WallpaperTheme] Colors applied (" + elapsed + ") — primary:", root.primary, "wallpaper:", root.wallpaper)
-            root.applied()
+            if (root._primed && root._differs(c))
+                Colors.beginShift()
+            root._assign(c)
+            root._primed = true
         } catch (e) {
             console.error("[WallpaperTheme] Failed to parse colors.json (" + elapsed + "):", e)
         }
         _reloadRequestedAt = 0
     }
 
-    readonly property string _colorsPath: Quickshell.env("HOME") + "/.cache/quickshell/colors.json"
+    readonly property string _colorsPath: Paths.cache("colors.json")
+
+    property string _held: ""
+    readonly property bool _moving: GlobalStates.wallpaperMoves > 0
+    on_MovingChanged: if (!root._moving) root._release()
+
+    function _release() {
+        heldCap.stop()
+        if (root._held === "")
+            return
+        const json = root._held
+        root._held = ""
+        Qt.callLater(root._apply, json)
+    }
+
+    Timer {
+        id: heldCap
+        interval: 4000
+        onTriggered: root._release()
+    }
+
+    function _take(json) {
+        if (!root._moving) {
+            root._held = ""
+            root._apply(json)
+            return
+        }
+        try {
+            const c = JSON.parse(json)
+            if (c.wallpaper && c.wallpaper !== root.wallpaper) {
+                root._held = ""
+                root._apply(json)
+                return
+            }
+        } catch (e) {
+        }
+        root._held = json
+        if (!heldCap.running)
+            heldCap.start()
+    }
 
     Component.onCompleted: {
-        console.log("[WallpaperTheme] Initialized — loading colors.json")
         _forceReopen()
         Qt.callLater(root._rescale)
     }
@@ -230,9 +263,43 @@ Singleton {
         root.sourceWallpaper = path
     }
 
+    property bool skipFile: false
+    property string _lastJson: ""
+    property var _memAlt: null
+
+    function applyAlt(mode, fromMode, source, variant) {
+        const prev = root._lastJson
+        const m = root._memAlt
+        let json = ""
+        if (m && m.mode === mode && m.source === source && m.variant === variant) {
+            json = m.json
+        } else if (altFile.ready) {
+            try {
+                const f = JSON.parse(altFile.text()).altFor
+                if (f && f.mode === mode && f.source === source && f.variant === variant)
+                    json = altFile.text()
+            } catch (e) {
+            }
+        }
+        if (!json)
+            return false
+        root._memAlt = prev ? { json: prev, mode: fromMode, source: source, variant: variant } : null
+        root._take(json)
+        return true
+    }
+
+    FileView {
+        id: altFile
+        property bool ready: false
+        path: Paths.cache("colors-alt.json")
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: altFile.ready = true
+        onLoadFailed: altFile.ready = false
+    }
+
     function reloadColors() {
         _reloadRequestedAt = Date.now()
-        console.log("[WallpaperTheme] reloadColors() — forcing fresh open at", _reloadRequestedAt)
         _forceReopen()
     }
 
@@ -246,11 +313,20 @@ Singleton {
         watchChanges: true
         onFileChanged: {
             // inotify IN_MOVED_TO fired — Qt already re-opened the FD here, so reload() is safe
-            console.log("[WallpaperTheme] FileView inotify change detected — reloading")
             if (root._reloadRequestedAt === 0) root._reloadRequestedAt = Date.now()
             reload()
         }
-        onLoaded: root._apply(text())
+        onLoaded: {
+            if (root.skipFile)
+                return
+            const json = text()
+            try {
+                if (root._differs(JSON.parse(json)))
+                    root._memAlt = null
+            } catch (e) {
+            }
+            root._take(json)
+        }
         onLoadFailed: console.warn("[WallpaperTheme] FileView could not load colors.json")
     }
 }

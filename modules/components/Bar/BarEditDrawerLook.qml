@@ -87,6 +87,7 @@ ColumnLayout {
                 spacing: 10
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     implicitWidth: 40
                     implicitHeight: 40
                     radius: 12

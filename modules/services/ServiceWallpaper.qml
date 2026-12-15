@@ -1,7 +1,6 @@
 import Quickshell
 import Quickshell.Io
 import Qt.labs.folderlistmodel
-import QtCore
 import QtQuick
 import qs.modules.settings
 import qs.modules.utils
@@ -13,17 +12,17 @@ pragma ComponentBehavior: Bound
 Singleton {
     id: root
 
-    property string wallpaperDir: SettingsConfig.general.wallpaperDir ?? (Quickshell.env("HOME") + "/wallpaper")
+    property string wallpaperDir: SettingsConfig.general.wallpaperDir ?? (Paths.home + "/wallpaper")
 
     onWallpaperDirChanged: {
         if (folderModel.folder.toString() !== "") {
             processedFiles = {}
             wallpaperMap = {}
             wallpapers = []
-            folderModel.folder = "file://" + wallpaperDir
+            folderModel.folder = Qt.resolvedUrl(wallpaperDir)
         }
     }
-    property string cacheDir: StandardPaths.writableLocation(StandardPaths.CacheLocation).toString().replace("file://", "") + "/wallpaper-thumbs"
+    property string cacheDir: Paths.cache("wallpaper-thumbs")
     property int thumbSize: 256
     readonly property string cli: Quickshell.shellDir + "/bin/nebula"
     property string scheme: SettingsConfig.theme.matugenScheme
@@ -86,7 +85,6 @@ Singleton {
                 const t = line.trim()
                 if (t === "") return
                 root.iconStatus = t.replace("[grey_icons] ", "")
-                console.log("[ServiceWallpaper]", t)
             }
         }
 
@@ -103,20 +101,16 @@ Singleton {
     // ── Wallpaper application queue ────────────────────────────────────────
     property string _pendingPath: ""
     property bool   _applying: false
-    property double _applyStartedAt: 0
 
     Process {
         id: applyProc
         onExited: code => {
             applyWatchdog.stop()
-            const elapsed = (Date.now() - root._applyStartedAt).toFixed(0)
-            console.log("[ServiceWallpaper] apply finished in", elapsed + "ms (exit", code + ")")
             WallpaperTheme.reloadColors()
             root._applying = false
             const next = root._pendingPath
             root._pendingPath = ""
             if (next) {
-                console.log("[ServiceWallpaper] Dequeuing pending wallpaper:", next)
                 root._startApply(next)
             }
         }
@@ -134,8 +128,6 @@ Singleton {
     function _startApply(path) {
         _applying = true
         _pendingPath = ""
-        _applyStartedAt = Date.now()
-        console.log("[ServiceWallpaper] _startApply →", path, "| mode:", root.theme, "| t=0ms")
         if (!ServiceVideoWall.isVideo(path))
             WallpaperTheme.showNow(path)
         applyProc.command = [root.cli, "wallpaper", "set", path,
@@ -147,8 +139,8 @@ Singleton {
     function _enqueue(path) {
         if (!path || path.length === 0) return
         if (_applying) {
-            console.log("[ServiceWallpaper] Queued (busy):", path)
             _pendingPath = path
+            applyProc.running = false
         } else {
             _startApply(path)
         }
@@ -176,10 +168,10 @@ Singleton {
             console.warn("[ServiceWallpaper] applyTheme: no wallpaper loaded yet")
             return
         }
-        console.log("[ServiceWallpaper] applyTheme → mode:", root.theme, "wallpaper:", wp)
         const cmd = [root.cli, "scheme", "generate", wp, root.scheme, root.theme]
-        if (themeProc.running) {
+        if (themeProc.running || themeCool.running) {
             themeProc.next = cmd
+            WallpaperTheme.skipFile = true
             return
         }
         themeProc.command = cmd
@@ -188,6 +180,7 @@ Singleton {
 
     function flipMode(mode) {
         if (!mode || mode === root.theme) return
+        WallpaperTheme.applyAlt(mode, root.theme, root.currentSource, root.scheme)
         SettingsConfig.theme = Object.assign({}, SettingsConfig.theme, { matugenTheme: mode })
         root.applyTheme()
     }
@@ -196,12 +189,22 @@ Singleton {
         id: themeProc
         property var next: null
         onExited: {
-            WallpaperTheme.reloadColors()
-            if (themeProc.next) {
-                themeProc.command = themeProc.next
-                themeProc.next = null
-                themeProc.running = true
-            }
+            if (!themeProc.next)
+                WallpaperTheme.reloadColors()
+            themeCool.restart()
+        }
+    }
+
+    Timer {
+        id: themeCool
+        interval: 600
+        onTriggered: {
+            if (!themeProc.next)
+                return
+            themeProc.command = themeProc.next
+            themeProc.next = null
+            WallpaperTheme.skipFile = false
+            themeProc.running = true
         }
     }
     // ── End queue ──────────────────────────────────────────────────────────
@@ -244,29 +247,12 @@ Singleton {
         favoritedWallpapers = favList
     }
 
-    property bool _favAgain: false
-
     function saveFavorites() {
-        if (favSaver.running) {
-            root._favAgain = true
-            return
-        }
-        const data = JSON.stringify(Object.keys(favorites))
-        favSaver.command = [
-            "python3", "-c",
-            "import sys,json; json.dump(json.loads(sys.argv[1]),open(sys.argv[2],'w'),indent=2)",
-            data, favoritesPath
-        ]
-        favSaver.running = true
+        favFile.setText(JSON.stringify(Object.keys(favorites), null, 2))
     }
 
     function loadFavorites() {
-        favLoader._buffer = ""
-        favLoader.command = [
-            "bash", "-c",
-            "[ -f '" + favoritesPath + "' ] && cat '" + favoritesPath + "' || echo '[]'"
-        ]
-        favLoader.running = true
+        favFile.reload()
     }
     // ── End Favorites ──────────────────────────────────────────────────────
 
@@ -415,7 +401,6 @@ Singleton {
         onlineError = ""
         onlineErrorKind = ""
         _fetchBuffer = ""
-        console.log("[ServiceWallpaper] Fetching Wallhaven page", _requestPage)
         wallhavenFetcher.command = [
             "curl", "-sS", "--max-time", "20",
             "-w", "\n" + _statusMark + "%{http_code}",
@@ -531,8 +516,6 @@ Singleton {
             hasMorePages = (meta.current_page || 1) < (meta.last_page || 1)
             onlineError = ""
             onlineErrorKind = ""
-            console.log("[ServiceWallpaper] Wallhaven: got", parsed.length,
-                        "wallpapers, page", meta.current_page, "/", meta.last_page)
         } catch (e) {
             onlineErrorKind = "http"
             onlineError = "Wallhaven sent something unreadable — try again"
@@ -575,7 +558,7 @@ Singleton {
     function onlineThumbUrl(item) {
         if (!item || typeof item !== "object" || !item.id) return ""
         const p = onlineThumbs[item.id]
-        if (p) return "file://" + p
+        if (p) return p
         return onlineThumbMiss[item.id] ? (item.thumbUrl || "") : ""
     }
 
@@ -601,7 +584,7 @@ Singleton {
         thumbBatch._got = ({})
         thumbBatch.running = true
     }
-    readonly property string onlineThumbDir: StandardPaths.writableLocation(StandardPaths.CacheLocation).toString().replace("file://", "") + "/wallhaven-thumbs"
+    readonly property string onlineThumbDir: Paths.cache("wallhaven-thumbs")
 
     function onlinePreviewFor(item) {
         if (!root.previewUsable) return null
@@ -688,7 +671,6 @@ Singleton {
         downloadedBytes = 0
         downloadTotalBytes = wallpaper.fileSize || 0
         downloadPoller.restart()
-        console.log("[ServiceWallpaper] Downloading wallpaper", wallpaper.id, "->", savePath)
         wallhavenDownloader.command = ["sh", "-c",
             "mkdir -p \"$(dirname \"$1\")\" || exit 1; curl -sSfL --max-time 300 -o \"$1\" \"$3\" & c=$!; "
             + "trap 'kill $c 2>/dev/null; exit 143' TERM INT; wait $c || exit $?; mv -f \"$1\" \"$2\"",
@@ -788,13 +770,12 @@ Singleton {
 
     Process {
         id: createCacheDir
-        command: ["sh", "-c", "mkdir -p '" + root.cacheDir + "' && ls '" + root.cacheDir + "' > /dev/null"]
+        command: ["mkdir", "-p", root.cacheDir]
         running: true
         onExited: (exitCode) => {
             if (exitCode === 0) {
-                console.log("[ServiceWallpaper] Cache directory ready:", root.cacheDir)
-                cacheModel.folder = "file://" + root.cacheDir
-                folderModel.folder = "file://" + root.wallpaperDir
+                cacheModel.folder = Qt.resolvedUrl(root.cacheDir)
+                folderModel.folder = Qt.resolvedUrl(root.wallpaperDir)
                 root.loadFavorites()
             } else {
                 console.error("[ServiceWallpaper] Failed to create cache directory:", root.cacheDir)
@@ -811,12 +792,7 @@ Singleton {
         showDotAndDotDot: false
         showOnlyReadable: true
 
-        onFolderChanged: {
-            console.log("[ServiceWallpaper] Scanning wallpaper folder:", root.wallpaperDir)
-        }
-
         onCountChanged: {
-            console.log("[ServiceWallpaper] Found", count, "wallpapers in folder")
             if (count === 0) {
                 console.warn("[ServiceWallpaper] No wallpapers found! Check if folder exists:", root.wallpaperDir)
             }
@@ -841,12 +817,7 @@ Singleton {
         showDotAndDotDot: false
         showOnlyReadable: true
 
-        onFolderChanged: {
-            console.log("[ServiceWallpaper] Cache folder changed to:", folder)
-        }
-
         onCountChanged: {
-            console.log("[ServiceWallpaper] Cache contains", count, "thumbnails")
             updateWallpapersList()
         }
 
@@ -867,7 +838,7 @@ Singleton {
 
     function _pointsAt(model, dir) {
         const strip = s => s.replace(/\/+$/, "")
-        return strip(decodeURIComponent(model.folder.toString())) === strip("file://" + dir)
+        return strip(decodeURIComponent(model.folder.toString())) === strip(Qt.resolvedUrl(dir).toString())
     }
 
     function generateThumbnails() {
@@ -903,7 +874,6 @@ Singleton {
 
         if (queue.length === 0) return
 
-        console.log("[ServiceWallpaper] Generating", queue.length, "missing thumbnails")
         root.thumbQueue = queue
         root.isProcessing = true
         root.processNextThumbnail()
@@ -974,7 +944,6 @@ Singleton {
                 return nameA < nameB ? -1 : nameA > nameB ? 1 : 0
             })
         }
-        console.log("[ServiceWallpaper] Total wallpapers available:", entries.length)
         root.localNames = names
         root.wallpapers = entries.map(e => e.cachePath)
     }
@@ -989,12 +958,10 @@ Singleton {
             console.error("[ServiceWallpaper] Cannot find original path for:", cachePath)
             return
         }
-        console.log("[ServiceWallpaper] Setting wallpaper:", originalPath)
         _enqueue(originalPath)
     }
 
     function refresh() {
-        console.log("[ServiceWallpaper] Refreshing wallpaper list")
         const folder = folderModel.folder
         folderModel.folder = ""
         folderModel.folder = folder
@@ -1052,12 +1019,10 @@ Singleton {
             root.downloadingId = ""
             root.downloadedBytes = 0
             if (root._cancelingDownload) {
-                console.log("[ServiceWallpaper] Download canceled:", savePath)
                 Quickshell.execDetached(["rm", "-f", partial])
                 root._cancelingDownload = false
                 if (root._applyId === id) root._applyId = ""
             } else if (exitCode === 0) {
-                console.log("[ServiceWallpaper] Download complete:", savePath)
                 root.processedFiles[savePath] = true
                 root._thumbQueue = [...root._thumbQueue, {
                     savePath: savePath,
@@ -1091,7 +1056,6 @@ Singleton {
         property string thumbPath: ""
         onExited: (exitCode) => {
             if (exitCode === 0) {
-                console.log("[ServiceWallpaper] Download thumbnail ready:", thumbPath)
                 root.wallpaperMap[thumbPath] = savePath
                 const fileName = savePath.split("/").pop()
                 ServiceNotification.sendNotification(
@@ -1242,39 +1206,23 @@ Singleton {
     // ── End Wallhaven processes ─────────────────────────────────────────────
 
     // ── Favorites processes ─────────────────────────────────────────────────
-    Process {
-        id: favLoader
-        property string _buffer: ""
-        stdout: SplitParser {
-            onRead: line => { favLoader._buffer += line }
-        }
-        onExited: (exitCode) => {
-            if (exitCode === 0 && favLoader._buffer.length > 0) {
-                try {
-                    const keys = JSON.parse(favLoader._buffer)
-                    const set = {}
-                    for (let i = 0; i < keys.length; i++) set[keys[i]] = true
-                    root.favorites = set
-                    root._updateFavoritedWallpapers()
-                    console.log("[ServiceWallpaper] Loaded", keys.length, "favorites")
-                } catch (e) {
-                    console.warn("[ServiceWallpaper] Failed to parse favorites:", e)
-                }
-            }
-            favLoader._buffer = ""
-        }
-    }
-
-    Process {
-        id: favSaver
-        onExited: (exitCode) => {
-            if (exitCode !== 0)
-                console.error("[ServiceWallpaper] Failed to save favorites, exit:", exitCode)
-            if (root._favAgain) {
-                root._favAgain = false
-                Qt.callLater(root.saveFavorites)
+    FileView {
+        id: favFile
+        path: root.favoritesPath
+        blockLoading: false
+        printErrors: false
+        onLoaded: {
+            try {
+                const keys = JSON.parse(text())
+                const set = {}
+                for (let i = 0; i < keys.length; i++) set[keys[i]] = true
+                root.favorites = set
+                root._updateFavoritedWallpapers()
+            } catch (e) {
+                console.warn("[ServiceWallpaper] Failed to parse favorites:", e)
             }
         }
+        onSaveFailed: error => console.error("[ServiceWallpaper] Failed to save favorites:", FileViewError.toString(error))
     }
     // ── End Favorites processes ─────────────────────────────────────────────
 
@@ -1299,7 +1247,6 @@ Singleton {
         fileDeleter._origPath  = orig
         fileDeleter.command = ["rm", "-f", orig, cachePath]
         fileDeleter.running = true
-        console.log("[ServiceWallpaper] Deleting wallpaper:", orig)
     }
 
     Process {

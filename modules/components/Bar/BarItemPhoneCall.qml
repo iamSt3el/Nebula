@@ -39,6 +39,7 @@ Rectangle {
     Behavior on color { EffectsColorAnim { speed: "fast" } }
 
     Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: ring
         property real spread: 0
         z: -1
@@ -72,6 +73,7 @@ Rectangle {
         spacing: 8
 
         Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             anchors.verticalCenter: parent.verticalCenter
             width: root.dot
             height: root.dot

@@ -40,6 +40,7 @@ WidgetHost {
                 model: 12
 
                 Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: seg
                     required property int index
 
