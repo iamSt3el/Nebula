@@ -1,0 +1,465 @@
+{
+  "nebulaLayout": 1,
+  "name": "Bottom",
+  "saved": "",
+  "builtin": true,
+  "about": "Everything along the bottom: workspaces, volume and weather on the left, apps and the launcher in the middle, status on the right, music up top",
+  "sections": {
+    "bar": {
+      "bar": {
+        "blockGap": 8,
+        "blockStyles": {
+          "bmua5c3evfs": {
+            "pad": 0,
+            "panels": "floating",
+            "shape": "pill",
+            "tint": "none"
+          },
+          "bmua5cicwo2": {
+            "panels": "floating",
+            "shape": "pill",
+            "split": false,
+            "tint": "none"
+          },
+          "bmuva1qra6d": {
+            "panels": "floating",
+            "shape": "pill"
+          },
+          "bmuva3k6r7g": {
+            "panels": "attached",
+            "shape": "pill",
+            "split": true,
+            "tint": "none"
+          },
+          "bmuva3o30xx": {
+            "panels": "floating",
+            "shape": "pill",
+            "tint": "none"
+          },
+          "bmuvc30xame": {
+            "panels": "floating",
+            "shape": "pill",
+            "tint": "none"
+          },
+          "bmv0zhgif8d": {
+            "panels": "floating",
+            "shape": "stepped"
+          },
+          "bmv0zobdppd": {
+            "corners": null,
+            "panels": "floating",
+            "shape": "pill",
+            "split": false
+          },
+          "bmv6h2qf4ws": {
+            "gapBefore": 9,
+            "panels": "floating",
+            "shape": "pill",
+            "split": false
+          },
+          "bmv6pug6vry": {
+            "panels": "floating",
+            "shape": "pill",
+            "split": false,
+            "tint": "none"
+          },
+          "bmv6pup53na": {
+            "gapBefore": 8,
+            "panels": "floating",
+            "shape": "pill",
+            "split": false,
+            "tint": "none"
+          },
+          "bmv71yuvnt8": {
+            "opacity": 60,
+            "shape": "stepped",
+            "tint": "none"
+          },
+          "bmv71zh7ogu": {
+            "panels": "floating"
+          }
+        },
+        "blocks": [
+          {
+            "anchor": "center",
+            "edge": "bottom",
+            "id": "bmv6pug6vry",
+            "items": [
+              "wallpaper"
+            ]
+          },
+          {
+            "anchor": "center",
+            "edge": "bottom",
+            "id": "bmv6h2qf4ws",
+            "items": [
+              "dockApps#mu9hr0z9k9"
+            ]
+          },
+          {
+            "anchor": "center",
+            "edge": "bottom",
+            "id": "bmv6pup53na",
+            "items": [
+              "launcher"
+            ]
+          },
+          {
+            "anchor": "right",
+            "edge": "bottom",
+            "id": "bmuva1qra6d",
+            "items": [
+              "tray"
+            ]
+          },
+          {
+            "anchor": "right",
+            "edge": "bottom",
+            "id": "bmuva3o30xx",
+            "items": [
+              "wifi",
+              "bluetooth"
+            ]
+          },
+          {
+            "anchor": "right",
+            "edge": "bottom",
+            "id": "bmua5cicwo2",
+            "items": [
+              "rec",
+              "battery",
+              "notifications",
+              "power"
+            ]
+          },
+          {
+            "anchor": "left",
+            "edge": "bottom",
+            "id": "bmv0zobdppd",
+            "items": [
+              "dashboard"
+            ]
+          },
+          {
+            "anchor": "left",
+            "edge": "bottom",
+            "id": "bmua5c3evfs",
+            "items": [
+              "workspaces"
+            ]
+          },
+          {
+            "anchor": "left",
+            "edge": "bottom",
+            "id": "bmuvc30xame",
+            "items": [
+              "windowTitle"
+            ]
+          },
+          {
+            "anchor": "left",
+            "edge": "bottom",
+            "id": "bmuva3k6r7g",
+            "items": [
+              "volume",
+              "brightness"
+            ]
+          },
+          {
+            "anchor": "left",
+            "edge": "bottom",
+            "id": "bmv71zh7ogu",
+            "items": [
+              "weather"
+            ]
+          },
+          {
+            "anchor": "center",
+            "edge": "top",
+            "id": "bmv71yuvnt8",
+            "items": [
+              "music"
+            ]
+          },
+          {
+            "anchor": "center",
+            "edge": "left",
+            "id": "bmv0zhgif8d",
+            "items": [
+              "popups",
+              "osd"
+            ]
+          }
+        ],
+        "border": {
+          "bottom": true,
+          "left": true,
+          "on": true,
+          "radius": 16,
+          "right": true,
+          "size": 6,
+          "top": true
+        },
+        "dock": {
+          "edgeModel": true,
+          "height": 56,
+          "iconSize": 28,
+          "side": "bottom",
+          "style": "pill"
+        },
+        "edgeVersion": 2,
+        "edges": {
+          "bottom": {
+            "autoHide": false,
+            "base": 0,
+            "blockGap": 8,
+            "gameHide": true,
+            "gaps": {
+              "block": 8,
+              "edge": 10,
+              "end": 16,
+              "fill": 0,
+              "radius": 28
+            },
+            "height": 40,
+            "hidden": false,
+            "iconSize": 28,
+            "itemGap": 0,
+            "panels": "floating",
+            "pillGap": 10,
+            "radius": 18,
+            "shape": "pill",
+            "sys": true
+          },
+          "left": {
+            "autoHide": true,
+            "base": 0,
+            "height": 32,
+            "itemGap": 4,
+            "radius": 14
+          },
+          "right": {
+            "autoHide": true,
+            "base": 0,
+            "height": 30,
+            "radius": 14,
+            "shape": "stepped"
+          },
+          "top": {
+            "autoHide": false,
+            "base": 0,
+            "gaps": {
+              "block": 10,
+              "edge": 8,
+              "end": 10,
+              "fill": 0,
+              "radius": 20
+            },
+            "height": 36,
+            "hidden": false,
+            "itemGap": 5,
+            "shape": "pill"
+          }
+        },
+        "groups": {},
+        "height": 36,
+        "itemGap": 4,
+        "itemStyles": {
+          "battery": {
+            "iconSize": 16,
+            "pad": 0
+          },
+          "bluetooth": {
+            "iconSize": 18,
+            "pad": 0
+          },
+          "brightness": {
+            "shape": "none"
+          },
+          "dashboard": {
+            "shape": "pill"
+          },
+          "dockApps#mu9hr0z9k9": {
+            "pad": 6
+          },
+          "group#mu6i9vkkvj": {
+            "minH": 32,
+            "minW": 0,
+            "radius": -1,
+            "tint": "primary"
+          },
+          "group#mu6j3ygmu": {
+            "gap": 0,
+            "pad": 8
+          },
+          "launcher": {
+            "pad": 0,
+            "shape": "circle"
+          },
+          "music": {
+            "openOn": "click"
+          },
+          "notifications": {
+            "iconSize": 18,
+            "pad": 4
+          },
+          "phoneCall": {
+            "iconSize": 18
+          },
+          "phoneNotifs": {
+            "iconSize": 18
+          },
+          "phoneStatus": {
+            "iconSize": 18
+          },
+          "power": {
+            "iconSize": 18,
+            "pad": 2
+          },
+          "rec": {
+            "iconSize": 16
+          },
+          "volume": {
+            "iconSize": 18,
+            "pad": 6,
+            "radius": 14,
+            "shape": "none"
+          },
+          "wallpaper": {
+            "shape": "circle"
+          },
+          "wifi": {
+            "iconSize": 18
+          },
+          "workspaces": {
+            "pad": 0
+          }
+        },
+        "margins": {
+          "dockMusic": [
+            40,
+            0
+          ],
+          "workspaces": [
+            8,
+            8
+          ]
+        },
+        "options": {
+          "battery": {
+            "showPercent": false,
+            "style": "cell"
+          },
+          "brightness": {
+            "shape": "sunny",
+            "showPercent": false,
+            "style": "fill",
+            "thickness": 3
+          },
+          "clipboard": {
+            "showLabel": false
+          },
+          "clock": {
+            "dndBadge": true,
+            "live": false,
+            "panel": "sheet",
+            "style": "display",
+            "use24": false
+          },
+          "cpu": {
+            "color": "tertiary",
+            "meter": "fill",
+            "shape": "cookie9",
+            "showIcon": true,
+            "showValue": false,
+            "style": "shape"
+          },
+          "dockApps#mu9hr0z9k9": {
+            "dim": false,
+            "show": "all",
+            "windowList": true
+          },
+          "gpu": {
+            "showValue": false,
+            "style": "gauge"
+          },
+          "memory": {
+            "color": "tertiary",
+            "meter": "fill",
+            "showIcon": true,
+            "showValue": false,
+            "style": "shape"
+          },
+          "music": {
+            "panel": "shape",
+            "style": "shape"
+          },
+          "netSpeed": {
+            "direction": "down",
+            "style": "text"
+          },
+          "nextEvent": {
+            "days": 34
+          },
+          "status": {
+            "battery": true,
+            "privacy": true
+          },
+          "temperature": {
+            "showValue": false,
+            "style": "gauge"
+          },
+          "volume": {
+            "showPercent": false,
+            "style": "fill"
+          },
+          "wallpaper": {
+            "showLabel": false
+          },
+          "weather": {
+            "panel": "daynight",
+            "showIcon": true
+          },
+          "windowTitle": {
+            "icon": "app",
+            "lines": "two",
+            "tint": false,
+            "width": 120
+          },
+          "workspaces": {
+            "size": 100,
+            "style": "connected"
+          }
+        },
+        "panelSizes": {
+          "calendar": {
+            "h": 300,
+            "w": 381
+          },
+          "dashboard": {
+            "h": -1,
+            "w": 360
+          },
+          "weather": {
+            "h": 572,
+            "w": 343
+          }
+        },
+        "radius": 18,
+        "renderer": "blob",
+        "shadow": {
+          "on": true,
+          "size": 8,
+          "strength": 20
+        },
+        "side": "top"
+      },
+      "general": {
+        "dock": true,
+        "dockAutoHide": true,
+        "dockMusicPlayer": true,
+        "dockSdf": true
+      }
+    }
+  }
+}
