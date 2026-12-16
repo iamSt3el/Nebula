@@ -11,7 +11,7 @@ A Material You desktop shell for Hyprland, built with [Quickshell](https://quick
 
 [![Stars](https://img.shields.io/github/stars/iamSt3el/Nebula?style=flat-square&color=9ed49d&labelColor=1a1c19)](https://github.com/iamSt3el/Nebula/stargazers)
 [![License](https://img.shields.io/badge/license-GPL%20v3-9ed49d?style=flat-square&labelColor=1a1c19)](LICENSE)
-[![Tour](https://img.shields.io/badge/watch-the%20tour-9ed49d?style=flat-square&logo=youtube&logoColor=white&labelColor=1a1c19)](https://youtu.be/bYuwrP-WTCs)
+[![Tour](https://img.shields.io/badge/watch-the%20tour-9ed49d?style=flat-square&logo=youtube&logoColor=white&labelColor=1a1c19)](https://youtu.be/aURS79IFEs8)
 [![Website](https://img.shields.io/badge/website-iamst3el.github.io%2FNebula-9ed49d?style=flat-square&labelColor=1a1c19)](https://iamst3el.github.io/Nebula/)
 
 **[Website](https://iamst3el.github.io/Nebula/)** · [Install](#install) · [Command line](#command-line) · [Theming apps](#theming-other-apps)
