@@ -222,7 +222,6 @@ Singleton{
     property bool notifReplyOpen: false
     property int notifPanelReplies: 0
     property bool phoneCallPanelOpen: false
-    property bool scenesPanelOpen: false
     property bool dockSearchActive: false
     property string launcherSeed: ""
     property int notificationCenterCount: 0
@@ -234,7 +233,6 @@ Singleton{
     property bool desktopCursorActive: false
     readonly property bool notificationCenterOpen: root.notificationCenterCount > 0
     signal panelRequested(string kind)
-    signal pieRequested()
     signal lockRequested()
     function openPanel(kind) {
         root.panelRequested(kind)

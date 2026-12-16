@@ -237,31 +237,11 @@ Item {
             RowLayout {
                 Layout.alignment: Qt.AlignHCenter
                 spacing: 12
-                MusicRoundButton {
-                    id: heroPrev
-                    HeroTag { key: "prev"; item: heroPrev; target: true }
-                    icon: "skip_previous"
-                    side: 46
-                    usable: ServiceMusic.canGoPrevious
-                    onTapped: ServiceMusic.previous()
-                }
-                MusicRoundButton {
-                    id: heroPlay
-                    HeroTag { key: "play"; item: heroPlay; target: true }
-                    icon: ServiceMusic.isPlaying ? "pause" : "play_arrow"
-                    side: 58
-                    filled: true
-                    cornerRadius: ServiceMusic.isPlaying ? 20 : 29
-                    usable: ServiceMusic.canTogglePlaying
-                    onTapped: ServiceMusic.togglePlaying()
-                }
-                MusicRoundButton {
-                    id: heroNext
-                    HeroTag { key: "next"; item: heroNext; target: true }
-                    icon: "skip_next"
-                    side: 46
-                    usable: ServiceMusic.canGoNext
-                    onTapped: ServiceMusic.next()
+                MusicRoundTransport {
+                    spacing: 12
+                    sideSize: 46
+                    playSize: 58
+                    playRadius: 20
                 }
             }
         }

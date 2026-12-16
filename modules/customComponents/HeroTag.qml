@@ -10,6 +10,7 @@ QtObject {
     property bool target: false
     property Item clip: null
     property real clipRadius: 0
+    property bool textMorph: false
 
     signal landed()
 

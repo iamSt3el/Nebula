@@ -14,14 +14,16 @@ Item {
     property QtObject editor: null
     property Item chrome: null
     property bool alive: false
-    property bool fineOpen: false
     property string sidePage: ""
     property var sideSpec: null
-    property real sideY: 0
+    property var sectionSpec: null
+    property string specBack: ""
+    property string returnItem: ""
     property bool closing: false
-    property bool pendingClose: false
     onAliveChanged: if (!drawer.alive) drawer.sidePage = ""
-    onSelectedChanged: if (drawer.selected !== "") drawer.sidePage = ""
+    onSelectedChanged: drawer.sidePage = ""
+    onTabChanged: drawer.sidePage = ""
+    onEdgeSideChanged: if (drawer.sidePage === "fine") drawer.sidePage = ""
     readonly property var selEntry: BarLayout.entry(drawer.selected)
     readonly property var selMargin: BarLayout.marginsFor(drawer.selected)
     readonly property string lookSummary: {
@@ -31,15 +33,22 @@ Item {
         return size !== "" ? tint + " · " + size : tint
     }
 
-    function openSide(page, item, spec) {
-        const same = drawer.sidePage === page && (page !== "opt" || (drawer.sideSpec && spec && drawer.sideSpec.key === spec.key))
-        if (same) {
-            drawer.sidePage = ""
-            return
+    function openPage(page, spec) {
+        if (page === "section")
+            drawer.sectionSpec = spec
+        if (page === "spec") {
+            drawer.specBack = drawer.sidePage === "section" ? "section" : ""
+            drawer.sideSpec = spec
         }
-        drawer.sideSpec = spec
-        drawer.sideY = item ? item.mapToItem(drawer, 0, 0).y : 0
         drawer.sidePage = page
+    }
+
+    function backOf(page) {
+        return page === "itemshape" ? "look" : page === "spec" ? drawer.specBack : ""
+    }
+
+    function goBack() {
+        drawer.sidePage = drawer.backOf(drawer.sidePage)
     }
 
     function shapeName(name) {
@@ -79,7 +88,38 @@ Item {
     readonly property bool hiding: drawer.dragOut && drawer.editor.overDrawer
     property string selected: ""
     readonly property string liveSelected: drawer.editor ? drawer.editor.selectedItem : ""
-    onLiveSelectedChanged: Qt.callLater(drawer.applySelected)
+    onLiveSelectedChanged: {
+        if (drawer.liveSelected !== "")
+            drawer.returnItem = ""
+        Qt.callLater(drawer.applySelected)
+    }
+
+    function backToItem() {
+        const e = drawer.editor
+        const id = drawer.returnItem
+        drawer.returnItem = ""
+        if (!e || id === "")
+            return
+        e.selectedItem = id
+        e.drawerMode = "options"
+    }
+
+    Connections {
+        target: drawer.editor
+        ignoreUnknownSignals: true
+        function onDrawerModeChanged() {
+            const e = drawer.editor
+            if (!e)
+                return
+            if (e.drawerMode === "" && drawer.returnItem !== "") {
+                const id = drawer.returnItem
+                drawer.returnItem = ""
+                e.selectedItem = id
+            } else if (e.drawerMode !== "settings") {
+                drawer.returnItem = ""
+            }
+        }
+    }
     function applySelected() {
         if (!drawer.closing)
             drawer.selected = drawer.liveSelected
@@ -174,6 +214,10 @@ Item {
         if (!drawer.closing)
             drawer.height = drawer.liveHeight
     }
+    Behavior on height {
+        enabled: drawer.alive && !drawer.closing && morph.settled
+        SpatialAnim { speed: "default" }
+    }
     Component.onCompleted: {
         drawer.selected = drawer.liveSelected
         drawer.height = drawer.liveHeight
@@ -194,7 +238,6 @@ Item {
         if (!drawer.takeFrom() && !morph.opened)
             drawer.fromAbs = Qt.rect(drawer.x + (drawer.width - 140) / 2, drawer.y, 140, 32)
         drawer.closing = false
-        drawer.pendingClose = false
         drawer.selected = drawer.liveSelected
         drawer.alive = true
         morph.open()
@@ -211,152 +254,11 @@ Item {
 
     function close() {
         drawer.closing = true
-        if (sidePanel.showT > 0.02) {
-            drawer.pendingClose = true
-            return
-        }
         morph.close()
-    }
-
-    Connections {
-        target: sidePanel
-        function onShowTChanged() {
-            if (sidePanel.showT > 0.02 || sidePanel.open)
-                return
-            if (drawer.closing)
-                drawer.sidePage = ""
-            if (drawer.pendingClose) {
-                drawer.pendingClose = false
-                morph.close()
-            }
-        }
     }
 
     MouseArea {
         anchors.fill: parent
-    }
-
-    EditSidePanel {
-        id: sidePanel
-        z: 3
-        readonly property real hostW: drawer.parent ? drawer.parent.width : (Quickshell.screens[0]?.width ?? 1920)
-        readonly property real hostH: drawer.parent ? drawer.parent.height : (Quickshell.screens[0]?.height ?? 1080)
-        readonly property var spec: drawer.sideSpec
-        readonly property var spot: drawer.chrome
-            ? drawer.chrome.placeBeside(Qt.rect(drawer.x, drawer.y, drawer.width, drawer.height), sidePanel.width, sidePanel.height,
-                                        drawer.y + drawer.sideY - 14, drawer.chrome.openNow)
-            : { side: "right", x: drawer.x + drawer.width + 12, y: drawer.y + drawer.sideY - 14 }
-        open: drawer.sidePage !== "" && drawer.alive && drawer.itemPage && !drawer.closing
-        Binding on fromLeft {
-            when: sidePanel.open
-            restoreMode: Binding.RestoreNone
-            value: sidePanel.spot.side === "left"
-        }
-        maxHeight: sidePanel.hostH * 0.7
-        Binding on x {
-            when: sidePanel.open
-            restoreMode: Binding.RestoreNone
-            value: sidePanel.spot.x - drawer.x
-        }
-        Binding on y {
-            when: sidePanel.open
-            restoreMode: Binding.RestoreNone
-            value: sidePanel.spot.y - drawer.y
-        }
-        Behavior on x {
-            enabled: sidePanel.showT > 0.99
-            SpatialAnim { speed: "move" }
-        }
-        Behavior on y {
-            enabled: sidePanel.showT > 0.99
-            SpatialAnim { speed: "move" }
-        }
-        title: drawer.sidePage === "look" ? "Look"
-            : drawer.sidePage === "space" ? "Space around it"
-            : drawer.sidePage === "itemshape" ? "Shape"
-            : sidePanel.spec ? (sidePanel.spec.label ?? "") : ""
-        canReset: drawer.sidePage === "look" ? BarLayout.itemLookChanged(drawer.selected)
-            : drawer.sidePage === "space" ? (drawer.selMargin[0] > 0 || drawer.selMargin[1] > 0) : false
-        onBack: drawer.sidePage = drawer.sidePage === "itemshape" ? "look" : ""
-        onReset: {
-            if (drawer.sidePage === "look")
-                BarLayout.resetItemLook(drawer.selected)
-            else if (drawer.sidePage === "space")
-                BarLayout.clearMargins(drawer.selected)
-        }
-
-        BarEditDrawerLook {
-            host: drawer
-        }
-
-        ColumnLayout {
-            id: drawerGroup4
-            Layout.fillWidth: true
-            visible: drawer.sidePage === "space"
-            spacing: 8
-            readonly property string selEdge: BarLayout.blockOfItem(drawer.selected)?.edge ?? "top"
-            readonly property bool upright: drawerGroup4.selEdge === "left" || drawerGroup4.selEdge === "right"
-            Repeater {
-                model: [{ side: "left", label: drawerGroup4.upright ? "Top" : "Left", i: 0 },
-                        { side: "right", label: drawerGroup4.upright ? "Bottom" : "Right", i: 1 }]
-                delegate: RowLayout {
-                    id: marginRow
-                    required property var modelData
-                    Layout.fillWidth: true
-                    spacing: 8
-                    CustomText {
-                        Layout.preferredWidth: 60
-                        content: marginRow.modelData.label
-                        size: 12
-                    }
-                    EditStepper {
-                        Layout.fillWidth: true
-                        value: drawer.selMargin[marginRow.modelData.i]
-                        from: 0
-                        to: 40
-                        stepSize: 2
-                        onPicked: v => BarLayout.setMargin(drawer.selected, marginRow.modelData.side, v)
-                    }
-                }
-            }
-            CustomText {
-                Layout.fillWidth: true
-                content: drawerGroup4.upright ? "Space above and below this part on the bar" : "Space to the left and right of this part on the bar"
-                size: 11
-                wrapMode: Text.WordWrap
-                customColor: Colors.outline
-            }
-        }
-
-        ShapePicker {
-            Layout.fillWidth: true
-            visible: drawer.sidePage === "itemshape"
-            columns: 5
-            centered: true
-            autoLabel: "None"
-            autoIcon: "crop_square"
-            autoHint: "Rounded rectangle"
-            pickedHint: ""
-            selected: drawer.itemShape === "none" ? "" : drawer.itemShape
-            onPicked: name => BarLayout.setItemStyle(drawer.selected, "shape", name === "" ? "none" : name)
-        }
-
-        EditPickList {
-            visible: drawer.sidePage === "opt" && !!sidePanel.spec && sidePanel.spec.type !== "shape"
-            choices: drawer.sidePage === "opt" && sidePanel.spec && sidePanel.spec.type !== "shape" ? (sidePanel.spec.choices ?? []) : []
-            value: sidePanel.spec ? drawer.optValue(sidePanel.spec.key) : undefined
-            onPicked: v => drawer.setOptValue(sidePanel.spec.key, v)
-        }
-
-        ShapePicker {
-            Layout.fillWidth: true
-            visible: drawer.sidePage === "opt" && !!sidePanel.spec && sidePanel.spec.type === "shape"
-            columns: 5
-            centered: true
-            showAuto: false
-            selected: sidePanel.spec && sidePanel.spec.type === "shape" ? String(drawer.optValue(sidePanel.spec.key) ?? "") : ""
-            onPicked: name => drawer.setOptValue(sidePanel.spec.key, name)
-        }
     }
 
     MorphCard {
@@ -368,6 +270,7 @@ Item {
         srcX: drawer.fromAbs.x - drawer.x
         srcY: drawer.fromAbs.y - drawer.y
         contentHeight: drawer.height
+        animateHeight: false
         cardRadius: 24
         cardColor: Colors.surfaceContainer
         cardBorderWidth: drawer.hiding ? 2 : 0
@@ -399,53 +302,186 @@ Item {
                             x: 18
                             y: 18
                             width: flick.width - 36
-                            spacing: 14
+                            spacing: 0
 
-                            RowLayout {
+                            EditPager {
+                                id: pager
                                 Layout.fillWidth: true
-                                visible: !drawer.itemPage
-                                spacing: 12
+                                host: drawer
+                                page: drawer.sidePage
 
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    Layout.maximumWidth: 100000
-                                    spacing: 0
-                                    CustomText {
-                                        content: drawer.tab === "general" ? "All edges"
-                                            : drawer.edgeSide.charAt(0).toUpperCase() + drawer.edgeSide.slice(1) + " edge"
-                                        size: 18
-                                        weight: 600
+                                EditPage {
+                                    name: ""
+                                    spacing: 14
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        visible: !drawer.itemPage
+                                        spacing: 12
+
+                                        EditPill {
+                                            visible: drawer.returnItem !== ""
+                                            box: 36
+                                            icon: "arrow_back"
+                                            tip: "Back to " + (BarLayout.entry(drawer.returnItem)?.label ?? "the item")
+                                            onClicked: drawer.backToItem()
+                                        }
+
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            Layout.maximumWidth: 100000
+                                            spacing: 0
+                                            CustomText {
+                                                content: drawer.tab === "general" ? "All edges"
+                                                    : drawer.edgeSide.charAt(0).toUpperCase() + drawer.edgeSide.slice(1) + " edge"
+                                                size: 17
+                                                weight: 600
+                                            }
+                                            CustomText {
+                                                content: drawer.tab === "general" ? "Border, shadow, panels and pinned apps"
+                                                    : drawer.edgeBlocks.length === 0 ? "Nothing here yet · drag an item onto this edge"
+                                                    : drawer.edgeBlocks.length === 1 ? "1 block" : drawer.edgeBlocks.length + " blocks"
+                                                size: 12
+                                                weight: 400
+                                                customColor: Colors.surfaceVariantText
+                                            }
+                                        }
+                                        M3IconButton {
+                                            icon: "close"
+                                            tip: "Close · Esc"
+                                            onClicked: if (drawer.editor) drawer.editor.drawerMode = ""
+                                        }
                                     }
-                                    CustomText {
-                                        content: drawer.tab === "general" ? "Border, shadow, panels and pinned apps"
-                                            : drawer.edgeBlocks.length === 0 ? "Nothing here yet · drag an item onto this edge or add a block"
-                                            : drawer.edgeBlocks.length === 1 ? "1 block" : drawer.edgeBlocks.length + " blocks"
-                                        size: 12
-                                        weight: 400
-                                        customColor: Colors.surfaceVariantText
+
+                                    BarEditDrawerItem {
+                                        host: drawer
+                                    }
+
+                                    BarEditDrawerEdge {
+                                        host: drawer
+                                    }
+
+                                    BarEditDrawerGeneral {
+                                        host: drawer
                                     }
                                 }
-                                M3IconButton {
-                                    icon: "close"
-                                    tip: "Close · Esc"
-                                    onClicked: if (drawer.editor) drawer.editor.drawerMode = ""
+
+                                BarEditDrawerLook {
+                                    host: drawer
                                 }
-                            }
 
-                            BarEditDrawerItem {
-                                host: drawer
-                            }
+                                EditPage {
+                                    name: "itemshape"
+                                    depth: 2
+                                    back: "look"
+                                    title: "Shape"
 
-                            BarEditDrawerAdd {
-                                host: drawer
-                            }
+                                    ShapePicker {
+                                        Layout.fillWidth: true
+                                        columns: 5
+                                        centered: true
+                                        autoLabel: "None"
+                                        autoIcon: "crop_square"
+                                        autoHint: "Rounded rectangle"
+                                        pickedHint: ""
+                                        selected: drawer.itemShape === "none" ? "" : drawer.itemShape
+                                        onPicked: name => BarLayout.setItemStyle(drawer.selected, "shape", name === "" ? "none" : name)
+                                    }
+                                }
 
-                            BarEditDrawerEdge {
-                                host: drawer
-                            }
+                                EditPage {
+                                    id: spacePage
+                                    readonly property string selEdge: BarLayout.blockOfItem(drawer.selected)?.edge ?? "top"
+                                    readonly property bool upright: spacePage.selEdge === "left" || spacePage.selEdge === "right"
+                                    name: "space"
+                                    title: "Space around it"
+                                    canReset: drawer.selMargin[0] > 0 || drawer.selMargin[1] > 0
+                                    onReset: BarLayout.clearMargins(drawer.selected)
 
-                            BarEditDrawerGeneral {
-                                host: drawer
+                                    Repeater {
+                                        model: [{ side: "left", label: spacePage.upright ? "Above" : "Left", icon: spacePage.upright ? "vertical_align_top" : "align_horizontal_left", i: 0 },
+                                                { side: "right", label: spacePage.upright ? "Below" : "Right", icon: spacePage.upright ? "vertical_align_bottom" : "align_horizontal_right", i: 1 }]
+
+                                        EditListRow {
+                                            id: marginRow
+                                            required property var modelData
+                                            icon: marginRow.modelData.icon
+                                            label: marginRow.modelData.label
+
+                                            EditStepper {
+                                                boxWidth: 116
+                                                boxColor: Colors.surfaceContainerHighest
+                                                value: drawer.selMargin[marginRow.modelData.i]
+                                                from: 0
+                                                to: 40
+                                                stepSize: 2
+                                                onPicked: v => BarLayout.setMargin(drawer.selected, marginRow.modelData.side, v)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                EditPage {
+                                    name: "section"
+                                    title: drawer.sectionSpec ? String(drawer.sectionSpec.label ?? "") : ""
+
+                                    EditSpecList {
+                                        instanceId: drawer.selected
+                                        specs: drawer.selEntry && drawer.selEntry.options ? drawer.selEntry.options : []
+                                        section: drawer.sectionSpec ? drawer.sectionSpec.key : "-"
+                                        getter: function(key) { return drawer.optValue(key) }
+                                        setter: function(key, v) { drawer.setOptValue(key, v) }
+                                        onOpenSpec: spec => drawer.openPage("spec", spec)
+                                    }
+                                }
+
+                                EditPage {
+                                    name: "spec"
+                                    depth: drawer.specBack === "" ? 1 : 2
+                                    back: drawer.specBack
+                                    title: drawer.sideSpec ? String(drawer.sideSpec.label ?? "") : ""
+
+                                    ShapePicker {
+                                        Layout.fillWidth: true
+                                        visible: !!drawer.sideSpec && drawer.sideSpec.type === "shape"
+                                        columns: 5
+                                        centered: true
+                                        showAuto: false
+                                        selected: drawer.sideSpec && drawer.sideSpec.type === "shape" ? String(drawer.optValue(drawer.sideSpec.key) ?? "") : ""
+                                        onPicked: name => drawer.setOptValue(drawer.sideSpec.key, name)
+                                    }
+
+                                    EditOptionRow {
+                                        Layout.fillWidth: true
+                                        visible: !!drawer.sideSpec && drawer.sideSpec.type === "buttons"
+                                        spec: drawer.sideSpec && drawer.sideSpec.type === "buttons" ? drawer.sideSpec : ({})
+                                        getter: function(key) { return drawer.optValue(key) }
+                                        setter: function(key, v) { drawer.setOptValue(key, v) }
+                                        listGetter: function(key) { return drawer.optList(key) }
+                                        listAdd: function(key, v) { drawer.optListAdd(key, v) }
+                                        listRemove: function(key, v) { drawer.optListRemove(key, v) }
+                                    }
+                                }
+
+                                BarEditDrawerGroup {
+                                    host: drawer
+                                }
+
+                                BarEditDrawerFine {
+                                    host: drawer
+                                }
+
+                                BarEditDrawerBorder {
+                                    host: drawer
+                                }
+
+                                BarEditDrawerShadow {
+                                    host: drawer
+                                }
+
+                                BarEditDrawerPins {
+                                    host: drawer
+                                }
                             }
                         }
                     }

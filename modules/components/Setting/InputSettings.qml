@@ -49,7 +49,7 @@ Item {
             || ServiceKeybinds.pretty(e.key ?? "").toLowerCase().indexOf(q) >= 0).slice(0, 40)
     }
     readonly property var groupMeta: ({
-        "Nebula": { icon: "auto_awesome", sub: "Launcher, clipboard, tools, notes, pie menu" },
+        "Nebula": { icon: "auto_awesome", sub: "Launcher, clipboard, tools, notes" },
         "Windows": { icon: "select_window", sub: "Close, float, focus, move, resize, swap" },
         "Workspaces": { icon: "view_week", sub: "Go to, send to, next and previous" },
         "Apps": { icon: "apps", sub: "Terminal, browser, files, your commands" },

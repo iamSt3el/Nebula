@@ -221,40 +221,15 @@ Item {
         spacing: 12
         visible: root.hasTrack
 
-        MusicShapeButton {
-            Layout.alignment: Qt.AlignVCenter
-            id: heroPrev
-            HeroTag { key: "prev"; item: heroPrev; target: true }
-            icon: "skip_previous"
-            shape: "cookie4"
-            side: 54
-            usable: ServiceMusic.canGoPrevious
-            onTapped: ServiceMusic.previous()
-        }
-        MusicShapeButton {
-            id: heroPlay
-            HeroTag { key: "play"; item: heroPlay; target: true }
-            icon: ServiceMusic.isPlaying ? "pause" : "play_arrow"
-            shape: "clover8"
-            pressShape: "cookie9"
-            side: 92
-            iconSize: 34
-            tone: Colors.primary
-            iconColor: Colors.primaryText
+        MusicShapeTransport {
+            spacing: 12
+            sideShape: "cookie4"
+            sideSize: 54
+            playShape: "clover8"
+            playSize: 92
+            playIconSize: 34
             ringWidth: 6
             ringColor: Settings.layoutColor
-            usable: ServiceMusic.canTogglePlaying
-            onTapped: ServiceMusic.togglePlaying()
-        }
-        MusicShapeButton {
-            Layout.alignment: Qt.AlignVCenter
-            id: heroNext
-            HeroTag { key: "next"; item: heroNext; target: true }
-            icon: "skip_next"
-            shape: "cookie4"
-            side: 54
-            usable: ServiceMusic.canGoNext
-            onTapped: ServiceMusic.next()
         }
     }
 }

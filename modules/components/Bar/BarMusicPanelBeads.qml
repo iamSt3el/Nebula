@@ -70,31 +70,11 @@ Item {
 
             RowLayout {
                 spacing: 6
-                MusicRoundButton {
-                    id: heroPrev
-                    HeroTag { key: "prev"; item: heroPrev; target: true }
-                    icon: "skip_previous"
-                    side: 44
-                    usable: ServiceMusic.canGoPrevious
-                    onTapped: ServiceMusic.previous()
-                }
-                MusicRoundButton {
-                    id: heroPlay
-                    HeroTag { key: "play"; item: heroPlay; target: true }
-                    icon: ServiceMusic.isPlaying ? "pause" : "play_arrow"
-                    side: 54
-                    filled: true
-                    cornerRadius: ServiceMusic.isPlaying ? 18 : 27
-                    usable: ServiceMusic.canTogglePlaying
-                    onTapped: ServiceMusic.togglePlaying()
-                }
-                MusicRoundButton {
-                    id: heroNext
-                    HeroTag { key: "next"; item: heroNext; target: true }
-                    icon: "skip_next"
-                    side: 44
-                    usable: ServiceMusic.canGoNext
-                    onTapped: ServiceMusic.next()
+                MusicRoundTransport {
+                    spacing: 6
+                    sideSize: 44
+                    playSize: 54
+                    playRadius: 18
                 }
             }
         }

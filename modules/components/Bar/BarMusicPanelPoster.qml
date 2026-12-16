@@ -52,14 +52,11 @@ Item {
             anchors.fill: parent
             active: card.Window.window !== null && (ServiceMusic.activeTrack?.artUrl ?? "") !== ""
             sourceComponent: Item {
-                Image {
+                SwapImage {
                     anchors.fill: parent
                     anchors.margins: -32
                     source: ServiceMusic.activeTrack?.artUrl ?? ""
-                    sourceSize.width: 96
-                    sourceSize.height: 96
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
+                    decode: 96
                     layer.enabled: true
                     layer.effect: MultiEffect {
                         blurEnabled: true
@@ -265,40 +262,15 @@ Item {
             y: card.height - 86
             spacing: 4
 
-            MusicShapeButton {
-                id: heroPrev
-                HeroTag { key: "prev"; item: heroPrev; target: true }
-                icon: "skip_previous"
-                shape: "clover4"
-                side: 52
-                tone: Qt.alpha(root.ink, 0.14)
-                iconColor: root.ink
-                usable: ServiceMusic.canGoPrevious
-                onTapped: ServiceMusic.previous()
-            }
-            MusicShapeButton {
-                id: heroPlay
-                HeroTag { key: "play"; item: heroPlay; target: true }
-                icon: ServiceMusic.isPlaying ? "pause" : "play_arrow"
-                shape: "sunny"
-                pressShape: "cookie9"
-                side: 74
-                iconSize: 32
-                tone: Colors.primary
-                iconColor: Colors.primaryText
-                usable: ServiceMusic.canTogglePlaying
-                onTapped: ServiceMusic.togglePlaying()
-            }
-            MusicShapeButton {
-                id: heroNext
-                HeroTag { key: "next"; item: heroNext; target: true }
-                icon: "skip_next"
-                shape: "clover4"
-                side: 52
-                tone: Qt.alpha(root.ink, 0.14)
-                iconColor: root.ink
-                usable: ServiceMusic.canGoNext
-                onTapped: ServiceMusic.next()
+            MusicShapeTransport {
+                spacing: 4
+                sideShape: "clover4"
+                sideSize: 52
+                sideTone: Qt.alpha(root.ink, 0.14)
+                sideIconColor: root.ink
+                playShape: "sunny"
+                playSize: 74
+                playIconSize: 32
             }
         }
     }

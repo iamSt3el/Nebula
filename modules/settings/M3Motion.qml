@@ -41,6 +41,32 @@ Singleton {
         readonly property var closeCurve: [0.3, 0.0, 0.8, 0.15, 1, 1]
     }
 
+    property QtObject morph
+    property QtObject swap
+    property QtObject hero
+
+    morph: QtObject {
+        readonly property int openDuration: root.scaled(500)
+        readonly property int closeDuration: root.scaled(420)
+        readonly property var curve: [0.2, 0, 0, 1, 1, 1]
+    }
+
+    swap: QtObject {
+        readonly property int delay: root.scaled(120)
+        readonly property int fadeDuration: root.scaled(240)
+        readonly property int slideDuration: root.scaled(340)
+        readonly property int outDuration: root.scaled(170)
+        readonly property int shift: 36
+        readonly property var inCurve: [0.2, 0, 0, 1, 1, 1]
+        readonly property var outCurve: [0.3, 0, 0.8, 0.15, 1, 1]
+    }
+
+    hero: QtObject {
+        readonly property int linger: 48
+        readonly property real fadeFrom: 0.1
+        readonly property real fadeSpan: 0.5
+    }
+
     readonly property var emphasizedCurve: [0.05, 0, 0.133333, 0.06, 0.166666, 0.4,
                                             0.208333, 0.82, 0.25, 1, 1, 1]
 

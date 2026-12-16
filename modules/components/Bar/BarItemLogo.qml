@@ -59,9 +59,6 @@ Item {
         case "settings":
             GlobalStates.settingsOpen = !GlobalStates.settingsOpen
             break
-        case "pie":
-            GlobalStates.pieRequested()
-            break
         }
     }
 
@@ -116,7 +113,6 @@ Item {
             case "launcher":  return "Apps"
             case "overview":  return "Overview"
             case "settings":  return "Nebula settings"
-            case "pie":       return "Quick actions"
             }
             return "Nebula"
         }

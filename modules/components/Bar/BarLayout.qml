@@ -1251,7 +1251,7 @@ Singleton {
         "dashboard": "dashboard", "nextEvent": "calendar", "clock": "calendar", "notifications": "notifications",
         "volume": "sound", "phoneCall": "phoneCall",
         "phoneNotifs": "phoneNotifs", "phoneStatus": "phoneStatus", "powerMode": "powerMode", "power": "power",
-        "scenes": "scenes", "soundscape": "soundscape", "weather": "weather", "wifi": "network",
+        "soundscape": "soundscape", "weather": "weather", "wifi": "network",
         "windowTitle": "windowInfo", "wiz": "wiz", "workspaces": "wsDial"
     })
 

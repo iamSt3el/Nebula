@@ -634,10 +634,7 @@ Singleton {
                 urgentSticky: true,
                 showInCenter: true,
                 playSound: false,
-                soundPath: "",
-                edgeLight: "important",
-                edgeLightApps: [],
-                edgeLightTune: ({ thick: 5, glow: 70, glowA: 45, dur: 2.4, turns: 2, tail: 23 })
+                soundPath: ""
             })
 
             readonly property var _dashboardDefaults: ({

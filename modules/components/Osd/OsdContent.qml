@@ -19,6 +19,27 @@ Item {
     readonly property var kinds: GlobalStates.osdKinds.length > 0 ? GlobalStates.osdKinds : [GlobalStates.osdKind]
     readonly property bool expressive: (BarLayout.opt("osd", "style") ?? "expressive") !== "fill"
 
+    property int settledCount: 1
+
+    ListModel { id: kindModel }
+
+    function syncKinds() {
+        const ks = osdRoot.kinds
+        let extends_ = kindModel.count <= ks.length
+        for (let i = 0; extends_ && i < kindModel.count; i++) {
+            if (kindModel.get(i).kind !== ks[i])
+                extends_ = false
+        }
+        if (!extends_)
+            kindModel.clear()
+        for (let i = kindModel.count; i < ks.length; i++)
+            kindModel.append({ kind: ks[i] })
+        Qt.callLater(() => osdRoot.settledCount = kindModel.count)
+    }
+
+    onKindsChanged: osdRoot.syncKinds()
+    Component.onCompleted: osdRoot.syncKinds()
+
     HoverHandler {
         onHoveredChanged: GlobalStates.osdHeld = hovered
     }
@@ -40,13 +61,38 @@ Item {
         spacing: 8
 
         Repeater {
-            model: osdRoot.kinds
+            model: kindModel
             delegate: Loader {
-                required property string modelData
+                id: slotLoader
+                required property string kind
+                required property int index
+                property bool fresh: slotLoader.index > 0 && slotLoader.index >= osdRoot.settledCount && M3Motion.speed > 0
+                property real enter: slotLoader.fresh ? 0 : 1
+                property bool swept: !slotLoader.fresh
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                opacity: Math.min(1, slotLoader.enter * 1.6)
+                transform: Translate { x: -(1 - slotLoader.enter) * 28 }
                 sourceComponent: osdRoot.expressive ? expressiveComp : fillComp
-                onLoaded: item.kind = modelData
+                Component.onCompleted: {
+                    slotLoader.fresh = slotLoader.fresh
+                    if (slotLoader.fresh)
+                        entrance.start()
+                }
+
+                ParallelAnimation {
+                    id: entrance
+                    NumberAnimation {
+                        target: slotLoader; property: "enter"; from: 0; to: 1
+                        duration: M3Motion.scaled(420)
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1, 1]
+                    }
+                    SequentialAnimation {
+                        PauseAnimation { duration: M3Motion.scaled(140) }
+                        ScriptAction { script: slotLoader.swept = true }
+                    }
+                }
             }
         }
     }
@@ -63,7 +109,8 @@ Item {
 
     component ExpressivePill: Item {
         id: ex
-        property string kind: "volume"
+        property string kind: parent && parent.kind ? parent.kind : "volume"
+        property real sweep: parent && parent.swept === false ? 0 : 1
         readonly property bool bright: ex.kind === "brightness"
         readonly property var monitor: ServiceBrightness.changedMonitor
         readonly property bool muted: !ex.bright && ServicePipewire.muted
@@ -131,7 +178,7 @@ Item {
             width: ex.vert ? ex.width : ex.trackLen
             height: ex.vert ? ex.trackLen : ex.height
             vertical: ex.vert
-            value: ex.level
+            value: ex.level * ex.sweep
             muted: ex.muted
             glyph: ex.glyph
             accent: ex.bright ? Colors.tertiary : Colors.primary
@@ -238,7 +285,8 @@ Item {
 
     component FillPill: Item {
         id: pill
-        property string kind: "volume"
+        property string kind: parent && parent.kind ? parent.kind : "volume"
+        property real sweep: parent && parent.swept === false ? 0 : 1
         readonly property bool bright: pill.kind === "brightness"
         readonly property bool muted: !pill.bright && ServicePipewire.muted
         readonly property real level: pill.bright
@@ -262,7 +310,7 @@ Item {
             : (osdRoot.vertical ? pill.width / 2 : pill.height / 2)
         readonly property real along: osdRoot.vertical ? pill.height : pill.width
 
-        property real shown: pill.level
+        property real shown: pill.level * pill.sweep
         Behavior on shown { SpatialAnim { speed: "fast" } }
         readonly property real fillLen: Math.round(Math.max(0, Math.min(1, pill.shown)) * pill.along)
         readonly property real lead: pill.shown > 0.98 ? 0 : Math.min(4, pill.fillLen / 2)

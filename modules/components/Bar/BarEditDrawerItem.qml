@@ -6,97 +6,68 @@ import qs.modules.customComponents
 import qs.modules.components.Edit
 
 ColumnLayout {
-    id: selectedSection
+    id: itemMain
     required property Item host
 
-    component Crumb: Rectangle {
-        id: crumb
-        property string icon: ""
-        property string text: ""
-        property bool lit: false
-        signal clicked
-        implicitWidth: crumbRow.implicitWidth + 16
-        implicitHeight: 24
-        radius: 12
-        color: crumb.lit ? Colors.primary
-            : crumbArea.containsMouse ? Colors.surfaceContainerHighest : Colors.surfaceContainerHigh
-        Behavior on color { EffectsColorAnim { speed: "fast" } }
-
-        RowLayout {
-            id: crumbRow
-            anchors.centerIn: parent
-            spacing: 6
-            MaterialIconSymbol {
-                visible: crumb.icon !== ""
-                content: crumb.icon
-                iconSize: 15
-                customColor: crumb.lit ? Colors.primaryText : Colors.surfaceVariantText
-            }
-            CustomText {
-                content: crumb.text
-                size: 11
-                weight: crumb.lit ? 700 : 500
-                customColor: crumb.lit ? Colors.primaryText : Colors.surfaceText
-            }
-        }
-
-        MouseArea {
-            id: crumbArea
-            anchors.fill: parent
-            enabled: !crumb.lit
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: crumb.clicked()
-        }
-    }
-
-    component Chevron: MaterialIconSymbol {
-        height: 30
-        verticalAlignment: Text.AlignVCenter
-        content: "chevron_right"
-        iconSize: 16
-        customColor: Colors.outline
-    }
-
     Layout.fillWidth: true
-    spacing: 8
+    spacing: 10
     visible: host.itemPage
 
     readonly property var entry: BarLayout.entry(host.selected)
-    readonly property var margin: BarLayout.marginsFor(host.selected)
     readonly property var options: {
-        const all = selectedSection.entry && selectedSection.entry.options
-            ? selectedSection.entry.options : []
+        const all = itemMain.entry && itemMain.entry.options ? itemMain.entry.options : []
         return host.loose && !host.anchorPage ? all.filter(o => o.setting || o.type === "heading") : all
     }
+    readonly property var blk: host.itemPage && !host.dashPage && !host.loose
+        ? (BarLayout.allBlocks.find(b => b.id !== "__sys" && b.items.indexOf(host.selected) >= 0) ?? null) : null
+    readonly property string edgeName: itemMain.blk ? itemMain.blk.edge.charAt(0).toUpperCase() + itemMain.blk.edge.slice(1) : ""
+    readonly property var states: BarLayout.statesFor(host.selected)
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 8
+        Layout.bottomMargin: 2
+        spacing: 12
+
+        Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
+            Layout.preferredWidth: 44
+            Layout.preferredHeight: 44
+            radius: 15
+            color: Colors.primaryContainer
+
+            MaterialIconSymbol {
+                anchors.centerIn: parent
+                content: itemMain.entry ? itemMain.entry.icon : "widgets"
+                iconSize: 24
+                fill: 1
+                customColor: Colors.primaryContainerText
+            }
+        }
 
         ColumnLayout {
             Layout.fillWidth: true
             Layout.maximumWidth: 100000
             spacing: 0
+
             CustomText {
                 Layout.fillWidth: true
-                content: selectedSection.entry ? selectedSection.entry.label : host.selected
+                content: itemMain.entry ? itemMain.entry.label : host.selected
                 elide: Text.ElideRight
-                size: 15
+                size: 17
                 weight: 600
             }
             CustomText {
                 Layout.fillWidth: true
-                visible: !crumbs.visible
-                content: host.anchorPage && !host.loose ? (host.osdPage ? "Volume and brightness pop out beside this block"
-                                                                           : "Notifications pop out beside this block")
+                content: host.anchorPage && !host.loose ? "Pops out beside its block"
                     : host.loose ? "Not in your bar · panel settings only"
-                    : selectedSection.entry && selectedSection.entry.group ? selectedSection.entry.group + " item" : "Bar item"
+                    : itemMain.blk ? itemMain.edgeName + " edge · " + (itemMain.blk.items.length === 1 ? "its own block" : BarLayout.blockName(itemMain.blk.id))
+                    : "Bar item"
+                elide: Text.ElideRight
                 size: 12
-                weight: 400
                 customColor: Colors.surfaceVariantText
             }
         }
+
         M3IconButton {
             icon: "close"
             tip: "Close · Esc"
@@ -104,64 +75,17 @@ ColumnLayout {
         }
     }
 
-    Flow {
-        id: crumbs
-        readonly property var blk: host.itemPage && !host.dashPage && !host.loose
-            ? (BarLayout.allBlocks.find(b => b.id !== "__sys" && b.items.indexOf(host.selected) >= 0) ?? null) : null
-        Layout.fillWidth: true
-        visible: crumbs.blk !== null
-        spacing: 4
-
-        Crumb {
-            icon: crumbs.blk && (crumbs.blk.edge === "left" || crumbs.blk.edge === "right") ? "dock_to_left" : "dock_to_bottom"
-            text: crumbs.blk ? crumbs.blk.edge.charAt(0).toUpperCase() + crumbs.blk.edge.slice(1) + " edge" : ""
-            onClicked: {
-                const e = host.editor
-                if (!e || !crumbs.blk) return
-                host.edgeSide = crumbs.blk.edge
-                host.tab = "edges"
-                e.drawerMode = "settings"
-                e.selectedItem = ""
-            }
-        }
-        Chevron {}
-        Crumb {
-            icon: "view_column"
-            text: !crumbs.blk ? "" : crumbs.blk.items.length === 1 ? "Block" : BarLayout.blockName(crumbs.blk.id)
-            onClicked: {
-                const e = host.editor
-                if (!e || !crumbs.blk) return
-                const id = crumbs.blk.id
-                e.drawerMode = ""
-                e.selectedBlock = id
-            }
-        }
-        Chevron {}
-        Crumb {
-            lit: true
-            text: selectedSection.entry ? selectedSection.entry.label : host.selected
-        }
-    }
-
     CustomText {
         Layout.fillWidth: true
-        visible: host.selected === "wallpaper"
-        wrapMode: Text.WordWrap
-        content: "The wallpaper panel is open where it normally appears, as a live preview."
-        size: 12
-        customColor: Colors.outline
-    }
-
-    CustomText {
-        Layout.fillWidth: true
+        Layout.leftMargin: 4
         visible: host.anchorPage
         wrapMode: Text.WordWrap
         content: host.loose
-            ? (host.osdPage ? "Not placed, so the OSD opens at the centre of the " + BarLayout.sysEdge + " edge. Drag OSD from Add to bar onto a block to move it."
-                              : "Not placed. Drag Popups from Add to bar onto a block to choose where popups appear.")
-            : "Nothing shows in the bar. Drag the pin to another block to move where it appears."
+            ? (host.osdPage ? "Not placed, so it opens at the centre of the " + BarLayout.sysEdge + " edge. Drag OSD from Add onto a block to move it."
+                            : "Not placed. Drag Popups from Add onto a block to choose where they appear.")
+            : "Nothing shows in the bar. Drag the pin to another block to move it."
         size: 12
-        customColor: Colors.outline
+        customColor: Colors.surfaceVariantText
     }
 
     RowLayout {
@@ -172,34 +96,16 @@ ColumnLayout {
         M3Button {
             Layout.fillWidth: true
             icon: host.osdPage ? "volume_up" : "send"
-            label: host.osdPage ? "Show volume" : "Send a test popup"
+            label: host.osdPage ? "Show volume" : "Test popup"
             onClicked: host.osdPage ? BarLayout.testOsd("volume") : BarLayout.testPopup(false)
         }
         M3Button {
             Layout.fillWidth: true
             variant: "tonal"
             icon: host.osdPage ? "brightness_6" : "priority_high"
-            label: host.osdPage ? "Show brightness" : "Send an urgent one"
+            label: host.osdPage ? "Show brightness" : "Urgent one"
             onClicked: host.osdPage ? BarLayout.testOsd("brightness") : BarLayout.testPopup(true)
         }
-    }
-
-    CustomText {
-        Layout.fillWidth: true
-        visible: host.loose && !host.anchorPage
-        wrapMode: Text.WordWrap
-        content: "This item isn't in your bar. Only its panel settings are shown."
-        size: 12
-        customColor: Colors.outline
-    }
-
-    CustomText {
-        Layout.fillWidth: true
-        visible: host.selected === "launcher"
-        wrapMode: Text.WordWrap
-        content: "The launcher is open as a live preview. Changes show up as you make them."
-        size: 12
-        customColor: Colors.outline
     }
 
     Item {
@@ -229,8 +135,7 @@ ColumnLayout {
             enabled: false
             width: item ? item.implicitWidth : 0
             height: item ? item.implicitHeight : 0
-            source: host.selected !== "" && !host.dashPage
-                    ? BarLayout.urlFor(host.selected) : ""
+            source: host.selected !== "" && !host.dashPage ? BarLayout.urlFor(host.selected) : ""
             onWidthChanged: host.previewW = previewLoader.width
             onHeightChanged: host.previewH = previewLoader.height
             onStatusChanged: if (previewLoader.status !== Loader.Ready)
@@ -244,145 +149,113 @@ ColumnLayout {
         }
     }
 
-    EditHeading {
-        Layout.fillWidth: true
-        Layout.topMargin: 10
-        visible: host.selected !== "dashboard"
-        content: "Options"
-        size: 13
-        customColor: Colors.primary
-    }
-    ColumnLayout {
-        id: drawerGroup6
-        Layout.fillWidth: true
-        visible: host.selected !== "dashboard"
-        spacing: 8
-        Repeater {
-            model: selectedSection.options
-
-            delegate: EditOptionRow {
-                id: optRow
-                required property var modelData
-                Layout.fillWidth: true
-                compact: true
-                listOpen: host.sidePage === "opt" && !!host.sideSpec && host.sideSpec.key === optRow.modelData.key
-                onOpenList: host.openSide("opt", optRow, optRow.modelData)
-                spec: modelData
-                getter: function(key) { return host.optValue(key) }
-                setter: function(key, v) { host.setOptValue(key, v) }
-                listGetter: function(key) { return host.optList(key) }
-                listAdd: function(key, v) { host.optListAdd(key, v) }
-                listRemove: function(key, v) { host.optListRemove(key, v) }
-            }
-        }
-        EditRow {
-            visible: selectedSection.options.length === 0 && host.selected !== "dashboard"
-        }
-        EditRow {
-            visible: selectedSection.options.length === 0 && host.selected !== "dashboard"
-            CustomText {
-                Layout.fillWidth: true
-                visible: selectedSection.options.length === 0 && host.selected !== "dashboard"
-                wrapMode: Text.WordWrap
-                content: host.dashPage || host.anchorPage ? "This item has no options."
-                                         : "This item has no options besides its margins."
-                size: 12
-                customColor: Colors.outline
-            }
-        }
-    }
-
-    EditHeading {
-        Layout.fillWidth: true
-        Layout.topMargin: 10
-        visible: stateFlow.visible
-        content: "Preview a state"
-        size: 13
-        customColor: Colors.primary
-    }
-    Flow {
-        id: stateFlow
-        readonly property var states: BarLayout.statesFor(host.selected)
-        Layout.fillWidth: true
-        visible: stateFlow.states.length > 0 && !host.loose
-        spacing: 6
-
-        EditKit.ChoiceChip {
-            label: "Live"
-            lit: BarLayout.previewOf(host.selected) === ""
-            onClicked: BarLayout.setPreview(host.selected, "")
-        }
-
-        Repeater {
-            model: stateFlow.states
-
-            delegate: EditKit.ChoiceChip {
-                required property var modelData
-                label: modelData.label
-                lit: BarLayout.previewOf(host.selected) === modelData.key
-                onClicked: BarLayout.setPreview(host.selected, modelData.key)
-            }
-        }
-    }
-    CustomText {
-        Layout.fillWidth: true
-        visible: stateFlow.visible
-        wrapMode: Text.WordWrap
-        content: "Shows how the item looks in that state. Nothing on your system changes, and it goes back to live when you pick another item or leave edit mode."
-        size: 11
-        customColor: Colors.outline
-    }
-
-    BarEditDrawerPanel {
-        host: selectedSection.host
+    EditSpecList {
+        visible: itemMain.options.length > 0 && host.selected !== "dashboard"
+        instanceId: host.selected
+        specs: itemMain.options
+        getter: function(key) { return host.optValue(key) }
+        setter: function(key, v) { host.setOptValue(key, v) }
+        onOpenSection: spec => host.openPage("section", spec)
+        onOpenSpec: spec => host.openPage("spec", spec)
     }
 
     ColumnLayout {
-        id: drawerSideRows
         Layout.fillWidth: true
-        Layout.topMargin: 4
-        visible: host.itemPage && !host.chromeless
         spacing: 2
-        EditSideRow {
-            id: lookRow
+        visible: previewRow.visible || opensRow.visible
+
+        EditListRow {
+            id: previewRow
+            visible: itemMain.states.length > 0 && !host.loose
+            icon: "preview"
+            label: "Preview"
+
+            EditDropdown {
+                options: [{ value: "", label: "Live" }].concat(itemMain.states.map(s => ({ value: s.key, label: s.label })))
+                current: BarLayout.previewOf(host.selected)
+                onPicked: v => BarLayout.setPreview(host.selected, v)
+            }
+        }
+
+        EditListRow {
+            id: opensRow
+            visible: host.itemPage && !host.dashPage && BarLayout.hasOpenChoice(host.selected)
+            icon: "ads_click"
+            label: "Opens its panel on"
+
+            EditDropdown {
+                options: [{ value: "click", label: "Click" }, { value: "hover", label: "Hover" }]
+                current: BarLayout.openOn(host.selected)
+                onPicked: v => BarLayout.setOpenOn(host.selected, v)
+            }
+        }
+    }
+
+    ColumnLayout {
+        Layout.fillWidth: true
+        spacing: 2
+        visible: !host.chromeless || host.groupPage
+
+        EditListRow {
+            visible: host.groupPage
+            icon: "join_inner"
+            label: "Items in the group"
+            value: host.groupMembers.length === 0 ? "Empty" : host.groupMembers.length === 1 ? "1 item" : host.groupMembers.length + " items"
+            nav: true
+            onClicked: host.openPage("group", null)
+        }
+        EditListRow {
+            visible: !host.chromeless
             icon: "palette"
             label: "Look"
             value: host.lookSummary
-            lit: host.sidePage === "look" || host.sidePage === "itemshape"
-            onClicked: host.openSide("look", lookRow, null)
+            nav: true
+            onClicked: host.openPage("look", null)
         }
-        EditSideRow {
-            id: spaceRow
+        EditListRow {
+            visible: !host.chromeless
             icon: "space_bar"
             label: "Space around it"
             value: host.selMargin[0] + " · " + host.selMargin[1] + " px"
-            lit: host.sidePage === "space"
-            onClicked: host.openSide("space", spaceRow, null)
+            nav: true
+            onClicked: host.openPage("space", null)
         }
     }
 
-    BarEditDrawerGroup {
-        host: selectedSection.host
-    }
-
     ColumnLayout {
-        id: drawerBlockGroup
-        readonly property var blk: host.itemPage && !host.loose && !host.dashPage
-            ? (BarLayout.allBlocks.find(b => b.id !== "__sys" && b.items.indexOf(host.selected) > 0) ?? null) : null
         Layout.fillWidth: true
-        visible: drawerBlockGroup.blk !== null
-        spacing: 8
-        EditSideRow {
-            icon: "call_split"
-            label: "Start a new block here"
-            chevron: false
+        spacing: 2
+        visible: itemMain.blk !== null
+
+        EditListRow {
+            icon: itemMain.blk && (itemMain.blk.edge === "left" || itemMain.blk.edge === "right") ? "dock_to_left" : "dock_to_bottom"
+            label: itemMain.edgeName + " edge"
+            value: "Settings"
+            nav: true
             onClicked: {
                 const e = host.editor
-                const blk = drawerBlockGroup.blk
-                if (!e || !blk)
+                const b = itemMain.blk
+                if (!e || !b)
+                    return
+                host.returnItem = host.selected
+                host.edgeSide = b.edge
+                host.tab = "edges"
+                e.drawerMode = "settings"
+                e.selectedItem = ""
+            }
+        }
+        EditListRow {
+            visible: !!itemMain.blk && itemMain.blk.items.indexOf(host.selected) > 0
+            icon: "call_split"
+            label: "Start a new block here"
+            clickable: true
+            onClicked: {
+                const e = host.editor
+                const b = itemMain.blk
+                if (!e || !b)
                     return
                 const id = host.selected
-                const blockId = blk.id
+                const blockId = b.id
                 e.drawerMode = ""
                 e.selectedItem = ""
                 Qt.callLater(() => BarLayout.splitBlockAt(blockId, id))

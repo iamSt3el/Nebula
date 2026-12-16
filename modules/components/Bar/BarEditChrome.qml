@@ -1,9 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Effects
 import QtQuick.Layouts
-import QtQuick.Controls
 import qs.modules.utils
 import qs.modules.settings
 import qs.modules.services
@@ -32,6 +30,7 @@ Item {
     readonly property bool drawerShown: chrome.editor !== null && chrome.editor.drawerMode !== ""
 
     property bool shelfOpen: false
+    property rect shelfFrom: Qt.rect(0, 0, 0, 0)
     property string pop: ""
     property real t: 0
 
@@ -47,6 +46,8 @@ Item {
         chrome.pop = ""
         if (chrome.editing) Qt.callLater(chrome.takeOpenAdd)
     }
+
+    onShelfOpenChanged: if (chrome.shelfOpen) chrome.shelfFrom = surface.rect
 
     function takeOpenAdd() {
         if (!chrome.editing || GlobalStates.editOpenAdd !== "parts")
@@ -64,19 +65,28 @@ Item {
         target: GlobalStates
         function onEditOpenAddChanged() { chrome.takeOpenAdd() }
     }
-    onSelChanged: chrome.pop = ""
-    onSelBlockChanged: chrome.pop = ""
+    onSelChanged: {
+        chrome.pop = ""
+        if (chrome.sel !== "")
+            chrome.locate()
+    }
+    onSelBlockChanged: {
+        chrome.pop = ""
+        if (chrome.selBlock !== "")
+            chrome.locateBlock()
+    }
 
     readonly property rect shelfRect: shelf.visible ? Qt.rect(shelf.x, shelf.y, shelf.width, shelf.height) : Qt.rect(0, 0, 0, 0)
+    readonly property rect surfaceRect: surface.rect
 
     function closeOverlays() {
         if (GlobalStates.editKeysOpen) { GlobalStates.editKeysOpen = false; return true }
-        return capRow.closeAll()
+        return homePane.row.closeAll()
     }
 
     function closeAll() {
         if (chrome.closeOverlays()) return true
-        if (chrome.pop !== "") { chrome.pop = ""; return true }
+        if (chrome.pop !== "") { chrome.pop = chrome.pop === "corners" ? "block" : ""; return true }
         if (lanes.popSurf !== null) { lanes.closePop(); return true }
         if (chrome.resetArmed) { chrome.resetArmed = false; return true }
         if (chrome.shelfOpen) { chrome.shelfOpen = false; return true }
@@ -190,11 +200,7 @@ Item {
     }
 
     function toolRects() {
-        const out = []
-        for (const t of [toolbar, blockBar, styleCard, cornersCard, tintCard, blockCard])
-            if (t.visible)
-                out.push(Qt.rect(t.x, t.y, t.width, t.height))
-        return out
+        return surface.shown && chrome.surfMode !== "home" ? [surface.rect] : []
     }
 
     function openStage(itemId) {
@@ -204,6 +210,65 @@ Item {
         chrome.editor.drawerMode = ""
         chrome.editor.selectedItem = itemId
         chrome.editor.panelStage = true
+    }
+
+    function openOptions() {
+        if (!chrome.editor)
+            return
+        chrome.editor.drawerFrom = surface.rect
+        chrome.editor.drawerMode = "options"
+    }
+
+    function deselect() {
+        chrome.pop = ""
+        if (!chrome.editor)
+            return
+        chrome.editor.selectedItem = ""
+        chrome.editor.selectedBlock = ""
+    }
+
+    function removeItem() {
+        const id = chrome.sel
+        chrome.editor.selectedItem = ""
+        Qt.callLater(() => BarLayout.hideItem(id))
+    }
+
+    function removeBlock() {
+        const id = chrome.selBlock
+        chrome.editor.selectedBlock = ""
+        Qt.callLater(() => BarLayout.removeBlock(id))
+    }
+
+    function toggleShelf() {
+        chrome.pop = ""
+        if (chrome.editor) {
+            chrome.editor.drawerMode = ""
+            chrome.editor.panelStage = false
+        }
+        chrome.shelfOpen = !chrome.shelfOpen
+    }
+
+    function capAction(key) {
+        const e = chrome.editor
+        if (key === "panels") {
+            if (chrome.stage) {
+                e.panelStage = false
+                return
+            }
+            const own = chrome.panelOf(chrome.sel)
+            const first = chrome.panelList.find(p => BarLayout.isPlaced(p.item) || p.kind === "wallpaper" || p.kind === "launcher" || p.kind === "clipboard")
+            chrome.openStage(own ? chrome.sel : first ? first.item : "wallpaper")
+        } else if (key === "edges") {
+            if (!e) return
+            if (e.drawerMode === "settings") {
+                e.drawerMode = ""
+                return
+            }
+            e.panelStage = false
+            e.selectedItem = ""
+            e.drawerFrom = surface.rect
+            e.drawerMode = "settings"
+        }
     }
 
     readonly property var tints: [
@@ -217,39 +282,47 @@ Item {
     function undo() { EditSession.undo() }
     function redo() { EditSession.redo() }
 
+    readonly property Item floor: chrome.surfBottom && chrome.surfBottom.visible && chrome.surfBottom.present ? chrome.surfBottom : null
+    readonly property real dockTop: chrome.floor ? chrome.floor.bandRect.y : chrome.height
+    readonly property real homeTopY: chrome.surfTop && chrome.surfTop.visible && chrome.surfTop.present
+        ? chrome.surfTop.thickness + (chrome.topGrips ? 46 : 16)
+        : chrome.surfTop && chrome.surfTop.visible ? 56 : 20
+    readonly property bool lowered: !(chrome.bottomBusy && !chrome.topBusy)
+    readonly property real homeW: homePane.implicitWidth
+    readonly property real homeX: (chrome.width - chrome.homeW) / 2 + chrome.capShift
+    readonly property real homeY: chrome.lowered ? chrome.dockTop - 56 - 52 : chrome.homeTopY
+
     function avoidCap(x, w, y, h) {
-        const cx = capsule.restX
-        const cw = capsule.fullW
-        const cy = capsule.restY
+        const cx = chrome.homeX
+        const cw = chrome.homeW
+        const cy = chrome.homeY
         const lo = 12
         const hi = chrome.height - h - 12
         let out = Math.max(lo, Math.min(hi, y))
         if (x + w <= cx - 8 || x >= cx + cw + 8)
             return out
         if (out < cy + 56 + 12 && out + h > cy - 12)
-            out = capsule.lowered ? Math.min(out, cy - h - 12) : Math.max(out, cy + 56 + 12)
+            out = chrome.lowered ? Math.min(out, cy - h - 12) : Math.max(out, cy + 56 + 12)
         return Math.max(lo, Math.min(hi, out))
     }
 
-    readonly property real cardTop: capsule.lowered ? capsule.topY : capsule.topY + 56 + 14
+    readonly property real cardTop: chrome.lowered ? chrome.homeTopY : chrome.homeTopY + 56 + 14
 
     function besideX(w) {
-        const r = chrome.selRect
+        const r = surface.rect
+        const lo = chrome.insetLeft + 12
+        const hi = chrome.width - chrome.insetRight - w - 12
         if (chrome.selEdge === "left")
-            return Math.max(12, Math.min(chrome.width - w - 12, r.x + r.width + 28))
+            return Math.max(lo, Math.min(hi, r.x))
         if (chrome.selEdge === "right")
-            return Math.max(12, r.x - w - 28)
-        return Math.max(12, Math.min(chrome.width - w - 12, r.x + r.width / 2 - w / 2))
+            return Math.max(lo, Math.min(hi, r.x + r.width - w))
+        return Math.max(lo, Math.min(hi, r.x + r.width / 2 - w / 2))
     }
 
     function besideY(w, h) {
-        const r = chrome.selRect
-        const x = chrome.besideX(w)
-        if (chrome.selEdge === "left" || chrome.selEdge === "right")
-            return chrome.avoidCap(x, w, r.y + r.height / 2 - h / 2, h)
-        if (chrome.selEdge === "bottom")
-            return chrome.avoidCap(x, w, r.y - h - 28, h)
-        return chrome.avoidCap(x, w, r.y + r.height + 28, h)
+        const r = surface.rect
+        const y = chrome.selEdge === "bottom" ? r.y + r.height - h : r.y
+        return Math.max(12, Math.min(chrome.height - h - 12, y))
     }
 
     property rect selRect: Qt.rect(0, 0, 0, 0)
@@ -306,7 +379,6 @@ Item {
         onTriggered: chrome.locateBlock()
     }
 
-
     function addTarget(id) {
         const real = BarLayout.allBlocks.filter(b => b.id !== "__sys")
         if (chrome.selBlock !== "") {
@@ -337,6 +409,81 @@ Item {
         })
     }
 
+    BarEditItemInfo {
+        id: itemInfo
+        sel: chrome.sel
+        panel: chrome.panelOf(chrome.sel)
+    }
+
+    BarEditBlockInfo {
+        id: blockInfo
+        block: chrome.selBlock
+    }
+
+    readonly property bool itemShown: chrome.editing && itemInfo.entry !== null && chrome.selFound && !chrome.stage
+    readonly property bool blockShown: chrome.editing && !chrome.itemShown && chrome.selBlock !== "" && chrome.blockFound && !chrome.stage
+    readonly property string surfMode: chrome.itemShown ? (chrome.pop === "style" && itemInfo.styleSpec !== null ? "style" : "item")
+        : chrome.blockShown ? (chrome.pop === "tint" ? "tint"
+            : chrome.pop === "block" ? "blockMore"
+            : chrome.pop === "corners" && !blockInfo.split ? "corners" : "block")
+        : "home"
+
+    function beside(r, edge, w, h, gap) {
+        let x = r.x + r.width / 2 - w / 2
+        let y = edge === "bottom" ? r.y - h - gap : r.y + r.height + gap
+        let side = edge === "bottom" ? "bottom" : "top"
+        let at = r.x + r.width / 2
+        if (edge === "left" || edge === "right") {
+            x = edge === "left" ? r.x + r.width + gap : r.x - w - gap
+            y = r.y + r.height / 2 - h / 2
+            side = edge
+            at = r.y + r.height / 2
+        }
+        const cx = Math.max(chrome.insetLeft + 12, Math.min(chrome.width - chrome.insetRight - w - 12, x))
+        const cy = Math.max(12, Math.min(chrome.height - h - 12, y))
+        const faces = edge === "bottom" ? cy + h <= r.y - 4
+            : edge === "top" ? cy >= r.y + r.height + 4
+            : edge === "left" ? cx >= r.x + r.width + 4 : cx + w <= r.x - 4
+        return { x: cx, y: cy, side: faces ? side : "", at: at }
+    }
+
+    readonly property var surfGoal: {
+        const m = chrome.surfMode
+        const w = surface.paneW
+        const h = surface.paneH
+        if (m === "home")
+            return { x: chrome.homeX, y: chrome.homeY, side: "", at: 0 }
+        if (m === "item" || m === "style")
+            return chrome.beside(chrome.selRect, chrome.selEdge, w, h, 16)
+        return chrome.beside(chrome.blockRect, chrome.blockEdge, w, h, 42)
+    }
+
+    readonly property rect dockRect: {
+        chrome.editing
+        const f = chrome.floor
+        if (!f)
+            return Qt.rect(0, 0, 0, 0)
+        let l = 1e9
+        let r = -1e9
+        let top = 1e9
+        for (const blk of f.visibleBlocks) {
+            const q = blk.mapToItem(chrome, 0, 0, blk.width, blk.height)
+            l = Math.min(l, q.x)
+            r = Math.max(r, q.x + q.width)
+            top = Math.min(top, q.y)
+        }
+        return l < r ? Qt.rect(l, top, r - l, 0) : Qt.rect(0, 0, 0, 0)
+    }
+    readonly property rect surfOrigin: {
+        const d = chrome.dockRect
+        if (d.width > 0 && chrome.lowered) {
+            const w = Math.min(chrome.homeW, d.width)
+            return Qt.rect(d.x + d.width / 2 - w / 2, d.y - 4, w, 4)
+        }
+        const w = chrome.homeW * 0.6
+        return Qt.rect((chrome.width - w) / 2, chrome.homeY + (chrome.lowered ? 52 : 0), w, 4)
+    }
+
     BarEdgeLanes {
         id: lanes
         host: chrome
@@ -349,169 +496,77 @@ Item {
 
     MouseArea {
         anchors.fill: parent
-        visible: chrome.pop !== "" || capRow.moreOpen
+        visible: homePane.row.moreOpen
         onClicked: {
-            chrome.pop = ""
-            capRow.moreOpen = false
+            homePane.row.moreOpen = false
             chrome.resetArmed = false
         }
     }
 
-    EditKit.Card {
-        id: capsule
-        readonly property Item floor: chrome.surfBottom && chrome.surfBottom.visible && chrome.surfBottom.present ? chrome.surfBottom : null
-        readonly property real dockTop: capsule.floor ? capsule.floor.bandRect.y : chrome.height
-        readonly property real topY: chrome.surfTop && chrome.surfTop.visible && chrome.surfTop.present
-            ? chrome.surfTop.thickness + (chrome.topGrips ? 46 : 16)
-            : chrome.surfTop && chrome.surfTop.visible ? 56 : 20
-        readonly property bool lowered: !(chrome.bottomBusy && !chrome.topBusy)
-        function spans(x, w) {
-            return x < capsule.restX + capsule.fullW + 8 && x + w > capsule.restX - 8
+    EditSurface {
+        id: surface
+        anchors.fill: parent
+        z: 2
+        open: chrome.editing
+        mode: chrome.surfMode
+        hidden: chrome.dragging || chrome.drawerShown || chrome.shelfOpen
+        origin: chrome.surfOrigin
+        goalX: chrome.surfGoal.x
+        goalY: chrome.surfGoal.y
+        notchSide: chrome.surfGoal.side
+        notchAt: chrome.surfGoal.at
+
+        BarEditPaneHome {
+            id: homePane
+            host: chrome
         }
-        readonly property real yieldTo: {
-            let b = 0
-            if (toolbar.shown && !toolbar.side && toolbar.below && capsule.spans(toolbar.x, toolbar.width))
-                b = Math.max(b, chrome.selRect.y + chrome.selRect.height + 16 + toolbar.height)
-            if (blockBar.shown && !blockBar.side && blockBar.below && capsule.spans(blockBar.x, blockBar.width))
-                b = Math.max(b, chrome.blockRect.y + chrome.blockRect.height + 42 + blockBar.height)
-            return b
+        BarEditPaneItem {
+            host: chrome
+            info: itemInfo
         }
-        readonly property real restY: capsule.lowered ? capsule.dockTop - 56 - 52
-            : Math.max(capsule.topY, capsule.yieldTo > 0 ? capsule.yieldTo + 14 : 0)
-        property real restYAnim: capsule.restY
-        Behavior on restYAnim { SpatialAnim { speed: "move" } }
-        readonly property real fullW: capRow.implicitWidth + 12
-        readonly property real restX: (chrome.width - capsule.fullW) / 2 + chrome.capShift
-
-        property real capT: chrome.editing ? 1 : 0
-        Behavior on capT {
-            NumberAnimation {
-                duration: chrome.editing ? 560 : 300
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: chrome.editing ? [0.2, 0, 0, 1, 1, 1] : [0.3, 0, 0.8, 0.15, 1, 1]
-            }
+        BarEditPaneStyle {
+            host: chrome
+            info: itemInfo
         }
-        readonly property real wipe: Math.max(0, Math.min(1, (capsule.capT - 0.5) / 0.5))
-        readonly property rect dockRect: {
-            chrome.editing
-            const f = capsule.floor
-            if (!f)
-                return Qt.rect(0, 0, 0, 0)
-            let l = 1e9
-            let r = -1e9
-            let top = 1e9
-            for (const blk of f.visibleBlocks) {
-                const q = blk.mapToItem(chrome, 0, 0, blk.width, blk.height)
-                l = Math.min(l, q.x)
-                r = Math.max(r, q.x + q.width)
-                top = Math.min(top, q.y)
-            }
-            return l < r ? Qt.rect(l, top, r - l, 0) : Qt.rect(0, 0, 0, 0)
+        BarEditPaneBlock {
+            host: chrome
+            info: blockInfo
         }
-        readonly property bool fromDock: capsule.dockRect.width > 0 && capsule.lowered
-        readonly property real startW: capsule.fromDock ? Math.min(capsule.fullW, capsule.dockRect.width) : capsule.fullW * 0.6
-        readonly property real startX: capsule.fromDock ? capsule.dockRect.x + capsule.dockRect.width / 2 - capsule.startW / 2
-                                                        : (chrome.width - capsule.startW) / 2
-        readonly property real startY: capsule.fromDock ? capsule.dockRect.y - 4 : capsule.restYAnim + (capsule.lowered ? 26 : -26)
-
-        property real shelfFactor: chrome.shelfOpen ? 0 : 1
-        Behavior on shelfFactor { EffectsAnim { speed: "fast" } }
-
-        x: capsule.startX + (capsule.restX - capsule.startX) * capsule.capT
-        y: capsule.startY + (capsule.restYAnim - capsule.startY) * capsule.capT
-        width: capsule.startW + (capsule.fullW - capsule.startW) * capsule.capT
-        height: 4 + 52 * capsule.capT
-        radius: height / 2
-        opacity: Math.min(1, capsule.capT * 5) * capsule.shelfFactor
-        visible: opacity > 0.01
-
-        Item {
-            id: capWipe
-            anchors.fill: capRow
-            visible: false
-            layer.enabled: capsule.wipe < 0.999
-
-            Rectangle {
-                width: capWipe.width * 2
-                height: capWipe.height
-                x: -capWipe.width * 2 * (1 - capsule.wipe)
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0.0; color: "white" }
-                    GradientStop { position: 0.6; color: "white" }
-                    GradientStop { position: 1.0; color: "transparent" }
-                }
-            }
+        BarEditPaneTint {
+            host: chrome
+            info: blockInfo
         }
-
-        EditCapsuleRow {
-            id: capRow
-            anchors.centerIn: parent
-            layer.enabled: capsule.wipe < 0.999
-            layer.effect: MultiEffect {
-                maskEnabled: true
-                maskSource: capWipe
-                maskThresholdMin: 0.5
-                maskSpreadAtMin: 1.0
-            }
-            addLabel: "Add"
-            addLit: chrome.shelfOpen
-            actions: [
-                { key: "panels", icon: "view_quilt", label: "Panels", lit: chrome.stage }
-            ]
-            onAdd: {
-                chrome.pop = ""
-                if (chrome.editor) {
-                    chrome.editor.drawerMode = ""
-                    chrome.editor.panelStage = false
-                }
-                chrome.shelfOpen = !chrome.shelfOpen
-            }
-            onAction: key => {
-                const e = chrome.editor
-                if (key === "panels") {
-                    if (chrome.stage) {
-                        e.panelStage = false
-                        return
-                    }
-                    const own = chrome.panelOf(chrome.sel)
-                    const first = chrome.panelList.find(p => BarLayout.isPlaced(p.item) || p.kind === "wallpaper" || p.kind === "launcher" || p.kind === "clipboard")
-                    chrome.openStage(own ? chrome.sel : first ? first.item : "wallpaper")
-                } else if (key === "edges") {
-                    if (!e) return
-                    if (e.drawerMode === "settings") {
-                        e.drawerMode = ""
-                        return
-                    }
-                    e.panelStage = false
-                    e.selectedItem = ""
-                    e.drawerFrom = Qt.rect(capsule.x + capsule.width / 2 - 60, capsule.y, 120, capsule.height)
-                    e.drawerMode = "settings"
-                }
-            }
+        BarEditPaneBlockMore {
+            host: chrome
+            info: blockInfo
+        }
+        BarEditPaneCorners {
+            host: chrome
+            info: blockInfo
         }
     }
 
+    readonly property bool homeSettled: chrome.surfMode === "home" && surface.settled && !surface.hidden
+
     EditHistoryCard {
         z: 5
-        open: capRow.historyOpen && chrome.editing
-        x: Math.max(12, Math.min(chrome.width - width - 12, capsule.x + capsule.width / 2 - width / 2))
-        y: capsule.lowered ? capsule.y - height - 10 : capsule.y + capsule.height + 10
-        onPicked: capRow.historyOpen = false
+        open: homePane.row.historyOpen && chrome.editing && chrome.surfMode === "home"
+        x: Math.max(12, Math.min(chrome.width - width - 12, surface.rect.x + surface.rect.width / 2 - width / 2))
+        y: chrome.lowered ? surface.rect.y - height - 10 : surface.rect.y + surface.rect.height + 10
+        onPicked: homePane.row.historyOpen = false
     }
 
     Rectangle {
         Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: altHint
         z: 3
-        readonly property bool shown: chrome.editing && !chrome.dragging && !chrome.shelfOpen && !chrome.stage
-            && !chrome.drawerShown && !capRow.moreOpen && !capRow.historyOpen && capsule.capT > 0.99
-            && chrome.pop === ""
+        readonly property bool shown: chrome.editing && chrome.homeSettled && !chrome.stage
+            && !homePane.row.moreOpen && !homePane.row.historyOpen
         opacity: altHint.shown && altHint.x > chrome.insetLeft + 12 ? 1 : 0
         visible: opacity > 0.01
         Behavior on opacity { EffectsAnim { speed: "fast" } }
-        x: capsule.restX - width - 12
-        y: capsule.restYAnim + (56 - height) / 2
+        x: chrome.homeX - width - 12
+        y: chrome.homeY + (56 - height) / 2
         width: altRow.implicitWidth + 24
         height: 34
         radius: 17
@@ -551,9 +606,9 @@ Item {
 
     EditMoreMenu {
         z: 6
-        open: capRow.moreOpen && chrome.editing
-        x: Math.max(12, Math.min(chrome.width - width - 12, capsule.x + capRow.x + capRow.moreX - width / 2))
-        y: capsule.lowered ? capsule.y - height - 10 : capsule.y + capsule.height + 10
+        open: homePane.row.moreOpen && chrome.editing && chrome.surfMode === "home"
+        x: Math.max(12, Math.min(chrome.width - width - 12, surface.rect.x + homePane.row.x + homePane.row.moreX - width / 2))
+        y: chrome.lowered ? surface.rect.y - height - 10 : surface.rect.y + surface.rect.height + 10
         armed: chrome.resetArmed ? "reset" : ""
         entries: [
             { key: "keys", icon: "keyboard", label: "Keys and shortcuts", keys: "?" },
@@ -564,10 +619,10 @@ Item {
         ]
         onPicked: key => {
             if (key === "keys") {
-                capRow.moreOpen = false
+                homePane.row.moreOpen = false
                 GlobalStates.editKeysOpen = !GlobalStates.editKeysOpen
             } else if (key === "settings") {
-                capRow.moreOpen = false
+                homePane.row.moreOpen = false
                 GlobalStates.closeEdit()
                 GlobalStates.settingsPage = 9
                 GlobalStates.settingsOpen = true
@@ -579,11 +634,8 @@ Item {
                 }
                 chrome.resetArmed = false
                 resetDisarm.stop()
-                capRow.moreOpen = false
-                if (chrome.editor) {
-                    chrome.editor.selectedItem = ""
-                    chrome.editor.selectedBlock = ""
-                }
+                homePane.row.moreOpen = false
+                chrome.deselect()
                 BarLayout.reset()
             }
         }
@@ -591,1165 +643,10 @@ Item {
 
     EditFirstTip {
         z: 4
-        allowed: chrome.editing && chrome.sel === "" && chrome.selBlock === "" && chrome.pop === ""
-            && !chrome.shelfOpen && !chrome.drawerShown && !chrome.stage && !capRow.historyOpen && !capRow.moreOpen
-        x: Math.max(12, Math.min(chrome.width - width - 12, capsule.restX + capsule.fullW / 2 - width / 2))
-        y: capsule.lowered ? capsule.restYAnim - height - 14 : capsule.restYAnim + 56 + 14
-    }
-
-    EditKit.Card {
-        id: toolbar
-        function place() {
-            if (!toolbar.shown)
-                return
-            toolbar.side = toolbar.liveSide
-            toolbar.below = toolbar.liveBelow
-            toolbar.ox = toolbar.liveOx
-            toolbar.x = toolbar.liveX
-            toolbar.y = toolbar.liveY
-        }
-        onShownChanged: toolbar.place()
-        readonly property var entry: chrome.sel !== "" && chrome.sel.indexOf("dash:") !== 0 ? BarLayout.entry(chrome.sel) : null
-        readonly property var styleSpec: toolbar.entry && toolbar.entry.options
-            ? toolbar.entry.options.find(o => o.key === "style" && (o.type === "grid" || o.type === "choice") && o.choices) ?? null : null
-        readonly property var styleValue: toolbar.styleSpec ? BarLayout.opt(chrome.sel, "style") : undefined
-        readonly property string styleLabel: {
-            if (!toolbar.styleSpec) return ""
-            const c = toolbar.styleSpec.choices.find(x => x.value === toolbar.styleValue)
-            return c ? c.label : ""
-        }
-        readonly property var panel: chrome.panelOf(chrome.sel)
-        readonly property string tint: chrome.sel !== "" ? BarLayout.itemStyle(chrome.sel, "tint", "none") : "none"
-        readonly property var colorSpec: {
-            const opts = toolbar.entry && toolbar.entry.options ? toolbar.entry.options : []
-            const c = opts.find(o => o.key === "color" && o.type === "choice")
-            if (!c)
-                return null
-            if (c.onlyIf && c.onlyIf.values.indexOf(BarLayout.opt(chrome.sel, c.onlyIf.key)) < 0)
-                return null
-            return c
-        }
-        readonly property string colorValue: toolbar.colorSpec ? String(BarLayout.opt(chrome.sel, "color")) : ""
-        readonly property bool placed: chrome.sel !== "" && BarLayout.isPlaced(chrome.sel)
-        readonly property bool shown: chrome.editing && toolbar.entry !== null && chrome.selFound && !chrome.dragging
-                                      && !chrome.stage && !chrome.drawerShown && !chrome.shelfOpen
-        property bool side: false
-        readonly property bool liveSide: chrome.selEdge === "left" || chrome.selEdge === "right"
-        onLiveSideChanged: Qt.callLater(toolbar.place)
-        property bool below: false
-        readonly property bool liveBelow: chrome.selEdge !== "bottom"
-        onLiveBelowChanged: Qt.callLater(toolbar.place)
-
-        property real ox: 0
-        readonly property real liveOx: chrome.selEdge === "left" ? -16 : chrome.selEdge === "right" ? toolbar.width + 16 : chrome.selRect.x + chrome.selRect.width / 2 - toolbar.x
-        onLiveOxChanged: Qt.callLater(toolbar.place)
-
-        property real showT: toolbar.shown || styleCard.showT > 0.02 ? 1 : 0
-        Behavior on showT {
-            NumberAnimation {
-                duration: toolbar.shown ? 340 : 200
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: toolbar.shown ? [0.2, 0, 0, 1, 1, 1] : [0.3, 0, 0.8, 0.15, 1, 1]
-            }
-        }
-        visible: toolbar.showT > 0.01 || toolGrip.area.pressed
-        opacity: chrome.dragging ? 0 : Math.min(1, toolbar.showT * 1.5)
-        transform: Scale {
-            origin.x: toolbar.ox
-            origin.y: toolbar.side ? toolbar.height / 2 : toolbar.below ? -16 : toolbar.height + 16
-            xScale: 0.2 + 0.8 * toolbar.showT
-            yScale: 0.3 + 0.7 * toolbar.showT
-        }
-        readonly property real liveX: Math.max(12, Math.min(chrome.width - toolbar.width - 12,
-                chrome.selEdge === "left" ? chrome.selRect.x + chrome.selRect.width + 16
-                : chrome.selEdge === "right" ? chrome.selRect.x - toolbar.width - 16
-                : chrome.selRect.x + chrome.selRect.width / 2 - toolbar.width / 2))
-        onLiveXChanged: Qt.callLater(toolbar.place)
-        readonly property real liveY: chrome.avoidCap(toolbar.x, toolbar.width, toolbar.side ? chrome.selRect.y + chrome.selRect.height / 2 - toolbar.height / 2
-                : toolbar.below ? chrome.selRect.y + chrome.selRect.height + 16
-                : chrome.selRect.y - toolbar.height - 16, toolbar.height)
-        onLiveYChanged: Qt.callLater(toolbar.place)
-        height: 52
-        width: toolRow.implicitWidth + 12
-        radius: 26
-        Behavior on x {
-            enabled: toolbar.showT > 0.99
-            SpatialAnim { speed: "move" }
-        }
-        Behavior on y {
-            enabled: toolbar.showT > 0.99
-            SpatialAnim { speed: "move" }
-        }
-
-        Notch {
-            card: toolbar
-            side: toolbar.side
-            below: toolbar.below
-            towardLeft: chrome.selEdge === "left"
-            target: toolbar.side ? chrome.selRect.y + chrome.selRect.height / 2 - toolbar.y : chrome.selRect.x + chrome.selRect.width / 2 - toolbar.x
-        }
-
-        RowLayout {
-            id: toolRow
-            anchors.centerIn: parent
-            spacing: 2
-
-            DragGrip {
-                id: toolGrip
-                host: chrome
-                tip: "Drag to move"
-                starter: () => {
-                    const id = chrome.sel
-                    const blk = chrome.blockOfItem(id)
-                    if (!blk)
-                        return false
-                    chrome.editor.beginItem(id, blk.id, blk.items.indexOf(id), chrome.selRect.width)
-                    return true
-                }
-            }
-
-            Rectangle {
-                id: nameBtn
-                implicitHeight: 40
-                implicitWidth: nameRow.implicitWidth + 22
-                radius: 20
-                color: chrome.pop === "style" ? Colors.secondaryContainer
-                    : nameArea.containsMouse && toolbar.styleSpec ? Colors.surfaceContainerHighest : Colors.surfaceContainerHigh
-                Behavior on color { EffectsColorAnim { speed: "fast" } }
-
-                RowLayout {
-                    id: nameRow
-                    anchors.centerIn: parent
-                    spacing: 8
-
-                    Rectangle {
-                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                        implicitWidth: 26
-                        implicitHeight: 26
-                        radius: 8
-                        color: Colors.primaryContainer
-                        MaterialIconSymbol {
-                            anchors.centerIn: parent
-                            content: toolbar.entry ? toolbar.entry.icon : "widgets"
-                            iconSize: 15
-                            customColor: Colors.primaryContainerText
-                        }
-                    }
-
-                    CustomText {
-                        content: !toolbar.entry ? ""
-                            : toolbar.styleLabel !== "" ? toolbar.styleLabel + " · " + toolbar.entry.label
-                            : toolbar.entry.label
-                        size: 13
-                        weight: 600
-                    }
-
-                    MaterialIconSymbol {
-                        visible: toolbar.styleSpec !== null
-                        content: chrome.pop === "style" ? "expand_less" : "expand_more"
-                        iconSize: 18
-                        customColor: Colors.surfaceVariantText
-                    }
-                }
-
-                MouseArea {
-                    id: nameArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    enabled: toolbar.styleSpec !== null
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: chrome.pop = chrome.pop === "style" ? "" : "style"
-                }
-            }
-
-            Row {
-                Layout.leftMargin: 10
-                Layout.rightMargin: 8
-                spacing: 7
-                visible: toolbar.placed
-
-                Repeater {
-                    model: toolbar.colorSpec ? toolbar.colorSpec.choices : chrome.tints
-
-                    Rectangle {
-                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                        id: dot
-                        required property var modelData
-                        readonly property bool on: toolbar.colorSpec ? toolbar.colorValue === dot.modelData.value
-                                                                     : toolbar.tint === dot.modelData.value
-                        width: 22
-                        height: 22
-                        radius: 11
-                        color: dot.modelData.value === "none" ? Colors.surfaceContainerHighest : BarLayout.roleColor(dot.modelData.value)
-
-                        MaterialIconSymbol {
-                            anchors.centerIn: parent
-                            visible: dot.modelData.value === "none"
-                            content: "format_color_reset"
-                            iconSize: 14
-                            customColor: Colors.surfaceVariantText
-                        }
-
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: 30
-                            height: 30
-                            radius: 15
-                            color: "transparent"
-                            border.width: 2
-                            border.color: Colors.primary
-                            visible: dot.on
-                        }
-
-                        MouseArea {
-                            id: dotArea
-                            anchors.fill: parent
-                            anchors.margins: -3
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (toolbar.colorSpec)
-                                    BarLayout.setOption(chrome.sel, "color", dot.modelData.value)
-                                else
-                                    BarLayout.setItemStyle(chrome.sel, "tint", dot.modelData.value)
-                            }
-                        }
-
-                        CustomToolTip {
-                            content: dot.modelData.label ?? ""
-                            visible: dotArea.containsMouse && (dot.modelData.label ?? "") !== ""
-                        }
-                    }
-                }
-            }
-
-            EditKit.Divider { Layout.leftMargin: 4; Layout.rightMargin: 4 }
-
-            EditKit.Pill {
-                visible: toolbar.panel !== null
-                icon: toolbar.panel ? toolbar.panel.icon : ""
-                label: toolbar.panel ? toolbar.panel.label + " panel" : ""
-                lit: true
-                tip: "Preview its panel and change how it opens"
-                onClicked: chrome.openStage(chrome.sel)
-            }
-            EditKit.Pill {
-                id: toolTune
-                icon: "tune"
-                label: "Settings"
-                tonal: true
-                tip: "Everything about this item · Enter"
-                onClicked: {
-                    if (!chrome.editor)
-                        return
-                    chrome.editor.drawerFrom = toolTune.mapToItem(chrome, 0, 0, toolTune.width, toolTune.height)
-                    chrome.editor.drawerMode = "options"
-                }
-            }
-            EditKit.Pill {
-                visible: toolbar.placed
-                icon: "delete"
-                danger: true
-                tip: "Remove from the bar · Del"
-                onClicked: {
-                    const id = chrome.sel
-                    chrome.editor.selectedItem = ""
-                    Qt.callLater(() => BarLayout.hideItem(id))
-                }
-            }
-        }
-    }
-
-    EditKit.Card {
-        id: blockBar
-        function place() {
-            if (!blockBar.shown)
-                return
-            blockBar.side = blockBar.liveSide
-            blockBar.below = blockBar.liveBelow
-            blockBar.ox = blockBar.liveOx
-            blockBar.x = blockBar.liveX
-            blockBar.y = blockBar.liveY
-        }
-        onShownChanged: blockBar.place()
-        readonly property string shape: chrome.selBlock !== "" ? BarLayout.blockShape(chrome.selBlock) : ""
-        readonly property var blockInfo: chrome.selBlock !== "" ? BarLayout.blockById(chrome.selBlock) : null
-        readonly property string tint: chrome.selBlock !== "" ? BarLayout.blockStyle(chrome.selBlock, "tint", "none") : "none"
-        readonly property bool split: chrome.selBlock !== "" && BarLayout.splitBlock(chrome.selBlock)
-        readonly property real opacityPct: chrome.selBlock !== "" ? BarLayout.blockStyle(chrome.selBlock, "opacity", 100) : 100
-        readonly property bool fadable: blockBar.shape === "pill" && !blockBar.split
-        readonly property string panels: blockBar.blockInfo ? BarLayout.panelStyleFor(chrome.selBlock, blockBar.blockInfo.edge, blockBar.shape) : ""
-        readonly property bool shown: chrome.editing && chrome.selBlock !== "" && chrome.blockFound && !chrome.dragging
-                                      && !chrome.stage && !chrome.drawerShown && !chrome.shelfOpen
-        property bool side: false
-        readonly property bool liveSide: chrome.blockEdge === "left" || chrome.blockEdge === "right"
-        onLiveSideChanged: Qt.callLater(blockBar.place)
-        property bool below: false
-        readonly property bool liveBelow: chrome.blockEdge !== "bottom"
-        onLiveBelowChanged: Qt.callLater(blockBar.place)
-
-        property real ox: 0
-        readonly property real liveOx: chrome.blockRect.x + chrome.blockRect.width / 2 - blockBar.x
-        onLiveOxChanged: Qt.callLater(blockBar.place)
-
-        property real showT: blockBar.shown || tintCard.showT > 0.02 || blockCard.showT > 0.02 || cornersCard.showT > 0.02 ? 1 : 0
-        Behavior on showT {
-            NumberAnimation {
-                duration: blockBar.shown ? 340 : 200
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: blockBar.shown ? [0.2, 0, 0, 1, 1, 1] : [0.3, 0, 0.8, 0.15, 1, 1]
-            }
-        }
-        visible: blockBar.showT > 0.01 || blockGrip.area.pressed
-        opacity: chrome.dragging ? 0 : Math.min(1, blockBar.showT * 1.5)
-        transform: Scale {
-            origin.x: blockBar.ox
-            origin.y: blockBar.side ? blockBar.height / 2 : blockBar.below ? -42 : blockBar.height + 42
-            xScale: 0.2 + 0.8 * blockBar.showT
-            yScale: 0.3 + 0.7 * blockBar.showT
-        }
-        readonly property real liveX: Math.max(12, Math.min(chrome.width - blockBar.width - 12,
-                chrome.blockEdge === "left" ? chrome.blockRect.x + chrome.blockRect.width + 42
-                : chrome.blockEdge === "right" ? chrome.blockRect.x - blockBar.width - 42
-                : chrome.blockRect.x + chrome.blockRect.width / 2 - blockBar.width / 2))
-        onLiveXChanged: Qt.callLater(blockBar.place)
-        readonly property real liveY: chrome.avoidCap(blockBar.x, blockBar.width, blockBar.side ? chrome.blockRect.y + chrome.blockRect.height / 2 - blockBar.height / 2
-                : blockBar.below ? chrome.blockRect.y + chrome.blockRect.height + 42
-                : chrome.blockRect.y - blockBar.height - 42, blockBar.height)
-        onLiveYChanged: Qt.callLater(blockBar.place)
-        height: 52
-        width: blockRow.implicitWidth + 12
-        radius: 26
-        Behavior on x {
-            enabled: blockBar.showT > 0.99
-            SpatialAnim { speed: "move" }
-        }
-        Behavior on y {
-            enabled: blockBar.showT > 0.99
-            SpatialAnim { speed: "move" }
-        }
-
-        Notch {
-            card: blockBar
-            side: blockBar.side
-            below: blockBar.below
-            towardLeft: chrome.blockEdge === "left"
-            target: blockBar.side ? chrome.blockRect.y + chrome.blockRect.height / 2 - blockBar.y : chrome.blockRect.x + chrome.blockRect.width / 2 - blockBar.x
-        }
-
-        RowLayout {
-            id: blockRow
-            anchors.centerIn: parent
-            spacing: 2
-
-            DragGrip {
-                id: blockGrip
-                tip: "Drag to move the block"
-                host: chrome
-                starter: () => {
-                    chrome.editor.beginBlock(chrome.selBlock)
-                    return true
-                }
-            }
-
-            CustomText {
-                Layout.leftMargin: 4
-                Layout.rightMargin: 6
-                content: chrome.selBlock !== "" ? BarLayout.blockName(chrome.selBlock) : ""
-                size: 13
-                weight: 600
-            }
-
-            RowLayout {
-                id: edgeGapCtl
-                visible: chrome.selBlock !== ""
-                spacing: 2
-                readonly property string side: blockBar.blockInfo ? blockBar.blockInfo.edge : "top"
-                readonly property var own: BarLayout.blockStyle(chrome.selBlock, "edgeGap", null)
-                readonly property real barGap: BarLayout.edgeGaps(edgeGapCtl.side).edge
-                readonly property real now: chrome.selBlock !== "" ? BarLayout.blockGaps(chrome.selBlock, edgeGapCtl.side).edge : 0
-                readonly property string pos: typeof edgeGapCtl.own !== "number" ? "follow" : edgeGapCtl.own <= 0.5 ? "edge" : "lift"
-                function pick(v) {
-                    BarLayout.setBlockStyle(chrome.selBlock, "edgeGap", v === "follow" ? undefined
-                        : v === "edge" ? 0 : Math.max(0, edgeGapCtl.barGap) + 10)
-                    BarLayout.flashGap("edges", edgeGapCtl.side, chrome.selBlock)
-                }
-                function nudge(d) {
-                    BarLayout.setBlockStyle(chrome.selBlock, "edgeGap", Math.max(0, Math.min(60, Math.round(edgeGapCtl.now) + d)))
-                    BarLayout.flashGap("edges", edgeGapCtl.side, chrome.selBlock)
-                }
-                EditKit.Pill {
-                    icon: "link"
-                    label: "With bar"
-                    box: 36
-                    lit: edgeGapCtl.pos === "follow"
-                    tip: "Sit like the rest of the edge"
-                    onClicked: edgeGapCtl.pick("follow")
-                }
-                EditKit.Pill {
-                    icon: blockBar.side ? (chrome.blockEdge === "left" ? "align_horizontal_right" : "align_horizontal_left") : (chrome.blockEdge === "top" ? "vertical_align_bottom" : "vertical_align_top")
-                    label: edgeGapCtl.pos === "lift" ? "Lifted " + Math.round(edgeGapCtl.now) : "Lifted"
-                    box: 36
-                    lit: edgeGapCtl.pos === "lift"
-                    tip: "Float above the rest of the bar · scroll to adjust"
-                    onClicked: edgeGapCtl.pick("lift")
-                }
-                EditKit.Pill {
-                    icon: blockBar.side ? (chrome.blockEdge === "left" ? "align_horizontal_left" : "align_horizontal_right") : (chrome.blockEdge === "top" ? "vertical_align_top" : "vertical_align_bottom")
-                    label: "On edge"
-                    box: 36
-                    lit: edgeGapCtl.pos === "edge"
-                    tip: "Sit on the screen edge"
-                    onClicked: edgeGapCtl.pick("edge")
-                }
-                WheelStep {
-                    onStepped: dir => edgeGapCtl.nudge(dir)
-                }
-                HoverHandler {
-                    onHoveredChanged: BarLayout.hoverGap(hovered, "edges", edgeGapCtl.side, chrome.selBlock)
-                }
-            }
-
-            EditKit.Divider {
-                Layout.leftMargin: 4
-                Layout.rightMargin: 4
-            }
-
-            Rectangle {
-                id: tintBtn
-                implicitHeight: 40
-                implicitWidth: tintRow.implicitWidth + 18
-                radius: tintArea.pressed ? 12 : 20
-                color: chrome.pop === "tint" ? Colors.secondaryContainer : "transparent"
-                Behavior on radius { SpatialAnim { speed: "fast" } }
-                Behavior on color { EffectsColorAnim { speed: "fast" } }
-
-                RowLayout {
-                    id: tintRow
-                    anchors.centerIn: parent
-                    spacing: 4
-
-                    Rectangle {
-                        implicitWidth: 22
-                        implicitHeight: 22
-                        radius: 11
-                        color: blockBar.tint === "none" ? "transparent" : BarLayout.roleColor(blockBar.tint)
-                        border.width: blockBar.tint === "none" ? 2 : 0
-                        border.color: Colors.outline
-                    }
-                    MaterialIconSymbol {
-                        content: chrome.pop === "tint" ? "expand_less" : "expand_more"
-                        iconSize: 18
-                        customColor: Colors.surfaceVariantText
-                    }
-                }
-
-                RippleEffect {
-                    id: tintArea
-                    anchors.fill: parent
-                    radius: tintBtn.radius
-                    hoverColor: Qt.alpha(Colors.surfaceText, 0.08)
-                    onClicked: chrome.pop = chrome.pop === "tint" ? "" : "tint"
-                }
-
-                CustomToolTip { content: "Colour"; visible: tintArea.containsMouse }
-            }
-
-            EditKit.Pill {
-                id: morePill
-                icon: "tune"
-                label: "More"
-                tonal: chrome.pop !== "block" && chrome.pop !== "corners"
-                lit: chrome.pop === "block" || chrome.pop === "corners"
-                tip: "Spacing, corners, colour and panels"
-                onClicked: chrome.pop = chrome.pop === "block" || chrome.pop === "corners" ? "" : "block"
-            }
-
-            EditKit.Pill {
-                visible: BarLayout.allBlocks.length > 1
-                icon: "delete"
-                danger: true
-                tip: "Remove block · its items go to the drawer"
-                onClicked: {
-                    const id = chrome.selBlock
-                    chrome.editor.selectedBlock = ""
-                    Qt.callLater(() => BarLayout.removeBlock(id))
-                }
-            }
-        }
-    }
-
-    component Notch: Rectangle {
-        id: notch
-        required property Item card
-        property bool side: false
-        property bool below: true
-        property bool towardLeft: false
-        property real target: 0
-        z: -1
-        width: 14
-        height: 14
-        radius: 3
-        rotation: 45
-        color: notch.card.color
-        border.width: notch.card.border.width
-        border.color: notch.card.border.color
-        x: notch.side ? (notch.towardLeft ? -6 : notch.card.width - 8)
-            : Math.max(22, Math.min(notch.card.width - 36, notch.target - 7))
-        y: notch.side ? Math.max(14, Math.min(notch.card.height - 28, notch.target - 7))
-            : notch.below ? -6 : notch.card.height - 8
-    }
-
-    component DragGrip: Rectangle {
-        id: grip
-        required property Item host
-        property string tip: ""
-        property var starter: null
-        readonly property alias area: gripMouse
-        implicitWidth: 30
-        implicitHeight: 40
-        radius: 15
-        color: gripMouse.containsMouse || gripMouse.pressed ? Qt.alpha(Colors.primary, 0.14) : "transparent"
-        Behavior on color { EffectsColorAnim { speed: "fast" } }
-
-        MaterialIconSymbol {
-            anchors.centerIn: parent
-            content: "drag_indicator"
-            iconSize: 18
-            customColor: Colors.surfaceVariantText
-        }
-
-        MouseArea {
-            id: gripMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            preventStealing: true
-            cursorShape: grip.host.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-            property point pressAt: Qt.point(0, 0)
-            property bool live: false
-            onPressed: mouse => {
-                gripMouse.pressAt = gripMouse.mapToItem(null, mouse.x, mouse.y)
-                gripMouse.live = false
-            }
-            onPositionChanged: mouse => {
-                const e = grip.host.editor
-                if (!gripMouse.pressed || !e)
-                    return
-                const p = gripMouse.mapToItem(null, mouse.x, mouse.y)
-                if (!gripMouse.live) {
-                    if (Math.hypot(p.x - gripMouse.pressAt.x, p.y - gripMouse.pressAt.y) <= 4)
-                        return
-                    gripMouse.live = grip.starter ? grip.starter() === true : false
-                    if (!gripMouse.live)
-                        return
-                }
-                e.update(p.x, p.y)
-            }
-            onReleased: {
-                if (gripMouse.live && grip.host.editor && grip.host.editor.mode !== "")
-                    grip.host.editor.finish()
-                gripMouse.live = false
-            }
-            onCanceled: {
-                if (gripMouse.live && grip.host.editor && grip.host.editor.mode !== "")
-                    grip.host.editor.cancel()
-                gripMouse.live = false
-            }
-        }
-
-        CustomToolTip { content: grip.tip; visible: gripMouse.containsMouse && !gripMouse.pressed }
-    }
-
-    component TintDots: Row {
-        id: dots
-        property string current: "none"
-        property var choices: []
-        signal picked(string value)
-        spacing: 9
-
-        Repeater {
-            model: dots.choices
-
-            Rectangle {
-                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                id: tdot
-                required property var modelData
-                readonly property bool on: dots.current === tdot.modelData.value
-                width: 24
-                height: 24
-                radius: 12
-                color: tdot.modelData.value === "none" ? Colors.surfaceContainerHighest : BarLayout.roleColor(tdot.modelData.value)
-
-                MaterialIconSymbol {
-                    anchors.centerIn: parent
-                    visible: tdot.modelData.value === "none"
-                    content: "format_color_reset"
-                    iconSize: 15
-                    customColor: Colors.surfaceVariantText
-                }
-
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 32
-                    height: 32
-                    radius: 16
-                    color: "transparent"
-                    border.width: 2
-                    border.color: Colors.primary
-                    visible: tdot.on
-                }
-
-                MouseArea {
-                    id: tdotArea
-                    anchors.fill: parent
-                    anchors.margins: -3
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: dots.picked(tdot.modelData.value)
-                }
-
-                CustomToolTip { content: tdot.modelData.label; visible: tdotArea.containsMouse }
-            }
-        }
-    }
-
-    EditKit.Card {
-        id: tintCard
-        function place() {
-            if (!tintCard.shown)
-                return
-            tintCard.x = tintCard.liveX
-            tintCard.y = tintCard.liveY
-        }
-        onShownChanged: tintCard.place()
-        readonly property bool shown: chrome.pop === "tint" && blockBar.shown
-        readonly property bool up: !blockBar.side && !blockBar.below
-        readonly property real anchorX: blockBar.x + blockRow.x + tintBtn.x + tintBtn.width / 2
-        property real showT: tintCard.shown ? 1 : 0
-        Behavior on showT {
-            NumberAnimation {
-                duration: tintCard.shown ? 300 : 180
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: tintCard.shown ? [0.2, 0, 0, 1, 1, 1] : [0.3, 0, 0.8, 0.15, 1, 1]
-            }
-        }
-        visible: tintCard.showT > 0.01
-        opacity: Math.min(1, tintCard.showT * 1.5)
-        transform: Scale {
-            origin.x: tintCard.anchorX - tintCard.x
-            origin.y: tintCard.up ? tintCard.height + 8 : -8
-            xScale: 0.5 + 0.5 * tintCard.showT
-            yScale: 0.15 + 0.85 * tintCard.showT
-        }
-        readonly property real liveX: Math.max(12, Math.min(chrome.width - tintCard.width - 12, tintCard.anchorX - tintCard.width / 2))
-        onLiveXChanged: Qt.callLater(tintCard.place)
-        readonly property real liveY: tintCard.up ? Math.max(12, blockBar.y - tintCard.height - 8)
-                : Math.min(chrome.height - tintCard.height - 12, blockBar.y + blockBar.height + 8)
-        onLiveYChanged: Qt.callLater(tintCard.place)
-        width: tintCardRow.implicitWidth + 32
-        height: 56
-        radius: 28
-
-        Row {
-            id: tintCardRow
-            anchors.centerIn: parent
-            spacing: 12
-
-            TintDots {
-                id: tintDots
-                anchors.verticalCenter: parent.verticalCenter
-                current: blockBar.tint
-                choices: chrome.tints
-                onPicked: v => BarLayout.setBlockStyle(chrome.selBlock, "tint", v)
-            }
-            EditStepper {
-                visible: blockBar.fadable
-                anchors.verticalCenter: parent.verticalCenter
-                value: blockBar.opacityPct
-                from: 0
-                to: 100
-                stepSize: 10
-                unit: "%"
-                onPicked: v => BarLayout.setBlockStyle(chrome.selBlock, "opacity", v >= 100 ? undefined : v)
-            }
-        }
-    }
-
-    EditKit.Card {
-        id: blockCard
-        function place() {
-            if (!blockCard.shown)
-                return
-            blockCard.x = blockCard.liveX
-            blockCard.y = blockCard.liveY
-        }
-        onShownChanged: blockCard.place()
-        readonly property bool shown: chrome.pop === "block" && blockBar.shown
-        readonly property bool up: !blockBar.side && !blockBar.below
-        readonly property string side: blockBar.blockInfo ? blockBar.blockInfo.edge : "top"
-        readonly property var gaps: chrome.selBlock !== "" ? BarLayout.blockGaps(chrome.selBlock, blockCard.side) : null
-        readonly property bool ownLift: typeof BarLayout.blockStyle(chrome.selBlock, "edgeGap", null) === "number"
-        readonly property real lift: blockCard.gaps ? Math.max(0, blockCard.gaps.edge) : 0
-        readonly property bool hasPrev: {
-            const b = blockBar.blockInfo
-            if (!b)
-                return false
-            const group = BarLayout.allBlocks.filter(o => o.id !== "__sys" && o.edge === b.edge && o.anchor === b.anchor)
-            return group.findIndex(o => o.id === b.id) > 0
-        }
-        readonly property var ownGap: BarLayout.blockStyle(chrome.selBlock, "gapBefore", null)
-        readonly property bool hasOwnGap: typeof blockCard.ownGap === "number" && blockCard.ownGap >= 0
-        readonly property real gapNow: blockCard.gaps && blockCard.gaps.gapBefore >= 0 ? blockCard.gaps.gapBefore : BarLayout.edgeGaps(blockCard.side).block
-        readonly property real full: blockBar.blockInfo ? BarLayout.edge(blockBar.blockInfo.edge).height / 2 : 20
-        readonly property var ownRadius: BarLayout.blockStyle(chrome.selBlock, "radius", null)
-        readonly property bool hasRadius: typeof blockCard.ownRadius === "number" && blockCard.ownRadius >= 0
-        readonly property string corner: !blockCard.hasRadius ? "follow" : blockCard.ownRadius <= 0.5 ? "square"
-            : blockCard.ownRadius >= blockCard.full - 0.5 ? "round" : "soft"
-        readonly property real radiusNow: {
-            if (blockCard.hasRadius)
-                return Math.min(blockCard.ownRadius, blockCard.full)
-            const r = blockCard.gaps ? blockCard.gaps.radius : -1
-            return r < 0 ? blockCard.full : Math.min(r, blockCard.full)
-        }
-        function setCorner(v) {
-            BarLayout.setBlockStyle(chrome.selBlock, "radius", v === "follow" ? undefined
-                : v === "square" ? 0 : v === "round" ? Math.floor(blockCard.full) : Math.round(blockCard.full / 2))
-        }
-        readonly property bool hasPanelGap: blockBar.panels === "floating" || blockBar.panels === "merged"
-
-        property real showT: blockCard.shown ? 1 : 0
-        Behavior on showT {
-            NumberAnimation {
-                duration: blockCard.shown ? 300 : 180
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: blockCard.shown ? [0.2, 0, 0, 1, 1, 1] : [0.3, 0, 0.8, 0.15, 1, 1]
-            }
-        }
-        visible: blockCard.showT > 0.01
-        opacity: Math.min(1, blockCard.showT * 1.5)
-        transform: Scale {
-            origin.x: blockBar.x + blockRow.x + morePill.x + morePill.width / 2 - blockCard.x
-            origin.y: blockCard.up ? blockCard.height + 8 : -8
-            xScale: 0.6 + 0.4 * blockCard.showT
-            yScale: 0.2 + 0.8 * blockCard.showT
-        }
-        readonly property real liveX: Math.max(12, Math.min(chrome.width - blockCard.width - 12, blockBar.x + blockRow.x + morePill.x + morePill.width / 2 - blockCard.width / 2))
-        onLiveXChanged: Qt.callLater(blockCard.place)
-        readonly property real liveY: blockCard.up ? Math.max(12, blockBar.y - blockCard.height - 8)
-                : Math.max(12, Math.min(chrome.height - blockCard.height - 12, blockBar.y + blockBar.height + 8))
-        onLiveYChanged: Qt.callLater(blockCard.place)
-        width: 420
-        height: blockCol.implicitHeight + 32
-        radius: 28
-
-        MouseArea { anchors.fill: parent }
-
-        ColumnLayout {
-            id: blockCol
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.margins: 16
-            spacing: 12
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-                CustomText {
-                    Layout.fillWidth: true
-                    content: chrome.selBlock !== "" ? BarLayout.blockName(chrome.selBlock) : ""
-                    size: 15
-                    weight: 600
-                }
-                EditKit.Pill {
-                    icon: "sync"
-                    label: "Match the edge"
-                    box: 34
-                    usable: chrome.selBlock !== "" && BarLayout.blockHasOwnStyle(chrome.selBlock)
-                    tip: "Use the edge's spacing, corners and panel style again"
-                    onClicked: BarLayout.matchEdge(chrome.selBlock)
-                }
-            }
-
-            EditKit.SectionLabel { content: "Spacing" }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 12
-                HoverHandler {
-                    onHoveredChanged: BarLayout.hoverGap(hovered, "edges", blockCard.side, chrome.selBlock)
-                }
-                CustomText {
-                    Layout.preferredWidth: 120
-                    content: "Lift off the edge"
-                    size: 12
-                }
-                EditStepper {
-                    Layout.fillWidth: true
-                    value: Math.round(blockCard.lift)
-                    from: 0
-                    to: 60
-                    stepSize: 1
-                    canAuto: true
-                    isAuto: !blockCard.ownLift
-                    autoLabel: "Like the edge"
-                    autoText: Math.round(blockCard.lift) + " px"
-                    offValue: Math.round(blockCard.lift)
-                    onPicked: v => {
-                        BarLayout.setBlockStyle(chrome.selBlock, "edgeGap", v)
-                        BarLayout.flashGap("edges", blockCard.side, chrome.selBlock)
-                    }
-                    onAutoPicked: BarLayout.setBlockStyle(chrome.selBlock, "edgeGap", undefined)
-                }
-            }
-
-            RowLayout {
-                id: pillHeightRow
-                readonly property var own: BarLayout.blockStyle(chrome.selBlock, "height", null)
-                readonly property bool hasOwn: typeof pillHeightRow.own === "number" && pillHeightRow.own > 0
-                readonly property real edgeH: Number(BarLayout.edge(blockCard.side).height ?? 40)
-                readonly property real now: pillHeightRow.hasOwn ? pillHeightRow.own : pillHeightRow.edgeH
-                Layout.fillWidth: true
-                visible: chrome.selBlock !== "" && BarLayout.blockShape(chrome.selBlock, blockCard.side) === "pill"
-                spacing: 12
-                CustomText {
-                    Layout.preferredWidth: 120
-                    content: "Height"
-                    size: 12
-                }
-                EditStepper {
-                    Layout.fillWidth: true
-                    value: Math.round(pillHeightRow.now)
-                    from: 20
-                    to: 96
-                    stepSize: 2
-                    canAuto: true
-                    isAuto: !pillHeightRow.hasOwn
-                    autoLabel: "Like the edge"
-                    autoText: Math.round(pillHeightRow.edgeH) + " px"
-                    offValue: Math.round(pillHeightRow.edgeH)
-                    onPicked: v => BarLayout.setBlockStyle(chrome.selBlock, "height", v)
-                    onAutoPicked: BarLayout.setBlockStyle(chrome.selBlock, "height", undefined)
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                visible: blockCard.hasPrev
-                spacing: 12
-                CustomText {
-                    Layout.preferredWidth: 120
-                    content: "Space before it"
-                    size: 12
-                }
-                EditStepper {
-                    Layout.fillWidth: true
-                    value: Math.round(blockCard.gapNow)
-                    from: 0
-                    to: 60
-                    stepSize: 1
-                    canAuto: true
-                    isAuto: !blockCard.hasOwnGap
-                    autoLabel: "Like the edge"
-                    autoText: Math.round(blockCard.gapNow) + " px"
-                    offValue: Math.round(blockCard.gapNow)
-                    onPicked: v => BarLayout.setBlockStyle(chrome.selBlock, "gapBefore", v)
-                    onAutoPicked: BarLayout.setBlockStyle(chrome.selBlock, "gapBefore", undefined)
-                }
-            }
-
-            EditKit.SectionLabel {
-                visible: !blockBar.split
-                content: "Corners"
-            }
-
-            EditChoice {
-                Layout.fillWidth: true
-                visible: !blockBar.split
-                maxPerRow: 4
-                minCell: 70
-                rowHeight: 34
-                choices: [
-                    { value: "follow", label: "Like the edge" },
-                    { value: "square", label: "Square" },
-                    { value: "soft", label: "Soft" },
-                    { value: "round", label: "Round" }
-                ]
-                value: blockCard.corner
-                onPicked: v => blockCard.setCorner(v)
-            }
-            EditSideRow {
-                visible: !blockBar.split
-                icon: "rounded_corner"
-                label: "Each corner"
-                value: cornersCard.custom ? "Set one by one" : ""
-                lit: cornersCard.custom
-                onClicked: chrome.pop = "corners"
-            }
-
-            EditKit.SectionLabel { content: "Colour" }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 10
-                TintDots {
-                    current: blockBar.tint
-                    choices: chrome.tints
-                    onPicked: v => BarLayout.setBlockStyle(chrome.selBlock, "tint", v)
-                }
-                Item { Layout.fillWidth: true }
-                CustomText {
-                    visible: blockBar.shape === "pill"
-                    content: "Split into shapes"
-                    size: 12
-                }
-                CustomToogle {
-                    visible: blockBar.shape === "pill"
-                    isToggleOn: blockBar.split
-                    onToggled: state => BarLayout.setBlockSplit(chrome.selBlock, state)
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                visible: blockBar.fadable
-                spacing: 10
-                CustomText {
-                    Layout.fillWidth: true
-                    content: "Opacity"
-                    size: 12
-                }
-                EditStepper {
-                    value: blockBar.opacityPct
-                    from: 0
-                    to: 100
-                    stepSize: 10
-                    unit: "%"
-                    onPicked: v => BarLayout.setBlockStyle(chrome.selBlock, "opacity", v >= 100 ? undefined : v)
-                }
-            }
-
-            EditKit.SectionLabel { content: "Panels open" }
-
-            EditTextChoice {
-                id: panelsChoice
-                readonly property bool own: BarLayout.ownPanels(chrome.selBlock) !== ""
-                Layout.fillWidth: true
-                cols: 2
-                model: [{
-                    value: "follow",
-                    label: "Like the edge",
-                    desc: panelsChoice.own ? "Use the edge's style" : ((BarLayout.panelStyleInfo.find(p => p.value === blockBar.panels) ?? { label: "" }).label)
-                }].concat(BarLayout.panelStyleInfo)
-                current: panelsChoice.own ? blockBar.panels : "follow"
-                onPicked: v => BarLayout.setBlockStyle(chrome.selBlock, "panels", v === "follow" ? undefined : v)
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                visible: blockCard.hasPanelGap
-                spacing: 12
-                HoverHandler {
-                    onHoveredChanged: BarLayout.hoverGap(hovered, "panelGap", "", chrome.selBlock)
-                }
-                CustomText {
-                    Layout.preferredWidth: 120
-                    content: "Gap to its panels"
-                    size: 12
-                }
-                EditStepper {
-                    readonly property bool own: BarLayout.blockStyle(chrome.selBlock, "panelGap", null) !== null
-                    Layout.fillWidth: true
-                    value: Math.round(BarLayout.blockPanelGap(chrome.selBlock))
-                    from: 0
-                    to: 40
-                    stepSize: 2
-                    canAuto: true
-                    isAuto: !own
-                    autoLabel: "Like the edge"
-                    autoText: Math.round(BarLayout.blockPanelGap(chrome.selBlock)) + " px"
-                    offValue: Math.round(BarLayout.blockPanelGap(chrome.selBlock))
-                    onPicked: v => {
-                        BarLayout.setBlockStyle(chrome.selBlock, "panelGap", v)
-                        BarLayout.flashGap("panelGap", "", chrome.selBlock)
-                    }
-                    onAutoPicked: BarLayout.setBlockStyle(chrome.selBlock, "panelGap", null)
-                }
-            }
-        }
-    }
-
-    EditKit.Card {
-        id: styleCard
-        function place() {
-            if (!styleCard.shown)
-                return
-            styleCard.x = styleCard.liveX
-            styleCard.y = styleCard.liveY
-        }
-        onShownChanged: styleCard.place()
-        readonly property bool shown: chrome.pop === "style" && toolbar.shown && toolbar.styleSpec !== null
-        readonly property bool up: !toolbar.below || toolbar.y + toolbar.height + 8 + styleCard.height > chrome.height - 12
-        property real showT: styleCard.shown ? 1 : 0
-        Behavior on showT {
-            NumberAnimation {
-                duration: styleCard.shown ? 300 : 180
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: styleCard.shown ? [0.2, 0, 0, 1, 1, 1] : [0.3, 0, 0.8, 0.15, 1, 1]
-            }
-        }
-        visible: styleCard.showT > 0.01
-        opacity: Math.min(1, styleCard.showT * 1.5)
-        transform: Scale {
-            origin.x: toolbar.x + 6 + nameBtn.width / 2 - styleCard.x
-            origin.y: styleCard.up ? styleCard.height + 8 : -8
-            xScale: 0.5 + 0.5 * styleCard.showT
-            yScale: 0.15 + 0.85 * styleCard.showT
-        }
-        readonly property real liveX: Math.max(12, Math.min(chrome.width - styleCard.width - 12, toolbar.x))
-        onLiveXChanged: Qt.callLater(styleCard.place)
-        readonly property real liveY: styleCard.up ? Math.max(12, toolbar.y - styleCard.height - 8) : toolbar.y + toolbar.height + 8
-        onLiveYChanged: Qt.callLater(styleCard.place)
-        width: 380
-        height: styleFlow.implicitHeight + 28
-        radius: 22
-
-        Flow {
-            id: styleFlow
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.margins: 14
-            spacing: 6
-
-            Repeater {
-                model: toolbar.styleSpec ? toolbar.styleSpec.choices : []
-
-                EditKit.ChoiceChip {
-                    required property var modelData
-                    label: modelData.label
-                    icon: modelData.icon ?? ""
-                    lit: toolbar.styleValue === modelData.value
-                    onClicked: BarLayout.setOption(chrome.sel, "style", modelData.value)
-                }
-            }
-        }
-    }
-
-    EditKit.Card {
-        id: cornersCard
-        function place() {
-            if (!cornersCard.shown)
-                return
-            cornersCard.x = cornersCard.liveX
-            cornersCard.y = cornersCard.liveY
-        }
-        onShownChanged: cornersCard.place()
-        readonly property var corners: chrome.selBlock !== "" ? BarLayout.blockCorners(chrome.selBlock) : ({ tl: null, tr: null, br: null, bl: null })
-        readonly property bool custom: ["tl", "tr", "br", "bl"].some(k => cornersCard.corners[k] !== null)
-        readonly property real full: blockCard.full
-        readonly property real base: blockCard.radiusNow
-        property bool linked: false
-        readonly property bool shown: chrome.pop === "corners" && blockBar.shown && !blockBar.split
-        readonly property bool up: !blockBar.side && !blockBar.below
-        readonly property real anchorX: blockBar.x + blockRow.x + morePill.x + morePill.width / 2
-        function valueOf(k) {
-            const v = cornersCard.corners[k]
-            return v === null ? cornersCard.base : Math.min(v, cornersCard.full)
-        }
-        function nudge(k, d) {
-            const n = Math.max(0, Math.min(cornersCard.full, cornersCard.valueOf(k) + d))
-            BarLayout.setBlockCorner(chrome.selBlock, cornersCard.linked ? "all" : k, n)
-        }
-        property real showT: cornersCard.shown ? 1 : 0
-        Behavior on showT {
-            NumberAnimation {
-                duration: cornersCard.shown ? 300 : 180
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: cornersCard.shown ? [0.2, 0, 0, 1, 1, 1] : [0.3, 0, 0.8, 0.15, 1, 1]
-            }
-        }
-        visible: cornersCard.showT > 0.01
-        opacity: Math.min(1, cornersCard.showT * 1.5)
-        transform: Scale {
-            origin.x: cornersCard.anchorX - cornersCard.x
-            origin.y: cornersCard.up ? cornersCard.height + 8 : -8
-            xScale: 0.5 + 0.5 * cornersCard.showT
-            yScale: 0.15 + 0.85 * cornersCard.showT
-        }
-        readonly property real liveX: Math.max(12, Math.min(chrome.width - cornersCard.width - 12, cornersCard.anchorX - cornersCard.width / 2))
-        onLiveXChanged: Qt.callLater(cornersCard.place)
-        readonly property real liveY: cornersCard.up ? Math.max(12, blockBar.y - cornersCard.height - 8)
-                : Math.min(chrome.height - cornersCard.height - 12, blockBar.y + blockBar.height + 8)
-        onLiveYChanged: Qt.callLater(cornersCard.place)
-        width: 340
-        height: cornersCol.implicitHeight + 28
-        radius: 22
-
-        ColumnLayout {
-            id: cornersCol
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.margins: 14
-            spacing: 10
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 6
-                EditKit.Pill {
-                    icon: "arrow_back"
-                    box: 30
-                    tip: "Back to the block"
-                    onClicked: chrome.pop = "block"
-                }
-                CustomText {
-                    Layout.fillWidth: true
-                    content: "Each corner"
-                    size: 13
-                    weight: 600
-                }
-                EditKit.Pill {
-                    icon: cornersCard.linked ? "link" : "link_off"
-                    box: 30
-                    tip: cornersCard.linked ? "Changing one changes all" : "Corners change separately"
-                    lit: cornersCard.linked
-                    onClicked: cornersCard.linked = !cornersCard.linked
-                }
-                EditKit.Pill {
-                    icon: "restart_alt"
-                    box: 30
-                    tip: "Back to the block's corners"
-                    usable: cornersCard.custom
-                    onClicked: BarLayout.setBlockCorner(chrome.selBlock, "all", null)
-                }
-            }
-
-            GridLayout {
-                Layout.alignment: Qt.AlignHCenter
-                columns: 3
-                rowSpacing: 8
-                columnSpacing: 10
-
-                EditCornerStep { key: "tl"; card: cornersCard }
-                Rectangle {
-                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                    Layout.rowSpan: 2
-                    Layout.alignment: Qt.AlignCenter
-                    implicitWidth: 64
-                    implicitHeight: 40
-                    readonly property real k: 40 / Math.max(1, cornersCard.full * 2)
-                    color: Colors.secondaryContainer
-                    topLeftRadius: cornersCard.valueOf("tl") * k
-                    topRightRadius: cornersCard.valueOf("tr") * k
-                    bottomRightRadius: cornersCard.valueOf("br") * k
-                    bottomLeftRadius: cornersCard.valueOf("bl") * k
-                }
-                EditCornerStep { key: "tr"; card: cornersCard }
-                EditCornerStep { key: "bl"; card: cornersCard }
-                EditCornerStep { key: "br"; card: cornersCard }
-            }
-        }
+        allowed: chrome.editing && chrome.homeSettled && chrome.sel === "" && chrome.selBlock === ""
+            && !chrome.stage && !homePane.row.historyOpen && !homePane.row.moreOpen
+        x: Math.max(12, Math.min(chrome.width - width - 12, chrome.homeX + chrome.homeW / 2 - width / 2))
+        y: chrome.lowered ? chrome.homeY - height - 14 : chrome.homeY + 56 + 14
     }
 
     property bool resetArmed: false
@@ -1852,7 +749,7 @@ Item {
         const right = chrome.width - chrome.insetRight - pad
         const yAt = Math.max(top, Math.min(bottom - h, anchorY))
         const xAt = Math.max(left, Math.min(right - w, card.x + card.width / 2 - w / 2))
-        const blocked = (avoid ?? []).concat(chrome.editing && capsule.visible ? [Qt.rect(capsule.restX, capsule.restY, capsule.fullW, 56)] : [])
+        const blocked = (avoid ?? []).concat(chrome.editing && surface.shown ? [surface.rect] : [])
         const hits = (x, y) => blocked.some(r => r.width > 0 && r.height > 0
             && x < r.x + r.width + pad && x + w > r.x - pad && y < r.y + r.height + pad && y + h > r.y - pad)
         const cands = [
@@ -1879,9 +776,9 @@ Item {
             chrome.openKey = key
             chrome.openNow = rects
         }
-        const w = capsule.fullW
+        const w = chrome.homeW
         const x = (chrome.width - w) / 2
-        const bottomY = capsule.dockTop - 56 - 52
+        const bottomY = chrome.dockTop - 56 - 52
         const topY = chrome.surfTop && chrome.surfTop.present ? chrome.surfTop.thickness + 16 : 20
         const hit = (r, y) => r.width > 0 && r.x < x + w + 12 && r.x + r.width > x - 12 && r.y < y + 68 && r.y + r.height > y - 12
         let bottom = false
@@ -1933,93 +830,15 @@ Item {
     function stageSideOpen() {
         if (stageCard.sidePage === "")
             return false
-        stageCard.sidePage = ""
+        stageCard.goBack()
         return true
-    }
-
-    EditSidePanel {
-        id: stageSide
-        z: 5
-        readonly property var spec: stageCard.sideSpec
-        open: stageCard.sidePage !== "" && stageCard.visible && stageCard.fade > 0.5
-        maxHeight: chrome.height * 0.7
-        readonly property var spot: chrome.placeBeside(Qt.rect(stageCard.x, stageCard.y, stageCard.width, stageCard.height),
-            stageSide.width, stageSide.height, stageCard.y + stageCard.sideY - 14, chrome.openNow)
-        fromLeft: stageSide.spot.side === "left"
-        x: stageSide.spot.x
-        y: stageSide.spot.y
-        Behavior on x {
-            enabled: stageSide.showT > 0.99
-            SpatialAnim { speed: "move" }
-        }
-        Behavior on y {
-            enabled: stageSide.showT > 0.99
-            SpatialAnim { speed: "move" }
-        }
-        title: stageCard.sidePage === "size" ? (stageCard.spec !== null ? "Size and corners" : "Corners")
-            : stageSide.spec ? (stageSide.spec.label ?? "") : ""
-        canReset: stageCard.sidePage === "size"
-        resetLabel: "Default"
-        onBack: stageCard.sidePage = ""
-        onReset: {
-            if (stageCard.spec !== null)
-                BarLayout.clearPanelSize(stageCard.kind)
-            BarLayout.setPanelRadius(stageCard.kind, -1)
-        }
-
-        EditChoice {
-            Layout.fillWidth: true
-            visible: stageCard.sidePage === "size" && stageCard.spec !== null
-            maxPerRow: 3
-            rowHeight: 34
-            minCell: 70
-            choices: stageCard.spec !== null ? BarLayout.panelPresets(stageCard.kind) : []
-            isActive: function(v) { return BarLayout.presetActive(stageCard.kind, v) }
-            onPicked: v => BarLayout.applyPreset(stageCard.kind, v)
-        }
-
-        PanelSizeSliders {
-            Layout.fillWidth: true
-            visible: stageCard.sidePage === "size" && stageCard.spec !== null && !stageCard.spec.fitOnly
-            kind: stageCard.sidePage === "size" ? stageCard.kind : ""
-        }
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            visible: stageCard.sidePage === "size" && stageCard.cornerEdge !== ""
-            spacing: 6
-            CustomText {
-                visible: stageCard.spec !== null
-                content: "Corners"
-                size: 13
-            }
-            EditStepper {
-                Layout.fillWidth: true
-                value: stageCard.cornerOwn >= 0 ? stageCard.cornerOwn : stageCard.cornerEdgeR
-                from: 0
-                to: 40
-                stepSize: 1
-                canAuto: true
-                isAuto: stageCard.cornerOwn < 0
-                autoLabel: "Like the bar"
-                autoText: Math.round(stageCard.cornerEdgeR) + " px"
-                onPicked: v => BarLayout.setPanelRadius(stageCard.kind, v)
-                onAutoPicked: BarLayout.setPanelRadius(stageCard.kind, -1)
-            }
-        }
-
-        EditPickList {
-            visible: stageCard.sidePage === "opt" && !!stageSide.spec && stageSide.spec.type !== "shape"
-            choices: stageCard.sidePage === "opt" && stageSide.spec && stageSide.spec.type !== "shape" ? (stageSide.spec.choices ?? []) : []
-            value: stageSide.spec && stageCard.panelOpts ? BarLayout.opt(stageCard.panelOpts.item, stageSide.spec.key) : undefined
-            onPicked: v => BarLayout.setOption(stageCard.panelOpts.item, stageSide.spec.key, v)
-        }
     }
 
     BarEditShelf {
         id: shelf
         host: chrome
-        capsuleItem: capsule
+        capsuleItem: surface
+        fromRect: chrome.shelfFrom
     }
 
     EditKeysSheet {

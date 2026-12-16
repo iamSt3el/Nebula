@@ -26,6 +26,7 @@ Item {
     property real maxWidth: -1
     property real absX: 0
     property var coverTabs: []
+    readonly property var layoutRef: layout
 
     function coveredAt(x0, w) {
         if (GlobalStates.barEditMode || !barBlock.isPill)
@@ -245,15 +246,16 @@ Item {
         return 3 * (1 - t) * (1 - t) * t * y1 + 3 * (1 - t) * t * t * y2 + t * t * t
     }
     function emph(x) {
-        return barBlock.bezAt(0.2, 0, 0, 1, x)
+        const c = M3Motion.morph.curve
+        return barBlock.bezAt(c[0], c[1], c[2], c[3], x)
     }
     property real goo: { barBlock.snapKick; return barBlock.floating && barBlock.shownKind !== "" ? 1 : 0 }
     Behavior on goo {
         enabled: barBlock.floating && !barBlock.gooSnap
         NumberAnimation {
             id: gooAnim
-            duration: M3Motion.scaled(barBlock.morphFloat ? (barBlock.shownKind !== "" ? 500 : 420)
-                : barBlock.quickMotion ? (barBlock.shownKind !== "" ? 380 : 260)
+            duration: barBlock.morphFloat ? (barBlock.shownKind !== "" ? M3Motion.morph.openDuration : M3Motion.morph.closeDuration)
+                : M3Motion.scaled(barBlock.quickMotion ? (barBlock.shownKind !== "" ? 380 : 260)
                 : barBlock.shownKind !== "" ? 520 : 400)
             easing.type: barBlock.morphFloat ? Easing.Linear
                 : barBlock.quickMotion && barBlock.shownKind === "" ? Easing.OutCubic : Easing.InOutCubic
@@ -272,8 +274,6 @@ Item {
     }
     property int openSeq: 0
     property var gooFrom: null
-    property var handoffHeroes: []
-    property rect handoffRect: Qt.rect(0, 0, 0, 0)
     property real handoffShutAt: 0
 
     function gooRectOf(r) {
@@ -295,14 +295,14 @@ Item {
         BarLayout.panelHandoff = null
         if (h.free) {
             if (barBlock.sharedMotion)
-                barBlock.handoffHeroes = (h.heroes ?? []).map(x => Object.assign({ free: true }, x))
+                heroes.passed = (h.heroes ?? []).map(x => Object.assign({ free: true }, x))
             return
         }
         if (!barBlock.sharedMotion || !barBlock.floating)
             return
         barBlock.gooFrom = barBlock.gooRectOf(h.rect)
-        barBlock.handoffHeroes = h.heroes ?? []
-        barBlock.handoffRect = h.rect
+        heroes.passed = h.heroes ?? []
+        heroes.passedRect = h.rect
         if (h.block)
             h.block.shutForHandoff()
     }
@@ -315,150 +315,14 @@ Item {
 
     function handoffSnap() {
         barBlock.handoffShutAt = 0
-        heroAnim.stop()
-        barBlock.heroT = 0
-        barBlock.heroPairs = []
+        heroes.reset()
         barBlock.snapShut()
     }
 
-    property real heroT: 0
-    property real heroSpan: 1
-    readonly property real heroP: barBlock.floating ? barBlock.emph(barBlock.heroT)
-        : Math.max(0, Math.min(1, (barBlock.tabH - barBlock.barH) / Math.max(1, barBlock.heroSpan)))
-    onHeroPChanged: {
-        if (!heroAnim.running || barBlock.floating)
-            return
-        if (heroAnim.to === 0 ? barBlock.heroP <= 0.001 : barBlock.heroP >= 0.999)
-            heroAnim.complete()
-    }
-    property var heroPairs: []
-    property string heroOwner: ""
-    property string heroKind: ""
-    readonly property bool heroFlying: heroAnim.running
-    property var heroHeld: []
-    property bool heroLinger: false
-    onHeroFlyingChanged: {
-        if (barBlock.heroFlying) {
-            heroLingerTimer.stop()
-            barBlock.heroLinger = false
-            return
-        }
-        barBlock.heroHeld = heroAnim.to === 1 && barBlock.shownKind !== ""
-            ? barBlock.heroPairs.map(p => p.src).filter(s => !!s) : []
-        if (barBlock.heroPairs.length === 0)
-            return
-        if (heroAnim.to === 1 && barBlock.shownKind !== "")
-            barBlock.heroPairs.forEach(p => { if (p.tag) p.tag.landed() })
-        barBlock.heroLinger = true
-        heroLingerTimer.restart()
-    }
-    Timer {
-        id: heroLingerTimer
-        interval: 48
-        onTriggered: {
-            barBlock.heroLinger = false
-            if (!barBlock.heroFlying)
-                barBlock.heroPairs = []
-        }
-    }
-
-    NumberAnimation {
-        id: heroAnim
-        target: barBlock
-        property: "heroT"
-        easing.type: Easing.Linear
-    }
-
-    property int heroRetries: 0
-    Timer {
-        id: heroRetry
-        interval: 16
-        onTriggered: if (barBlock.shownKind !== "" && barBlock.shownKind === barBlock.heroKind && !heroAnim.running) barBlock.heroFly(true)
-            else barBlock.heroRetries = 0
-    }
-
-    function heroUnder(item, anc) {
-        for (let p = item; p; p = p.parent) {
-            if (p === anc)
-                return true
-        }
-        return false
-    }
-
-    function heroFly(opening) {
-        const to = opening ? 1 : 0
-        heroAnim.stop()
-        const passed = opening ? barBlock.handoffHeroes : []
-        if (!barBlock.sharedMotion || barBlock.quickMotion || barBlock.panelSwap || barBlock.phaseOn) {
-            barBlock.heroHeld = []
-            barBlock.handoffHeroes = []
-            barBlock.heroT = to
-            barBlock.heroPairs = []
-            return
-        }
-        const pairs = []
-        const slot = barBlock.slots.find(s => s.kind === barBlock.heroKind && s.item)
-        if (slot && passed.length > 0) {
-            const tags = GlobalStates.heroTags
-            for (const h of passed) {
-                const d = tags.find(t => t.target && t.key === h.key && t.item && t.item.visible && barBlock.heroUnder(t.item, slot))
-                const o = barBlock.handoffRect
-                if (h.free && d && d.item.width > 0 && h.rect.width > 0)
-                    pairs.push({ src: null, url: h.url, grab: h.grab, dst: d.item, clip: null, clipR: 0, abs: h.rect })
-                else if (d && d.item.width > 0 && h.rect.width > 0 && o.width > 0 && o.height > 0)
-                    pairs.push({ src: null, url: h.url, grab: h.grab, dst: d.item, clip: null, clipR: 0,
-                                 rel: Qt.rect((h.rect.x - o.x) / o.width, (h.rect.y - o.y) / o.height,
-                                              h.rect.width / o.width, h.rect.height / o.height) })
-            }
-        } else if (slot) {
-            const tags = GlobalStates.heroTags
-            for (const s of tags) {
-                if (s.target || !s.key || s.key === "-" || !s.item || !s.owner || s.owner.host !== barBlock || s.owner.itemId !== barBlock.heroOwner)
-                    continue
-                const d = tags.find(t => t.target && t.key === s.key && t.item && t.item.visible && barBlock.heroUnder(t.item, slot))
-                if (d && s.item.visible && s.item.width > 0 && d.item.width > 0)
-                    pairs.push({ src: s.item, dst: d.item, clip: d.clip ?? null, clipR: d.clipRadius ?? 0, tag: d, fallback: s.key === "heading" })
-            }
-            if (pairs.some(p => !p.fallback))
-                pairs.splice(0, pairs.length, ...pairs.filter(p => !p.fallback))
-        }
-        if (pairs.length === 0) {
-            if (opening && slot && barBlock.heroRetries < 3) {
-                barBlock.heroRetries++
-                heroRetry.restart()
-                return
-            }
-            barBlock.heroRetries = 0
-            barBlock.handoffHeroes = []
-            barBlock.heroHeld = []
-            barBlock.heroT = to
-            barBlock.heroPairs = []
-            return
-        }
-        barBlock.heroRetries = 0
-        barBlock.handoffHeroes = []
-        barBlock.heroPairs = pairs
-        heroAnim.from = barBlock.heroT
-        heroAnim.to = to
-        heroAnim.duration = barBlock.floating ? Math.max(1, M3Motion.scaled(opening ? 500 : 420) * Math.abs(to - barBlock.heroT))
-            : barBlock.phaseOn ? Math.max(1, M3Motion.scaled(barBlock.phaseDur))
-            : Math.max(1, barBlock.spanDuration)
-        heroAnim.start()
-    }
+    readonly property string heroKind: heroes.kind
 
     onShownKindChanged: {
-        if (barBlock.shownKind !== "") {
-            barBlock.heroOwner = barBlock.openerId !== "" ? barBlock.openerId : barBlock.heroOpener
-            barBlock.heroKind = barBlock.shownKind
-        }
-        if (barBlock.shownKind !== "" && !barBlock.panelSwap) {
-            if (!heroAnim.running)
-                barBlock.heroT = 0
-            barBlock.heroRetries = 0
-            Qt.callLater(() => barBlock.heroFly(true))
-        } else if (barBlock.shownKind === "" && barBlock.heroKind !== "") {
-            barBlock.heroFly(false)
-        }
+        heroes.shownChanged(barBlock.panelSwap)
         if (barBlock.shownKind === "")
             barBlock.gooFrom = null
         if (barBlock.shownKind !== "") {
@@ -483,8 +347,8 @@ Item {
         barBlock.plateW = 0
         if (!item || !barBlock.split)
             return
-        for (let i = 0; i < rep.count; i++) {
-            const s = rep.itemAt(i)
+        for (let i = 0; i < itemRow.repeater.count; i++) {
+            const s = itemRow.repeater.itemAt(i)
             if (!s || s.leaving || s.loaderItem !== item)
                 continue
             const h = BarLayout.plateH(s.itemId, barBlock.barH)
@@ -510,7 +374,7 @@ Item {
         : !barBlock.floating ? 1
         : barBlock.morphRide ? (barBlock.shownKind !== ""
             ? barBlock.bezAt(0, 0, 0, 1, Math.max(0, Math.min(1, (barBlock.goo - 0.22) / 0.44)))
-            : 1 - Math.max(0, Math.min(1, (1 - barBlock.goo) / 0.238)))
+            : Math.max(0, Math.min(1, (barBlock.emph(barBlock.goo) - 0.62) / 0.38)))
         : barBlock.morphFloat ? barBlock.bezAt(0, 0, 0.6, 1, Math.max(0, Math.min(1, (barBlock.goo * 500 - 60) / 200)))
         : barBlock.quickMotion ? Math.max(0, Math.min(1, (barBlock.goo - 0.55) / 0.35))
         : Math.max(0, Math.min(1, (barBlock.goo - 0.75) / 0.25))
@@ -624,8 +488,8 @@ Item {
             return
         let first = null
         let last = null
-        for (let i = 0; i < rep.count; i++) {
-            const s = rep.itemAt(i)
+        for (let i = 0; i < itemRow.repeater.count; i++) {
+            const s = itemRow.repeater.itemAt(i)
             if (!s || s.leaving || !s.itemShown)
                 continue
             if (!first)
@@ -722,8 +586,8 @@ Item {
     function slotIdOf(item) {
         if (!item)
             return ""
-        for (let i = 0; i < rep.count; i++) {
-            const s = rep.itemAt(i)
+        for (let i = 0; i < itemRow.repeater.count; i++) {
+            const s = itemRow.repeater.itemAt(i)
             if (s && s.loaderItem === item)
                 return s.itemId
         }
@@ -760,8 +624,8 @@ Item {
     }
 
     function itemFor(id) {
-        for (let i = 0; i < rep.count; i++) {
-            const s = rep.itemAt(i)
+        for (let i = 0; i < itemRow.repeater.count; i++) {
+            const s = itemRow.repeater.itemAt(i)
             if (s && !s.leaving && s.itemId === id)
                 return s.loaderItem
         }
@@ -770,8 +634,8 @@ Item {
 
     function flightItems() {
         const out = []
-        for (let i = 0; i < rep.count; i++) {
-            const s = rep.itemAt(i)
+        for (let i = 0; i < itemRow.repeater.count; i++) {
+            const s = itemRow.repeater.itemAt(i)
             if (s && !s.leaving && s.itemShown && s.loaderItem)
                 out.push({ id: s.itemId, item: s.loaderItem, slot: s })
         }
@@ -786,8 +650,8 @@ Item {
             barBlock.srcW = r.width
             return
         }
-        for (let i = 0; i < rep.count; i++) {
-            const s = rep.itemAt(i)
+        for (let i = 0; i < itemRow.repeater.count; i++) {
+            const s = itemRow.repeater.itemAt(i)
             if (s && !s.leaving && s.itemId === "workspaces") {
                 barBlock.srcX = barBlock.pad + s.x
                 barBlock.srcW = s.width
@@ -849,8 +713,8 @@ Item {
     }
 
     function shownItemFor(id) {
-        for (let i = 0; i < rep.count; i++) {
-            const s = rep.itemAt(i)
+        for (let i = 0; i < itemRow.repeater.count; i++) {
+            const s = itemRow.repeater.itemAt(i)
             if (s && !s.leaving && s.itemId === id)
                 return s.itemShown ? s.loaderItem : null
         }
@@ -1069,7 +933,7 @@ Item {
     }
 
     readonly property var outsideCloseKinds: ["sound", "network", "bluetooth", "brightness", "powerMode", "power", "windowInfo", "wsDial",
-        "battery", "phoneStatus", "phoneNotifs", "phoneCall", "soundscape", "scenes", "notifications", "weather", "claudeCode",
+        "battery", "phoneStatus", "phoneNotifs", "phoneCall", "soundscape", "notifications", "weather", "claudeCode",
         "dashboard", "calendar", "more", "musicPoster", "musicDial",
         "musicSources", "musicBeads", "musicDevelop", "musicShape", "cpu", "memory", "wiz"]
 
@@ -1099,100 +963,21 @@ Item {
         }
     }
 
+    BarPanelSizes {
+        id: sizes
+        block: barBlock
+    }
+
     function kindWidth(k) {
-        switch (k) {
-        case "weather":   return BarLayout.panelW("weather")
-        case "calendar":  return BarLayout.panelW("calendar")
-        case "musicPoster": return 480
-        case "musicDial": return 380
-        case "musicSources": return 440
-        case "musicBeads": return 540
-        case "musicDevelop": return 460
-        case "musicShape": return 440
-        case "tray":      return 28 + barBlock.trayCols * 36 + (barBlock.trayCols - 1) * 6
-        case "trayMenu":  return 260
-        case "sound":     return 360
-        case "soundscape": return 360
-        case "scenes":    return 360
-        case "network":   return 380
-        case "bluetooth": return 380
-        case "brightness": return 340
-        case "powerMode": return 320
-        case "battery":   return 400
-        case "claudeCode": return 400
-        case "cpu":       return 380
-        case "memory":    return 380
-        case "wiz":       return 380
-        case "dashboard": return barBlock.itemOf("dashboard")?.inPage ? Math.min(barBlock.itemOf("dashboard").pageW, barBlock.widthRoom)
-                                 : Math.min(BarLayout.panelW("dashboard"), barBlock.widthRoom)
-        case "phoneStatus": return 400
-        case "phoneNotifs": return 420
-        case "phoneCall": return 400
-        case "power":     return 360
-        case "windowInfo": return 360
-        case "wsDial":    return 360
-        case "more":      return barBlock.itemOf("more") ? barBlock.itemOf("more").implicitWidth : 240
-        case "notifications": return 400
-        case "dockPreview": return barBlock.dockPreviewWidth
-        case "dockMenu":  return 210
-        case "clipboard": return Appearance.size.wallpaperPanelWidth
-        case "wallpaper": return Math.min(ServiceWallpaper.panelWidth, barBlock.widthRoom)
-        case "osd": {
-            const n = Math.max(1, GlobalStates.osdKinds.length)
-            return barBlock.vertical ? 16 + n * 48 + (n - 1) * 8 : 16 + n * (n > 1 ? 220 : 284) + (n - 1) * 8
-        }
-        case "launcher":  return BarLayout.panelW("launcher")
-        }
-        return 0
+        return sizes.widthOf(k)
     }
 
     function contentHeight(k) {
-        switch (k) {
-        case "weather":   return BarLayout.panelHeightIn("weather",
-                                                         barBlock.itemOf("weather") ? barBlock.itemOf("weather").implicitHeight : Appearance.size.weatherPanelHeight,
-                                                         barBlock.heightCap("weather"))
-        case "calendar":  return BarLayout.panelHeightIn("calendar", Appearance.size.calanderHeight, barBlock.heightRoom)
-        case "musicPoster": return 300
-        case "musicDial": return 410
-        case "musicSources": return 340
-        case "musicBeads": return 190
-        case "musicDevelop": return 230
-        case "musicShape": return 240
-        case "tray":      return 28 + barBlock.trayRows * 36 + (barBlock.trayRows - 1) * 6
-        case "trayMenu":  return barBlock.itemOf("trayMenu") ? barBlock.itemOf("trayMenu").implicitHeight : 160
-        case "sound":     return barBlock.itemOf("sound") ? barBlock.itemOf("sound").implicitHeight : 420
-        case "soundscape": return barBlock.itemOf("soundscape") ? barBlock.itemOf("soundscape").implicitHeight : 560
-        case "scenes":    return barBlock.itemOf("scenes") ? barBlock.itemOf("scenes").implicitHeight : 420
-        case "network":   return 600
-        case "bluetooth": return 600
-        case "brightness": return barBlock.itemOf("brightness") ? barBlock.itemOf("brightness").implicitHeight : 150
-        case "powerMode": return barBlock.itemOf("powerMode") ? barBlock.itemOf("powerMode").implicitHeight + 28 : 316
-        case "power":     return barBlock.itemOf("power") ? barBlock.itemOf("power").implicitHeight : 460
-        case "windowInfo": return barBlock.itemOf("windowInfo") ? barBlock.itemOf("windowInfo").implicitHeight : 300
-        case "wsDial":    return barBlock.itemOf("wsDial") ? barBlock.itemOf("wsDial").implicitHeight : 500
-        case "more":      return barBlock.itemOf("more") ? barBlock.itemOf("more").implicitHeight : 120
-        case "notifications": return barBlock.measured("notifications", 120)
-        case "battery":   return barBlock.itemOf("battery") ? barBlock.itemOf("battery").implicitHeight : 520
-        case "claudeCode": return barBlock.itemOf("claudeCode") ? barBlock.itemOf("claudeCode").implicitHeight : 480
-        case "cpu":       return barBlock.itemOf("cpu") ? barBlock.itemOf("cpu").implicitHeight : 600
-        case "memory":    return barBlock.itemOf("memory") ? barBlock.itemOf("memory").implicitHeight : 600
-        case "wiz":       return barBlock.itemOf("wiz") ? barBlock.itemOf("wiz").implicitHeight : 640
-        case "dashboard": return barBlock.itemOf("dashboard")?.inPage ? Math.min(barBlock.itemOf("dashboard").pageH, barBlock.heightCap("dashboard"))
-                                 : BarLayout.panelHeightIn("dashboard",
-                                                           barBlock.itemOf("dashboard") ? barBlock.itemOf("dashboard").implicitHeight
-                                                               : GlobalStates.dashboardHeight > 0 ? GlobalStates.dashboardHeight : 600,
-                                                           barBlock.heightCap("dashboard"))
-        case "phoneStatus": return barBlock.itemOf("phoneStatus") ? barBlock.itemOf("phoneStatus").implicitHeight : 260
-        case "phoneNotifs": return barBlock.itemOf("phoneNotifs") ? barBlock.itemOf("phoneNotifs").implicitHeight : 300
-        case "phoneCall": return barBlock.itemOf("phoneCall") ? barBlock.itemOf("phoneCall").implicitHeight : 300
-        case "dockPreview": return barBlock.itemOf("dockPreview") ? barBlock.itemOf("dockPreview").implicitHeight : 90
-        case "dockMenu":  return barBlock.itemOf("dockMenu") ? barBlock.itemOf("dockMenu").implicitHeight : 150
-        case "clipboard": return Appearance.size.wallpaperPanelHeight
-        case "wallpaper": return ServiceWallpaper.panelHeight
-        case "osd":       return barBlock.vertical ? 330 : 64
-        case "launcher":  return Math.max(320, Math.min(BarLayout.panelH("launcher"), barBlock.heightRoom))
-        }
-        return 0
+        return sizes.heightOf(k)
+    }
+
+    function heightCap(k) {
+        return sizes.heightCap(k)
     }
 
     readonly property bool closing: barBlock.panelKind === ""
@@ -1500,8 +1285,8 @@ Item {
         : barBlock.avoidX(barBlock.tabBaseX, barBlock.tabNaturalW, barBlock.obstacles.concat(barBlock.crossObstacles), barBlock.floating).x
 
     function centerOfItem(id) {
-        for (let i = 0; i < rep.count; i++) {
-            const s = rep.itemAt(i)
+        for (let i = 0; i < itemRow.repeater.count; i++) {
+            const s = itemRow.repeater.itemAt(i)
             if (s && !s.leaving && s.itemId === id)
                 return barBlock.pad + s.x + s.width / 2
         }
@@ -1678,7 +1463,7 @@ Item {
     property bool followRun: false
     onLiveAcrossChanged: {
         if (barBlock.shownKind !== "" && barBlock.liveAcross > 1)
-            barBlock.heroSpan = barBlock.liveAcross
+            heroes.span = barBlock.liveAcross
         if (!barBlock.heightFollow)
             return
         const live = barBlock.liveAcross
@@ -1867,8 +1652,8 @@ Item {
     }
 
     function appGeom() {
-        for (let i = 0; i < rep.count; i++) {
-            const s = rep.itemAt(i)
+        for (let i = 0; i < itemRow.repeater.count; i++) {
+            const s = itemRow.repeater.itemAt(i)
             if (!s || s.leaving || BarLayout.baseId(s.itemId) !== "dockApps" || !s.loaderItem)
                 continue
             const it = s.loaderItem
@@ -1883,8 +1668,8 @@ Item {
     }
 
     function slotUnder(localX) {
-        for (let i = 0; i < rep.count; i++) {
-            const s = rep.itemAt(i)
+        for (let i = 0; i < itemRow.repeater.count; i++) {
+            const s = itemRow.repeater.itemAt(i)
             if (!s || !s.visible || s.leaving)
                 continue
             const left = barBlock.pad + s.x
@@ -1896,8 +1681,8 @@ Item {
 
     function itemSpans() {
         const out = []
-        for (let i = 0; i < rep.count; i++) {
-            const s = rep.itemAt(i)
+        for (let i = 0; i < itemRow.repeater.count; i++) {
+            const s = itemRow.repeater.itemAt(i)
             if (!s || s.leaving || !s.itemShown || s.width < 1)
                 continue
             out.push({ l: barBlock.pad + s.x, r: barBlock.pad + s.x + s.width })
@@ -1910,8 +1695,8 @@ Item {
         const src = e.fromBlock === barBlock.blockId
         const g = e.dragW + barBlock.gap
         let n = 0
-        for (let i = 0; i < rep.count; i++) {
-            const s = rep.itemAt(i)
+        for (let i = 0; i < itemRow.repeater.count; i++) {
+            const s = itemRow.repeater.itemAt(i)
             if (!s || s.leaving || s.listIndex < 0)
                 continue
             if (src && s.listIndex === e.fromIndex)
@@ -1937,8 +1722,8 @@ Item {
         const xs = []
         let x = 0
         let before = 0
-        for (let k = 0; k < rep.count; k++) {
-            const o = rep.itemAt(k)
+        for (let k = 0; k < itemRow.repeater.count; k++) {
+            const o = itemRow.repeater.itemAt(k)
             const pc = o ? Math.min(1, o.pc) : 0
             x += barBlock.gap * Math.min(pc, before)
             xs.push(x)
@@ -1950,8 +1735,8 @@ Item {
 
     readonly property int shownCount: {
         let n = 0
-        for (let i = 0; i < rep.count; i++) {
-            const s = rep.itemAt(i)
+        for (let i = 0; i < itemRow.repeater.count; i++) {
+            const s = itemRow.repeater.itemAt(i)
             if (s && !s.leaving && s.itemShown)
                 n++
         }
@@ -1961,8 +1746,8 @@ Item {
     readonly property real fixedWidth: {
         let w = barBlock.pad + barBlock.padR
         let before = 0
-        for (let k = 0; k < rep.count; k++) {
-            const o = rep.itemAt(k)
+        for (let k = 0; k < itemRow.repeater.count; k++) {
+            const o = itemRow.repeater.itemAt(k)
             if (!o)
                 continue
             const pc = Math.min(1, o.pc)
@@ -2190,84 +1975,28 @@ Item {
             barBlock.lastKind = ""
     }
 
-    property string dockAppId: ""
-    onDockAppIdChanged: if (barBlock.heroHeld.length > 0) Qt.callLater(barBlock.reholdDock)
-    function reholdDock() {
-        if (barBlock.heroFlying || barBlock.heroHeld.length === 0 || ["dockPreview", "dockMenu"].indexOf(barBlock.shownKind) < 0)
-            return
-        barBlock.heroHeld = GlobalStates.heroTags.filter(t => !t.target && t.key === "dockIcon" && t.item
-            && t.owner && t.owner.host === barBlock).map(t => t.item)
-    }
-    readonly property var dockAppEntry: {
-        if (barBlock.dockAppId === "")
-            return null
-        const want = barBlock.dockAppId.toLowerCase()
-        return ServiceApps.dockModel.find(e => (e.appId ?? "").toLowerCase() === want) ?? null
-    }
-    readonly property int dockWinCount: barBlock.dockAppEntry ? barBlock.dockAppEntry.toplevels.length : 0
-    readonly property real dockPreviewCap: barBlock.vertical ? Math.min(300, barBlock.widthRoom)
-        : Math.min(Math.max(barBlock.width, 236), barBlock.widthRoom)
-    readonly property real dockPreviewWidth: Math.min(300, barBlock.dockPreviewCap)
-
-    onDockAppEntryChanged: barBlock.checkDockApp()
-    onDockWinCountChanged: barBlock.checkDockApp()
-
-    function checkDockApp() {
-        if (barBlock.panelKind === "dockMenu" && !barBlock.dockAppEntry)
-            barBlock.closePanel()
-        else if (barBlock.panelKind === "dockPreview" && barBlock.dockWinCount === 0)
-            barBlock.hoverKind = ""
-    }
+    readonly property string dockAppId: dock.appId
+    onDockAppIdChanged: if (heroes.held.length > 0) Qt.callLater(heroes.reholdDock)
+    readonly property var dockAppEntry: dock.entry
+    readonly property real dockPreviewCap: dock.previewCap
+    readonly property real dockPreviewWidth: dock.previewWidth
 
     function appEntered(entry, item) {
-        if (barBlock.editing || !entry)
-            return
-        dockLeaveTimer.stop()
-        if (barBlock.panelKind === "dockMenu" || barBlock.clickedKind !== "")
-            return
-        if (entry.toplevels.length === 0) {
-            if (barBlock.panelKind === "dockPreview")
-                barBlock.hoverKind = ""
-            return
-        }
-        barBlock.dockAppId = entry.appId ?? ""
-        if (barBlock.panelKind === "dockPreview") {
-            barBlock.sourceFrom(item)
-            barBlock.hoverKind = "dockPreview"
-            return
-        }
-        barBlock.hoverOpen("dockPreview", item)
+        dock.entered(entry, item)
     }
 
     function appExited() {
-        if (barBlock.panelKind === "dockPreview")
-            dockLeaveTimer.restart()
+        dock.exited()
     }
 
     function appMenu(entry, item) {
-        if (barBlock.editing || !entry)
-            return
-        dockLeaveTimer.stop()
-        if (barBlock.panelKind === "dockMenu" && barBlock.dockAppId === (entry.appId ?? "")) {
-            barBlock.closePanel()
-            return
-        }
-        barBlock.dockAppId = entry.appId ?? ""
-        if (barBlock.panelKind === "dockPreview" || barBlock.panelKind === "dockMenu") {
-            barBlock.sourceFrom(item)
-            barBlock.clickedKind = "dockMenu"
-            return
-        }
-        barBlock.beginOpen("dockMenu", item, true)
+        dock.menu(entry, item)
     }
 
-    Timer {
-        id: dockLeaveTimer
-        interval: 140
-        onTriggered: {
-            if (barBlock.panelKind === "dockPreview" && !tabHover.hovered)
-                barBlock.hoverKind = ""
-        }
+    BarDockHover {
+        id: dock
+        block: barBlock
+        hover: tabHover
     }
 
     ListModel { id: itemModel }
@@ -2350,9 +2079,27 @@ Item {
             layer.smooth: true
             layer.effect: GE.OpacityMask { maskSource: panelCornerMask }
 
-            PanelSlot { id: slotA }
-            PanelSlot { id: slotB }
-            PanelSlot { id: slotC }
+            BarPanelSlot {
+                id: slotA
+                block: barBlock
+                host: tabHost
+                box: panelClip
+                panelSet: panels
+            }
+            BarPanelSlot {
+                id: slotB
+                block: barBlock
+                host: tabHost
+                box: panelClip
+                panelSet: panels
+            }
+            BarPanelSlot {
+                id: slotC
+                block: barBlock
+                host: tabHost
+                box: panelClip
+                panelSet: panels
+            }
 
             Loader {
                 id: tuckRow
@@ -2381,8 +2128,7 @@ Item {
 
     }
 
-    property bool resizing: false
-    property string resizeKind: ""
+    readonly property bool resizing: resizer.resizing
     readonly property string sizeKind: !barBlock.editing ? ""
         : barBlock.launchHost && GlobalStates.launcherPreview && barBlock.shownKind === "launcher" ? "launcher"
         : barBlock.previewHost && barBlock.shownKind === GlobalStates.panelPreview && !!BarLayout.panelSpecs[barBlock.shownKind]
@@ -2395,739 +2141,15 @@ Item {
     readonly property bool flushL: Math.abs(barBlock.tabX - (barBlock.spanL - barBlock.absX)) <= 0.5
     readonly property bool flushR: Math.abs(barBlock.tabX + barBlock.tabW - (barBlock.spanR - barBlock.absX)) <= 0.5
 
-    function heightCap(k) {
-        const it = barBlock.itemOf(k)
-        return it && it.maxContentH !== undefined ? Math.min(barBlock.heightRoom, it.maxContentH) : barBlock.heightRoom
+    BarPanelResize {
+        id: resizer
+        block: barBlock
     }
 
-    function beginResize() {
-        const k = barBlock.sizeKind
-        barBlock.resizing = true
-        barBlock.resizeKind = k
-        BarLayout.setDraft(k, BarLayout.panelW(k), Math.round(barBlock.contentHeight(k)))
-    }
-
-    function updateResize(w, h) {
-        const k = barBlock.resizeKind
-        const d = BarLayout.draftOf(k)
-        if (!d)
-            return
-        BarLayout.setDraft(k, w === undefined ? d.w : BarLayout.clampPanelW(k, w),
-                           h === undefined ? d.h : Math.min(barBlock.heightCap(k), BarLayout.clampPanelH(k, Math.max(0, h))))
-    }
-
-    function endResize() {
-        const k = barBlock.resizeKind
-        const d = BarLayout.draftOf(k)
-        barBlock.resizing = false
-        if (d)
-            BarLayout.setPanelSize(k, d.w, d.h)
-    }
-
-    component ResizeHandle: MouseArea {
-        id: handle
-        property string side: "left"
-        readonly property bool vertical: handle.side === "left" || handle.side === "right"
-        property real startW: 0
-        property real anchorX: 0
-        property bool centred: true
-
-        z: 60
-        width: handle.vertical ? 16 : 72
-        height: handle.vertical ? 72 : 16
-        hoverEnabled: true
-        preventStealing: true
-        cursorShape: handle.vertical !== barBlock.vertical ? Qt.SizeHorCursor : Qt.SizeVerCursor
-
-        onPressed: mouse => {
-            barBlock.beginResize()
-            handle.centred = !barBlock.flushL && !barBlock.flushR
-            handle.anchorX = handle.centred ? barBlock.tabX + barBlock.tabW / 2
-                : barBlock.flushR ? barBlock.tabX + barBlock.tabW : barBlock.tabX
-        }
-        onPositionChanged: mouse => {
-            if (!handle.pressed)
-                return
-            const p = handle.mapToItem(barBlock, mouse.x, mouse.y)
-            if (handle.vertical) {
-                const d = Math.abs(p.x - handle.anchorX)
-                const along = handle.centred ? d * 2 : d
-                if (barBlock.vertical)
-                    barBlock.updateResize(undefined, along)
-                else
-                    barBlock.updateResize(along, undefined)
-            } else {
-                const across = barBlock.far ? -p.y : p.y - barBlock.barH
-                if (barBlock.vertical)
-                    barBlock.updateResize(across, undefined)
-                else
-                    barBlock.updateResize(undefined, across)
-            }
-        }
-        onReleased: barBlock.endResize()
-        onCanceled: barBlock.endResize()
-
-        Rectangle {
-            anchors.centerIn: parent
-            width: handle.vertical ? 5 : (handle.containsMouse || handle.pressed ? 56 : 44)
-            height: handle.vertical ? (handle.containsMouse || handle.pressed ? 56 : 44) : 5
-            radius: 2.5
-            color: handle.pressed ? Colors.primary : handle.containsMouse ? Qt.alpha(Colors.primary, 0.85)
-                                                                          : Qt.alpha(Colors.outline, 0.9)
-            Behavior on width { SpatialAnim { speed: "fast" } }
-            Behavior on height { SpatialAnim { speed: "fast" } }
-            Behavior on color { EffectsColorAnim {} }
-        }
-    }
-
-    Item {
-        id: sizeChrome
-        z: 45
-        visible: barBlock.sizeHandles
-        opacity: barBlock.sizeHandles ? 1 : 0
-        x: barBlock.tabX
-        y: barBlock.tabContentTop
-        width: barBlock.tabW
-        height: barBlock.tabContentH
-
-        ResizeHandle {
-            side: "left"
-            visible: !barBlock.flushL
-            x: 0
-            anchors.verticalCenter: parent.verticalCenter
-        }
-        ResizeHandle {
-            side: "right"
-            visible: !barBlock.flushR
-            x: parent.width - width
-            anchors.verticalCenter: parent.verticalCenter
-        }
-        ResizeHandle {
-            side: barBlock.far ? "top" : "bottom"
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: barBlock.far ? 0 : parent.height - height
-        }
-
-        Rectangle {
-            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-            id: sizeBubble
-            visible: barBlock.resizing
-            anchors.centerIn: parent
-            width: sizeLabel.implicitWidth + 24
-            height: 32
-            radius: 16
-            color: Colors.inverseSurface
-            transform: barBlock.vertical ? [sizeFlip] : []
-
-            Matrix4x4 { id: sizeFlip; matrix: barBlock.flipAbout(sizeBubble.width, sizeBubble.height) }
-
-            CustomText {
-                id: sizeLabel
-                anchors.centerIn: parent
-                readonly property var draft: BarLayout.draftOf(barBlock.resizeKind)
-                content: draft ? draft.w + " × " + Math.round(draft.h) : ""
-                size: 13
-                weight: 700
-                customColor: Colors.inverseSurfaceText
-                font.features: { "tnum": 1 }
-            }
-        }
-    }
-
-    Item {
-        id: rowClip
-        readonly property real overhang: Math.ceil(Math.abs(barBlock.lean) * barBlock.barH / 2)
-        x: -rowClip.overhang
-        y: (barBlock.far ? -barBlock.lineUp : barBlock.lineUp) / 2
-        width: barBlock.width + 2 * rowClip.overhang
-        height: barBlock.barH
-        clip: !barBlock.split
-
-        Rectangle {
-            x: 2 + rowClip.overhang
-            y: 4
-            width: Math.max(0, barBlock.width - 4)
-            height: Math.max(0, barBlock.barH - 8)
-            radius: barBlock.isPill ? Math.min(height / 2, Math.max(0, barBlock.pillRadius - 4)) : height / 2
-            antialiasing: true
-            transform: Matrix4x4 { matrix: barBlock.leanMatrix(barBlock.barH - 8) }
-            color: Qt.alpha(BarLayout.roleColor(barBlock.tintRole === "none" ? "primary" : barBlock.tintRole), 0.18)
-            opacity: barBlock.tintShown ? 1 : 0
-            visible: opacity > 0.01
-
-            Behavior on opacity {
-                EffectsAnim { speed: "fast" }
-            }
-        }
-
-        Item {
-            id: row
-            x: barBlock.pad + rowClip.overhang
-            width: barBlock.slotLayout.total
-            height: barBlock.barH
-
-            Rectangle {
-                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                id: glidePill
-
-                readonly property Item target: barBlock.glideTarget
-                readonly property rect targetRect: {
-                    const t = glidePill.target
-                    if (!t || row.width < 0 || barBlock.width < 0)
-                        return Qt.rect(0, 0, 0, 0)
-                    let moved = 0
-                    for (let p = t; p && p !== row; p = p.parent)
-                        moved += p.x + p.y + p.width + p.height
-                    return moved === moved ? t.mapToItem(row, Qt.rect(0, 0, t.width, t.height)) : Qt.rect(0, 0, 0, 0)
-                }
-                property rect last: Qt.rect(0, 0, 0, 0)
-                property real lastRadius: 0
-                readonly property bool travelling: glidePill.opacity > 0.05
-
-                onTargetRectChanged: {
-                    if (!glidePill.target)
-                        return
-                    glidePill.last = glidePill.targetRect
-                    const own = glidePill.target.radius
-                    const half = Math.min(glidePill.targetRect.width, glidePill.targetRect.height) / 2
-                    glidePill.lastRadius = typeof own === "number" ? Math.min(own, half) : half
-                }
-
-                x: glidePill.last.x
-                y: glidePill.last.y
-                width: glidePill.last.width
-                height: glidePill.last.height
-                radius: barBlock.lean !== 0 ? Math.min(glidePill.lastRadius, barBlock.pillRadius) : glidePill.lastRadius
-                antialiasing: true
-                transform: Matrix4x4 { matrix: barBlock.leanMatrix(glidePill.height) }
-                color: Colors.primaryContainer
-                opacity: glidePill.target ? 1 : 0
-                visible: glidePill.opacity > 0.01
-
-                Behavior on x { enabled: glidePill.travelling; SpringAnimation { spring: 4.2; damping: 0.36; epsilon: 0.25 } }
-                Behavior on y { enabled: glidePill.travelling; SpringAnimation { spring: 4.2; damping: 0.36; epsilon: 0.25 } }
-                Behavior on width { enabled: glidePill.travelling; SpringAnimation { spring: 4.2; damping: 0.36; epsilon: 0.25 } }
-                Behavior on height { enabled: glidePill.travelling; SpringAnimation { spring: 4.2; damping: 0.36; epsilon: 0.25 } }
-                Behavior on radius { enabled: glidePill.travelling; SpringAnimation { spring: 4.2; damping: 0.5; epsilon: 0.25 } }
-                Behavior on opacity { EffectsAnim { speed: "fast" } }
-            }
-
-            Repeater {
-                id: rep
-                model: itemModel
-
-                delegate: Item {
-                    id: slot
-
-                    required property string itemId
-                    required property int index
-                    required property bool leaving
-
-                    readonly property Item loaderItem: loader.item
-                    readonly property var entry: BarLayout.entry(slot.itemId)
-                    readonly property bool loaded: loader.status === Loader.Ready && loader.item !== null
-                    readonly property bool itemShown: slot.loaded && loader.item.shown
-                    readonly property bool ghost: barBlock.editing && !slot.itemShown
-                    readonly property bool anchorPin: !!slot.entry && slot.entry.anchor === true
-                    readonly property bool flexible: slot.loaded && (loader.item.flexible ?? false)
-                    readonly property real fixedPart: slot.loaded ? (loader.item.fixedPart ?? 0) : 0
-                    readonly property int listIndex: slot.leaving ? -1 : barBlock.itemIds.indexOf(slot.itemId)
-                    readonly property bool dragged: slot.listIndex >= 0 && !!barBlock.editor
-                        && barBlock.editor.mode === "item" && barBlock.editor.fromBlock === barBlock.blockId
-                        && barBlock.editor.fromIndex === slot.listIndex
-                    readonly property var margin: BarLayout.marginsFor(slot.itemId)
-                    readonly property string tintRole: BarLayout.itemStyle(slot.itemId, "tint", "none")
-                    readonly property bool tinted: slot.tintRole !== "none"
-                    readonly property real chipRadius: BarLayout.itemStyle(slot.itemId, "radius", -1)
-                    readonly property real rawW: slot.loaded ? loader.item.implicitWidth : 0
-                    readonly property real rawH: slot.loaded ? loader.item.implicitHeight : 0
-                    readonly property bool turns: slot.loaded && loader.item.rotatesWithBar === true
-                    readonly property bool upright: barBlock.vertical && slot.loaded && !slot.turns
-                        && (loader.item.verticalReady === true || slot.rawW <= barBlock.barH - 4)
-                    readonly property bool sideways: barBlock.vertical && slot.loaded && !slot.turns && !slot.upright
-                    readonly property bool fullForm: barBlock.vertical && slot.loaded && loader.item.verticalReady !== true
-                    function noteFull() {
-                        if (barBlock && slot.fullForm)
-                            barBlock.noteFull(slot.itemId, slot.rawW)
-                    }
-                    onRawWChanged: if (slot.fullForm) Qt.callLater(slot.noteFull)
-                    onFullFormChanged: if (slot.fullForm) Qt.callLater(slot.noteFull)
-                    readonly property real contentWidth: slot.ghost ? 28 : (slot.upright ? slot.rawH : slot.rawW)
-                    readonly property real contentStart: slot.margin[0] + (slot.innerWidth - slot.contentWidth) / 2
-                    readonly property real chipWidth: barBlock.split
-                        ? BarLayout.plateW(slot.itemId, slot.contentWidth, slot.contentHeight, barBlock.barH)
-                        : BarLayout.chipW(slot.itemId, slot.contentWidth, slot.contentHeight, barBlock.barH)
-                    readonly property real chipHeight: BarLayout.chipH(slot.itemId, slot.contentHeight,
-                                                                       barBlock.barH, slot.contentWidth)
-                    readonly property real contentHeight: slot.upright ? slot.rawW : slot.rawH
-                    readonly property real innerWidth: Math.max(slot.contentWidth, slot.chipWidth)
-                    readonly property real revealT: GlobalStates.barRevealAt(
-                        barBlock.absX + slot.x + slot.width / 2, barBlock.frameW)
-                    readonly property bool selected: barBlock.editing && !!barBlock.editor
-                        && barBlock.editor.selectedItem === slot.itemId
-                    readonly property bool isOpener: barBlock.clickedKind !== "" && barBlock.openerId === slot.itemId
-
-                    readonly property bool wanted: !slot.leaving && (slot.itemShown || barBlock.editing)
-                    property real presence: 0
-                    readonly property real pc: Math.max(0, slot.presence)
-                    Behavior on presence {
-                        enabled: BarLayout.settled
-                        SpatialAnim { speed: "fast" }
-                    }
-
-                    onPresenceChanged: if (slot.leaving && slot.presence <= 0.001) barBlock.slotGone(slot.itemId)
-                    Component.onCompleted: slot.presence = Qt.binding(() => slot.wanted ? 1 : 0)
-
-                    x: barBlock.slotLayout.xs[slot.index] ?? 0
-                    visible: slot.pc > 0.001
-                    width: (slot.innerWidth + slot.margin[0] + slot.margin[1]) * slot.pc
-                    height: barBlock.barH
-                    clip: slot.pc < 0.999
-                    readonly property bool dimmed: (barBlock.spotlitItem !== "" && !slot.selected) || barBlock.otherBlockSelected
-                    readonly property bool covered: barBlock.coveredAt(slot.x, slot.width)
-                    opacity: (slot.dragged || slot.covered ? 0 : Math.min(1, slot.pc))
-                        * (slot.dimmed ? 0.45 : 1)
-
-                    Behavior on opacity {
-                        enabled: BarLayout.settled
-                        EffectsAnim { speed: "fast" }
-                    }
-
-                    transform: Translate {
-                        x: barBlock.slotShift(slot.listIndex)
-                        Behavior on x {
-                            SpatialAnim { speed: "fast" }
-                        }
-                    }
-
-                    BarItemPlate {
-                        x: slot.margin[0]
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: slot.innerWidth
-                        height: barBlock.barH
-                        itemId: slot.itemId
-                        contentWidth: slot.contentWidth
-                        contentHeight: slot.contentHeight
-                        barH: barBlock.barH
-                        turned: barBlock.vertical
-                        far: barBlock.far
-                        fill: slot.loaded && (loader.item.plateShape ?? "") !== "" ? loader.item.plateTone : barBlock.plateFill
-                        shapeOverride: slot.loaded ? (loader.item.plateShape ?? "") : ""
-                        shapeInset: slot.loaded ? (loader.item.plateInset ?? 0) : 0
-                        hovered: slotHover.hovered && !BarLayout.isGroup(slot.itemId) && (!slot.loaded || loader.item.hoverPlate !== false)
-                        shown: slot.itemShown && barBlock.split
-                    }
-
-                    BarItemChip {
-                        x: slot.margin[0]
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: slot.innerWidth
-                        height: barBlock.barH
-                        itemId: slot.itemId
-                        contentWidth: slot.contentWidth
-                        contentHeight: slot.contentHeight
-                        barH: barBlock.barH
-                        turned: barBlock.vertical
-                        shown: slot.itemShown && !barBlock.split
-                        plateColor: slot.loaded && loader.item.plateOn === true
-                                    ? loader.item.plateColor : "transparent"
-                        hovered: slotHover.hovered && slot.tinted && !BarLayout.isGroup(slot.itemId)
-                        lean: barBlock.lean
-                        leanRadius: barBlock.pillRadius
-                    }
-
-                    HoverHandler {
-                        id: slotHover
-                        enabled: slot.tinted || barBlock.split
-                    }
-
-                    readonly property bool glideable: slot.loaded && slot.loaderItem.plateColor !== undefined
-                        && slot.loaderItem.hoverPlate !== false && !BarLayout.isGroup(slot.itemId)
-                    property bool glideMarked: false
-                    onGlideableChanged: if (!slot.leaving && slot.glideable !== slot.glideMarked) {
-                        slot.glideMarked = slot.glideable
-                        BarLayout.markGlide(slot.itemId, slot.glideable)
-                    }
-                    onLeavingChanged: if (slot.leaving) barBlock.glideTo(slot.loaderItem, false)
-                    Component.onDestruction: {
-                        barBlock.glideTo(slot.loaderItem, false)
-                        if (slot.glideMarked)
-                            BarLayout.markGlide(slot.itemId, false)
-                    }
-
-                    HoverHandler {
-                        id: glideHover
-                        enabled: barBlock.glideOn && slot.glideable && slot.itemShown && !slot.leaving && BarLayout.glides(slot.itemId)
-                        onHoveredChanged: barBlock.glideTo(slot.loaderItem, glideHover.hovered)
-                        onEnabledChanged: if (!glideHover.enabled) barBlock.glideTo(slot.loaderItem, false)
-                    }
-
-                    readonly property string hoverPanel: BarLayout.openOn(slot.itemId) === "hover"
-                        ? BarLayout.followKind(slot.itemId) : ""
-                    HoverHandler {
-                        id: openHover
-                        enabled: slot.hoverPanel !== "" && !barBlock.editing && slot.loaded && slot.itemShown
-                        onHoveredChanged: {
-                            if (openHover.hovered)
-                                openDelay.restart()
-                            else
-                                openDelay.stop()
-                        }
-                    }
-                    Timer {
-                        id: openDelay
-                        interval: 140
-                        onTriggered: if (openHover.hovered && slot.hoverPanel !== "") barBlock.hoverOpen(slot.hoverPanel, slot.loaderItem)
-                    }
-
-                    readonly property string clickPanel: !slot.loaded || BarLayout.openOn(slot.itemId) !== "click" ? ""
-                        : BarLayout.baseId(slot.itemId) === "clock" ? "calendar"
-                        : BarLayout.baseId(slot.itemId) === "music" ? (loader.item.panelKind ?? "")
-                        : ""
-                    MouseArea {
-                        anchors.fill: parent
-                        enabled: slot.clickPanel !== "" && !barBlock.editing && slot.itemShown
-                        visible: enabled
-                        acceptedButtons: Qt.LeftButton
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: barBlock.openPanel(slot.clickPanel, slot.loaderItem)
-                    }
-
-                    HoverHandler {
-                        enabled: slot.loaded && slot.itemShown && !barBlock.editing && BarLayout.hasOpenChoice(slot.itemId)
-                        cursorShape: Qt.PointingHandCursor
-                    }
-
-                    Loader {
-                        id: loader
-                        x: Math.round(slot.contentStart + (slot.contentWidth - slot.rawW) / 2)
-                        y: Math.round((barBlock.barH - slot.rawH) / 2)
-                        transform: slot.upright ? [uprightM] : slot.sideways ? [sidewaysM] : []
-                        source: Qt.resolvedUrl(BarLayout.fileFor(slot.itemId))
-
-                        Matrix4x4 { id: uprightM; matrix: barBlock.flipAbout(slot.rawW, slot.rawH) }
-                        Matrix4x4 { id: sidewaysM; matrix: barBlock.mirrorAbout(slot.rawW, slot.rawH) }
-                        visible: slot.itemShown
-                        opacity: slot.isOpener || (layout.flyHidden[slot.itemId] ?? false) ? 0 : 1
-                        Behavior on opacity {
-                            EffectsAnim { speed: "fast" }
-                        }
-                        onLoaded: {
-                            item.host = barBlock
-                            if ("itemId" in item)
-                                item.itemId = slot.itemId
-                        }
-                    }
-
-                    Rectangle {
-                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                        visible: slot.ghost && slot.anchorPin && slot.revealT > 0.001
-                        opacity: slot.revealT
-                        x: slot.margin[0] + 1
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 26
-                        height: 26
-                        radius: 13
-                        color: slot.selected ? Colors.primary : Colors.primaryContainer
-                    }
-
-                    MaterialIconSymbol {
-                        id: ghostIcon
-                        visible: slot.ghost && slot.revealT > 0.001
-                        opacity: (slot.anchorPin ? 1 : 0.6) * slot.revealT
-                        x: slot.margin[0] + (28 - width) / 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        transform: barBlock.vertical ? [ghostFlip] : []
-
-                        Matrix4x4 { id: ghostFlip; matrix: barBlock.flipAbout(ghostIcon.width, ghostIcon.height) }
-                        content: slot.entry ? slot.entry.icon : ""
-                        iconSize: slot.anchorPin ? 16 : 18
-                        fill: slot.anchorPin ? 1 : 0
-                        customColor: !slot.anchorPin ? Colors.outline
-                            : slot.selected ? Colors.primaryText : Colors.primaryContainerText
-                    }
-
-                    Rectangle {
-                        id: closeBadge
-                        x: slot.margin[0] + (slot.innerWidth - width) / 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: slot.isOpener ? 28 : 12
-                        height: width
-                        radius: width / 2
-                        color: closeArea.containsMouse ? Colors.primary : Colors.primaryContainer
-                        opacity: slot.isOpener ? 1 : 0
-                        visible: closeBadge.opacity > 0.01
-                        Behavior on opacity {
-                            EffectsAnim { speed: "fast" }
-                        }
-                        Behavior on width {
-                            SpatialAnim { speed: "fast" }
-                        }
-                        Behavior on color {
-                            EffectsColorAnim { speed: "fast" }
-                        }
-
-                        MaterialIconSymbol {
-                            anchors.centerIn: parent
-                            content: "close"
-                            iconSize: slot.isOpener ? 16 : 7
-                            Behavior on iconSize { SpatialAnim { speed: "fast" } }
-                            customColor: closeArea.containsMouse ? Colors.primaryText : Colors.primaryContainerText
-                        }
-
-                        MouseArea {
-                            id: closeArea
-                            anchors.fill: parent
-                            enabled: slot.isOpener
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: barBlock.closePanel()
-                        }
-
-                        CustomToolTip { content: "Close"; visible: closeArea.containsMouse }
-                    }
-
-                    Rectangle {
-                        id: selRing
-                        visible: slot.selected
-                        x: slot.margin[0] - 3
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: slot.innerWidth + 6
-                        height: Math.max(32, slot.chipHeight + 6)
-                        radius: 10
-                        color: "transparent"
-                        border.width: 2
-                        border.color: Colors.primary
-                        property real settle: 1
-                        scale: 1 + 0.22 * (1 - selRing.settle)
-                        onVisibleChanged: if (selRing.visible) ringSettle.restart()
-
-                        NumberAnimation {
-                            id: ringSettle
-                            target: selRing
-                            property: "settle"
-                            from: 0
-                            to: 1
-                            duration: 340
-                            easing.type: Easing.OutBack
-                            easing.overshoot: 1.4
-                        }
-
-                        Rectangle {
-                            anchors.fill: parent
-                            anchors.margins: -4
-                            radius: selRing.radius + 4
-                            color: "transparent"
-                            border.width: 3
-                            border.color: Qt.alpha(Colors.primary, 0.22)
-                        }
-                    }
-                }
-            }
-        }
-
-        CustomText {
-            id: dropHint
-            anchors.centerIn: parent
-            visible: barBlock.emptyInEdit
-            transform: barBlock.vertical ? [dropFlip] : []
-
-            Matrix4x4 { id: dropFlip; matrix: barBlock.mirrorAbout(dropHint.width, dropHint.height) }
-            content: "Drop here"
-            size: 11
-            weight: 600
-            customColor: Colors.outline
-        }
-    }
-
-    component PanelSlot: Loader {
-        id: slot
-        property string kind: ""
-        property bool shown: false
-        property real usedAt: 0
-        property real homeX: 0
-        readonly property real clipX: tabHost.x + panelClip.x
-        readonly property real clipY: tabHost.y + panelClip.areaY
-        readonly property real clipShift: panelClip.y - panelClip.areaY
-        readonly property real fw: barBlock.vertical ? slot.height : slot.width
-        readonly property real fh: barBlock.vertical ? slot.width : slot.height
-        readonly property real slideY: barBlock.far ? Math.max(0, panelClip.areaH - slot.fh)
-                                                    : Math.min(0, panelClip.areaH - slot.fh)
-        readonly property real pinY: barBlock.far ? panelClip.areaH - slot.fh - barBlock.tuckShown : barBlock.tuckShown
-        property real reveal: 1
-        property real drift: 0
-        property bool quiet: false
-        property bool ride: false
-        property real swapIn: 1
-        property real swapShift: 0
-
-        ParallelAnimation {
-            id: swapFx
-            SequentialAnimation {
-                PauseAnimation { duration: M3Motion.scaled(120) }
-                NumberAnimation { target: slot; property: "swapIn"; to: 1; duration: M3Motion.scaled(240); easing.type: Easing.OutCubic }
-            }
-            SequentialAnimation {
-                PauseAnimation { duration: M3Motion.scaled(120) }
-                NumberAnimation {
-                    target: slot; property: "swapShift"; to: 0; duration: M3Motion.scaled(340)
-                    easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
-                }
-            }
-        }
-
-        NumberAnimation {
-            id: swapOutFx
-            target: slot
-            property: "swapShift"
-            duration: M3Motion.scaled(170)
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: [0.3, 0, 0.8, 0.15, 1, 1]
-        }
-        readonly property bool morphKeep: barBlock.morphHold && slot.kind === barBlock.heroKind
-        readonly property real rideY: barBlock.far ? Math.max(0, slot.pinY) : Math.min(slot.pinY, panelClip.areaH - slot.fh)
-
-        function enter() {
-            if (!slot.shown)
-                return
-            if (slot.quiet) {
-                revealAnim.stop()
-                slot.reveal = 1
-                slot.drift = 0
-                return
-            }
-            if (slot.status !== Loader.Ready) {
-                revealAnim.stop()
-                slot.reveal = 0
-                slot.drift = 14
-                return
-            }
-            slot.reveal = 0
-            slot.drift = 14
-            revealAnim.restart()
-        }
-
-        onLoaded: slot.enter()
-
-        ParallelAnimation {
-            id: revealAnim
-            SequentialAnimation {
-                PauseAnimation { duration: M3Motion.scaled(40) }
-                NumberAnimation {
-                    target: slot; property: "reveal"; to: 1
-                    duration: M3Motion.scaled(480)
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1, 1]
-                }
-            }
-            SequentialAnimation {
-                PauseAnimation { duration: M3Motion.scaled(30) }
-                NumberAnimation {
-                    target: slot; property: "drift"; to: 0
-                    duration: M3Motion.scaled(520)
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1, 1]
-                }
-            }
-        }
-
-        layer.enabled: slot.reveal < 1 && slot.visible
-        layer.smooth: true
-        layer.effect: GE.OpacityMask { maskSource: wipe }
-
-        Item {
-            id: wipe
-            visible: false
-            width: slot.width
-            height: slot.height
-
-            Rectangle {
-                id: wipeEdge
-                readonly property real feather: 48
-                readonly property real span: wipe.height + feather
-                width: wipe.width
-                height: span
-                y: barBlock.far ? (1 - slot.reveal) * span - feather : (slot.reveal - 1) * span
-                gradient: Gradient {
-                    GradientStop { position: 0; color: barBlock.far ? "transparent" : "white" }
-                    GradientStop { position: barBlock.far ? wipeEdge.feather / wipeEdge.span : 1 - wipeEdge.feather / wipeEdge.span; color: "white" }
-                    GradientStop { position: 1; color: barBlock.far ? "white" : "transparent" }
-                }
-            }
-        }
-        transform: barBlock.vertical ? (panelClip.morphing ? [slotFlip, slotMorph] : [slotFlip]) : panelClip.morphing ? [slotMorph] : []
-
-        Matrix4x4 { id: slotFlip; matrix: Qt.matrix4x4(0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
-        Matrix4x4 {
-            id: slotMorph
-            readonly property point shift: panelClip.morphShift(slot.x, slot.y)
-            matrix: barBlock.morphRide
-                ? Qt.matrix4x4(1, 0, 0, barBlock.rideDx, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
-                : Qt.matrix4x4(panelClip.morphS, 0, 0, slotMorph.shift.x, 0, panelClip.morphS, 0, slotMorph.shift.y, 0, 0, 1, 0, 0, 0, 0, 1)
-        }
-
-        onShownChanged: {
-            if (slot.shown) {
-                slotCache.stop()
-                slot.quiet = barBlock.panelSwap || barBlock.caeStyle || barBlock.morphFloat || barBlock.phaseOn || barBlock.growOpening
-                slot.ride = barBlock.caeStyle && !barBlock.panelSwap
-                slot.homeX = Qt.binding(() => barBlock.tabX + (barBlock.tabW - slot.fw) / 2)
-                swapFx.stop()
-                swapOutFx.stop()
-                if (barBlock.swapSlide) {
-                    slot.swapIn = 0
-                    slot.swapShift = barBlock.swapDir * 36
-                    swapFx.start()
-                } else {
-                    slot.swapIn = 1
-                    slot.swapShift = 0
-                }
-                slot.enter()
-            } else {
-                swapFx.stop()
-                if (barBlock.swapSlide && barBlock.shownKind !== "") {
-                    swapOutFx.to = -barBlock.swapDir * 36
-                    swapOutFx.start()
-                }
-                slotCache.restart()
-                slot.ride = barBlock.caeStyle && barBlock.shownKind === ""
-                slot.homeX = slot.homeX
-            }
-        }
-
-        width: barBlock.kindWidth(slot.kind)
-        height: barBlock.contentHeight(slot.kind)
-
-        x: Math.round(barBlock.absX + slot.homeX + slot.swapShift) - barBlock.absX - slot.clipX
-        y: Math.round(slot.clipY + (slot.ride ? slot.rideY
-            : slot.shown || slot.morphKeep ? slot.pinY + (barBlock.far ? 1 : -1) * (slot.drift + barBlock.contentDrift)
-            : slot.slideY)) - slot.clipY - slot.clipShift
-        active: slot.kind !== ""
-        opacity: slot.shown ? slot.swapIn : slot.morphKeep ? 1 : 0
-        visible: slot.opacity > 0.01
-        z: slot.shown ? 1 : 0
-
-
-        Timer {
-            id: slotCache
-            interval: 30000
-            onTriggered: {
-                if (slot.shown || slot.kind === barBlock.residentKind)
-                    return
-                if (barBlock.familyShown && barBlock.familyKinds.indexOf(slot.kind) >= 0) {
-                    slotCache.restart()
-                    return
-                }
-                slot.kind = ""
-            }
-        }
-
-        Behavior on opacity {
-            enabled: (slot.opacity > 0.5 || barBlock.caeStyle) && !swapFx.running
-            EffectsAnim { speed: barBlock.swapSlide ? "fast" : "default" }
-        }
-
-        sourceComponent: panels.forKind(slot.kind)
+    BarBlockRow {
+        id: itemRow
+        block: barBlock
+        itemsModel: itemModel
     }
 
     BarBlockPanels {
@@ -3135,194 +2157,10 @@ Item {
         block: barBlock
     }
 
-    Item {
-        id: heroLayer
-        z: 60
-        width: barBlock.vertical ? barBlock.height : barBlock.width
-        height: barBlock.vertical ? barBlock.width : barBlock.height
-        visible: barBlock.heroFlying || barBlock.heroLinger
-        transform: barBlock.vertical ? [heroFlip] : []
-
-        Matrix4x4 { id: heroFlip; matrix: Qt.matrix4x4(0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
-
-        Repeater {
-            model: barBlock.heroHeld
-
-            delegate: ShaderEffectSource {
-                required property var modelData
-                visible: false
-                width: 0
-                height: 0
-                live: false
-                sourceItem: modelData
-                hideSource: true
-            }
-        }
-
-        Repeater {
-            model: barBlock.heroFlying || barBlock.heroLinger ? barBlock.heroPairs : []
-
-            delegate: Item {
-                id: flight
-                required property var modelData
-                property rect sr: Qt.rect(0, 0, 1, 1)
-                property rect dr: Qt.rect(0, 0, 1, 1)
-                property rect cr: Qt.rect(0, 0, 0, 0)
-                property rect sLocal: Qt.rect(0, 0, 0, 0)
-                property rect dLocal: Qt.rect(0, 0, 0, 0)
-
-                function tight(item) {
-                    const cw = item.contentWidth
-                    if (cw === undefined || cw <= 0 || cw >= item.width - 1)
-                        return Qt.rect(0, 0, 0, 0)
-                    const ha = item.horizontalAlignment
-                    const ox = ha === Text.AlignHCenter ? (item.width - cw) / 2 : ha === Text.AlignRight ? item.width - cw : 0
-                    return Qt.rect(ox, 0, cw, item.height)
-                }
-
-                function mapped(item, local) {
-                    return local.width > 0 ? heroLayer.mapFromItem(item, local.x, local.y, local.width, local.height)
-                                           : heroLayer.mapFromItem(item, 0, 0, item.width, item.height)
-                }
-                property real cornerR: 0
-                readonly property bool clipped: !!flight.modelData.clip && flight.cr.width > 0
-                readonly property real p: barBlock.heroP
-                readonly property real k: Math.max(0, Math.min(1, (flight.p - 0.1) / 0.5))
-                function fit(r) {
-                    const a = r.width / Math.max(1, r.height)
-                    const w = Math.min(flight.width, flight.height * a)
-                    const h = w / Math.max(0.001, a)
-                    return Qt.rect((flight.width - w) / 2, (flight.height - h) / 2, w, h)
-                }
-                readonly property rect srcBox: flight.fit(flight.sr)
-                readonly property rect dstBox: flight.fit(flight.dr)
-
-                property bool measured: false
-                readonly property bool holdDst: flight.measured && !barBlock.floating && barBlock.shownKind === ""
-                readonly property bool still: !!flight.modelData.url
-
-                function measure() {
-                    const s = flight.modelData.src, d = flight.modelData.dst
-                    if ((!s && !flight.still) || !d)
-                        return
-                    if (flight.still && flight.modelData.abs) {
-                        const a = flight.modelData.abs
-                        flight.sr = heroLayer.mapFromItem(null, a.x, a.y, a.width, a.height)
-                    } else if (flight.still) {
-                        const r = flight.modelData.rel
-                        const b = heroLayer.mapFromItem(panelClip, 0, 0, panelClip.width, panelClip.height)
-                        flight.sr = Qt.rect(b.x + r.x * b.width, b.y + r.y * b.height, r.width * b.width, r.height * b.height)
-                    } else {
-                        flight.sLocal = flight.tight(s)
-                        flight.sr = flight.mapped(s, flight.sLocal)
-                    }
-                    if (flight.holdDst)
-                        return
-                    flight.dLocal = flight.tight(d)
-                    flight.dr = flight.mapped(d, flight.dLocal)
-                    flight.measured = true
-                    const c = flight.modelData.clip
-                    if (!c)
-                        return
-                    flight.cr = heroLayer.mapFromItem(c, 0, 0, c.width, c.height)
-                    flight.cornerR = flight.modelData.clipR * heroLayer.mapFromItem(d, 0, 0, d.width, 1).width / Math.max(0.001, d.width)
-                }
-
-                Component.onCompleted: flight.measure()
-
-                FrameAnimation {
-                    running: barBlock.heroFlying
-                    onTriggered: flight.measure()
-                }
-
-                x: flight.sr.x + (flight.dr.x - flight.sr.x) * flight.p
-                y: flight.sr.y + (flight.dr.y - flight.sr.y) * flight.p
-                width: flight.sr.width + (flight.dr.width - flight.sr.width) * flight.p
-                height: flight.sr.height + (flight.dr.height - flight.sr.height) * flight.p
-
-                Image {
-                    visible: flight.still
-                    x: flight.srcBox.x
-                    y: flight.srcBox.y
-                    width: flight.srcBox.width
-                    height: flight.srcBox.height
-                    source: flight.still ? flight.modelData.url : ""
-                    smooth: true
-                    mipmap: true
-                    cache: false
-                    opacity: 1 - flight.k
-                }
-
-                readonly property Item srcItem: flight.modelData.src ?? null
-                readonly property Item dstItem: flight.modelData.dst ?? null
-                readonly property bool morphing: !flight.still && !!flight.srcItem && !!flight.dstItem
-                    && flight.srcItem.heroShape !== undefined && flight.dstItem.heroShape !== undefined
-
-                Item {
-                    visible: flight.morphing
-                    anchors.fill: parent
-
-                    ShapePainter {
-                        anchors.centerIn: parent
-                        width: Math.max(1, Math.round(parent.width))
-                        height: Math.max(1, Math.round(parent.height))
-                        stretchToFill: true
-                        fromShape: flight.morphing ? flight.srcItem.heroShape : "circle"
-                        toShape: flight.morphing ? flight.dstItem.heroShape : "circle"
-                        progress: flight.p
-                        color: flight.morphing ? Qt.tint(flight.srcItem.heroColor, Qt.alpha(flight.dstItem.heroColor, flight.p)) : "transparent"
-                    }
-
-                    MaterialIconSymbol {
-                        anchors.centerIn: parent
-                        content: !flight.morphing ? "" : flight.p < 0.5 ? flight.srcItem.heroIcon : flight.dstItem.heroIcon
-                        iconSize: flight.morphing ? Math.round(flight.srcItem.heroIconSize + (flight.dstItem.heroIconSize - flight.srcItem.heroIconSize) * flight.p) : 12
-                        fill: flight.morphing ? (flight.srcItem.heroIconFill ?? 0) + ((flight.dstItem.heroIconFill ?? 0) - (flight.srcItem.heroIconFill ?? 0)) * flight.p : 0
-                        customColor: flight.morphing ? Qt.tint(flight.srcItem.heroIconColor, Qt.alpha(flight.dstItem.heroIconColor, flight.p)) : "transparent"
-                    }
-                }
-
-                ShaderEffectSource {
-                    visible: !flight.still && !flight.morphing
-                    x: flight.srcBox.x
-                    y: flight.srcBox.y
-                    width: flight.srcBox.width
-                    height: flight.srcBox.height
-                    sourceItem: flight.modelData.src
-                    sourceRect: flight.sLocal
-                    hideSource: barBlock.heroFlying
-                    live: true
-                    smooth: true
-                    textureSize: Qt.size(Math.max(1, Math.ceil(width)), Math.max(1, Math.ceil(height)))
-                    opacity: 1 - flight.k
-                }
-
-                ClippingRectangle {
-                    id: dstClip
-                    visible: !flight.morphing
-                    x: flight.clipped ? flight.cr.x - flight.x : flight.dstBox.x
-                    y: flight.clipped ? flight.cr.y - flight.y : flight.dstBox.y
-                    width: flight.clipped ? flight.cr.width : flight.dstBox.width
-                    height: flight.clipped ? flight.cr.height : flight.dstBox.height
-                    color: "transparent"
-                    radius: flight.clipped ? flight.cornerR : 0
-                    opacity: flight.k
-
-                    ShaderEffectSource {
-                        x: flight.dstBox.x - dstClip.x
-                        y: flight.dstBox.y - dstClip.y
-                        width: flight.dstBox.width
-                        height: flight.dstBox.height
-                        sourceItem: flight.modelData.dst
-                        sourceRect: flight.dLocal
-                        hideSource: barBlock.heroFlying
-                        live: true
-                        smooth: true
-                        mipmap: true
-                    }
-                }
-            }
-        }
+    HeroFlights {
+        id: heroes
+        block: barBlock
+        box: panelClip
     }
 
     Shape {

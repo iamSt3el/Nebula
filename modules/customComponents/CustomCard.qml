@@ -7,7 +7,10 @@ Rectangle {
     id: root
 
     // Marker so adjacent siblings can detect this as a card
-    readonly property bool isCustomCard: true
+    property bool isCustomCard: true
+    onIsCustomCardChanged: Qt.callLater(root._regroup)
+    property real padH: 14
+    property real padV: 14
 
     property int topRadius: 20
     property int bottomRadius: 20
@@ -26,7 +29,7 @@ Rectangle {
     bottomRightRadius: bottomRadius
 
     Layout.fillWidth: true
-    implicitHeight: _layout.implicitHeight + 28
+    implicitHeight: _layout.implicitHeight + root.padV * 2
 
     // Check only the immediately adjacent siblings.
     // - If the item directly above is also a CustomCard → flatten the top (radius 5)
@@ -82,7 +85,10 @@ Rectangle {
     ColumnLayout {
         id: _layout
         anchors.fill: parent
-        anchors.margins: 14
+        anchors.leftMargin: root.padH
+        anchors.rightMargin: root.padH
+        anchors.topMargin: root.padV
+        anchors.bottomMargin: root.padV
         spacing: 14
     }
 }

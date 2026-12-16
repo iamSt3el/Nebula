@@ -15,7 +15,6 @@ Item {
     readonly property var game: SettingsConfig.gameMode ?? ({})
     readonly property bool popupsOn: root.notif.showBanners ?? true
     readonly property bool soundOn: root.notif.playSound ?? false
-    readonly property string edgeMode: root.notif.edgeLight ?? "important"
     readonly property string soundName: (root.notif.soundPath ?? "") === "" ? "" : root.notif.soundPath.split("/").pop()
     readonly property bool popupItemPlaced: BarLayout.baseId(BarLayout.popupHostItem) === "popups"
     readonly property string popupWhere: BarLayout.popupHostItem === "" ? "Beside the clock"
@@ -87,14 +86,6 @@ Item {
                 subtitle: "Where every notification is kept"
                 value: (root.notif.showInCenter ?? true) ? "On" : "Off"
                 target: "center"
-            }
-
-            StageNavRow {
-                icon: "light_mode"
-                title: "Edge light"
-                subtitle: "Glow the screen edge when something arrives"
-                value: ({ off: "Off", important: "Important", all: "All" })[root.edgeMode] ?? "Off"
-                target: "edge"
             }
         }
 
@@ -191,37 +182,6 @@ Item {
                     subtitle: "Open it from the bell in the bar"
                     checked: root.notif.showInCenter ?? true
                     onToggled: on => root.patch({ showInCenter: on })
-                }
-            }
-        }
-
-        StageLazy {
-            stageId: "edge"
-
-            StagePage {
-                stageId: "edge"
-                title: "Edge light"
-
-                StageNote { content: "The screen edge glows briefly when a notification arrives, handy when popups are hidden." }
-
-                StageChoiceRow {
-                    title: "Glow for"
-                    options: [{ value: "off", label: "Off" }, { value: "important", label: "Important", icon: "priority_high" }, { value: "all", label: "All" }]
-                    current: root.edgeMode
-                    onPicked: v => root.patch({ edgeLight: v })
-                }
-
-                StageFieldRow {
-                    visible: root.edgeMode === "important"
-                    icon: "star"
-                    title: "Important apps"
-                    subtitle: "Comma separated, e.g. discord, telegram"
-                    fieldIcon: "apps"
-                    fieldWidth: 240
-                    allowEmpty: true
-                    text: Array.from(root.notif.edgeLightApps ?? []).join(", ")
-                    placeholder: "discord, telegram"
-                    onSubmitted: t => root.patch({ edgeLightApps: t.split(",").map(x => x.trim()).filter(x => x.length > 0) })
                 }
             }
         }

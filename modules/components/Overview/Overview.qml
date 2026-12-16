@@ -54,7 +54,6 @@ Scope {
                 return Quickshell.screens.find(s => s.name === name) ?? null
             }
 
-            readonly property var glideCurve: [0.4, 0.0, 0.2, 1.0, 1, 1]
             readonly property real sw: win.screen ? win.screen.width : win.width
             readonly property real sh: win.screen ? win.screen.height : win.height
             readonly property real u: Math.min(win.sw / 1920, win.sh / 1080)
@@ -63,21 +62,23 @@ Scope {
             property int activeWsId: 1
             property int selectedWsId: 1
             property int goId: -1
+            property int pickIndex: -1
             property bool closing: false
+            property bool spreadOn: false
+            property bool snapTiles: true
             property string search: ""
             property bool moveMode: false
             property bool confirmClose: false
             property int renamingId: -1
 
             property real enter: 0
-            property real settle: 0
-            property real grow: 0
-            property real away: 0
             property real leave: 0
             property real fade: 0
             property var barShot: null
             property bool barPending: false
             readonly property url barUrl: win.barShot ? win.barShot.url : ""
+
+            onSelectedWsIdChanged: win.pickIndex = -1
 
             function grabBar() {
                 win.barShot = null
@@ -93,18 +94,13 @@ Scope {
                 })
             }
 
-            readonly property var decel: [0.05, 0.7, 0.1, 1.0, 1, 1]
             readonly property var accel: [0.3, 0.0, 0.8, 0.15, 1, 1]
-            readonly property var standard: [0.2, 0.0, 0.0, 1.0, 1, 1]
 
             function band(t, a, b) {
                 return Math.max(0, Math.min(1, (t - a) / (b - a)))
             }
             function out3(t) {
                 return 1 - Math.pow(1 - t, 3)
-            }
-            function lerp(a, b, t) {
-                return a + (b - a) * t
             }
 
             readonly property var wsIds: {
@@ -144,6 +140,13 @@ Scope {
                 SettingsConfig.general = Object.assign({}, SettingsConfig.general, { workspaceNames: names })
             }
 
+            function windowMatches(tl) {
+                const q = win.search.trim().toLowerCase()
+                if (q === "")
+                    return true
+                return (tl?.title ?? "").toLowerCase().indexOf(q) !== -1 || (tl?.wayland?.appId ?? "").toLowerCase().indexOf(q) !== -1
+            }
+
             function wsMatches(id) {
                 const q = win.search.trim().toLowerCase()
                 if (q === "")
@@ -152,7 +155,7 @@ Scope {
                     return true
                 const list = win.windowsOf(id)
                 for (let i = 0; i < list.length; i++) {
-                    if ((list[i]?.title ?? "").toLowerCase().indexOf(q) !== -1 || (list[i]?.wayland?.appId ?? "").toLowerCase().indexOf(q) !== -1)
+                    if (win.windowMatches(list[i]))
                         return true
                 }
                 return false
@@ -169,59 +172,128 @@ Scope {
             }
 
             readonly property real aspect: Math.max(1, win.screen?.width ?? 1920) / Math.max(1, win.screen?.height ?? 1080)
-            readonly property real areaTop: 116 * win.u
-            readonly property real areaBottom: win.sh - 76 * win.u
-            readonly property real labelH: 44 * win.u
-            readonly property var grid: {
+
+            readonly property var strip: {
                 const n = Math.max(1, win.wsIds.length)
-                const W = win.sw - 240 * win.u
-                const H = win.areaBottom - win.areaTop
-                const gx = 40 * win.u
-                const gy = 22 * win.u
-                let best = { cols: 1, rows: n, cw: 0 }
-                for (let c = 1; c <= n; c++) {
-                    const r = Math.ceil(n / c)
-                    const cw = Math.min((W - (c - 1) * gx) / c, ((H - (r - 1) * gy) / r - win.labelH) * win.aspect, 720 * win.u)
-                    if (cw > best.cw + 0.5)
-                        best = { cols: c, rows: r, cw: cw }
+                const gap = 18 * win.u
+                const avail = win.sw - 128 * win.u
+                const tw = Math.min(248 * win.u, (avail - (n - 1) * gap) / n)
+                const th = tw / win.aspect
+                const total = n * tw + (n - 1) * gap
+                return { tw: tw, th: th, gap: gap, x0: (win.sw - total) / 2, y: 112 * win.u }
+            }
+            readonly property real stripBottom: win.strip.y + win.strip.th + 40 * win.u
+            readonly property rect spreadArea: {
+                const top = win.stripBottom + 28 * win.u
+                return Qt.rect(72 * win.u, top, win.sw - 144 * win.u, Math.max(100, win.sh - 84 * win.u - top))
+            }
+
+            function thumbRect(i) {
+                const s = win.strip
+                return Qt.rect(s.x0 + i * (s.tw + s.gap), s.y, s.tw, s.th)
+            }
+
+            function realRectOf(id, g) {
+                if (!g || !g.size || !g.at)
+                    return Qt.rect(win.sw / 2, win.sh / 2, 0, 0)
+                const sr = win.screenRectFor(id)
+                const kx = win.sw / Math.max(1, sr.width)
+                const ky = win.sh / Math.max(1, sr.height)
+                return Qt.rect((g.at[0] - sr.x) * kx, (g.at[1] - sr.y) * ky, g.size[0] * kx, g.size[1] * ky)
+            }
+
+            function miniRectOf(id, g) {
+                const tr = win.thumbRect(Math.max(0, win.wsIds.indexOf(id)))
+                if (!g || !g.size || !g.at)
+                    return Qt.rect(tr.x + tr.width / 2, tr.y + tr.height / 2, 0, 0)
+                const sr = win.screenRectFor(id)
+                const k = Math.min(tr.width / Math.max(1, sr.width), tr.height / Math.max(1, sr.height))
+                const ox = tr.x + (tr.width - sr.width * k) / 2
+                const oy = tr.y + (tr.height - sr.height * k) / 2
+                return Qt.rect(ox + (g.at[0] - sr.x) * k, oy + (g.at[1] - sr.y) * k, g.size[0] * k, g.size[1] * k)
+            }
+
+            function spreadLayout(list) {
+                const area = win.spreadArea
+                const items = []
+                for (let i = 0; i < list.length; i++) {
+                    const g = list[i]?.lastIpcObject
+                    if (!g || !g.size || !g.at || g.size[0] <= 0 || g.size[1] <= 0)
+                        continue
+                    items.push({ key: String(list[i].address), cx: g.at[0] + g.size[0] / 2, cy: g.at[1] + g.size[1] / 2, w: g.size[0], h: g.size[1] })
                 }
-                return { cols: best.cols, rows: best.rows, cw: best.cw, ch: best.cw / win.aspect, gx: gx, gy: gy }
-            }
-
-            function cellRect(i) {
-                const g = win.grid
-                const r = Math.floor(i / g.cols)
-                const c = i % g.cols
-                const inRow = Math.min(g.cols, win.wsIds.length - r * g.cols)
-                const rowW = inRow * g.cw + (inRow - 1) * g.gx
-                const totalH = g.rows * (g.ch + win.labelH) + (g.rows - 1) * g.gy
-                return Qt.rect((win.sw - rowW) / 2 + c * (g.cw + g.gx),
-                               win.areaTop + (win.areaBottom - win.areaTop - totalH) / 2 + r * (g.ch + win.labelH + g.gy),
-                               g.cw, g.ch)
-            }
-
-            function gridDistance(a, b) {
-                const ia = win.wsIds.indexOf(a)
-                const ib = win.wsIds.indexOf(b)
-                if (ia < 0 || ib < 0)
-                    return 0
-                const c = win.grid.cols
-                return Math.hypot((ia % c) - (ib % c), Math.floor(ia / c) - Math.floor(ib / c))
+                const out = {}
+                const n = items.length
+                if (n === 0)
+                    return out
+                const gx = 36 * win.u
+                const gy = 20 * win.u
+                const lab = 46 * win.u
+                items.sort((a, b) => a.cy - b.cy || a.cx - b.cx)
+                let best = null
+                for (let r = 1; r <= n; r++) {
+                    const per = Math.ceil(n / r)
+                    const rows = []
+                    for (let i = 0; i < n; i += per)
+                        rows.push(items.slice(i, i + per).sort((a, b) => a.cx - b.cx))
+                    let s = 1
+                    let sumH = 0
+                    for (const row of rows) {
+                        let wsum = 0
+                        let hmax = 0
+                        for (const it of row) {
+                            wsum += it.w
+                            hmax = Math.max(hmax, it.h)
+                        }
+                        s = Math.min(s, (area.width - (row.length - 1) * gx) / wsum)
+                        sumH += hmax
+                    }
+                    s = Math.min(s, (area.height - (rows.length - 1) * gy - rows.length * lab) / sumH)
+                    if (!best || s > best.s + 0.0001)
+                        best = { s: s, rows: rows }
+                }
+                const s = Math.max(0.05, best.s)
+                const heights = best.rows.map(row => {
+                    let h = 0
+                    for (const it of row)
+                        h = Math.max(h, it.h * s)
+                    return h
+                })
+                let total = (best.rows.length - 1) * gy + best.rows.length * lab
+                for (const h of heights)
+                    total += h
+                let y = area.y + (area.height - total) / 2
+                best.rows.forEach((row, ri) => {
+                    let rw = (row.length - 1) * gx
+                    for (const it of row)
+                        rw += it.w * s
+                    let x = area.x + (area.width - rw) / 2
+                    for (const it of row) {
+                        out[it.key] = Qt.rect(x, y + (heights[ri] - it.h * s) / 2, it.w * s, it.h * s)
+                        x += it.w * s + gx
+                    }
+                    y += heights[ri] + lab + gy
+                })
+                return out
             }
 
             property int flewWsId: -1
             property bool hideFlyTiles: false
             readonly property bool genieFly: Features.genie && ((SettingsConfig.general ?? {}).genieOverview ?? false)
 
-            function screenItem(id) {
+            function layerFor(id) {
                 const i = win.wsIds.indexOf(id)
-                const d = i >= 0 ? wall.itemAt(i) : null
-                return d ? d.screen : null
+                return i >= 0 ? layers.itemAt(i) : null
             }
 
             function flyItems(id) {
-                const s = win.screenItem(id)
-                return s ? s.flyRects(win.screen?.x ?? 0, win.screen?.y ?? 0) : []
+                const l = win.layerFor(id)
+                return l ? l.flyRects(win.screen?.x ?? 0, win.screen?.y ?? 0) : []
+            }
+
+            function activeReady() {
+                const l = win.layerFor(win.activeWsId)
+                return !l || l.allReady()
             }
 
             function flyIn() {
@@ -255,17 +327,16 @@ Scope {
                 goAnim.stop()
                 genieOut.stop()
                 settleGate.stop()
-                settleAnim.stop()
-                win.settle = win.genieFly ? 1 : 0
-                win.grow = 0
-                win.away = 0
+                openAnim.stop()
+                win.snapTiles = true
+                win.enter = 0
                 win.leave = 0
                 win.fade = 0
-                win.enter = 0
-                win.closing = false
                 win.goId = -1
+                win.closing = false
                 win.activeWsId = Hyprland.focusedMonitor?.activeWorkspace?.id ?? 1
                 win.selectedWsId = win.activeWsId
+                win.pickIndex = -1
                 win.moveMode = false
                 win.confirmClose = false
                 win.renamingId = -1
@@ -273,10 +344,11 @@ Scope {
                 win.search = ""
                 win.flewWsId = -1
                 win.hideFlyTiles = win.genieFly
+                win.spreadOn = win.genieFly
                 Hyprland.refreshWorkspaces()
                 Hyprland.refreshToplevels()
-                for (let i = 0; i < wall.count; i++) {
-                    const s = wall.itemAt(i)?.screen
+                for (let i = 0; i < thumbs.count; i++) {
+                    const s = thumbs.itemAt(i)?.screen
                     if (s)
                         s.refresh()
                 }
@@ -295,13 +367,14 @@ Scope {
                 if (!win.shouldOpen)
                     return
                 win.shown = true
-                openAnim.restart()
-                if (!win.genieFly) {
+                win.snapTiles = false
+                if (win.genieFly) {
+                    openAnim.restart()
+                    flyInTimer.restart()
+                } else {
                     settleGate.waited = 0
                     settleGate.restart()
                 }
-                if (win.genieFly)
-                    flyInTimer.restart()
                 searchField.forceActiveFocus()
             }
 
@@ -317,17 +390,32 @@ Scope {
                 }
             }
 
+            Timer {
+                id: settleGate
+                property int waited: 0
+                interval: 16
+                repeat: true
+                onTriggered: {
+                    settleGate.waited += settleGate.interval
+                    if (settleGate.waited >= 220 || (settleGate.waited >= 48 && win.activeReady())) {
+                        settleGate.stop()
+                        win.spreadOn = true
+                        openAnim.restart()
+                    }
+                }
+            }
+
             function goTo(id, toplevel) {
                 if (win.closing || !win.shown)
                     return
-                win.closing = true
+                settleGate.stop()
+                openAnim.stop()
                 win.goId = id
                 win.selectedWsId = id
+                win.spreadOn = true
+                win.closing = true
                 win.moveMode = false
                 win.renamingId = -1
-                openAnim.stop()
-                settleGate.stop()
-                settleAnim.stop()
                 const addr = String(toplevel?.address ?? "")
                 if (addr !== "")
                     Hyprland.dispatch(`hl.dsp.focus({ window = 'address:${addr.startsWith("0x") ? addr : "0x" + addr}' })`)
@@ -350,6 +438,8 @@ Scope {
                 if (GlobalStates.overviewOpen)
                     GlobalStates.overviewOpen = false
                 win.shown = false
+                win.snapTiles = true
+                win.spreadOn = false
                 win.closing = false
                 win.goId = -1
             }
@@ -367,83 +457,45 @@ Scope {
 
             NumberAnimation {
                 id: openAnim
-                target: win; property: "enter"; from: 0; to: 1; duration: 1000
-            }
-
-            NumberAnimation {
-                id: settleAnim
-                target: win; property: "settle"; to: 1; duration: 600
-                easing.type: Easing.BezierSpline; easing.bezierCurve: win.glideCurve
-            }
-
-            Timer {
-                id: settleGate
-                property int waited: 0
-                interval: 16
-                repeat: true
-                onTriggered: {
-                    settleGate.waited += settleGate.interval
-                    const s = win.screenItem(win.activeWsId)
-                    if (settleGate.waited >= 220 || (settleGate.waited >= 80 && (!s || s.captured) && !win.barPending)) {
-                        settleGate.stop()
-                        settleAnim.restart()
-                    }
-                }
+                target: win; property: "enter"; from: 0; to: 1; duration: M3Motion.scaled(640)
             }
 
             SequentialAnimation {
                 id: goAnim
                 ParallelAnimation {
                     NumberAnimation {
-                        target: win; property: "away"; to: 1; duration: 280
+                        target: win; property: "leave"; to: 1; duration: M3Motion.scaled(220)
                         easing.type: Easing.BezierSpline; easing.bezierCurve: win.accel
                     }
-                    NumberAnimation {
-                        target: win; property: "leave"; to: 1; duration: 220
-                        easing.type: Easing.BezierSpline; easing.bezierCurve: win.accel
-                    }
-                    SequentialAnimation {
-                        PauseAnimation { duration: 60 }
-                        NumberAnimation {
-                            target: win; property: "grow"; to: 1; duration: 600
-                            easing.type: Easing.BezierSpline; easing.bezierCurve: win.glideCurve
-                        }
-                    }
+                    PauseAnimation { duration: M3Motion.scaled(320) }
                 }
-                NumberAnimation { target: win; property: "fade"; to: 1; duration: 160; easing.type: Easing.OutCubic }
+                NumberAnimation { target: win; property: "fade"; to: 1; duration: M3Motion.scaled(200); easing.type: Easing.OutCubic }
                 ScriptAction { script: win.finishClose() }
             }
 
             SequentialAnimation {
                 id: genieOut
-                ParallelAnimation {
-                    NumberAnimation {
-                        target: win; property: "away"; to: 1; duration: 220
-                        easing.type: Easing.BezierSpline; easing.bezierCurve: win.accel
-                    }
-                    NumberAnimation {
-                        target: win; property: "leave"; to: 1; duration: 220
-                        easing.type: Easing.BezierSpline; easing.bezierCurve: win.accel
-                    }
+                NumberAnimation {
+                    target: win; property: "leave"; to: 1; duration: 220
+                    easing.type: Easing.BezierSpline; easing.bezierCurve: win.accel
                 }
                 ScriptAction { script: win.finishClose() }
             }
 
-            readonly property real chrome: win.out3(win.band(win.enter, 0.42, 0.82)) * (1 - win.leave)
+            readonly property real chrome: win.out3(win.band(win.enter, 0.2, 0.75)) * (1 - win.leave)
 
-            function stepSelection(dx, dy) {
+            function stepSelection(dx) {
                 const ids = win.wsIds
-                let i = Math.max(0, ids.indexOf(win.selectedWsId))
-                const c = win.grid.cols
-                if (dx !== 0)
-                    i = Math.max(0, Math.min(ids.length - 1, i + dx))
-                if (dy !== 0) {
-                    const j = i + dy * c
-                    if (j >= 0 && j < ids.length)
-                        i = j
-                }
+                const i = Math.max(0, Math.min(ids.length - 1, Math.max(0, ids.indexOf(win.selectedWsId)) + dx))
                 win.selectedWsId = ids[i]
                 win.confirmClose = false
+            }
+
+            function stepWindow(d) {
+                const n = win.windowsOf(win.selectedWsId).length
+                if (n === 0)
+                    return
+                win.pickIndex = win.pickIndex < 0 ? (d > 0 ? 0 : n - 1) : (win.pickIndex + d + n) % n
             }
 
             function moveAllTo(targetId) {
@@ -481,17 +533,7 @@ Scope {
                 win.renamingId = win.selectedWsId
             }
 
-            function onScreenClicked(id) {
-                if (win.closing)
-                    return
-                if (win.moveMode)
-                    win.moveAllTo(id)
-                else
-                    win.goTo(id)
-                win.confirmClose = false
-            }
-
-            function onLabelClicked(id) {
+            function onThumbClicked(id) {
                 if (win.closing)
                     return
                 if (win.moveMode)
@@ -514,9 +556,9 @@ Scope {
             }
 
             function wsIdAt(wx, wy) {
-                for (let i = 0; i < wall.count; i++) {
-                    const s = wall.itemAt(i)?.screen
-                    if (s && wx >= s.x && wx <= s.x + s.width && wy >= s.y && wy <= s.y + s.height)
+                for (let i = 0; i < thumbs.count; i++) {
+                    const s = thumbs.itemAt(i)?.screen
+                    if (s && wx >= s.x && wx <= s.x + s.width && wy >= s.y && wy <= s.y + s.height + 34 * win.u)
                         return s.wsId
                 }
                 return -1
@@ -525,7 +567,7 @@ Scope {
             Item {
                 id: backdrop
                 anchors.fill: parent
-                opacity: win.out3(win.band(win.enter, 0, 0.2)) * (1 - win.fade) * (win.genieFly && win.closing ? 1 - win.leave : 1)
+                opacity: win.out3(win.band(win.enter, 0, 0.25)) * (1 - win.fade) * (win.genieFly && win.closing ? 1 - win.leave : 1)
 
                 Image {
                     id: backdropImage
@@ -563,7 +605,7 @@ Scope {
             }
 
             Repeater {
-                id: wall
+                id: thumbs
                 model: win.wsIds
 
                 delegate: Item {
@@ -573,79 +615,69 @@ Scope {
                     required property int index
                     readonly property alias screen: scr
 
-                    readonly property rect cell: win.cellRect(slot.index)
+                    readonly property rect cell: win.thumbRect(slot.index)
                     readonly property bool isSel: win.selectedWsId === slot.modelData
                     readonly property bool isActive: win.activeWsId === slot.modelData
                     readonly property bool isGo: win.goId === slot.modelData
+                    readonly property bool dimmed: !win.wsMatches(slot.modelData)
                     property real selAmt: slot.isSel && !win.closing ? 1 : 0
                     Behavior on selAmt { SpatialAnim { speed: "fast" } }
 
-                    readonly property real g: 10 * win.u * slot.selAmt
-                    readonly property real restX: slot.cell.x - slot.g
-                    readonly property real restY: slot.cell.y - slot.g / win.aspect
-                    readonly property real restW: slot.cell.width + 2 * slot.g
-                    readonly property real restH: slot.cell.height + 2 * slot.g / win.aspect
+                    readonly property real g: 6 * win.u * slot.selAmt
+                    readonly property real lead: 0.06 + 0.03 * slot.index
+                    readonly property real appear: win.genieFly ? 1 : win.out3(win.band(win.enter, slot.lead, slot.lead + 0.45))
+                    readonly property real lift: (1 - slot.appear) * -36 * win.u - win.leave * 40 * win.u
 
-                    readonly property real full: Math.max(slot.isActive ? 1 - win.settle : 0, slot.isGo ? win.grow : 0)
-                    readonly property real delay: 0.26 + 0.07 * win.gridDistance(slot.modelData, win.activeWsId)
-                    readonly property real appear: slot.isActive ? 1 : win.out3(win.band(win.enter, slot.delay, slot.delay + 0.56))
-                    readonly property rect goCell: win.goId >= 0 ? win.cellRect(Math.max(0, win.wsIds.indexOf(win.goId))) : Qt.rect(0, 0, 0, 0)
-                    readonly property real pushX: {
-                        const dx = (slot.cell.x + slot.cell.width / 2) - (slot.goCell.x + slot.goCell.width / 2)
-                        const dy = (slot.cell.y + slot.cell.height / 2) - (slot.goCell.y + slot.goCell.height / 2)
-                        return dx / Math.max(1, Math.hypot(dx, dy))
+                    readonly property bool holds: win.spreadOn && (win.closing ? slot.isGo : slot.isSel)
+                    property bool returning: false
+                    onHoldsChanged: {
+                        if (!slot.holds && win.shown && !win.snapTiles) {
+                            slot.returning = true
+                            returnTimer.restart()
+                        } else {
+                            slot.returning = false
+                            returnTimer.stop()
+                        }
                     }
-                    readonly property real pushY: {
-                        const dx = (slot.cell.x + slot.cell.width / 2) - (slot.goCell.x + slot.goCell.width / 2)
-                        const dy = (slot.cell.y + slot.cell.height / 2) - (slot.goCell.y + slot.goCell.height / 2)
-                        return dy / Math.max(1, Math.hypot(dx, dy))
-                    }
-                    readonly property real push: slot.isGo ? 0 : 90 * win.u * win.away
-                    readonly property bool dimmed: !win.wsMatches(slot.modelData)
-                    readonly property real labelIn: slot.isActive ? win.out3(win.band(win.settle, 0.6, 1)) : slot.appear
+                    Timer { id: returnTimer; interval: 300; onTriggered: slot.returning = false }
 
-                    z: slot.full > 0 ? 10 : slot.isSel ? 2 : 1
+                    z: slot.isSel ? 2 : 1
 
                     OverviewScreen {
                         id: scr
 
                         wsId: slot.modelData
-                        x: win.lerp(slot.restX, 0, slot.full) + slot.pushX * slot.push
-                        y: win.lerp(slot.restY + (1 - slot.appear) * 50 * win.u, 0, slot.full) + slot.pushY * slot.push
-                        width: win.lerp(slot.restW, win.sw, slot.full)
-                        height: win.lerp(slot.restH, win.sh, slot.full)
-                        radius: 22 * win.u * (1 - slot.full)
-                        opacity: slot.isGo ? 1 : slot.appear * (1 - win.away) * (slot.dimmed ? 0.35 : 1)
-                        Behavior on opacity { enabled: !win.closing && win.settle >= 1; EffectsAnim { speed: "fast" } }
+                        x: slot.cell.x - slot.g
+                        y: slot.cell.y - slot.g / win.aspect + slot.lift
+                        width: slot.cell.width + 2 * slot.g
+                        height: slot.cell.height + 2 * slot.g / win.aspect
+                        radius: 14 * win.u
+                        opacity: slot.appear * (1 - win.leave) * (slot.dimmed ? 0.35 : 1)
 
                         screenRect: win.screenRectFor(slot.modelData)
                         barUrl: scr.screenRect.x === (win.screen?.x ?? 0) && scr.screenRect.y === (win.screen?.y ?? 0) ? win.barUrl : ""
                         restWidth: slot.cell.width
-                        ui: (1 - slot.full) * (win.closing ? 1 - win.leave : 1)
-                        wallOpacity: slot.isActive && !win.closing ? win.out3(win.band(win.enter, 0, 0.15)) : slot.isGo ? 1 - win.fade : 1
-                        live: win.shown && slot.isSel
-                        hideTiles: (slot.isActive && win.hideFlyTiles) || (slot.isGo && win.genieFly && win.closing)
+                        ui: 1 - win.leave
+                        live: false
+                        tilesInteractive: false
+                        hideTiles: slot.holds || slot.returning
                         selected: slot.isSel && !win.closing
                         dropTarget: ghost.toplevel !== null && ghost.targetWsId === slot.modelData && ghost.sourceWsId !== slot.modelData
                         moveTarget: win.moveMode && !slot.isSel
                         draggingToplevel: ghost.toplevel
                         search: win.search
 
-                        onScreenClicked: win.onScreenClicked(slot.modelData)
-                        onWindowClicked: tl => win.onWindowClicked(slot.modelData, tl)
-                        onWindowDragStarted: (tl, wx, wy) => ghost.begin(tl, wx, wy)
-                        onWindowDragMoved: (wx, wy) => ghost.moveTo(wx, wy)
-                        onWindowDragEnded: ghost.finish()
+                        onScreenClicked: win.onThumbClicked(slot.modelData)
                     }
 
                     MouseArea {
-                        x: slot.restX
-                        y: slot.restY + slot.restH + 6 * win.u
-                        width: slot.restW
-                        height: 40 * win.u
-                        enabled: slot.labelIn > 0.5 && !win.closing
+                        x: slot.cell.x
+                        y: slot.cell.y + slot.cell.height + 6 * win.u + slot.lift
+                        width: slot.cell.width
+                        height: 30 * win.u
+                        enabled: slot.appear > 0.5 && !win.closing
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: win.onLabelClicked(slot.modelData)
+                        onClicked: win.onThumbClicked(slot.modelData)
                         onDoubleClicked: {
                             win.selectedWsId = slot.modelData
                             win.startRename()
@@ -653,18 +685,18 @@ Scope {
                     }
 
                     RowLayout {
-                        x: slot.restX + 2 * win.u
-                        y: slot.restY + slot.restH + 12 * win.u + (1 - slot.labelIn) * (slot.isActive ? 16 : 50) * win.u
-                        width: slot.restW - 4 * win.u
-                        height: 30 * win.u
-                        spacing: 9 * win.u
-                        opacity: slot.labelIn * (1 - win.away) * (1 - win.leave) * (slot.dimmed ? 0.35 : 1)
+                        x: slot.cell.x
+                        y: slot.cell.y + slot.cell.height + 10 * win.u + slot.lift
+                        width: slot.cell.width
+                        height: 24 * win.u
+                        spacing: 7 * win.u
+                        opacity: slot.appear * (1 - win.leave) * (slot.dimmed ? 0.35 : 1)
                         clip: true
 
                         Rectangle {
-                            Layout.preferredWidth: Math.max(28 * win.u, numText.implicitWidth + 14 * win.u)
-                            Layout.preferredHeight: 28 * win.u
-                            radius: 9 * win.u
+                            Layout.preferredWidth: Math.max(24 * win.u, numText.implicitWidth + 12 * win.u)
+                            Layout.preferredHeight: 24 * win.u
+                            radius: 8 * win.u
                             color: slot.isSel ? Colors.primary : Colors.surfaceContainerHighest
                             Behavior on color { EffectsColorAnim { speed: "fast" } }
 
@@ -672,27 +704,28 @@ Scope {
                                 id: numText
                                 anchors.centerIn: parent
                                 content: slot.modelData
-                                size: Math.round(15 * win.u)
+                                size: Math.round(13 * win.u)
                                 weight: 700
                                 customColor: slot.isSel ? Colors.primaryText : Colors.surfaceText
                             }
                         }
 
                         CustomText {
-                            Layout.maximumWidth: slot.restW * 0.5
+                            Layout.fillWidth: true
                             visible: win.renamingId !== slot.modelData
                             content: win.wsLabel(slot.modelData)
-                            size: Math.round(16 * win.u)
-                            weight: 600
+                            size: Math.round(14 * win.u)
+                            weight: slot.isSel ? 600 : 500
                             elide: Text.ElideRight
+                            customColor: slot.isSel ? Colors.surfaceText : Colors.surfaceVariantText
                         }
 
                         Rectangle {
                             Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 30 * win.u
+                            Layout.preferredHeight: 24 * win.u
                             visible: win.renamingId === slot.modelData
-                            radius: 8 * win.u
+                            radius: 7 * win.u
                             color: Colors.surfaceContainerHighest
                             border.width: 2
                             border.color: Colors.primary
@@ -701,10 +734,10 @@ Scope {
                                 Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                                 id: renameField
                                 anchors.fill: parent
-                                anchors.leftMargin: 10 * win.u
-                                anchors.rightMargin: 10 * win.u
+                                anchors.leftMargin: 8 * win.u
+                                anchors.rightMargin: 8 * win.u
                                 verticalAlignment: TextInput.AlignVCenter
-                                font.pixelSize: Math.round(16 * win.u)
+                                font.pixelSize: Math.round(14 * win.u)
                                 font.family: SettingsConfig.general.defaultFont ?? "Rubik"
                                 font.weight: 600
                                 color: Colors.surfaceText
@@ -743,66 +776,127 @@ Scope {
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: renameField.text === ""
                                     content: "Workspace " + slot.modelData
-                                    size: Math.round(15 * win.u)
+                                    size: Math.round(13 * win.u)
                                     customColor: Colors.outline
                                 }
                             }
                         }
 
-                        Repeater {
-                            model: win.renamingId === slot.modelData ? [] : slot.apps
-
-                            delegate: Image {
-                                required property string modelData
-                                Layout.preferredWidth: 20 * win.u
-                                Layout.preferredHeight: 20 * win.u
-                                source: IconUtil.themeIcon(DesktopEntries.heuristicLookup(modelData)?.icon, "image-missing")
-                                sourceSize: Qt.size(24, 24)
-                                fillMode: Image.PreserveAspectFit
-                            }
-                        }
-
-                        CustomText {
-                            visible: win.renamingId !== slot.modelData
-                            content: slot.windowList.length === 0 ? "empty"
-                                : slot.windowList.length + (slot.windowList.length === 1 ? " window" : " windows")
-                            size: Math.round(14 * win.u)
-                            customColor: Colors.surfaceVariantText
-                        }
-
                         Rectangle {
                             visible: slot.isActive && win.renamingId !== slot.modelData
-                            Layout.preferredWidth: curText.implicitWidth + 16 * win.u
-                            Layout.preferredHeight: 22 * win.u
+                            Layout.preferredWidth: 8 * win.u
+                            Layout.preferredHeight: 8 * win.u
                             radius: height / 2
-                            color: "transparent"
-                            border.width: Math.max(1, 1.5 * win.u)
-                            border.color: Colors.tertiary
-
-                            CustomText {
-                                id: curText
-                                anchors.centerIn: parent
-                                content: "current"
-                                size: Math.round(12 * win.u)
-                                weight: 600
-                                customColor: Colors.tertiary
-                            }
+                            color: Colors.tertiary
                         }
+                    }
+                }
+            }
 
-                        Item { Layout.fillWidth: true }
+            Item {
+                id: emptyState
+
+                readonly property bool isEmpty: win.windowsOf(win.selectedWsId).length === 0
+                property real amount: emptyState.isEmpty && win.spreadOn && !win.closing ? 1 : 0
+                Behavior on amount { EffectsAnim {} }
+
+                x: win.spreadArea.x
+                y: win.spreadArea.y
+                width: win.spreadArea.width
+                height: win.spreadArea.height
+                opacity: emptyState.amount * win.chrome
+                visible: opacity > 0.01
+
+                ColumnLayout {
+                    anchors.centerIn: parent
+                    spacing: 14 * win.u
+
+                    MaterialIconSymbol {
+                        Layout.alignment: Qt.AlignHCenter
+                        content: "desktop_windows"
+                        iconSize: Math.round(64 * win.u)
+                        customColor: Colors.primary
                     }
 
-                    readonly property var windowList: win.windowsOf(slot.modelData)
-                    readonly property var apps: {
-                        const seen = []
-                        for (const tl of slot.windowList) {
-                            const a = tl?.wayland?.appId ?? ""
-                            if (a !== "" && seen.indexOf(a) === -1)
-                                seen.push(a)
-                            if (seen.length === 3)
-                                break
+                    CustomText {
+                        Layout.alignment: Qt.AlignHCenter
+                        content: win.wsLabel(win.selectedWsId) + " is empty"
+                        size: Math.round(28 * win.u)
+                        weight: 600
+                    }
+
+                    CustomText {
+                        Layout.alignment: Qt.AlignHCenter
+                        content: "Press Enter to go there, or drag a window onto it in the strip"
+                        size: Math.round(17 * win.u)
+                        customColor: Colors.surfaceVariantText
+                    }
+                }
+            }
+
+            Repeater {
+                id: layers
+                model: win.wsIds
+
+                delegate: Item {
+                    id: wsLayer
+
+                    required property int modelData
+                    required property int index
+
+                    readonly property var slots: win.spreadLayout(win.windowsOf(wsLayer.modelData))
+
+                    function flyRects(dx, dy) {
+                        const out = []
+                        for (let i = 0; i < tiles.count; i++) {
+                            const t = tiles.itemAt(i)
+                            if (!t || !t.placed || !t.modelData?.address)
+                                continue
+                            out.push({ address: t.modelData.address, rect: [Math.round(dx + t.x), Math.round(dy + t.y), Math.round(t.width), Math.round(t.height)] })
                         }
-                        return seen
+                        return out
+                    }
+
+                    function allReady() {
+                        for (let i = 0; i < tiles.count; i++) {
+                            const t = tiles.itemAt(i)
+                            if (t && t.placed && !t.ready)
+                                return false
+                        }
+                        return true
+                    }
+
+                    anchors.fill: parent
+                    z: win.selectedWsId === wsLayer.modelData ? 6 : 5
+
+                    Repeater {
+                        id: tiles
+                        model: ServiceWorkspaces.getWorkspace(wsLayer.modelData)?.toplevels ?? null
+
+                        delegate: OverviewSpreadTile {
+                            id: tile
+
+                            mode: !win.spreadOn ? (wsLayer.modelData === win.activeWsId ? "real" : "mini")
+                                : win.closing ? (wsLayer.modelData === win.goId ? "real" : "mini")
+                                : (wsLayer.modelData === win.selectedWsId ? "spread" : "mini")
+                            realRect: win.realRectOf(wsLayer.modelData, tile.geo)
+                            miniRect: win.miniRectOf(wsLayer.modelData, tile.geo)
+                            spreadRect: wsLayer.slots[String(tile.modelData?.address ?? "")] ?? tile.miniRect
+                            u: win.u
+                            snap: win.snapTiles
+                            holdUntilReady: !win.spreadOn
+                            hidden: (wsLayer.modelData === win.activeWsId && win.hideFlyTiles) || (wsLayer.modelData === win.goId && win.genieFly && win.closing)
+                            dimmed: !win.windowMatches(tile.modelData)
+                            picked: wsLayer.modelData === win.selectedWsId && tile.index === win.pickIndex && !win.closing
+                            dragging: ghost.toplevel === tile.modelData
+                            interactive: win.spreadOn && !win.closing && wsLayer.modelData === win.selectedWsId
+                            liveAllowed: win.shown
+
+                            onActivated: win.onWindowClicked(wsLayer.modelData, tile.modelData)
+                            onDragStarted: (wx, wy) => ghost.begin(tile.modelData, wx, wy)
+                            onDragMoved: (wx, wy) => ghost.moveTo(wx, wy)
+                            onDragEnded: ghost.finish()
+                        }
                     }
                 }
             }
@@ -810,11 +904,12 @@ Scope {
             Item {
                 id: topBar
                 x: 64 * win.u
-                y: 28 * win.u + (1 - win.out3(win.band(win.enter, 0.42, 0.82))) * -36 * win.u
+                y: 28 * win.u + (1 - win.out3(win.band(win.enter, 0.2, 0.75))) * -28 * win.u
                 width: win.sw - 128 * win.u
                 height: 60 * win.u
                 opacity: win.chrome
                 visible: opacity > 0.01
+                z: 4
 
                 MouseArea {
                     anchors.fill: parent
@@ -882,17 +977,19 @@ Scope {
 
                                 Keys.onPressed: event => {
                                     const k = event.key
-                                    if (k === Qt.Key_Left) win.stepSelection(-1, 0)
-                                    else if (k === Qt.Key_Right) win.stepSelection(1, 0)
-                                    else if (k === Qt.Key_Up) win.stepSelection(0, -1)
-                                    else if (k === Qt.Key_Down) win.stepSelection(0, 1)
+                                    if (k === Qt.Key_Left) win.stepSelection(-1)
+                                    else if (k === Qt.Key_Right) win.stepSelection(1)
+                                    else if (k === Qt.Key_Tab || k === Qt.Key_Down) win.stepWindow(1)
+                                    else if (k === Qt.Key_Backtab || k === Qt.Key_Up) win.stepWindow(-1)
                                     else if (k === Qt.Key_Return || k === Qt.Key_Enter) {
                                         if (win.moveMode) win.moveAllTo(win.selectedWsId)
+                                        else if (win.pickIndex >= 0) win.goTo(win.selectedWsId, win.windowsOf(win.selectedWsId)[win.pickIndex])
                                         else win.goTo(win.selectedWsId)
                                     } else if (k === Qt.Key_F2) win.startRename()
                                     else if (k === Qt.Key_Escape) {
                                         if (win.moveMode) win.moveMode = false
                                         else if (win.confirmClose) win.confirmClose = false
+                                        else if (win.pickIndex >= 0) win.pickIndex = -1
                                         else if (searchField.text !== "") searchField.text = ""
                                         else win.goTo(win.activeWsId)
                                     } else return
@@ -1012,7 +1109,12 @@ Scope {
                         icon: "arrow_forward"
                         label: "Go"
                         filled: true
-                        onClicked: win.goTo(win.selectedWsId)
+                        onClicked: {
+                            if (win.pickIndex >= 0)
+                                win.goTo(win.selectedWsId, win.windowsOf(win.selectedWsId)[win.pickIndex])
+                            else
+                                win.goTo(win.selectedWsId)
+                        }
                     }
                 }
             }
@@ -1022,14 +1124,16 @@ Scope {
                 y: win.sh - 50 * win.u
                 spacing: 24 * win.u
                 opacity: win.chrome * 0.9
+                z: 4
 
                 Repeater {
                     model: [
-                        { keys: "← ↑ ↓ →", text: "pick" },
+                        { keys: "← →", text: "workspace" },
+                        { keys: "Tab", text: "window" },
                         { keys: "Enter", text: "go" },
                         { keys: "Esc", text: "back" },
                         { keys: "F2", text: "rename" },
-                        { keys: "", text: "type to search · drag windows between screens" }
+                        { keys: "", text: "middle-click closes a window, drag one onto a workspace to move it" }
                     ]
 
                     delegate: RowLayout {

@@ -75,12 +75,6 @@ Singleton {
         { id: "notes", name: "Desk notes", icon: "sticky_note_2", group: "Desktop", fresh: true,
           description: "Notes that tuck into the screen edge and slide out when you need them",
           bar: [], widgets: [] },
-        { id: "tuck", name: "Window tuck", icon: "tab_unselected", group: "Desktop", fresh: false,
-          description: "Tuck windows away into tabs on the screen edge",
-          bar: [], widgets: [] },
-        { id: "scenes", name: "Desk scenes", icon: "view_quilt", group: "Desktop", fresh: false,
-          description: "Save and restore which apps are open and where they sit",
-          bar: ["scenes"], widgets: [] },
         { id: "genie", name: "Window motion", icon: "auto_awesome", group: "Desktop", fresh: false, optIn: true,
           description: "Windows open out of the dock icon or launcher result you clicked and close back into the dock, with matching workspace switches and window moves. Loads a Hyprland plugin",
           bar: [], widgets: [] }
@@ -151,8 +145,6 @@ Singleton {
     readonly property bool soundFx: root.states.soundFx
     readonly property bool soundscape: root.states.soundscape
     readonly property bool notes: root.states.notes
-    readonly property bool tuck: root.states.tuck
-    readonly property bool scenes: root.states.scenes
     readonly property bool genie: root.states.genie
     readonly property bool hyprDisplays: root.states.hyprDisplays
     readonly property bool hyprWindows: root.states.hyprWindows

@@ -21,6 +21,9 @@ RowLayout {
     property string autoLabel: "Auto"
     property string autoText: "Auto"
     property bool lead: false
+    property bool autoBelow: false
+    property real boxWidth: 132
+    property color boxColor: Colors.surfaceContainerHigh
     property real offValue: st.presets.length > 0 ? st.presets[Math.floor(st.presets.length / 2)].value : st.from
     signal picked(real v)
     signal autoPicked
@@ -31,6 +34,17 @@ RowLayout {
     }
 
     function nudge(dir) {
+        if (st.autoBelow && st.canAuto) {
+            if (st.isAuto) {
+                if (dir > 0)
+                    st.picked(st.clamp(st.from))
+                return
+            }
+            if (dir < 0 && st.value <= st.from) {
+                st.autoPicked()
+                return
+            }
+        }
         const base = st.isAuto ? st.offValue : st.value
         const next = st.isAuto ? st.clamp(base) : st.clamp(base + dir * st.stepSize)
         if (next !== st.value || st.isAuto)
@@ -50,7 +64,9 @@ RowLayout {
         radius: 17
         color: nbArea.pressed ? Qt.alpha(Colors.surfaceText, 0.16)
             : nbArea.containsMouse ? Qt.alpha(Colors.surfaceText, 0.08) : "transparent"
-        opacity: (nb.dir < 0 ? st.isAuto || st.value > st.from : st.isAuto || st.value < st.to) ? 1 : 0.35
+        opacity: (st.autoBelow && st.canAuto
+                  ? (nb.dir < 0 ? !st.isAuto : st.isAuto || st.value < st.to)
+                  : (nb.dir < 0 ? st.isAuto || st.value > st.from : st.isAuto || st.value < st.to)) ? 1 : 0.35
 
         MaterialIconSymbol {
             anchors.centerIn: parent
@@ -81,7 +97,7 @@ RowLayout {
     }
 
     Row {
-        visible: st.presets.length > 0 || st.canAuto
+        visible: st.presets.length > 0 || (st.canAuto && !st.autoBelow)
         Layout.fillWidth: true
         spacing: 3
 
@@ -139,18 +155,18 @@ RowLayout {
     }
 
     Item {
-        visible: st.presets.length === 0 && !st.canAuto && !st.lead
+        visible: st.presets.length === 0 && (!st.canAuto || st.autoBelow) && !st.lead
         Layout.fillWidth: true
     }
 
     Rectangle {
         Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: box
-        implicitWidth: 132
+        implicitWidth: Math.max(st.boxWidth, shownValue.implicitWidth + 80)
         implicitHeight: 34
         radius: 17
-        color: Colors.surfaceContainerHigh
-        opacity: st.isAuto ? 0.6 : 1
+        color: st.boxColor
+        opacity: st.isAuto && !st.autoBelow ? 0.6 : 1
 
         WheelStep {
             onStepped: dir => st.nudge(dir)
@@ -167,6 +183,7 @@ RowLayout {
         }
 
         CustomText {
+            id: shownValue
             anchors.centerIn: parent
             visible: !field.visible
             content: st.isAuto ? st.autoText : st.fmt(st.value)
@@ -217,7 +234,7 @@ RowLayout {
     }
 
     Item {
-        visible: st.presets.length === 0 && !st.canAuto && st.lead
+        visible: st.presets.length === 0 && (!st.canAuto || st.autoBelow) && st.lead
         Layout.fillWidth: true
     }
 }

@@ -36,7 +36,6 @@ Item {
         case "trayMenu":  return trayMenuComp
         case "sound":     return soundComp
         case "soundscape": return soundscapeComp
-        case "scenes":    return scenesComp
         case "network":   return networkComp
         case "bluetooth": return bluetoothComp
         case "brightness": return brightnessComp
@@ -192,12 +191,6 @@ Item {
     Component {
         id: soundComp
         BarSoundPanel {
-            maxHeight: Math.max(240, panels.block.openHeight - panels.block.barH - 40)
-        }
-    }
-    Component {
-        id: scenesComp
-        BarScenesPanel {
             maxHeight: Math.max(240, panels.block.openHeight - panels.block.barH - 40)
         }
     }

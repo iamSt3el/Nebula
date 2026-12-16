@@ -25,13 +25,9 @@ Item {
         radius: root.cornerRadius
         color: Colors.surfaceContainerHigh
 
-        Image {
+        SwapImage {
             source: root.artUrl
-            sourceSize: Qt.size(Math.max(1, Math.round(root.width)),
-                                Math.max(1, Math.round(root.height)))
-            fillMode: Image.PreserveAspectCrop
-            visible: root.artUrl !== ""
-            asynchronous: true
+            decode: Math.max(1, Math.round(Math.max(root.width, root.height)))
         }
     }
 

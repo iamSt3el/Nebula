@@ -48,15 +48,10 @@ Item {
             color: Colors.surfaceContainerHighest
         }
 
-        Image {
-            id: img
+        SwapImage {
             anchors.fill: parent
             source: root.artUrl
-            sourceSize.width: root.decode
-            sourceSize.height: root.decode
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            visible: root.artUrl !== ""
+            decode: root.decode
         }
 
         MaterialIconSymbol {

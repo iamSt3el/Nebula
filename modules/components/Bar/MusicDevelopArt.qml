@@ -22,14 +22,11 @@ Item {
         radius: root.cornerRadius
         color: Colors.surfaceContainerHighest
 
-        Image {
+        SwapImage {
             id: grey
             anchors.fill: parent
             source: root.artUrl
-            sourceSize.width: root.decode
-            sourceSize.height: root.decode
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
+            decode: root.decode
             visible: false
         }
 
@@ -39,7 +36,7 @@ Item {
             saturation: -1
             brightness: -0.08
             contrast: -0.15
-            visible: root.artUrl !== "" && grey.status === Image.Ready
+            visible: root.artUrl !== "" && grey.ready
         }
 
         Item {
@@ -48,14 +45,11 @@ Item {
             clip: true
             visible: root.artUrl !== ""
 
-            Image {
+            SwapImage {
                 width: grey.width
                 height: grey.height
                 source: root.artUrl
-                sourceSize.width: root.decode
-                sourceSize.height: root.decode
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
+                decode: root.decode
             }
         }
 

@@ -283,7 +283,6 @@ function build(env) {
                     { key: "stats",    label: "System stats",           type: "toggle", setting: "dashStats",    default: true },
                     { key: "notifs",   label: "Notifications",          type: "toggle", setting: "dashNotifs",   default: true }] },
         { id: "soundscape",    label: "Soundscape",    icon: "graphic_eq",           group: "Launchers", options: [showLabelOpt] },
-        { id: "scenes",        label: "Scenes",        icon: "view_quilt",           group: "Launchers", options: [showLabelOpt] },
 
         { id: "spacer",        label: "Spacer",        icon: "space_bar",            group: "Layout", multi: true,
           options: [{ key: "width", label: "Width", type: "slider", min: 4, max: 120, step: 4, default: 16 }] },
@@ -320,7 +319,6 @@ function build(env) {
                       choices: [{ value: "none",      label: "Nothing", icon: "block" },
                                 { value: "launcher",  label: "Apps", icon: "apps" },
                                 { value: "overview",  label: "Overview", icon: "grid_view" },
-                                { value: "pie",       label: "Quick actions", icon: "donut_small" },
                                 { value: "power",     label: "Power", icon: "power_settings_new" },
                                 { value: "settings",  label: "Settings", icon: "settings" }] }] },
         { id: "glyph",         label: "Icon",          icon: "emoji_symbols",        group: "Layout", multi: true,

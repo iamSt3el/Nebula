@@ -1,9 +1,12 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Effects
+import QtQuick.Layouts
 import qs.modules.utils
 import qs.modules.settings
 import qs.modules.customComponents
+import qs.modules.components.Edit
 
 Item {
     id: compass
@@ -21,8 +24,8 @@ Item {
 
     visible: compass.showT > 0.01
     opacity: compass.showT
-    width: 340
-    height: 220
+    width: 300
+    height: card.height
 
     function open(side, from) {
         if (!compass.editor)
@@ -40,105 +43,78 @@ Item {
         return BarLayout.allBlocks.filter(b => b.edge === side).length
     }
 
-    Rectangle {
-        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-        id: hub
-        anchors.centerIn: parent
-        width: 64
-        height: 64
-        radius: 32
-        border.width: 1
-        border.color: Qt.alpha(Colors.outline, 0.3)
-
-        color: hubArea.containsMouse ? Colors.secondaryContainer : Colors.surfaceContainerHigh
-
-        MaterialIconSymbol {
-            anchors.centerIn: parent
-            content: "border_outer"
-            iconSize: 26
-            customColor: hubArea.containsMouse ? Colors.secondaryContainerText : Colors.surfaceVariantText
-        }
-
-        MouseArea {
-            id: hubArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: compass.open("", hub.mapToItem(compass.parent, 0, 0, hub.width, hub.height))
-        }
-
-        CustomToolTip {
-            content: "All edges"
-            detail: "Border, shadow, panels and pinned apps"
-            visible: hubArea.containsMouse
-        }
+    RectangularShadow {
+        anchors.fill: card
+        radius: card.radius
+        blur: 28
+        spread: 0
+        offset.y: 10
+        color: Qt.alpha(Colors.shadow ?? "#000000", 0.45)
+        transform: Translate { y: card.lift }
     }
 
-    Repeater {
-        model: [
-            { side: "top", icon: "arrow_upward", label: "Top" },
-            { side: "right", icon: "arrow_forward", label: "Right" },
-            { side: "bottom", icon: "arrow_downward", label: "Bottom" },
-            { side: "left", icon: "arrow_back", label: "Left" }
-        ]
+    Rectangle {
+        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
+        id: card
+        readonly property real lift: (1 - compass.showT) * 12
+        width: compass.width
+        height: body.implicitHeight + 28
+        radius: 28
+        color: Colors.surfaceContainer
+        transform: Translate { y: card.lift }
 
-        Rectangle {
-            id: dir
-            required property var modelData
-            readonly property bool off: BarLayout.edge(dir.modelData.side).hidden === true
-            readonly property int count: compass.countFor(dir.modelData.side)
-            readonly property real dist: 18 + compass.showT * 10
+        MouseArea {
+            anchors.fill: parent
+        }
 
-            width: dirRow.implicitWidth + 28
-            height: 48
-            radius: 24
-            x: dir.modelData.side === "left" ? hub.x - width - dir.dist
-                : dir.modelData.side === "right" ? hub.x + hub.width + dir.dist
-                : compass.width / 2 - width / 2
-            y: dir.modelData.side === "top" ? hub.y - height - dir.dist
-                : dir.modelData.side === "bottom" ? hub.y + hub.height + dir.dist
-                : compass.height / 2 - height / 2
-            color: dirArea.containsMouse ? Colors.secondaryContainer : Colors.surfaceContainerHigh
-            border.width: 1
-            border.color: Qt.alpha(Colors.outline, dirArea.containsMouse ? 0 : 0.3)
-            Behavior on color { EffectsColorAnim { speed: "fast" } }
+        ColumnLayout {
+            id: body
+            x: 14
+            y: 14
+            width: card.width - 28
+            spacing: 10
 
-            Row {
-                id: dirRow
-                anchors.centerIn: parent
-                spacing: 8
+            CustomText {
+                Layout.leftMargin: 6
+                Layout.topMargin: 4
+                content: "Edges"
+                size: 16
+                weight: 600
+            }
 
-                MaterialIconSymbol {
-                    anchors.verticalCenter: parent.verticalCenter
-                    content: dir.modelData.icon
-                    iconSize: 20
-                    customColor: dirArea.containsMouse ? Colors.secondaryContainerText : Colors.primary
-                }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
 
-                Column {
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 0
+                Repeater {
+                    model: [
+                        { side: "top", icon: "border_top", label: "Top" },
+                        { side: "right", icon: "border_right", label: "Right" },
+                        { side: "bottom", icon: "border_bottom", label: "Bottom" },
+                        { side: "left", icon: "border_left", label: "Left" }
+                    ]
 
-                    CustomText {
-                        content: dir.modelData.label
-                        size: 13
-                        weight: 600
-                        customColor: dirArea.containsMouse ? Colors.secondaryContainerText : Colors.surfaceText
-                    }
-                    CustomText {
-                        content: dir.off ? "Hidden" : dir.count === 0 ? "Empty" : dir.count === 1 ? "1 block" : dir.count + " blocks"
-                        size: 10
-                        customColor: Colors.outline
+                    EditListRow {
+                        id: edgeRow
+                        required property var modelData
+                        readonly property bool off: BarLayout.edge(edgeRow.modelData.side).hidden === true
+                        readonly property int count: compass.countFor(edgeRow.modelData.side)
+                        icon: edgeRow.modelData.icon
+                        label: edgeRow.modelData.label
+                        value: edgeRow.off ? "Hidden" : edgeRow.count === 0 ? "Empty" : edgeRow.count === 1 ? "1 block" : edgeRow.count + " blocks"
+                        nav: true
+                        onClicked: compass.open(edgeRow.modelData.side, edgeRow.mapToItem(compass.parent, 0, 0, edgeRow.width, edgeRow.height))
                     }
                 }
             }
 
-            MouseArea {
-                id: dirArea
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: compass.open(dir.modelData.side, dir.mapToItem(compass.parent, 0, 0, dir.width, dir.height))
+            EditListRow {
+                id: allRow
+                icon: "border_outer"
+                label: "All edges"
+                accent: true
+                nav: true
+                onClicked: compass.open("", allRow.mapToItem(compass.parent, 0, 0, allRow.width, allRow.height))
             }
         }
     }

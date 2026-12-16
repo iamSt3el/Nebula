@@ -17,7 +17,6 @@ COLORS = CACHE_DIR / "colors.json"
 MOVED = [
     (CACHE_DIR / "settings.json", SETTINGS),
     (CACHE_DIR / "notes.json", CONFIG_DIR / "notes.json"),
-    (CACHE_DIR / "scenes.json", CONFIG_DIR / "scenes.json"),
     (SHELL_DIR / "favorites.json", CONFIG_DIR / "favorites.json"),
     (CACHE_DIR / "app-usage.json", STATE_DIR / "app-usage.json"),
     (CACHE_DIR / "theme-apps-written.json", STATE_DIR / "theme-apps-written.json"),

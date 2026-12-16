@@ -244,7 +244,6 @@ PanelWindow{
                                                || GlobalStates.notifReplyOpen
                                                || (GlobalStates.notifPanelReplies > 0 && GlobalStates.notificationCenterOpen)
                                                || GlobalStates.phoneCallPanelOpen
-                                               || GlobalStates.scenesPanelOpen
                                                || GlobalStates.dockSearchActive
                                                || (GlobalStates.appLauncherOpen && GlobalStates.launcherHosted)) ? WlrKeyboardFocus.OnDemand
                                                              : WlrKeyboardFocus.None
@@ -1210,7 +1209,7 @@ PanelWindow{
         Component {
             id: editChromeComp
             BarEditChrome {
-                z: 210
+                z: barEditor.drawerMode === "" ? 225 : 210
                 opacity: 1 - BarLayout.gapDragT
                 visible: BarLayout.gapDragT < 0.999
                 editor: barEditor
@@ -1229,7 +1228,7 @@ PanelWindow{
                 chrome: layout.editChrome
                 readonly property bool beside: barEditor.drawerMode === "options" && !layout.anyPreview
                     && !!layout.editChrome && layout.editChrome.selFound
-                readonly property real liveW: barEditor.drawerMode === "options" ? Math.min(360, root.width - 32) : Math.min(640, root.width - 32)
+                readonly property real liveW: barEditor.drawerMode === "options" ? Math.min(360, root.width - 32) : Math.min(400, root.width - 32)
                 readonly property real liveX: Math.round(drawerItem.beside ? layout.editChrome.besideX(drawerItem.liveW)
                     : !layout.anyPreview ? (root.width - drawerItem.liveW) / 2
                     : layout.previewRight ? (surfLeft.visible && surfLeft.present ? surfLeft.thickness : 0) + 16
@@ -1237,15 +1236,35 @@ PanelWindow{
                 readonly property real liveY: Math.round(drawerItem.beside ? layout.editChrome.besideY(drawerItem.liveW, drawerItem.height)
                     : layout.editChrome ? layout.editChrome.cardTop : surfTop.thickness + 48)
                 maxHeight: layout.height * 0.7
-                width: Math.min(640, root.width - 32)
+                width: Math.min(400, root.width - 32)
                 opacity: EditSession.peek ? 0 : 1
                 Behavior on opacity { EffectsAnim { speed: "fast" } }
 
+                property real placedH: -1
+                property bool jumpY: false
+                property bool modeMove: false
+                Timer {
+                    id: modeMoveT
+                    interval: 650
+                    onTriggered: drawerItem.modeMove = false
+                }
+                Connections {
+                    target: barEditor
+                    function onDrawerModeChanged() {
+                        drawerItem.modeMove = true
+                        modeMoveT.restart()
+                    }
+                }
                 function placeNow() {
+                    const grew = Math.abs(drawerItem.height - drawerItem.placedH) > 0.5
+                    drawerItem.placedH = drawerItem.height
                     drawerItem.width = drawerItem.liveW
                     drawerItem.x = drawerItem.liveX
+                    drawerItem.jumpY = grew && drawerItem.beside && !drawerItem.modeMove
                     drawerItem.y = drawerItem.liveY
+                    drawerItem.jumpY = false
                 }
+                onHeightChanged: drawerItem.placeIfWanted()
                 function placeIfWanted() {
                     if (layout.drawerWanted)
                         drawerItem.placeNow()
@@ -1256,7 +1275,7 @@ PanelWindow{
                 Component.onCompleted: drawerItem.placeNow()
 
                 Behavior on y {
-                    enabled: drawerItem.alive
+                    enabled: drawerItem.alive && !drawerItem.jumpY
                     SpatialAnim { speed: "move" }
                 }
                 Behavior on x {
@@ -1543,7 +1562,7 @@ PanelWindow{
             }
             if (barEditor.mode !== "") barEditor.cancel()
             else if (editChrome && editChrome.closeOverlays()) return
-            else if (drawerHost && drawerHost.sidePage !== "") drawerHost.sidePage = ""
+            else if (drawerHost && drawerHost.sidePage !== "") drawerHost.goBack()
             else if (editChrome && editChrome.stageSideOpen()) return
             else if (editChrome && editChrome.closeAll()) return
             else if (barEditor.selectedItem !== "") barEditor.selectedItem = ""
@@ -1611,7 +1630,7 @@ PanelWindow{
                 if (barEditor.selectedItem === "" || barEditor.selectedItem.indexOf("dash:") === 0)
                     return
                 if (editChrome)
-                    barEditor.drawerFrom = editChrome.selRect
+                    barEditor.drawerFrom = editChrome.surfaceRect.width > 0 ? editChrome.surfaceRect : editChrome.selRect
                 barEditor.drawerMode = barEditor.drawerMode === "options" ? "" : "options"
             } else if (k === Qt.Key_A) {
                 GlobalStates.editOpenAdd = "parts"

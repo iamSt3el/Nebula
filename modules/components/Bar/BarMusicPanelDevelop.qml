@@ -169,29 +169,11 @@ Item {
                 Layout.fillWidth: true
                 spacing: 10
 
-                MusicRoundButton {
-                    id: heroPrev
-                    HeroTag { key: "prev"; item: heroPrev; target: true }
-                    icon: "skip_previous"
-                    usable: ServiceMusic.canGoPrevious
-                    onTapped: ServiceMusic.previous()
-                }
-                MusicRoundButton {
-                    id: heroPlay
-                    HeroTag { key: "play"; item: heroPlay; target: true }
-                    icon: ServiceMusic.isPlaying ? "pause" : "play_arrow"
-                    side: 60
-                    filled: true
-                    cornerRadius: ServiceMusic.isPlaying ? 20 : 30
-                    usable: ServiceMusic.canTogglePlaying
-                    onTapped: ServiceMusic.togglePlaying()
-                }
-                MusicRoundButton {
-                    id: heroNext
-                    HeroTag { key: "next"; item: heroNext; target: true }
-                    icon: "skip_next"
-                    usable: ServiceMusic.canGoNext
-                    onTapped: ServiceMusic.next()
+                MusicRoundTransport {
+                    spacing: 10
+                    sideSize: 44
+                    playSize: 60
+                    playRadius: 20
                 }
                 Item { Layout.fillWidth: true }
                 MusicIconToggle { kind: "shuffle" }

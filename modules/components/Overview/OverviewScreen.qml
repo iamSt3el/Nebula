@@ -25,6 +25,7 @@ ClippingRectangle {
     property bool moveTarget: false
     property var draggingToplevel: null
     property string search: ""
+    property bool tilesInteractive: true
 
     signal screenClicked()
     signal windowClicked(var toplevel)
@@ -230,7 +231,7 @@ ClippingRectangle {
                 property bool armed: false
 
                 anchors.fill: parent
-                enabled: root.ui > 0.99
+                enabled: root.tilesInteractive && root.ui > 0.99
                 hoverEnabled: true
                 preventStealing: true
                 cursorShape: tile.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor

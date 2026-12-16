@@ -22,13 +22,9 @@ import qs.modules.components.Screenshot
 import qs.modules.components.GameMode
 import qs.modules.components.CheatSheet
 import qs.modules.components.Overview
-import qs.modules.components.PieMenu
-import qs.modules.components.EdgeLight
 import qs.modules.components.ThemeFlip
 import qs.modules.components.Wallpaper
 import qs.modules.components.EdgeNotes
-import qs.modules.components.Tuck
-import qs.modules.components.Spotlight
 import qs.modules.components.WordLens
 import qs.modules.customComponents
 import qs.modules.services
@@ -118,9 +114,6 @@ ShellRoot{
     // Workspace manager with live previews — hyprctl dispatch global quickshell:overview
     Overview {}
 
-    PieMenu {}
-
-    EdgeLight {}
     ThemeFlip {}
     Farewell {}
     Arrival {}
@@ -130,12 +123,8 @@ ShellRoot{
 
     LazyLoader { active: Features.notes; EdgeNotes {} }
 
-    LazyLoader { active: Features.tuck; TuckTabs {} }
-
-    Spotlight {}
 
     property bool screenTimeOn: Features.screenTime && ServiceScreenTime.enabled
-    property bool scenesReady: Features.scenes && ServiceScenes.loaded
     property bool layoutsReady: ServiceLayouts.ready
     property bool updatesReady: ServiceUpdates.ready
     property bool configNoticeReady: ServiceConfigNotice.ready

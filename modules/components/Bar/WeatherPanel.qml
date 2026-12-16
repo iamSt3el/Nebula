@@ -460,7 +460,7 @@ Item {
                     spacing: 14
 
                     HeroTag { key: "weatherIcon"; item: heroShape; target: true }
-                    HeroTag { key: "weatherTemp"; item: heroTemp; target: true }
+                    HeroTag { key: "weatherTemp"; item: heroTemp; target: true; textMorph: true }
 
                     Item {
                         id: badge

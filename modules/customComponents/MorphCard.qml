@@ -39,9 +39,10 @@ Item {
     property real closeSpeed: 1
     property bool closeFade: false
 
+    property bool animateHeight: true
     property real openHeight: morph.contentHeight
     Behavior on openHeight {
-        enabled: morph.settled
+        enabled: morph.settled && morph.animateHeight
         NumberAnimation {
             duration: morph.morphDuration
             easing.type: Easing.BezierSpline

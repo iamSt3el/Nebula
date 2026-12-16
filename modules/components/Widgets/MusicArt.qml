@@ -14,7 +14,7 @@ ClippingRectangle {
 
     Rectangle {
         Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-        visible: art.status !== Image.Ready
+        visible: !art.ready
         x: parent.width * 0.4
         y: parent.height * 0.14
         width: parent.width * 0.48
@@ -25,7 +25,7 @@ ClippingRectangle {
 
     Rectangle {
         Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-        visible: art.status !== Image.Ready
+        visible: !art.ready
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
@@ -33,15 +33,11 @@ ClippingRectangle {
         color: Colors.primaryContainerText
     }
 
-    Image {
+    SwapImage {
         id: art
         anchors.fill: parent
         source: root.source
-        visible: status === Image.Ready
-        fillMode: Image.PreserveAspectCrop
-        sourceSize.width: root.decode
-        sourceSize.height: root.decode
-        asynchronous: true
+        decode: root.decode
         mipmap: true
     }
 }

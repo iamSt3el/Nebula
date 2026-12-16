@@ -5,13 +5,12 @@ import qs.modules.settings
 import qs.modules.customComponents
 import qs.modules.components.Edit
 
-ColumnLayout {
+EditPage {
     id: groupSection
     required property Item host
-    readonly property bool isSection: true
-    Layout.fillWidth: true
-    visible: host.groupPage
-    spacing: 8
+
+    name: "group"
+    title: "Items in the group"
 
     component Chip: Rectangle {
         Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
@@ -155,92 +154,61 @@ ColumnLayout {
         }
     }
 
-    EditHeading {
-        Layout.fillWidth: true
-        Layout.topMargin: 10
-        visible: host.groupPage
-        content: "Group"
-        size: 13
-        customColor: Colors.primary
+    EditListRow {
+        section: true
+        label: "In this group"
     }
-    ColumnLayout {
-        id: drawerGroup5
+
+    Flow {
         Layout.fillWidth: true
-        visible: host.groupPage
-        spacing: 8
-        EditRow {
-            visible: host.groupPage
-            CustomText {
-                Layout.fillWidth: true
-                Layout.topMargin: 4
-                visible: host.groupPage
-                content: "Items in this group"
-                size: 13
-                customColor: Colors.primary
+        Layout.leftMargin: 4
+        spacing: 6
+
+        Repeater {
+            model: host.groupMembers
+
+            delegate: MemberChip {
+                required property string modelData
+                required property int index
+                entry: BarLayout.entry(modelData)
+                canLeft: index > 0
+                canRight: index < host.groupMembers.length - 1
+                onMoveLeft: BarLayout.moveInGroup(host.selected, modelData, -1)
+                onMoveRight: BarLayout.moveInGroup(host.selected, modelData, 1)
+                onRemoved: BarLayout.removeFromGroup(host.selected, modelData)
             }
         }
-        EditRow {
-            visible: host.groupPage
-            Flow {
-                Layout.fillWidth: true
-                visible: host.groupPage
-                spacing: 6
+    }
 
-                Repeater {
-                    model: host.groupMembers
+    CustomText {
+        Layout.fillWidth: true
+        Layout.leftMargin: 4
+        visible: host.groupMembers.length === 0
+        wrapMode: Text.WordWrap
+        content: "Empty. Add items below, then give the group a tint."
+        size: 12
+        customColor: Colors.surfaceVariantText
+    }
 
-                    delegate: MemberChip {
-                        required property string modelData
-                        required property int index
-                        entry: BarLayout.entry(modelData)
-                        canLeft: index > 0
-                        canRight: index < host.groupMembers.length - 1
-                        onMoveLeft: BarLayout.moveInGroup(host.selected, modelData, -1)
-                        onMoveRight: BarLayout.moveInGroup(host.selected, modelData, 1)
-                        onRemoved: BarLayout.removeFromGroup(host.selected, modelData)
-                    }
-                }
-            }
-        }
-        EditRow {
-            visible: host.groupPage && host.groupMembers.length === 0
-            CustomText {
-                Layout.fillWidth: true
-                visible: host.groupPage && host.groupMembers.length === 0
-                wrapMode: Text.WordWrap
-                content: "Empty. Add items below, then give the group a tint."
-                size: 12
-                customColor: Colors.outline
-            }
-        }
-        EditRow {
-            visible: host.groupPage
-            CustomText {
-                Layout.fillWidth: true
-                Layout.topMargin: 4
-                visible: host.groupPage
-                content: "Add"
-                size: 13
-                customColor: Colors.primary
-            }
-        }
-        EditRow {
-            visible: host.groupPage
-            Flow {
-                Layout.fillWidth: true
-                visible: host.groupPage
-                spacing: 6
+    EditListRow {
+        section: true
+        visible: host.groupCandidates.length > 0
+        label: "Add"
+    }
 
-                Repeater {
-                    model: host.groupCandidates
+    Flow {
+        Layout.fillWidth: true
+        Layout.leftMargin: 4
+        spacing: 6
 
-                    delegate: Chip {
-                        required property string modelData
-                        entry: BarLayout.entry(modelData)
-                        adding: true
-                        onActivated: BarLayout.addToGroup(host.selected, modelData)
-                    }
-                }
+        Repeater {
+            model: host.groupCandidates
+
+            delegate: Chip {
+                required property string modelData
+                entry: BarLayout.entry(modelData)
+                adding: true
+                onActivated: BarLayout.addToGroup(host.selected, modelData)
             }
         }
     }

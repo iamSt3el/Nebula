@@ -15,6 +15,7 @@ EditKit.Card {
 
     required property Item host
     required property Item capsuleItem
+    property rect fromRect: Qt.rect(0, 0, 0, 0)
 
     readonly property bool wanted: shelf.host.shelfOpen && shelf.host.editing
     property real openT: shelf.wanted ? 1 : 0
@@ -51,10 +52,15 @@ EditKit.Card {
     opacity: Math.min(1, shelf.openT * 4)
     clip: true
     readonly property real startW: 360
-    x: (shelf.host.width - shelf.startW) / 2 + (shelf.fullX - (shelf.host.width - shelf.startW) / 2) * shelf.openT
-    y: shelf.fullY + 304 * (1 - shelf.openT)
-    width: shelf.startW + (shelf.fullW - shelf.startW) * shelf.openT
-    height: 56 + 304 * shelf.openT
+    readonly property bool hasFrom: shelf.fromRect.width > 0
+    readonly property real sx: shelf.hasFrom ? shelf.fromRect.x : (shelf.host.width - shelf.startW) / 2
+    readonly property real sy: shelf.hasFrom ? shelf.fromRect.y : shelf.fullY + 304
+    readonly property real sw: shelf.hasFrom ? shelf.fromRect.width : shelf.startW
+    readonly property real sh: shelf.hasFrom ? shelf.fromRect.height : 56
+    x: shelf.sx + (shelf.fullX - shelf.sx) * shelf.openT
+    y: shelf.sy + (shelf.fullY - shelf.sy) * shelf.openT
+    width: shelf.sw + (shelf.fullW - shelf.sw) * shelf.openT
+    height: shelf.sh + (360 - shelf.sh) * shelf.openT
     radius: 28 + 2 * shelf.openT
     border.width: shelf.dropping ? 2 : 1
     border.color: shelf.dropping ? Colors.error : Qt.alpha(Colors.outline, 0.18)

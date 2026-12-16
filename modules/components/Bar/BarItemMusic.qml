@@ -98,14 +98,10 @@ Item {
                 visible: root.artUrl === ""
             }
 
-            Image {
+            SwapImage {
                 anchors.fill: parent
                 source: root.artUrl
-                sourceSize.width: 96
-                sourceSize.height: 96
-                asynchronous: true
-                fillMode: Image.PreserveAspectCrop
-                visible: root.artUrl !== ""
+                decode: 96
             }
         }
     }
