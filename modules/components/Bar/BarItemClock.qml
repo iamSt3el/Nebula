@@ -49,7 +49,7 @@ Item {
     readonly property bool onSide: !!root.host && root.host.vertical === true
     readonly property bool sideDisplay: root.onSide && root.style === "display"
     readonly property bool vertical: root.onSide
-        && (root.sideDisplay || !root.host.compactFor || root.host.compactFor(root.itemId))
+        && (root.sideDisplay || root.style === "stack" || !root.host.compactFor || root.host.compactFor(root.itemId))
     readonly property bool verticalReady: root.vertical
 
     implicitWidth: root.islandUp ? root.islandWidth : root.faceWidth

@@ -3,7 +3,6 @@ hl.layer_rule({ name = "nebula-blurpopups", match = { namespace = "quickshell:.*
 hl.layer_rule({ name = "nebula-alpha",      match = { namespace = "quickshell:.*" }, ignore_alpha = 0.79 })
 hl.layer_rule({ name = "nebula-noanim",     match = { namespace = "quickshell:.*" }, no_anim = true      })
 
-hl.layer_rule({ name = "nebula-session",    match = { namespace = "quickshell:session"           }, blur = true,  no_anim = true, ignore_alpha = 0    })
 hl.layer_rule({ name = "nebula-widgets",    match = { namespace = "quickshell:backgroundWidgets" }, blur = true,  no_anim = true, ignore_alpha = 0.05 })
 hl.layer_rule({ name = "nebula-walljump",   match = { namespace = "quickshell:walljump"          }, blur = false, no_anim = true })
 hl.layer_rule({ name = "nebula-themeflip",  match = { namespace = "quickshell:themeflip"         }, blur = false, no_anim = true })

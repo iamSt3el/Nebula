@@ -5,12 +5,13 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import qs.modules.settings
+import qs.modules.utils
 
 Singleton {
     id: root
 
     readonly property bool ready: true
-    readonly property string icon: Quickshell.shellDir + "/assets/applications/nebula-settings.svg"
+    readonly property string icon: SettingsAppIcon.path
     readonly property string runFile: Paths.stateDir + "/last-run-commit"
 
     function send(title, body, timeout) {

@@ -86,7 +86,8 @@ Item {
 
     function closeAll() {
         if (chrome.closeOverlays()) return true
-        if (chrome.pop !== "") { chrome.pop = chrome.pop === "corners" ? "block" : ""; return true }
+        if (chrome.pop === "block" && morePane.page !== "") { morePane.back(); return true }
+        if (chrome.pop !== "") { chrome.pop = ""; return true }
         if (lanes.popSurf !== null) { lanes.closePop(); return true }
         if (chrome.resetArmed) { chrome.resetArmed = false; return true }
         if (chrome.shelfOpen) { chrome.shelfOpen = false; return true }
@@ -424,8 +425,7 @@ Item {
     readonly property bool blockShown: chrome.editing && !chrome.itemShown && chrome.selBlock !== "" && chrome.blockFound && !chrome.stage
     readonly property string surfMode: chrome.itemShown ? (chrome.pop === "style" && itemInfo.styleSpec !== null ? "style" : "item")
         : chrome.blockShown ? (chrome.pop === "tint" ? "tint"
-            : chrome.pop === "block" ? "blockMore"
-            : chrome.pop === "corners" && !blockInfo.split ? "corners" : "block")
+            : chrome.pop === "block" ? "blockMore" : "block")
         : "home"
 
     function beside(r, edge, w, h, gap) {
@@ -537,10 +537,7 @@ Item {
             info: blockInfo
         }
         BarEditPaneBlockMore {
-            host: chrome
-            info: blockInfo
-        }
-        BarEditPaneCorners {
+            id: morePane
             host: chrome
             info: blockInfo
         }

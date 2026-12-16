@@ -3,15 +3,14 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import Quickshell.Widgets
 import QtQuick
+import QtQuick.Effects
 import qs.modules.utils
 import qs.modules.services
 import qs.modules.settings
 import qs.modules.customComponents
 import "../../customComponents/LogoMotion.js" as Motion
-import "../../utils/WindowRects.js" as WindowRects
 
 Scope {
     id: root
@@ -36,6 +35,17 @@ Scope {
         return h >= 20 || h < 5 ? "Goodnight" : "See you later"
     }
 
+    readonly property string doing: {
+        const a = ServiceFarewell.action
+        if (a === "restart")
+            return "Restarting"
+        if (a === "firmware")
+            return "Restarting to firmware"
+        if (a === "logout")
+            return "Logging out"
+        return "Shutting down"
+    }
+
     Variants {
         model: ServiceFarewell.phase >= 2 ? Quickshell.screens : []
 
@@ -54,57 +64,18 @@ Scope {
 
             property real p: 0
             property bool built: false
-            property var windows: []
-            property var blocks: []
-            property var home: null
-            readonly property var wall: ServiceFarewell.walls[win.modelData.name] ?? null
-            readonly property string wallUrl: win.wall ? String(win.wall.url) : ""
-            readonly property point anchor: win.home
-                ? Qt.point(win.home.x + win.home.w / 2, win.home.y + win.home.h / 2)
-                : Qt.point(win.width / 2, win.height / 2)
 
-            function collectWindows() {
-                const W = win.width, H = win.height
-                const mon = Hyprland.monitorFor(win.modelData)
-                const list = WindowRects.onMonitor(Hyprland.toplevels.values, mon, W, H,
-                                                   WindowRects.workspaceIds(mon, false), 8, 8).map(r => ({
-                    x: r.x, y: r.y, w: r.w, h: r.h, floating: r.ipc.floating === true ? 1 : 0,
-                    full: (r.ipc.fullscreen ?? 0) > 0, focus: r.toplevel.activated === true ? 1 : 0
-                }))
-                const full = list.find(w => w.full)
-                if (full)
-                    return [full]
-                list.sort((a, b) => (a.floating - b.floating) || (a.focus - b.focus))
-                return list.slice(-10)
-            }
-
-            function build() {
-                if (win.built)
-                    return
-                const W = win.width, H = win.height
-                const wins = win.collectWindows()
-                const covered = wins.length === 1 && wins[0].full
-                const raw = covered ? [] : (ServiceFarewell.blocks[win.modelData.name] ?? [])
-                const plan = Motion.blockPlan(raw, W, H)
-                win.windows = wins
-                win.blocks = plan.others
-                win.home = plan.home
-                win.built = true
-            }
-
-            Connections {
-                target: ServiceFarewell
-                function onPhaseChanged() {
-                    if (ServiceFarewell.phase === 3)
-                        win.build()
-                }
-            }
+            readonly property real step: Motion.emph(Motion.seg(win.p, 0, 0.3))
+            readonly property real fall: Motion.accel(Motion.seg(win.p, 0.64, 0.96))
+            readonly property real k: 1 - 0.2 * win.step - 0.14 * win.fall
+            readonly property real cardIn: Motion.emph(Motion.seg(win.p, 0.16, 0.34))
+            readonly property real cardOut: Motion.accel(Motion.seg(win.p, 0.8, 0.97))
 
             Timer {
                 id: heldTimer
                 interval: 34
                 onTriggered: {
-                    win.build()
+                    win.built = true
                     ServiceFarewell.frameHeld()
                 }
             }
@@ -124,135 +95,108 @@ Scope {
                 color: "black"
             }
 
-            Image {
-                id: wallImg
-                x: win.wall?.x ?? 0
-                y: win.wall?.y ?? 0
-                width: win.wall?.w ?? win.width
-                height: win.wall?.h ?? win.height
-                visible: win.built && win.wallUrl !== ""
-                source: win.wallUrl
-                cache: false
-            }
+            Item {
+                id: desk
 
-            ScreencopyView {
-                id: capture
-                anchors.fill: parent
-                captureSource: win.modelData
-                live: false
-                paintCursor: false
-                opacity: 1 - Motion.seg(win.p, 0, 0.12)
-                onHasContentChanged: if (hasContent) heldTimer.start()
-            }
+                width: win.width * win.k
+                height: win.height * win.k
+                x: (win.width - desk.width) / 2
+                y: win.height * 0.46 * (1 - win.k) + win.height * 0.07 * win.fall
+                opacity: 1 - Motion.seg(win.fall, 0.35, 1)
+                visible: desk.opacity > 0.01
 
-            Repeater {
-                model: win.windows
+                RectangularShadow {
+                    anchors.fill: parent
+                    radius: deskClip.radius
+                    blur: 48
+                    spread: 0
+                    offset.y: 14
+                    color: Qt.rgba(0, 0, 0, 0.6 * win.step)
+                    visible: win.step > 0
+                }
 
-                Item {
-                    id: patch
+                ClippingRectangle {
+                    id: deskClip
 
-                    required property var modelData
+                    anchors.fill: parent
+                    radius: 28 * win.step + 12 * win.fall
+                    color: "black"
 
-                    x: patch.modelData.x
-                    y: patch.modelData.y
-                    width: patch.modelData.w
-                    height: patch.modelData.h
-                    visible: capture.opacity > 0
+                    ScreencopyView {
+                        id: capture
+                        anchors.fill: parent
+                        captureSource: win.modelData
+                        live: false
+                        paintCursor: false
+                        onHasContentChanged: if (hasContent) heldTimer.start()
+                    }
 
                     Rectangle {
                         anchors.fill: parent
                         color: "black"
-                    }
-
-                    ShaderEffectSource {
-                        anchors.fill: parent
-                        visible: win.wallUrl !== ""
-                        sourceItem: wallImg
-                        sourceRect: Qt.rect(patch.modelData.x - wallImg.x, patch.modelData.y - wallImg.y, patch.modelData.w, patch.modelData.h)
+                        opacity: 0.45 * win.step + 0.35 * win.fall
                     }
                 }
             }
 
-            Rectangle {
-                anchors.fill: parent
-                visible: win.built
-                color: "black"
-                opacity: 0.55 * Motion.soft(Motion.seg(win.p, 0.08, 0.55)) + 0.45 * Motion.soft(Motion.seg(win.p, 0.55, 0.84))
-            }
+            Item {
+                id: card
 
-            Repeater {
-                model: win.windows
+                width: cardBox.width
+                height: cardBox.height
+                x: (win.width - card.width) / 2
+                y: (win.height - card.height) / 2 + 14 * (1 - win.cardIn) + 18 * win.cardOut
+                opacity: win.cardIn * (1 - win.cardOut)
+                visible: win.built && card.opacity > 0.01
 
-                ClippingRectangle {
-                    id: wp
-
-                    required property var modelData
-                    required property int index
-                    readonly property real lag: Math.min(wp.index, 4) * 0.04
-                    readonly property real t: Motion.emph(Motion.seg(win.p, wp.lag, 0.36 + wp.lag))
-                    readonly property real k: 1 - 0.86 * wp.t
-
-                    x: win.anchor.x + (wp.modelData.x - win.anchor.x) * wp.k
-                    y: win.anchor.y + (wp.modelData.y - win.anchor.y) * wp.k
-                    width: wp.modelData.w * wp.k
-                    height: wp.modelData.h * wp.k
-                    radius: 10 * wp.k
-                    color: "transparent"
-                    opacity: 1 - Motion.seg(wp.t, 0.45, 1)
-                    visible: wp.opacity > 0.01
-
-                    ShaderEffectSource {
-                        anchors.fill: parent
-                        sourceItem: capture
-                        sourceRect: Qt.rect(wp.modelData.x, wp.modelData.y, wp.modelData.w, wp.modelData.h)
-                        live: false
-                    }
+                RectangularShadow {
+                    anchors.fill: cardBox
+                    radius: 28
+                    blur: 40
+                    spread: 0
+                    offset.y: 18
+                    color: Qt.rgba(0, 0, 0, 0.55)
                 }
-            }
 
-            Repeater {
-                model: win.blocks
+                Rectangle {
+                    id: cardBox
 
-                ClippingRectangle {
-                    id: bp
+                    width: Math.max(300, cardRow.implicitWidth + 44)
+                    height: cardRow.implicitHeight + 36
+                    radius: 28
+                    color: Colors.surfaceContainer
 
-                    required property var modelData
-                    readonly property bool merge: bp.modelData.merge
-                    readonly property real t: bp.merge
-                        ? Motion.emph(Motion.seg(win.p, 0.26 + bp.modelData.lag, 0.58 + bp.modelData.lag))
-                        : Motion.accel(Motion.seg(win.p, 0.04 + bp.modelData.lag, 0.3 + bp.modelData.lag))
+                    Row {
+                        id: cardRow
 
-                    x: Motion.lerp(bp.modelData.x, bp.modelData.tx, bp.t)
-                    y: Motion.lerp(bp.modelData.y, bp.modelData.ty, bp.t)
-                    width: bp.modelData.w
-                    height: bp.modelData.h
-                    radius: bp.modelData.radius
-                    color: "transparent"
-                    opacity: bp.merge ? 1 - Motion.seg(bp.t, 0.55, 1) : 1
-                    visible: bp.merge ? bp.opacity > 0.01 : bp.t < 1
+                        x: 22
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 16
 
-                    ShaderEffectSource {
-                        anchors.fill: parent
-                        sourceItem: capture
-                        sourceRect: Qt.rect(bp.modelData.x, bp.modelData.y, bp.modelData.w, bp.modelData.h)
-                        live: false
+                        CustomCircularLoader {
+                            anchors.verticalCenter: parent.verticalCenter
+                            size: 48
+                            trackWidth: 5
+                        }
+
+                        Column {
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 2
+
+                            CustomText {
+                                content: root.doing
+                                size: 17
+                                weight: 600
+                                customColor: Colors.surfaceText
+                            }
+
+                            CustomText {
+                                content: root.label
+                                size: 13
+                                customColor: Colors.surfaceVariantText
+                            }
+                        }
                     }
-                }
-            }
-
-            FarewellPill {
-                id: pill
-                hb: win.home
-                p: win.p
-                anchor: win.anchor
-                areaW: win.width
-                areaH: win.height
-                built: win.built
-                label: root.label
-                face: ShaderEffectSource {
-                    sourceItem: capture
-                    sourceRect: Qt.rect(pill.hb.x, pill.hb.y, pill.hb.w, pill.hb.h)
-                    live: false
                 }
             }
 

@@ -200,13 +200,6 @@ Item {
                                 label: "Change photo"
                                 onClicked: root.pickPhoto()
                             }
-
-                            M3Button {
-                                variant: "tonal"
-                                icon: "edit"
-                                label: "Edit name"
-                                onClicked: stages.push("name")
-                            }
                         }
                     }
                 }
@@ -214,12 +207,15 @@ Item {
 
             StageGap {}
 
-            StageNavRow {
+            StageFieldRow {
                 icon: "badge"
                 title: "Display name"
-                subtitle: "Shown in the shell and on the lock screen"
-                value: root.shownName
-                target: "name"
+                subtitle: "Shown in the shell and on the lock screen. Empty uses your login name, " + root.loginName
+                fieldIcon: "person"
+                allowEmpty: true
+                text: SettingsConfig.general.displayName ?? ""
+                placeholder: root.loginName
+                onSubmitted: t => root.setGeneral({ displayName: t })
             }
 
             StageNavRow {
@@ -244,26 +240,6 @@ Item {
                 subtitle: "Lock screen, login screen, bar logo, widgets"
                 value: root.photoPlaces + " of 4"
                 target: "photo"
-            }
-        }
-
-        StageLazy {
-            stageId: "name"
-
-            StagePage {
-                stageId: "name"
-                title: "Display name"
-
-                StageFieldRow {
-                    icon: "badge"
-                    title: "Display name"
-                    subtitle: "Empty uses your login name, " + root.loginName
-                    fieldIcon: "person"
-                    allowEmpty: true
-                    text: SettingsConfig.general.displayName ?? ""
-                    placeholder: root.loginName
-                    onSubmitted: t => root.setGeneral({ displayName: t })
-                }
             }
         }
 

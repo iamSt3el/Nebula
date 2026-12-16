@@ -20,7 +20,6 @@ import qs.modules.components.ToolsWidget
 import qs.modules.components.ShutdownWindow
 import qs.modules.components.Screenshot
 import qs.modules.components.GameMode
-import qs.modules.components.CheatSheet
 import qs.modules.components.Overview
 import qs.modules.components.ThemeFlip
 import qs.modules.components.Wallpaper
@@ -69,7 +68,6 @@ ShellRoot{
     QuickSettings{}
     ToolsWidget{}
 
-    Shutdown{}
     Loader{
         active: Features.visualiser && !ServiceGameMode.hideWidgets
         sourceComponent: Vis {}
@@ -107,9 +105,6 @@ ShellRoot{
 
     // Delayed-capture countdown
     CaptureCountdown {}
-
-    // Keybinding cheat sheet — hyprctl dispatch global quickshell:cheatsheet
-    CheatSheet {}
 
     // Workspace manager with live previews — hyprctl dispatch global quickshell:overview
     Overview {}

@@ -60,6 +60,8 @@ Item {
         const file = KindleMode.recolorIcons ? greyIndex[name ?? ""] : colourIndex[name ?? ""]
         if (file)
             return file
+        if (name === "nebula-settings")
+            return SettingsAppIcon.path
         return fallback === undefined ? Quickshell.iconPath(name) : Quickshell.iconPath(name, fallback)
     }
 

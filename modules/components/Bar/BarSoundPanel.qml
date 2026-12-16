@@ -229,7 +229,9 @@ Item {
                                         }
                                     }
 
+                                    HeroTag { key: dev.sel ? "percent" : "-"; item: devPct; target: true; textMorph: true }
                                     CustomText {
+                                        id: devPct
                                         Layout.preferredWidth: dev.sel ? implicitWidth : 0
                                         Behavior on Layout.preferredWidth { SpatialAnim {} }
                                         opacity: dev.sel ? 1 : 0

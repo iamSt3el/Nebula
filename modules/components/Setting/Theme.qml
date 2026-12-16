@@ -417,8 +417,8 @@ Item {
                     }
 
                     Pin { x: Math.round(parent.width * 0.55); y: 150; number: "1"; label: "Wallpaper"; target: "wallpaper" }
-                    Pin { x: parent.width - width - 22; y: 50; number: "2"; label: "Bar"; target: "bar" }
-                    Pin { x: 40; y: 50; number: "3"; label: "Workspaces"; target: "workspaces" }
+                    Pin { x: parent.width - width - 22; y: 50; number: "2"; label: "Bar"; target: "barws" }
+                    Pin { x: 40; y: 50; number: "3"; label: "Workspaces"; target: "barws" }
                     Pin { x: deskPanel.x + deskPanel.width - 30; y: deskPanel.y - height / 2; number: "4"; label: "Fonts"; target: "fonts" }
                 }
 
@@ -523,31 +523,14 @@ Item {
                 target: "wallpaper"
             }
 
-            StageNavRow {
-                icon: "travel_explore"
-                title: "Wallhaven"
-                subtitle: "Search and download wallpapers online"
-                value: (SettingsConfig.wallhaven.apiKey ?? "") !== "" ? "Key set" : "No key"
-                target: "wallhaven"
-            }
-
 
             StageHeading { text: "Colour" }
-
-            StageNavRow {
-                icon: "style"
-                title: "Theme"
-                subtitle: KindleMode.active && root.presetOn ? "Paused while Kindle mode is on"
-                    : root.presetOn ? "Shell and apps use " + root.presetName + " instead of the wallpaper"
-                    : "Catppuccin, Dracula, Nord, Gruvbox and more"
-                value: root.presetOn ? root.presetName : "Off"
-                target: "presets"
-            }
 
             StageNavRow {
                 icon: "palette"
                 badge: "5"
                 title: "Colours"
+                value: KindleMode.active ? "Kindle" : root.presetOn ? root.presetName : "From wallpaper"
                 subtitle: KindleMode.active ? "Kindle greys"
                     : root.presetOn ? root.presetName + " theme · " + (Array.isArray(root.theme.themeApps) ? root.followers.length + " apps follow it" : "every app follows it")
                     : root.schemeLabel + " scheme · " + (Array.isArray(root.theme.themeApps) ? root.followers.length + " apps follow it" : "every app follows it")
@@ -579,17 +562,11 @@ Item {
             StageNavRow {
                 icon: "toolbar"
                 badge: "2"
-                title: "Bar"
-                subtitle: root.primary === "" ? "Full bar on every screen" : "Full bar on " + root.primary
-                target: "bar"
-            }
-
-            StageNavRow {
-                icon: "view_week"
-                badge: "3"
-                title: "Workspaces"
-                subtitle: (root.general.workspaceCount ?? 10) + ((root.general.perMonitorWorkspaces ?? false) ? " · each screen has its own" : " · shared by every screen")
-                target: "workspaces"
+                title: "Bar and workspaces"
+                subtitle: (root.primary === "" ? "Full bar on every screen" : "Full bar on " + root.primary)
+                    + " · " + (root.general.workspaceCount ?? 10) + " workspaces"
+                    + ((root.general.perMonitorWorkspaces ?? false) ? ", each screen has its own" : "")
+                target: "barws"
             }
 
             StageHeading { text: "Motion" }
@@ -669,6 +646,20 @@ Item {
                     title: "Video wallpaper"
                     subtitle: ServiceVideoWall.sourceIsVideo ? root.videoStatus : "Pick a video in the wallpaper panel to play it"
                     target: "videowall"
+                }
+
+                StageGap {}
+
+                StageFieldRow {
+                    icon: "travel_explore"
+                    title: "Wallhaven key"
+                    subtitle: "Optional. Lets the online wallpaper search show adult content and search faster"
+                    fieldIcon: "key"
+                    secret: true
+                    allowEmpty: true
+                    text: SettingsConfig.wallhaven.apiKey ?? ""
+                    placeholder: "Paste your key"
+                    onSubmitted: t => SettingsConfig.wallhaven = Object.assign({}, SettingsConfig.wallhaven, { apiKey: t })
                 }
             }
         }
@@ -794,6 +785,12 @@ Item {
             StagePage {
                 stageId: "colours"
                 title: "Colours"
+
+                StageHeading { text: "Theme" }
+
+                ThemePresets {}
+
+                StageHeading { text: "From the wallpaper" }
 
                 CustomCard {
                     autoRadius: false; topRadius: 20; bottomRadius: 5
@@ -1005,38 +1002,6 @@ Item {
         }
 
         StageLazy {
-            stageId: "presets"
-
-            StagePage {
-                stageId: "presets"
-                title: "Theme"
-
-                ThemePresets {}
-            }
-        }
-
-        StageLazy {
-            stageId: "wallhaven"
-
-            StagePage {
-                stageId: "wallhaven"
-                title: "Wallhaven"
-
-                StageFieldRow {
-                    icon: "key"
-                    title: "API key"
-                    subtitle: "Optional. Needed for adult content and faster searches"
-                    fieldIcon: "key"
-                    secret: true
-                    allowEmpty: true
-                    text: SettingsConfig.wallhaven.apiKey ?? ""
-                    placeholder: "Paste your key"
-                    onSubmitted: t => SettingsConfig.wallhaven = Object.assign({}, SettingsConfig.wallhaven, { apiKey: t })
-                }
-            }
-        }
-
-        StageLazy {
             stageId: "fonts"
 
             StagePage {
@@ -1220,7 +1185,7 @@ Item {
                     icon: "zoom_in_map"
                     title: "Zoom in when opening"
                     subtitle: Settings.panelZoom
-                        ? "Settings, centre panels, the cheat sheet and Tools grow in slightly as they fade in"
+                        ? "Settings, centre panels and Tools grow in slightly as they fade in"
                         : "They only fade in, which keeps text sharp the whole way"
                     checked: Settings.panelZoom
                     onToggled: on => root.patch({ panelZoom: on })
@@ -1229,28 +1194,13 @@ Item {
         }
 
         StageLazy {
-            stageId: "bar"
+            stageId: "barws"
 
             StagePage {
-                stageId: "bar"
-                title: "Bar"
+                stageId: "barws"
+                title: "Bar and workspaces"
 
-                StageNavRow {
-                    icon: "edit"
-                    title: "Bar layout"
-                    subtitle: "Move, add and style bar items in edit mode"
-                    onClicked: root.editBar()
-                }
-
-                StageSwitchRow {
-                    icon: "partly_cloudy_day"
-                    title: "Weather panel"
-                    subtitle: "Clicking the temperature opens the weather panel"
-                    checked: root.general.barWeatherPanel ?? true
-                    onToggled: on => root.patch({ barWeatherPanel: on })
-                }
-
-                StageGap {}
+                StageHeading { text: "Bar" }
 
                 StageChoiceRow {
                     title: "Main screen"
@@ -1259,15 +1209,8 @@ Item {
                     current: root.primary
                     onPicked: v => root.patch({ primaryMonitor: v })
                 }
-            }
-        }
 
-        StageLazy {
-            stageId: "workspaces"
-
-            StagePage {
-                stageId: "workspaces"
-                title: "Workspaces"
+                StageHeading { text: "Workspaces" }
 
                 StageSliderRow {
                     title: "Workspace count"

@@ -7,7 +7,7 @@ layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
     vec2 itemSize;
-    vec2 imageSize;
+    vec2 texSize;
     float radius;
     float pad;
     float shadow;
@@ -30,7 +30,7 @@ void main() {
 
     float a = 1.0 - smoothstep(-0.75, 0.75, box(p - hs, hs, r));
 
-    vec2 img = max(imageSize, vec2(1.0));
+    vec2 img = max(texSize, vec2(1.0));
     float s = max(cs.x / img.x, cs.y / img.y);
     vec2 vis = cs / (img * s);
     vec2 uv = (1.0 - vis) * 0.5 + clamp(p / cs, 0.0, 1.0) * vis;

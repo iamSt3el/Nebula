@@ -23,12 +23,15 @@ Rectangle {
     readonly property real gapPx: BarLayout.scaleFor(root.iconPx, 18, 4, 2)
     readonly property real padPx: root.plate - root.iconPx
     readonly property bool low: root.pLevel < 0.2 && !root.pCharging
-    readonly property string style: BarLayout.opt(root.itemId, "style") ?? "icon"
+    readonly property string style: {
+        const s = BarLayout.opt(root.itemId, "style") ?? "icon"
+        return s === "sweep" ? "shape" : s
+    }
     readonly property string pv: BarLayout.previewOf(root.itemId)
     readonly property real pLevel: root.pv === "critical" ? 0.08 : root.pv === "low" ? 0.18 : root.pv === "full" ? 1
         : root.pv === "charging" ? 0.6 : ServiceUPower.powerLevel
     readonly property bool pCharging: root.pv === "charging" || (root.pv === "" && ServiceUPower.isCharging)
-    readonly property bool shaped: root.style === "fill" || root.style === "shape" || root.style === "sweep"
+    readonly property bool shaped: root.style === "fill" || root.style === "shape"
     readonly property bool showPercent: BarLayout.opt(root.itemId, "showPercent") === true
         && root.style !== "pill" && !root.shaped
     readonly property bool glyph: ["cell", "pill", "ring", "tall", "bars"].indexOf(root.style) >= 0
@@ -100,7 +103,6 @@ Rectangle {
             shape: BarLayout.opt(root.itemId, "shape") ?? "cookie9"
             thickness: BarLayout.opt(root.itemId, "thickness") ?? -1
             filled: root.style === "fill"
-            sweep: root.style === "sweep"
             angle: BarLayout.itemStyle(root.itemId, "rotate", 0)
             icon: root.iconName
             iconSize: BarLayout.itemStyle(root.itemId, "iconSize", 0)

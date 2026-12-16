@@ -1650,4 +1650,16 @@ Singleton {
         name: "barEdit"
         onPressed: GlobalStates.toggleEdit("edges")
     }
+
+    GlobalShortcut {
+        name: "shutdown"
+        onPressed: {
+            if (root.blockOfItem(root.panelHostItem("power"))) {
+                GlobalStates.openPanel("power")
+                return
+            }
+            Quickshell.execDetached(["notify-send", "--app-name=Nebula", "--app-icon=" + SettingsAppIcon.path,
+                "Power menu", "Add the Power item to your bar to open it with this shortcut"])
+        }
+    }
 }

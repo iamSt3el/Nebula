@@ -21,22 +21,24 @@ Item {
     readonly property real labelPx: BarLayout.scaleFor(root.iconPx, 18, 13, 8)
     readonly property real gapPx: BarLayout.scaleFor(root.iconPx, 18, 6, 3)
     readonly property real padPx: root.plate - root.iconPx
-    readonly property string style: BarLayout.opt(root.itemId, "style") ?? "icon"
+    readonly property string style: {
+        const s = BarLayout.opt(root.itemId, "style") ?? "icon"
+        return s === "sweep" ? "cookie" : s
+    }
     readonly property string pv: BarLayout.previewOf(root.itemId)
     readonly property bool muted: root.pv === "muted" || (root.pv === "" && ServicePipewire.muted)
     readonly property real vol: root.pv === "low" ? 0.1 : root.pv === "full" ? 1 : ServicePipewire.volume
     readonly property real step: Math.max(1, Math.min(10, BarLayout.opt(root.itemId, "scrollStep") ?? 5)) / 100
-    readonly property bool cookie: root.style === "cookie" || root.style === "fill" || root.style === "sweep"
+    readonly property bool cookie: root.style === "cookie" || root.style === "fill"
     readonly property bool ring: root.style === "ring"
     readonly property bool capsule: root.style === "capsule"
     readonly property bool level2: root.ring || root.capsule
     readonly property bool meter: root.cookie || root.level2
-    readonly property bool sweep: root.style === "sweep"
     readonly property bool filled: root.style === "fill" || BarLayout.opt(root.itemId, "meter") === "fill"
     readonly property bool bigCookie: root.cookie && !!root.host && root.host.split === true
     readonly property string shapeName: BarLayout.opt(root.itemId, "shape") ?? "cookie9"
     readonly property string plateShape: root.bigCookie ? root.shapeName : ""
-    readonly property real plateInset: root.bigCookie && !root.filled && !root.sweep ? volCookie.ring : 0
+    readonly property real plateInset: root.bigCookie && !root.filled ? volCookie.ring : 0
     readonly property bool hoverPlate: !root.meter
     readonly property color plateTone: root.bigCookie ? (root.host.plateFill ?? Colors.surface) : Colors.surface
     readonly property bool headphones: {
@@ -67,7 +69,8 @@ Item {
         color: root.plateless || root.meter ? Qt.alpha(root.plateColor, 0) : root.plateColor
         Behavior on color { ColorAnimation { duration: 150 } }
 
-        HeroTag { key: "volume"; item: volRow; owner: root }
+        HeroTag { key: "volume"; item: root.meter ? volRow : volIcon; owner: root }
+        HeroTag { key: volText.visible ? "percent" : "-"; item: volText; owner: root }
 
         GridLayout {
             id: volRow
@@ -86,7 +89,7 @@ Item {
                 shape: root.shapeName
                 thickness: BarLayout.opt(root.itemId, "thickness") ?? -1
                 filled: root.filled
-                sweep: root.sweep
+                iconFit: root.filled ? 1 : 0.88
                 angle: BarLayout.itemStyle(root.itemId, "rotate", 0)
                 icon: root.muted ? "volume_off" : root.headphones ? "headphones" : "volume_up"
                 iconSize: BarLayout.itemStyle(root.itemId, "iconSize", 0)
@@ -115,9 +118,11 @@ Item {
             }
 
             MaterialIconSymbol {
+                id: volIcon
                 Layout.alignment: Qt.AlignHCenter
                 visible: !root.meter
                 content: root.muted ? "volume_off"
+                       : volText.visible || root.sideNum ? "volume_up"
                        : root.vol > 0.6 ? "volume_up"
                        : root.vol > 0.2 ? "volume_down"
                        : "volume_mute"
@@ -127,6 +132,7 @@ Item {
             }
 
             CustomText {
+                id: volText
                 visible: BarLayout.opt(root.itemId, "showPercent") !== false && !root.vertical && !root.meter
                 Layout.alignment: Qt.AlignHCenter
                 content: root.muted ? "Muted"

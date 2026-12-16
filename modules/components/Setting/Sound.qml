@@ -95,6 +95,15 @@ Item {
                 onMoved: v => ServicePipewire.setMicVolume(v)
             }
 
+            StageNavRow {
+                icon: "music_note"
+                tonal: ServicePipewire.playbacks.length > 0
+                title: "Playing now"
+                subtitle: root.playingSummary
+                value: ServicePipewire.playbacks.length > 0 ? String(ServicePipewire.playbacks.length) : ""
+                target: "apps"
+            }
+
             StageGap {}
 
             StageNavRow {
@@ -123,7 +132,7 @@ Item {
                 subtitle: !(Features.soundFx && ServiceSoundFx.enabled) ? "Off" : ServiceSoundFx.styleLabel
                     + (ServiceSoundFx.bass !== 0 ? " · bass " + (ServiceSoundFx.bass > 0 ? "+" : "") + ServiceSoundFx.bass + " dB" : "")
                 value: Features.soundFx && ServiceSoundFx.enabled ? "On" : ""
-                target: "effects"
+                target: "soundEffects"
             }
 
             StageNavRow {
@@ -133,15 +142,6 @@ Item {
                 subtitle: ServiceTicks.enabled ? ServiceTicks.soundLabel + " on " + ({ both: "volume and brightness", volume: "volume", brightness: "brightness" })[ServiceTicks.scope] : "Off"
                 value: ServiceTicks.enabled ? "On" : ""
                 target: "ticks"
-            }
-
-            StageNavRow {
-                icon: "music_note"
-                tonal: ServicePipewire.playbacks.length > 0
-                title: "Playing now"
-                subtitle: root.playingSummary
-                value: ServicePipewire.playbacks.length > 0 ? String(ServicePipewire.playbacks.length) : ""
-                target: "apps"
             }
         }
 
@@ -164,10 +164,10 @@ Item {
         }
 
         StageLazy {
-            stageId: "effects"
+            stageId: "soundEffects"
 
             StagePage {
-                stageId: "effects"
+                stageId: "soundEffects"
                 title: "Sound effects"
 
                 StageSwitchRow {

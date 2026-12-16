@@ -72,12 +72,22 @@ Item {
             }
 
             StageNavRow {
+                icon: "auto_awesome"
+                title: "Window motion"
+                subtitle: Features.genie ? "Windows open out of what you clicked and close back into the dock" : "Off"
+                value: Features.genie ? "On" : "Off"
+                target: "windowMotion"
+            }
+
+            StageNavRow {
                 icon: "ads_click"
                 title: "Focus"
-                subtitle: "Whether apps can pull focus to themselves"
+                subtitle: Features.hyprInput ? "Follow the mouse, after closing a window, apps taking focus" : "Whether apps can pull focus to themselves"
                 target: "focus"
             }
         }
+
+        WindowMotionStage {}
 
         StageLazy {
             stageId: "gaps"
@@ -260,12 +270,36 @@ Item {
                 stageId: "focus"
                 title: "Focus"
 
+                HyprChoiceRow {
+                    visible: Features.hyprInput
+                    title: "Focus follows the mouse"
+                    subtitle: "Hover focuses whatever is under the pointer; Click waits for a click"
+                    path: "input.follow_mouse"
+                    model: [
+                        { value: 0, label: "Click" },
+                        { value: 1, label: "Hover" },
+                        { value: 2, label: "Detached" },
+                        { value: 3, label: "Separate" }
+                    ]
+                }
+
+                HyprChoiceRow {
+                    visible: Features.hyprInput
+                    title: "After closing a window"
+                    subtitle: "Which window gets focus next"
+                    path: "input.focus_on_close"
+                    model: [
+                        { value: 0, label: "Next" },
+                        { value: 1, label: "Under pointer" },
+                        { value: 2, label: "Last used" }
+                    ]
+                }
+
                 HyprToggleRow {
                     title: "Let apps take focus"
                     subtitle: "Focus a window when its app asks for attention"
                     path: "misc.focus_on_activate"
                 }
-
             }
         }
     }

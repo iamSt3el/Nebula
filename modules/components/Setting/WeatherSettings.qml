@@ -356,48 +356,20 @@ Item {
                 }
             }
 
-            StageHeading { text: "Where"; aside: "Places the apps read from and save to" }
+            StageHeading { visible: Features.weather; text: "Weather" }
 
             StageNavRow {
                 visible: Features.weather
-                tag: "Weather"; tagIcon: "sunny"; tagColor: Colors.tertiaryContainer; tagInk: Colors.tertiaryContainerText; tagWidth: 118
+                icon: "location_on"
                 title: "Location"
                 subtitle: root.weather.locationMode === "file" ? "Coordinates from a file" : "City name or coordinates"
                 value: root.weather.locationMode === "file" ? "From file" : (root.weather.location ?? "")
                 target: "location"
             }
 
-            StageNavRow {
-                visible: Features.events
-                tag: "Calendar"; tagIcon: "event"; tagColor: Colors.surfaceContainerHighest; tagInk: Colors.primary; tagWidth: 118
-                title: "Online calendars"
-                subtitle: "Google, Outlook, iCloud or any iCal link"
-                value: root.feeds.length === 0 ? "None"
-                    : root.feeds.length === 1 ? "1 calendar" : root.feeds.length + " calendars"
-                target: "calendars"
-            }
-
-            StageNavRow {
-                tag: "Screenshots"; tagIcon: "screenshot_region"; tagColor: Colors.primaryContainer; tagInk: Colors.primaryContainerText; tagWidth: 118
-                title: "Save to"
-                subtitle: "Area, window and full screen"
-                value: root.shot.outputPath ?? ""
-                onClicked: root.pick(shotFolderPicker)
-            }
-
-            StageNavRow {
-                tag: "Recording"; tagIcon: "screen_record"; tagColor: Colors.secondaryContainer; tagInk: Colors.secondaryContainerText; tagWidth: 118
-                title: "Save to"
-                subtitle: "Screen recordings"
-                value: root.rec.outputPath ?? ""
-                onClicked: root.pick(recFolderPicker)
-            }
-
-            StageHeading { text: "How"; aside: "Formats and units" }
-
             StageDropdownRow {
                 visible: Features.weather
-                tag: "Weather"; tagIcon: "sunny"; tagColor: Colors.tertiaryContainer; tagInk: Colors.tertiaryContainerText; tagWidth: 118
+                icon: "thermostat"
                 title: "Units"
                 subtitle: "Temperature, wind and distance"
                 options: ["Metric (°C)", "Imperial (°F)"]
@@ -406,30 +378,9 @@ Item {
                 onPicked: name => root.patch({ useMetric: name === "Metric (°C)" })
             }
 
-            StageNavRow {
-                tag: "Recording"; tagIcon: "screen_record"; tagColor: Colors.secondaryContainer; tagInk: Colors.secondaryContainerText; tagWidth: 118
-                title: "Video"
-                subtitle: [root.rec.codec, (root.rec.muxer ?? "").toUpperCase(), (root.rec.framerate ?? "") + " fps", root.rec.pixelFormat].join(" · ")
-                target: "video"
-            }
-
-            StageRow {
-                tag: "Recording"; tagIcon: "screen_record"; tagColor: Colors.secondaryContainer; tagInk: Colors.secondaryContainerText; tagWidth: 118
-                title: "Record audio"
-                subtitle: root.audioOn ? [root.rec.audioSource, root.rec.audioCodec, root.rec.audioBitrate].join(" · ") : "Video only"
-                target: "audio"
-
-                CustomToogle {
-                    isToggleOn: root.audioOn
-                    onToggled: state => root.patchRec({ audioEnabled: state })
-                }
-            }
-
-            StageHeading { text: "When"; aside: "Timing and feedback" }
-
             StageDropdownRow {
                 visible: Features.weather
-                tag: "Weather"; tagIcon: "sunny"; tagColor: Colors.tertiaryContainer; tagInk: Colors.tertiaryContainerText; tagWidth: 118
+                icon: "update"
                 title: "Update every"
                 subtitle: Features.weather && ServiceWeather.lastUpdated ? "Last updated " + Qt.formatTime(ServiceWeather.lastUpdated, "h:mm AP") : "At least 5 minutes"
                 options: [5, 15, 30, 60].map(m => m + " min")
@@ -439,7 +390,38 @@ Item {
             }
 
             StageSwitchRow {
-                tag: "Screenshots"; tagIcon: "screenshot_region"; tagColor: Colors.primaryContainer; tagInk: Colors.primaryContainerText; tagWidth: 118
+                visible: Features.weather
+                icon: "partly_cloudy_day"
+                title: "Weather panel"
+                subtitle: "Clicking the temperature in the bar opens the weather panel"
+                checked: SettingsConfig.general.barWeatherPanel ?? true
+                onToggled: on => SettingsConfig.general = Object.assign({}, SettingsConfig.general, { barWeatherPanel: on })
+            }
+
+            StageHeading { visible: Features.events; text: "Calendar" }
+
+            StageNavRow {
+                visible: Features.events
+                icon: "event"
+                title: "Online calendars"
+                subtitle: "Google, Outlook, iCloud or any iCal link"
+                value: root.feeds.length === 0 ? "None"
+                    : root.feeds.length === 1 ? "1 calendar" : root.feeds.length + " calendars"
+                target: "calendars"
+            }
+
+            StageHeading { text: "Screenshots" }
+
+            StageNavRow {
+                icon: "folder"
+                title: "Save to"
+                subtitle: "Area, window and full screen"
+                value: root.shot.outputPath ?? ""
+                onClicked: root.pick(shotFolderPicker)
+            }
+
+            StageSwitchRow {
+                icon: "pause_presentation"
                 title: "Freeze the screen while selecting"
                 subtitle: "Area, window and text work on a still frame"
                 checked: root.shot.freeze === true
@@ -447,7 +429,7 @@ Item {
             }
 
             StageRow {
-                tag: "Screenshots"; tagIcon: "screenshot_region"; tagColor: Colors.primaryContainer; tagInk: Colors.primaryContainerText; tagWidth: 118
+                icon: "photo_camera"
                 title: "Shutter sound"
                 subtitle: root.shutterName !== "" ? root.shutterName : "No sound file set"
                 target: "screenshots"
@@ -455,6 +437,35 @@ Item {
                 CustomToogle {
                     isToggleOn: root.shot.soundEnabled ?? false
                     onToggled: state => root.patchShot({ soundEnabled: state })
+                }
+            }
+
+            StageHeading { text: "Recording" }
+
+            StageNavRow {
+                icon: "folder"
+                title: "Save to"
+                subtitle: "Screen recordings"
+                value: root.rec.outputPath ?? ""
+                onClicked: root.pick(recFolderPicker)
+            }
+
+            StageNavRow {
+                icon: "movie"
+                title: "Video"
+                subtitle: [root.rec.codec, (root.rec.muxer ?? "").toUpperCase(), (root.rec.framerate ?? "") + " fps", root.rec.pixelFormat].join(" · ")
+                target: "video"
+            }
+
+            StageRow {
+                icon: "mic"
+                title: "Record audio"
+                subtitle: root.audioOn ? [root.rec.audioSource, root.rec.audioCodec, root.rec.audioBitrate].join(" · ") : "Video only"
+                target: "audio"
+
+                CustomToogle {
+                    isToggleOn: root.audioOn
+                    onToggled: state => root.patchRec({ audioEnabled: state })
                 }
             }
         }
@@ -666,23 +677,7 @@ Item {
 
             StagePage {
                 stageId: "screenshots"
-                title: "Screenshots"
-
-                StageNavRow {
-                    icon: "folder"
-                    title: "Save to"
-                    value: root.shot.outputPath ?? ""
-                    onClicked: root.pick(shotFolderPicker)
-                }
-
-                StageSwitchRow {
-                    title: "Freeze the screen while selecting"
-                    subtitle: "Area, window and text selection work on a still frame"
-                    checked: root.shot.freeze === true
-                    onToggled: on => root.patchShot({ freeze: on })
-                }
-
-                StageHeading { text: "Shutter sound" }
+                title: "Shutter sound"
 
                 StageSwitchRow {
                     title: "Play a sound"

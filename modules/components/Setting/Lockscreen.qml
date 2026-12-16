@@ -559,7 +559,8 @@ Item {
                             LockLine {
                                 icon: "checklist"
                                 title: "Shows"
-                                value: root.toggles.filter(t => root.cfg[t.key] ?? true).map(t => t.label).join(", ") || "Just the clock"
+                                value: (root.toggles.filter(t => root.cfg[t.key] ?? true).map(t => t.label).join(", ") || "Just the clock")
+                                    + " · " + ((root.fieldStyles.find(f => f.value === (root.cfg.field ?? "split"))?.label ?? "") + " password").trim()
                                 target: "elements"
                             }
                         }
@@ -592,7 +593,7 @@ Item {
                 }
             }
 
-            StageHeading { text: "More" }
+            StageHeading { visible: root.greeterInstalled; text: "More" }
 
             StageNavRow {
                 visible: root.greeterInstalled
@@ -601,13 +602,6 @@ Item {
                 subtitle: "Shown by greetd before you sign in"
                 value: L.LockCatalog.entry(root.activeGreeter).label
                 target: "login"
-            }
-
-            StageNavRow {
-                icon: "build"
-                title: "Rewrite the idle config"
-                subtitle: "If the steps stop firing after a Hyprland update"
-                target: "advanced"
             }
         }
 
@@ -733,26 +727,6 @@ Item {
                     current: root.sleep.dimLevel ?? 10
                     format: v => Math.round(v) + "%"
                     onCommitted: v => root.patchSleep("dimLevel", Math.round(v))
-                }
-            }
-        }
-
-        StageLazy {
-            stageId: "advanced"
-
-            StagePage {
-                stageId: "advanced"
-                title: "Advanced"
-
-                StageNote {
-                    content: "Changes apply by themselves. Rewrite the config if the idle stages stopped working, for example after a Hyprland update."
-                }
-
-                StageNavRow {
-                    icon: "restart_alt"
-                    title: "Rewrite config now"
-                    subtitle: "Regenerates hypridle.conf and restarts it"
-                    onClicked: ServiceIdle.apply()
                 }
             }
         }

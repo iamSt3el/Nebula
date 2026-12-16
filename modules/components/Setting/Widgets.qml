@@ -165,21 +165,11 @@ Item {
                 onPicked: name => root.patchWidgets({ cardOpacity: root.opacitySteps.find(o => o.label === name).value })
             }
 
-            StageDropdownRow {
-                icon: "width"
-                title: "Note width"
-                subtitle: root.cardWidth + " px"
-                options: root.noteWidths.map(o => o.label)
-                current: root.noteWidths.find(o => o.value === root.cardWidth)?.label ?? ""
-                dropdownWidth: 160
-                onPicked: name => root.set("notesCardWidth", root.noteWidths.find(o => o.label === name).value)
-            }
-
             StageHeading { text: "Also on the desktop" }
 
             StageRow {
                 icon: "graphic_eq"
-                title: "Music visualizer"
+                title: "Music visualiser"
                 subtitle: (root.general.musicVisStyle ?? "Wave") + " · " + (root.general.musicVisColor ?? "Primary") + " · " + (root.general.musicVisFps ?? "30 fps") + " · " + (root.general.musicVisBars ?? 60) + " bars · " + (root.general.musicVisEdge ?? "bottom")
                 target: "visualizer"
 
@@ -192,17 +182,19 @@ Item {
             StageNavRow {
                 visible: Features.notes
                 icon: root.side === "R" ? "align_horizontal_right" : "align_horizontal_left"
-                title: "Where notes sit"
-                subtitle: (root.side === "R" ? "Right" : "Left") + " edge · " + (root.stacked ? "stacked from the " + root.anchorAt + " · " + root.gap + " px apart" : "placed freely")
+                title: "Desk notes"
+                subtitle: root.cardWidth + " px wide · " + (root.side === "R" ? "right" : "left") + " edge · " + (root.stacked ? "stacked from the " + root.anchorAt + " · " + root.gap + " px apart" : "placed freely")
                 target: "notesPlacement"
             }
 
-            StageNavRow {
+            StageDropdownRow {
                 icon: "network_check"
-                title: "Network speeds"
+                title: "Network speed updates"
                 subtitle: "How often widgets re-read upload and download"
-                value: root.widgets.networkGraphInterval ?? "2 s"
-                target: "network"
+                options: ["1 s", "2 s", "5 s", "10 s", "30 s"]
+                current: root.widgets.networkGraphInterval ?? "2 s"
+                dropdownWidth: 160
+                onPicked: name => root.patchWidgets({ networkGraphInterval: name })
             }
         }
 
@@ -211,11 +203,11 @@ Item {
 
             StagePage {
                 stageId: "visualizer"
-                title: "Music visualizer"
+                title: "Music visualiser"
 
                 StageSwitchRow {
                     icon: "graphic_eq"
-                    title: "Show the visualizer"
+                    title: "Show the visualiser"
                     subtitle: "Audio bars along the bottom of the desktop"
                     checked: root.visOn
                     onToggled: on => Features.set("visualiser", on)
@@ -371,28 +363,21 @@ Item {
         }
 
         StageLazy {
-            stageId: "network"
-
-            StagePage {
-                stageId: "network"
-                title: "Network speeds"
-
-                StageDropdownRow {
-                    title: "Update every"
-                    subtitle: "How often the speeds are re-read"
-                    options: ["1 s", "2 s", "5 s", "10 s", "30 s"]
-                    current: root.widgets.networkGraphInterval ?? "2 s"
-                    onPicked: name => root.patchWidgets({ networkGraphInterval: name })
-                }
-            }
-        }
-
-        StageLazy {
             stageId: "notesPlacement"
 
             StagePage {
                 stageId: "notesPlacement"
-                title: "Placement"
+                title: "Desk notes"
+
+                StageDropdownRow {
+                    icon: "width"
+                    title: "Note width"
+                    subtitle: root.cardWidth + " px"
+                    options: root.noteWidths.map(o => o.label)
+                    current: root.noteWidths.find(o => o.value === root.cardWidth)?.label ?? ""
+                    dropdownWidth: 160
+                    onPicked: name => root.set("notesCardWidth", root.noteWidths.find(o => o.label === name).value)
+                }
 
                 StageDropdownRow {
                     icon: root.side === "R" ? "align_horizontal_right" : "align_horizontal_left"

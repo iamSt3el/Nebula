@@ -80,33 +80,6 @@ PanelWindow{
         return out
     }
 
-    function farewellBlocks() {
-        const out = []
-        if (!layout.visible)
-            return out
-        for (const s of layout.surfaces) {
-            if (!s.visible || !s.present || s.reveal < 0.9)
-                continue
-            for (const b of s.visibleBlocks) {
-                if (b.width < 1)
-                    continue
-                const r = s.blockRect(b)
-                const half = Math.min(r.width, r.height) / 2
-                out.push({ x: r.x, y: r.y, w: r.width, h: r.height, edge: s.edge,
-                           radius: b.isPill ? Math.min(half, b.pillRadius) : Math.min(half, 10),
-                           clock: (b.itemIds ?? []).some(i => String(i).indexOf("clock") === 0) })
-            }
-        }
-        return out
-    }
-
-    Connections {
-        target: ServiceFarewell
-        function onCollect() {
-            ServiceFarewell.setBlocks(layout.screen.name, layout.farewellBlocks())
-        }
-    }
-
     signal panelYield(Item from)
 
     property int panelClock: 0

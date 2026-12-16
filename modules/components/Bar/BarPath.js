@@ -275,8 +275,10 @@ function sdfTabs(ts, segs, o) {
         const pull = rMax + blockCorner
         const dl = t.x - t.bx
         const dr = t.bx + t.bw - (t.x + t.w)
-        const x0 = dl > 0.5 && dl < pull && (t.gl ?? 0) < pull && t.bx >= (t.limL ?? -Infinity) - 0.5 ? t.bx : t.x
-        const x1 = dr > 0.5 && dr < pull && (t.gr ?? 0) < pull && t.bx + t.bw <= (t.limR ?? Infinity) + 0.5 ? t.bx + t.bw : t.x + t.w
+        const gl = t.gl ?? 0
+        const gr = t.gr ?? 0
+        const x0 = dl > 0.5 && dl < pull && gl > 0.5 && gl < pull && t.bx >= (t.limL ?? -Infinity) - 0.5 ? t.bx : t.x
+        const x1 = dr > 0.5 && dr < pull && gr > 0.5 && gr < pull && t.bx + t.bw <= (t.limR ?? Infinity) + 0.5 ? t.bx + t.bw : t.x + t.w
         t = Object.assign({}, t, { x: x0, w: x1 - x0 })
         const half = t.w / 2
         const X = t.x + t.w

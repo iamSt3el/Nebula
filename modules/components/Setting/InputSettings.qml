@@ -311,44 +311,17 @@ Item {
 
             HyprTargetRow { area: "input"; visible: root.inputOn }
 
-            HyprTargetRow { area: "binds"; visible: root.bindsOn }
-
-            StageFieldRow {
-                visible: root.bindsOn
-                icon: "search"
-                title: "Find a shortcut"
-                subtitle: "An action, a key or part of a command"
-                fieldWidth: 260
-                allowEmpty: true
-                placeholder: "Search"
-                onTypedChanged: root.query = typed.trim()
-            }
-
-            StageHeading {
-                visible: root.bindsOn && root.query !== ""
-                text: root.matches.length === 0 ? "Nothing matches" : "Matches"
-                aside: root.matches.length > 0 ? String(root.matches.length) : ""
-            }
-
-            Repeater {
-                model: root.bindsOn ? root.matches : []
-                BindRow {
-                    required property var modelData
-                    entry: modelData
-                }
-            }
 
             DeviceCard {
+                visible: root.inputOn
                 Layout.topMargin: 10
                 icon: "keyboard"
                 lead: true
-                title: root.inputOn ? "Keyboard" : "Keyboard shortcuts"
-                subtitle: !root.inputOn ? root.keyCount + " shortcuts"
-                    : (ServiceHyprConfig.keyboardName !== "" ? ServiceHyprConfig.keyboardName + " · " : "") + root.layoutCodes.map(c => root.layoutName(c)).join(", ")
-                target: root.inputOn ? "keyboard" : ""
+                title: "Keyboard"
+                subtitle: (ServiceHyprConfig.keyboardName !== "" ? ServiceHyprConfig.keyboardName + " · " : "") + root.layoutCodes.map(c => root.layoutName(c)).join(", ")
+                target: "keyboard"
 
                 Flow {
-                    visible: root.inputOn
                     Layout.fillWidth: true
                     spacing: 8
 
@@ -439,9 +412,111 @@ Item {
                     }
                 }
 
-                StageHeading {
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 12
+                    spacing: 8
+
+                    CustomText {
+                        Layout.fillWidth: true
+                        content: "Key repeat: wait " + ServiceHyprConfig.value("input.repeat_delay", 600) + " ms, then " + ServiceHyprConfig.value("input.repeat_rate", 25) + " a second"
+                            + (ServiceHyprConfig.value("input.numlock_by_default", false) ? " · Num Lock on at login" : "")
+                        size: 12
+                        wrapMode: Text.WordWrap
+                        customColor: Colors.outline
+                    }
+
+
+                }
+            }
+
+            DeviceCard {
+                visible: root.inputOn
+                Layout.topMargin: 10
+                icon: "mouse"
+                title: "Mouse"
+                subtitle: ServiceHyprConfig.mouseName !== "" ? ServiceHyprConfig.mouseName : "Speed, acceleration and scrolling"
+                target: "mouse"
+
+                HyprSliderRow {
+                    title: "Pointer speed"
+                    path: "input.sensitivity"
+                    from: -1; to: 1; step: 0.05; decimals: 2
+                }
+            }
+
+            DeviceCard {
+                visible: root.inputOn && ServiceHyprConfig.hasTouchpad
+                Layout.topMargin: 10
+                icon: "touchpad_mouse"
+                title: "Touchpad"
+                subtitle: ServiceHyprConfig.touchpadName !== "" ? ServiceHyprConfig.touchpadName : "Taps, fingers and swipes"
+                target: "touchpad"
+
+                HyprToggleRow {
+                    title: "Tap to click"
+                    path: "input.touchpad.tap_to_click"
+                }
+            }
+
+            StageGap {}
+
+            StageNavRow {
+                visible: root.inputOn
+                icon: "arrow_selector_tool"
+                title: "Cursor"
+                subtitle: ServiceHyprConfig.cursorTheme + " · " + ServiceHyprConfig.cursorSize + " px"
+                target: "cursor"
+            }
+
+            StageNavRow {
+                visible: root.bindsOn
+                icon: "keyboard_command_key"
+                title: "Shortcuts"
+                subtitle: "Find, change and add keyboard and mouse shortcuts"
+                value: (root.keyCount + root.mouseBinds.length) + (root.changed.length > 0 ? " · " + root.changed.length + " changed" : "")
+                target: "shortcuts"
+            }
+
+        }
+
+        StageLazy {
+            stageId: "shortcuts"
+
+            StagePage {
+                stageId: "shortcuts"
+                title: "Shortcuts"
+
+                HyprTargetRow { area: "binds"; visible: root.bindsOn }
+
+                StageFieldRow {
                     visible: root.bindsOn
-                    text: "Shortcuts on the keyboard"
+                    icon: "search"
+                    title: "Find a shortcut"
+                    subtitle: "An action, a key or part of a command"
+                    fieldWidth: 260
+                    allowEmpty: true
+                    placeholder: "Search"
+                    onTypedChanged: root.query = typed.trim()
+                }
+
+                StageHeading {
+                    visible: root.bindsOn && root.query !== ""
+                    text: root.matches.length === 0 ? "Nothing matches" : "Matches"
+                    aside: root.matches.length > 0 ? String(root.matches.length) : ""
+                }
+
+                Repeater {
+                    model: root.bindsOn ? root.matches : []
+                    BindRow {
+                        required property var modelData
+                        entry: modelData
+                    }
+                }
+
+                StageHeading {
+                    text: "Keyboard"
                     aside: root.keyCount + (root.changed.length > 0 ? " · " + root.changed.length + " changed by you" : "")
                 }
 
@@ -510,20 +585,10 @@ Item {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.topMargin: 12
+                    Layout.topMargin: 6
                     spacing: 8
 
-                    CustomText {
-                        visible: root.inputOn
-                        Layout.fillWidth: true
-                        content: "Key repeat: wait " + ServiceHyprConfig.value("input.repeat_delay", 600) + " ms, then " + ServiceHyprConfig.value("input.repeat_rate", 25) + " a second"
-                            + (ServiceHyprConfig.value("input.numlock_by_default", false) ? " · Num Lock on at login" : "")
-                        size: 12
-                        wrapMode: Text.WordWrap
-                        customColor: Colors.outline
-                    }
-
-                    Item { visible: !root.inputOn; Layout.fillWidth: true }
+                    Item { Layout.fillWidth: true }
 
                     M3Button {
                         visible: root.bindsOn && root.changed.length > 0
@@ -541,48 +606,9 @@ Item {
                         onClicked: editor.openFor(null)
                     }
                 }
-            }
-
-            DeviceCard {
-                Layout.topMargin: 10
-                icon: "mouse"
-                title: root.inputOn ? "Mouse" : "Mouse shortcuts"
-                subtitle: !root.inputOn ? root.mouseBinds.length + " shortcuts"
-                    : ServiceHyprConfig.mouseName !== "" ? ServiceHyprConfig.mouseName : "Speed, acceleration and focus"
-                target: root.inputOn ? "mouse" : ""
-
-                HyprSliderRow {
-                    visible: root.inputOn
-                    title: "Pointer speed"
-                    path: "input.sensitivity"
-                    from: -1; to: 1; step: 0.05; decimals: 2
-                }
-
-                HyprChoiceRow {
-                    visible: root.inputOn
-                    title: "Acceleration"
-                    subtitle: "Flat moves the same distance at any speed"
-                    path: "input.accel_profile"
-                    emptyValue: "adaptive"
-                    model: [{ value: "adaptive", label: "Adaptive" }, { value: "flat", label: "Flat" }]
-                }
-
-                HyprChoiceRow {
-                    visible: root.inputOn
-                    title: "Focus follows the mouse"
-                    subtitle: "Hover focuses whatever is under the pointer; Click waits for a click"
-                    path: "input.follow_mouse"
-                    model: [
-                        { value: 0, label: "Click" },
-                        { value: 1, label: "Hover" },
-                        { value: 2, label: "Detached" },
-                        { value: 3, label: "Separate" }
-                    ]
-                }
 
                 StageHeading {
-                    visible: root.bindsOn
-                    text: "Shortcuts on the mouse"
+                    text: "Mouse"
                     aside: String(root.mouseBinds.length)
                 }
 
@@ -598,59 +624,12 @@ Item {
                         entry: modelData
                     }
                 }
-            }
 
-            DeviceCard {
-                visible: root.inputOn && ServiceHyprConfig.hasTouchpad
-                Layout.topMargin: 10
-                icon: "touchpad_mouse"
-                title: "Touchpad"
-                subtitle: ServiceHyprConfig.touchpadName !== "" ? ServiceHyprConfig.touchpadName : "Taps, fingers and swipes"
-                target: "touchpad"
-
-                HyprToggleRow {
-                    title: "Tap to click"
-                    path: "input.touchpad.tap_to_click"
+                StageNote {
+                    visible: root.bindsOn
+                    content: "Shortcut changes go into " + ServiceHyprConfig.prettyPath(ServiceHyprConfig.fileOf("binds"))
+                        + ". Your own keybind lines are never rewritten; a changed shortcut is unbound and bound again there."
                 }
-
-                HyprToggleRow {
-                    title: "Natural scrolling"
-                    subtitle: "Content moves with your fingers"
-                    path: "input.touchpad.natural_scroll"
-                }
-
-                HyprToggleRow {
-                    title: "Ignore while typing"
-                    path: "input.touchpad.disable_while_typing"
-                }
-
-                StageHeading { text: "Gestures" }
-
-                HyprToggleRow {
-                    title: "Invert workspace swipe"
-                    path: "gestures.workspace_swipe_invert"
-                }
-
-                HyprToggleRow {
-                    title: "Swipe past the last workspace to make a new one"
-                    path: "gestures.workspace_swipe_create_new"
-                }
-            }
-
-            StageGap {}
-
-            StageNavRow {
-                visible: root.inputOn
-                icon: "arrow_selector_tool"
-                title: "Cursor"
-                subtitle: ServiceHyprConfig.cursorTheme + " · " + ServiceHyprConfig.cursorSize + " px"
-                target: "cursor"
-            }
-
-            StageNote {
-                visible: root.bindsOn
-                content: "Shortcut changes go into " + ServiceHyprConfig.prettyPath(ServiceHyprConfig.fileOf("binds"))
-                    + ". Your own keybind lines are never rewritten; a changed shortcut is unbound and bound again there."
             }
         }
 
@@ -803,9 +782,10 @@ Item {
                     path: "input.natural_scroll"
                 }
 
-                StageHeading { text: "Focus" }
+                StageHeading { visible: !Features.hyprWindows; text: "Focus" }
 
                 HyprChoiceRow {
+                    visible: !Features.hyprWindows
                     title: "Focus follows the mouse"
                     subtitle: "Hover focuses whatever is under the pointer; Click waits for a click"
                     path: "input.follow_mouse"
@@ -818,6 +798,7 @@ Item {
                 }
 
                 HyprChoiceRow {
+                    visible: !Features.hyprWindows
                     title: "After closing a window"
                     subtitle: "Which window gets focus next"
                     path: "input.focus_on_close"

@@ -335,16 +335,6 @@ Item {
                 target: "save"
             }
 
-            StageNavRow {
-                icon: "upload_file"
-                title: "Import a Nebula layout"
-                subtitle: "A .json file someone shared"
-                onClicked: {
-                    GlobalStates.fileDialogOpen = true
-                    importPicker.open()
-                }
-            }
-
             StageHeading { text: "Switching" }
 
             StageSwitchRow {
@@ -357,6 +347,18 @@ Item {
 
             StageNote {
                 content: "Super + Alt + ] and Super + Alt + [ step through your layouts."
+            }
+
+            StageHeading { text: "Files" }
+
+            StageNavRow {
+                icon: "upload_file"
+                title: "Import a Nebula layout"
+                subtitle: "A .json file someone shared"
+                onClicked: {
+                    GlobalStates.fileDialogOpen = true
+                    importPicker.open()
+                }
             }
 
             StageNavRow {

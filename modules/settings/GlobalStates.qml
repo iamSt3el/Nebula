@@ -70,6 +70,7 @@ Singleton{
     property bool settingsOpen: false
     property bool booksOpen: false
     property int  settingsPage: 0
+    property string settingsStage: ""
     property int quickSettingsPage: -1
     property rect quickSettingsFrom: Qt.rect(0, 0, 0, 0)
     property string quickSettingsScreen: ""
@@ -191,7 +192,6 @@ Singleton{
     property bool wallpaperOpen: false
     property bool lockSelectorOpen: false
     property bool toolsWidgetOpen: false
-    property bool shutdownWindow: false
     property bool fileDialogOpen: false
     property bool wallpaperShown: false
     property var wallJumpOrigin: null
@@ -213,7 +213,6 @@ Singleton{
     property bool liveTextOpen: false
     readonly property bool capturing: root.toolsWidgetOpen || root.areaSelectOpen || root.liveTextOpen
     property bool sessionLocked: false
-    property bool cheatSheetOpen: false
     property bool overviewOpen: false
     property bool phoneOpen: false
     property bool phoneBrowserOpen: false

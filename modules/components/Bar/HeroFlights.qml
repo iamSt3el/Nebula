@@ -147,7 +147,7 @@ Item {
             if (d && s.item.visible && s.item.width > 0 && d.item.width > 0)
                 out.push({ src: s.item, dst: d.item, clip: d.clip ?? null, clipR: d.clipRadius ?? 0, tag: d, fallback: s.key === "heading" })
         }
-        return out.some(q => !q.fallback) ? out.filter(q => !q.fallback) : out
+        return out.filter(q => !q.fallback || !out.some(o => !o.fallback && o.src === q.src))
     }
 
     function fly(opening) {

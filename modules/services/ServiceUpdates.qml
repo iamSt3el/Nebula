@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import qs.modules.settings
+import qs.modules.utils
 
 Singleton {
     id: root
@@ -84,7 +85,7 @@ Singleton {
         const body = (n === 1 ? "1 new change" : n + " new changes") + (first !== "" ? ". Latest: " + first : "")
         const title = root.latestVersion !== "" && root.latestVersion !== root.version
             ? "Nebula " + root.latestVersion + " is ready" : "Nebula update ready"
-        notifyProc.command = ["notify-send", "--app-name=Nebula", "--app-icon=" + Quickshell.shellDir + "/assets/applications/nebula-settings.svg",
+        notifyProc.command = ["notify-send", "--app-name=Nebula", "--app-icon=" + SettingsAppIcon.path,
                               "--action=update=Update", "--action=later=Later", "--wait",
                               title, body]
         notifyProc.running = true

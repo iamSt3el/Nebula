@@ -7,14 +7,14 @@ layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
     vec2 itemSize;
-    vec2 imageSize;
+    vec2 texSize;
     float radius;
 };
 
 layout(binding = 1) uniform sampler2D source;
 
 void main() {
-    vec2 img = max(imageSize, vec2(1.0));
+    vec2 img = max(texSize, vec2(1.0));
     float s = max(itemSize.x / img.x, itemSize.y / img.y);
     vec2 vis = itemSize / (img * s);
     vec2 uv = (1.0 - vis) * 0.5 + qt_TexCoord0 * vis;

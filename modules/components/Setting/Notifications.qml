@@ -12,7 +12,6 @@ Item {
     anchors.fill: parent
 
     readonly property var notif: SettingsConfig.notifications ?? ({})
-    readonly property var game: SettingsConfig.gameMode ?? ({})
     readonly property bool popupsOn: root.notif.showBanners ?? true
     readonly property bool soundOn: root.notif.playSound ?? false
     readonly property string soundName: (root.notif.soundPath ?? "") === "" ? "" : root.notif.soundPath.split("/").pop()
@@ -22,10 +21,6 @@ Item {
 
     function patch(p) {
         SettingsConfig.notifications = Object.assign({}, SettingsConfig.notifications, p)
-    }
-
-    function patchGame(p) {
-        SettingsConfig.gameMode = Object.assign({}, SettingsConfig.gameMode, p)
     }
 
     FileDialog {
@@ -51,18 +46,6 @@ Item {
                 onToggled: on => root.patch({ doNotDisturb: on })
             }
 
-            StageRow {
-                icon: "sports_esports"
-                title: "Game mode"
-                subtitle: "Hides the bar and widgets, holds back popups"
-                target: "game"
-
-                CustomToogle {
-                    isToggleOn: ServiceGameMode.active
-                    onToggled: state => ServiceGameMode.active = state
-                }
-            }
-
             StageGap {}
 
             StageNavRow {
@@ -80,12 +63,12 @@ Item {
                 target: "sound"
             }
 
-            StageNavRow {
+            StageSwitchRow {
                 icon: "inbox"
                 title: "Notification center"
-                subtitle: "Where every notification is kept"
-                value: (root.notif.showInCenter ?? true) ? "On" : "Off"
-                target: "center"
+                subtitle: "Keep every notification there; open it from the bell in the bar"
+                checked: root.notif.showInCenter ?? true
+                onToggled: on => root.patch({ showInCenter: on })
             }
         }
 
@@ -170,72 +153,5 @@ Item {
             }
         }
 
-        StageLazy {
-            stageId: "center"
-
-            StagePage {
-                stageId: "center"
-                title: "Notification center"
-
-                StageSwitchRow {
-                    title: "Keep notifications in the center"
-                    subtitle: "Open it from the bell in the bar"
-                    checked: root.notif.showInCenter ?? true
-                    onToggled: on => root.patch({ showInCenter: on })
-                }
-            }
-        }
-
-        StageLazy {
-            stageId: "game"
-
-            StagePage {
-                stageId: "game"
-                title: "Game mode"
-
-                StageHero {
-                    tone: ServiceGameMode.active ? "primary" : "plain"
-                    icon: "sports_esports"
-                    title: ServiceGameMode.active ? "Game mode is on" : "Game mode is off"
-                    subtitle: "Turn it off again with your settings shortcut"
-
-                    M3Button {
-                        icon: ServiceGameMode.active ? "stop" : "play_arrow"
-                        label: ServiceGameMode.active ? "Turn off" : "Turn on"
-                        onClicked: ServiceGameMode.active = !ServiceGameMode.active
-                    }
-                }
-
-                StageHeading { text: "While it is on" }
-
-                StageSwitchRow {
-                    title: "Hide the bar"
-                    subtitle: "Window gaps drop to zero too"
-                    checked: root.game.hideBar ?? true
-                    onToggled: on => root.patchGame({ hideBar: on })
-                }
-
-                StageSwitchRow {
-                    title: "Hide widgets and dock"
-                    subtitle: "Desktop widgets, the dock and the music visualizer"
-                    checked: root.game.hideWidgets ?? true
-                    onToggled: on => root.patchGame({ hideWidgets: on })
-                }
-
-                StageSwitchRow {
-                    title: "Do not disturb"
-                    subtitle: "Popups wait; they still reach the notification center"
-                    checked: root.game.dnd ?? true
-                    onToggled: on => root.patchGame({ dnd: on })
-                }
-
-                StageSwitchRow {
-                    title: "Performance tweaks"
-                    subtitle: "No blur, shadows or animations; your Hyprland config reloads on exit"
-                    checked: root.game.hyprPerf ?? true
-                    onToggled: on => root.patchGame({ hyprPerf: on })
-                }
-            }
-        }
     }
 }

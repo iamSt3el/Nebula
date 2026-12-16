@@ -70,31 +70,30 @@ Item {
 
     readonly property var navSections: [
         { label: "Look",    indices: [0, 3, 14] },
-        { label: "System",  indices: [1, 2, 12, 20] },
+        { label: "System",  indices: [20, 1, 2, 12] },
         { label: "Desktop", indices: [15, 16, 17].filter(p => root.hyprPageOn(p)) },
         { label: "Connect", indices: [4, 5] },
         { label: "More",    indices: [6, 8] }
     ].filter(g => g.indices.length > 0)
 
     readonly property var merges: [
-        { pages: [0, 9], name: "Appearance", icon: "palette", tabs: ["Wallpaper & colours", "Fonts & bar"] },
-        { pages: [3, 13], name: "Widgets", icon: "widgets", tabs: ["Widgets", "Sticky notes"] },
-        { pages: [12, 10], name: "Lock & sleep", icon: "lock", tabs: ["Lock screen", "Sleep"] },
-        Features.hyprInput && Features.hyprBinds
-            ? { pages: [17, 18], name: "Keyboard & mouse", icon: "keyboard", tabs: ["Mouse & keyboard", "Shortcuts"] }
-            : { pages: [17], name: Features.hyprInput ? "Keyboard & mouse" : "Shortcuts", icon: "keyboard",
-                tabs: [Features.hyprInput ? "Mouse & keyboard" : "Shortcuts"] },
-        { pages: [6, 7], name: "Built-in apps", icon: "apps", tabs: ["Weather", "Screenshots & recording"] },
-        { pages: [8, 11], name: "About", icon: "info", tabs: ["Nebula", "Storage"] }
+        { pages: [0], name: "Appearance", icon: "palette" },
+        { pages: [3], name: "Widgets", icon: "widgets" },
+        { pages: [12], name: "Lock & sleep", icon: "lock" },
+        { pages: [17], name: Features.hyprInput ? "Keyboard & mouse" : "Shortcuts", icon: "keyboard" },
+        { pages: [6], name: "Built-in apps", icon: "apps" },
+        { pages: [8], name: "About", icon: "info" }
     ]
+
+    readonly property var aliases: ({ 7: 6, 9: 0, 10: 12, 11: 8, 13: 3, 18: 17 })
 
     function mergeOf(p) {
         return root.merges.find(m => m.pages.indexOf(p) >= 0) ?? null
     }
 
     function leadOf(p) {
-        const m = root.mergeOf(p)
-        return m ? m.pages[0] : p
+        const a = root.aliases[p]
+        return a === undefined ? p : a
     }
 
     function nameOf(p) {
@@ -118,7 +117,7 @@ Item {
 
     function placeOf(p) {
         const m = root.mergeOf(p)
-        return m ? m.name + "  ›  " + m.tabs[m.pages.indexOf(p)] : (Settings.pages[p]?.name ?? "")
+        return m ? m.name : (Settings.pages[p]?.name ?? "")
     }
 
 
@@ -423,10 +422,10 @@ Item {
             return []
         const out = []
         for (let p = 0; p < Settings.pages.length; p++) {
-            if (!root.hyprPageOn(p))
+            if (!root.hyprPageOn(p) || root.aliases[p] !== undefined)
                 continue
             const m = root.mergeOf(p)
-            const names = [Settings.pages[p].name].concat(m ? [m.name, m.tabs[m.pages.indexOf(p)]] : [])
+            const names = [Settings.pages[p].name].concat(m ? [m.name] : [])
             const at = names.map(n => n.toLowerCase().indexOf(q)).filter(i => i >= 0).sort((a, b) => a - b)[0] ?? -1
             if (at >= 0)
                 out.push({ page: p, section: "", label: root.placeOf(p), isPage: true, rank: at === 0 ? 0 : 1 })

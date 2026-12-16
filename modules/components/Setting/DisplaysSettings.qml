@@ -218,11 +218,16 @@ Item {
 
             StageGap {}
 
-            StageNavRow {
-                icon: "tune"
-                title: "All displays"
-                subtitle: "Variable refresh rate mode"
-                target: "all"
+            HyprChoiceRow {
+                title: "Variable refresh rate"
+                subtitle: "For every display that supports it; each display can also turn it off for itself"
+                path: "misc.vrr"
+                model: [
+                    { value: 0, label: "Off" },
+                    { value: 1, label: "Always" },
+                    { value: 2, label: "Fullscreen" },
+                    { value: 3, label: "Games" }
+                ]
             }
 
             StageNavRow {
@@ -309,7 +314,7 @@ Item {
                 StageSwitchRow {
                     enabled: !root.sel?.disabled
                     title: "Variable refresh rate"
-                    subtitle: "Lets games and video set the refresh rate; some panels flicker with it"
+                    subtitle: "Follows the all-displays setting: " + (({ 0: "off", 1: "always", 2: "fullscreen only", 3: "games only" })[Number(ServiceHyprConfig.value("misc.vrr", 0))] ?? "off") + ". Some panels flicker with it"
                     checked: !!root.sel?.vrr
                     onToggled: on => ServiceHyprConfig.setMonitor(root.sel.name, { vrr: on ? 1 : 0 })
                 }
@@ -361,27 +366,6 @@ Item {
             }
         }
 
-        StageLazy {
-            stageId: "all"
-
-            StagePage {
-                stageId: "all"
-                title: "All displays"
-
-                HyprChoiceRow {
-                    autoRadius: false; topRadius: 20; bottomRadius: 20
-                    title: "Variable refresh rate mode"
-                    subtitle: "Applies to displays that support it"
-                    path: "misc.vrr"
-                    model: [
-                        { value: 0, label: "Off" },
-                        { value: 1, label: "Always" },
-                        { value: 2, label: "Fullscreen" },
-                        { value: 3, label: "Games" }
-                    ]
-                }
-            }
-        }
     }
 
     Rectangle {

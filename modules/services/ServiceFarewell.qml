@@ -13,8 +13,6 @@ Singleton {
     property bool available: false
     property int phase: 0
     property string action: ""
-    property var walls: ({})
-    property var blocks: ({})
     property int held: 0
     readonly property bool busy: root.phase > 0
     readonly property bool enabled: SettingsConfig.general?.shutdownAnimation ?? true
@@ -25,8 +23,6 @@ Singleton {
         shutdown: ["systemctl", "poweroff"],
         firmware: ["systemctl", "reboot", "--firmware-setup"]
     })
-
-    signal collect()
 
     function execute(action, watched) {
         if (action === "logout")
@@ -43,8 +39,6 @@ Singleton {
         failsafe.stop()
         authWait.stop()
         root.phase = 0
-        root.walls = ({})
-        root.blocks = ({})
     }
 
     Process {
@@ -74,24 +68,10 @@ Singleton {
             return
         }
         root.action = action
-        root.walls = ({})
-        root.blocks = ({})
         root.held = 0
         root.phase = 1
         Hyprland.refreshToplevels()
         settle.restart()
-    }
-
-    function setWall(name, grab) {
-        const w = Object.assign({}, root.walls)
-        w[name] = grab
-        root.walls = w
-    }
-
-    function setBlocks(name, list) {
-        const b = Object.assign({}, root.blocks)
-        b[name] = list
-        root.blocks = b
     }
 
     function frameHeld() {
@@ -106,7 +86,6 @@ Singleton {
         id: settle
         interval: 520
         onTriggered: {
-            root.collect()
             root.phase = 2
             captureFallback.restart()
         }

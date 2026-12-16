@@ -116,6 +116,32 @@ Item {
         view.fxDone()
     }
 
+    function hasStage(stageId) {
+        const kids = view.children
+        for (let i = 0; i < kids.length; i++)
+            if (kids[i].stageId === stageId)
+                return true
+        return false
+    }
+
+    function takePending() {
+        const want = GlobalStates.settingsStage
+        if (want === "" || !view.hasStage(want))
+            return
+        GlobalStates.settingsStage = ""
+        view.finish()
+        view.lastOp = "push"
+        view.lastFrom = "front"
+        view.stack = ["front", want]
+    }
+
+    Component.onCompleted: Qt.callLater(view.takePending)
+
+    Connections {
+        target: GlobalStates
+        function onSettingsStageChanged() { view.takePending() }
+    }
+
     function activePage() {
         const kids = view.children
         for (let i = 0; i < kids.length; i++) {

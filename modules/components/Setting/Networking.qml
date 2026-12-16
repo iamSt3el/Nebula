@@ -341,6 +341,20 @@ Item {
         StagePage {
             stageId: "front"
 
+            StageSwitchRow {
+                icon: root.wifiOn ? "wifi" : "wifi_off"
+                title: "Wi-Fi"
+                subtitle: !root.hardwareOn ? "Blocked by the hardware switch"
+                    : root.wifiOn ? (root.current ? "On · " + root.current.name : "On · not joined") : "Off"
+                checked: root.wifiOn
+                onToggled: on => {
+                    if (root.hardwareOn)
+                        Networking.wifiEnabled = on
+                }
+            }
+
+            StageGap {}
+
             StageNavRow {
                 visible: root.wiredUp
                 tonal: !root.wifiFirst
@@ -366,19 +380,6 @@ Item {
                 subtitle: root.wifiOn ? "Pick a network below" : "Turn on Wi-Fi or plug in a cable"
             }
 
-            StageGap {}
-
-            StageSwitchRow {
-                icon: root.wifiOn ? "wifi" : "wifi_off"
-                title: "Wi-Fi"
-                subtitle: !root.hardwareOn ? "Blocked by the hardware switch"
-                    : root.wifiOn ? (root.current ? "On · " + root.current.name : "On · not joined") : "Off"
-                checked: root.wifiOn
-                onToggled: on => {
-                    if (root.hardwareOn)
-                        Networking.wifiEnabled = on
-                }
-            }
 
             StageHeading {
                 visible: root.wifiOn

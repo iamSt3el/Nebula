@@ -82,7 +82,7 @@ Item {
         anchors.centerIn: parent
         visible: !m.capsule && !m.digits
         content: m.icon
-        iconSize: Math.round(m.iconPx * 0.78)
+        iconSize: Math.round(m.iconPx * 0.68)
         fill: 1
         customColor: m.ink
     }

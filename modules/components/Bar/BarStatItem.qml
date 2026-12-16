@@ -33,7 +33,6 @@ Item {
     readonly property bool shaped: root.style === "shape"
     readonly property string shapeName: BarLayout.opt(root.itemId, "shape") ?? root.defaultShape
     readonly property bool filled: BarLayout.opt(root.itemId, "meter") === "fill"
-    readonly property bool swept: BarLayout.opt(root.itemId, "meter") === "sweep"
     readonly property real angle: BarLayout.itemStyle(root.itemId, "rotate", 0)
     readonly property bool showIcon: BarLayout.opt(root.itemId, "showIcon") !== false
     readonly property bool showValue: !root.shaped && BarLayout.opt(root.itemId, "showValue") !== false
@@ -43,7 +42,7 @@ Item {
     readonly property bool bigShape: root.shaped && !!root.host && root.host.split === true
     readonly property string plateShape: root.bigShape ? root.shapeName : ""
     readonly property bool hoverPlate: false
-    readonly property real plateInset: root.bigShape && !root.filled && !root.swept && bigMeter.item ? bigMeter.item.ring : 0
+    readonly property real plateInset: root.bigShape && !root.filled && bigMeter.item ? bigMeter.item.ring : 0
     readonly property color plateTone: root.bigShape ? (root.host.plateFill ?? Colors.surface) : Colors.surface
 
     readonly property bool vertical: !!root.host && root.host.vertical === true
@@ -173,7 +172,6 @@ Item {
         shape: root.shapeName
         thickness: BarLayout.opt(root.itemId, "thickness") ?? -1
         filled: root.filled
-        sweep: root.swept
         angle: root.angle
         icon: root.icon
         showIcon: root.showIcon

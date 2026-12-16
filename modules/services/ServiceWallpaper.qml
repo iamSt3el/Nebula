@@ -22,8 +22,8 @@ Singleton {
             folderModel.folder = Qt.resolvedUrl(wallpaperDir)
         }
     }
-    property string cacheDir: Paths.cache("wallpaper-thumbs")
-    property int thumbSize: 256
+    property string cacheDir: Paths.cache("wallpaper-thumbs-v2")
+    readonly property string thumbBox: "400x250"
     readonly property string cli: Quickshell.shellDir + "/bin/nebula"
     property string scheme: SettingsConfig.theme.matugenScheme
     property string theme: SettingsConfig.theme.matugenTheme
@@ -724,11 +724,9 @@ Singleton {
         downloadedThumbGen.savePath = job.savePath
         downloadedThumbGen.thumbPath = job.thumbPath
         downloadedThumbGen.command = [
-            "convert", job.savePath,
-            "-resize", root.thumbSize + "x" + root.thumbSize + "^",
-            "-gravity", "center",
-            "-extent", root.thumbSize + "x" + root.thumbSize,
-            "-quality", "85",
+            "convert", job.savePath + "[0]",
+            "-thumbnail", root.thumbBox + "^",
+            "-quality", "88",
             job.thumbPath
         ]
         downloadedThumbGen.running = true
@@ -896,13 +894,12 @@ Singleton {
 
         thumbGenerator.originalPath = job.originalPath
         thumbGenerator.thumbPath = job.thumbPath
-        const t = root.thumbSize
+        const box = root.thumbBox.split("x")
         thumbGenerator.command = ServiceVideoWall.isVideo(job.originalPath)
-            ? ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", job.originalPath, "-frames:v", "1",
-               "-vf", "scale=" + t + ":" + t + ":force_original_aspect_ratio=increase,crop=" + t + ":" + t,
-               "-q:v", "4", job.thumbPath]
-            : ["convert", job.originalPath, "-resize", t + "x" + t + "^", "-gravity", "center",
-               "-extent", t + "x" + t, "-quality", "85", job.thumbPath]
+            ? ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-ss", "1", "-i", job.originalPath, "-frames:v", "1",
+               "-vf", "scale=" + box[0] + ":" + box[1] + ":force_original_aspect_ratio=increase:flags=lanczos",
+               "-q:v", "2", "-update", "1", job.thumbPath]
+            : ["convert", job.originalPath + "[0]", "-thumbnail", root.thumbBox + "^", "-quality", "88", job.thumbPath]
         thumbGenerator.running = true
     }
 

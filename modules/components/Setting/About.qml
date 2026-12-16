@@ -588,6 +588,15 @@ Item {
                     title: "Open the folder"
                     onClicked: Quickshell.execDetached(["xdg-open", root.shellDir])
                 }
+
+                StageHeading { text: "Repair" }
+
+                StageNavRow {
+                    icon: "restart_alt"
+                    title: "Rewrite the idle config"
+                    subtitle: "If dimming, locking or suspend stop firing after a Hyprland update. Regenerates hypridle.conf and restarts it"
+                    onClicked: ServiceIdle.apply()
+                }
             }
         }
 
@@ -616,7 +625,10 @@ Item {
                     icon: "keyboard"
                     title: "Keyboard shortcuts"
                     subtitle: "Every shortcut, grouped"
-                    onClicked: GlobalStates.settingsPage = 18
+                    onClicked: {
+                        GlobalStates.settingsStage = "shortcuts"
+                        GlobalStates.settingsPage = 17
+                    }
                 }
             }
         }

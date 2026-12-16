@@ -203,7 +203,9 @@ Item {
                                         }
                                     }
 
+                                    HeroTag { key: card.sel ? "percent" : "-"; item: cardPct; target: true; textMorph: true }
                                     CustomText {
+                                        id: cardPct
                                         content: root.pct(card.modelData.brightness) + (card.sel ? "" : "%")
                                         family: card.sel ? root.displayFamily : Appearance.fontFamily
                                         size: card.sel ? 26 : 14

@@ -73,8 +73,11 @@ Singleton {
             h = Math.max(h, Math.ceil(s.height * s.devicePixelRatio))
         }
         const over = (SettingsConfig.general.wallpaperGlide ?? true) && SettingsConfig.general.wallpaperFill !== "full" ? 1.25 : 1
-        return Qt.size(Math.ceil((w || 1920) * over), h || 1080)
+        const room = root.cameraOn ? root.camHeadroom : 1
+        return Qt.size(Math.ceil((w || 1920) * over * room), Math.ceil((h || 1080) * room))
     }
+
+    readonly property real camHeadroom: 1.15
 
     readonly property bool cameraOn: SettingsConfig.general.wallpaperCamera ?? true
     readonly property string _depthDir: Paths.cache("wallpaper-depth")

@@ -20,18 +20,20 @@ Item {
     readonly property real gapPx: BarLayout.scaleFor(root.iconPx, 18, 6, 3)
     readonly property real padPx: root.plate - root.iconPx
     readonly property bool showPercent: BarLayout.opt(root.itemId, "showPercent") !== false
-    readonly property string style: BarLayout.opt(root.itemId, "style") ?? "icon"
-    readonly property bool cookie: root.style === "cookie" || root.style === "fill" || root.style === "sweep"
+    readonly property string style: {
+        const s = BarLayout.opt(root.itemId, "style") ?? "icon"
+        return s === "sweep" ? "cookie" : s
+    }
+    readonly property bool cookie: root.style === "cookie" || root.style === "fill"
     readonly property bool ring: root.style === "ring"
     readonly property bool capsule: root.style === "capsule"
     readonly property bool level2: root.ring || root.capsule
     readonly property bool meter: root.cookie || root.level2
-    readonly property bool sweep: root.style === "sweep"
     readonly property bool filled: root.style === "fill" || BarLayout.opt(root.itemId, "meter") === "fill"
     readonly property bool bigCookie: root.cookie && !!root.host && root.host.split === true
     readonly property string shapeName: BarLayout.opt(root.itemId, "shape") ?? "sunny"
     readonly property string plateShape: root.bigCookie ? root.shapeName : ""
-    readonly property real plateInset: root.bigCookie && !root.filled && !root.sweep ? sunCookie.ring : 0
+    readonly property real plateInset: root.bigCookie && !root.filled ? sunCookie.ring : 0
     readonly property bool hoverPlate: !root.meter
     property bool armed: false
     property real sunAngle: 0
@@ -101,11 +103,11 @@ Item {
                 shape: root.shapeName
                 thickness: BarLayout.opt(root.itemId, "thickness") ?? -1
                 filled: root.filled
-                sweep: root.sweep
+                iconFit: root.filled ? 1 : 0.88
                 tone: BarLayout.roleColor(BarLayout.opt(root.itemId, "color") ?? "primary")
                 onTone: BarLayout.onRoleColor(BarLayout.opt(root.itemId, "color") ?? "primary")
                 angle: BarLayout.itemStyle(root.itemId, "rotate", 0)
-                icon: "light_mode"
+                icon: root.level > 0.66 ? "brightness_high" : root.level > 0.33 ? "brightness_medium" : "brightness_low"
                 iconAngle: root.sunAngle
                 spins: true
                 iconSize: BarLayout.itemStyle(root.itemId, "iconSize", 0)
@@ -130,17 +132,19 @@ Item {
             }
 
             HeroTag { key: "heading"; item: sunIcon.visible ? sunIcon : sunCookie; owner: root }
+            HeroTag { key: sunText.visible ? "percent" : "-"; item: sunText; owner: root }
             MaterialIconSymbol {
                 id: sunIcon
                 Layout.alignment: Qt.AlignHCenter
                 visible: !root.meter
-                content: root.level > 0.66 ? "brightness_7" : root.level > 0.33 ? "brightness_6" : "brightness_5"
+                content: sunText.visible || root.sideNum ? "brightness_7" : root.level > 0.66 ? "brightness_7" : root.level > 0.33 ? "brightness_6" : "brightness_5"
                 iconSize: root.iconPx
                 customColor: hov.containsMouse ? Colors.primaryContainerText : Colors.surfaceText
                 Behavior on customColor { ColorAnimation { duration: 150 } }
             }
 
             CustomText {
+                id: sunText
                 visible: root.showPercent && !root.vertical && !root.meter
                 Layout.alignment: Qt.AlignHCenter
                 content: Math.round(root.level * 100) + (root.vertical ? "" : "%")

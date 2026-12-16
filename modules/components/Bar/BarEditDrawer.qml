@@ -150,8 +150,8 @@ Item {
         return !!s && s.type === "shape" && (!s.onlyIf || s.onlyIf.values.indexOf(drawer.optValue(s.onlyIf.key)) >= 0)
     }
     readonly property bool rotatable: !drawer.chromeless && drawer.selected !== "" && (drawer.shapedChip
-        || (({ cpu: ["shape"], memory: ["shape"], gpu: ["shape"], temperature: ["shape"], battery: ["shape", "fill", "sweep"],
-               volume: ["cookie", "fill", "sweep"], brightness: ["cookie", "fill", "sweep"] })[BarLayout.baseId(drawer.selected)] ?? []).indexOf(drawer.optValue("style")) >= 0)
+        || (({ cpu: ["shape"], memory: ["shape"], gpu: ["shape"], temperature: ["shape"], battery: ["shape", "fill"],
+               volume: ["cookie", "fill"], brightness: ["cookie", "fill"] })[BarLayout.baseId(drawer.selected)] ?? []).indexOf(drawer.optValue("style")) >= 0)
     readonly property color plateFill: {
         const b = drawer.splitItem ? BarLayout.blockOfItem(drawer.selected) : null
         const t = b ? BarLayout.blockStyle(b.id, "tint", "none") : "none"

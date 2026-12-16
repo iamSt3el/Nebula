@@ -134,22 +134,6 @@ Scope {
             WlrLayershell.namespace: "quickshell:wallpaper"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-            Connections {
-                target: ServiceFarewell
-                function onPhaseChanged() {
-                    if (ServiceFarewell.phase === 1)
-                        win.snap()
-                }
-            }
-
-            function snap() {
-                const img = win.frontImg, name = win.modelData.name
-                if (img.status !== Image.Ready || img.width <= 0)
-                    return
-                const g = { x: img.x, y: img.y, w: img.width, h: img.height }
-                img.grabToImage(r => ServiceFarewell.setWall(name, { url: r.url, keep: r, x: g.x, y: g.y, w: g.w, h: g.h }))
-            }
-
             readonly property var camRect: {
                 const m = GlobalStates.camFocus, name = win.modelData.name
                 let a = 0, sx = 0, sy = 0
@@ -536,6 +520,7 @@ Scope {
                 visible: !arrivalFx.active
                 layer.enabled: win.cam > 0.001
                 layer.smooth: true
+                layer.textureSize: Qt.size(Math.ceil(scene.width * WallpaperTheme.camHeadroom), Math.ceil(scene.height * WallpaperTheme.camHeadroom))
                 layer.effect: ShaderEffect {
                     property vector4d view: win.viewFor(win.frontImg)
                     property vector2d aim: Qt.vector2d(win.camFx, win.camFy)
@@ -721,7 +706,7 @@ Scope {
                             visible: flyImg.status === Image.Ready
                             property var source: flyImg
                             property vector2d itemSize: Qt.vector2d(width, height)
-                            property vector2d imageSize: Qt.vector2d(flyImg.implicitWidth, flyImg.implicitHeight)
+                            property vector2d texSize: Qt.vector2d(flyImg.implicitWidth, flyImg.implicitHeight)
                             property real radius: flyer.f ? flyer.f.r : 0
                             property real shadow: sh
                             fragmentShader: Qt.resolvedUrl(Quickshell.shellPath("shaders/qsb/wallfly.frag.qsb"))
