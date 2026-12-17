@@ -125,6 +125,7 @@ Item {
         const p = {}
         p[key] = value
         SettingsConfig.sleep = Object.assign({}, SettingsConfig.sleep, p)
+        ServiceIdle.schedule()
     }
 
     function on(key) {

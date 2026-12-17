@@ -21,9 +21,10 @@ Singleton {
     readonly property string backupPath: root.confPath + ".bak"
 
     readonly property var cfg: SettingsConfig.sleep
+    readonly property string dimScript: Paths.shq(Quickshell.shellPath("scripts/idle_dim.sh"))
 
     // Minutes in settings; hypridle wants seconds
-    function _secs(min) { return Math.max(1, Math.round((min ?? 1) * 60)) }
+    function _secs(min) { return Math.max(1, Math.round((min ?? 10) * 60)) }
 
     function buildConf() {
         var out = ""
@@ -36,16 +37,16 @@ Singleton {
         out += "    after_sleep_cmd = hyprctl dispatch 'hl.dsp.dpms({ action = \"enable\" })'\n"
         out += "}\n"
 
-        if (root.cfg?.dimEnabled ?? true) {
+        if (root.cfg?.dimEnabled ?? false) {
             out += "\n# Dim the backlight\n"
             out += "listener {\n"
             out += "    timeout = " + root._secs(root.cfg?.dimMinutes) + "\n"
-            out += "    on-timeout = brightnessctl -s set " + (root.cfg?.dimLevel ?? 10) + "\n"
-            out += "    on-resume = brightnessctl -r\n"
+            out += "    on-timeout = " + root.dimScript + " dim " + Math.round(root.cfg?.dimLevel ?? 10) + "\n"
+            out += "    on-resume = " + root.dimScript + " restore\n"
             out += "}\n"
         }
 
-        if (root.cfg?.lockEnabled ?? true) {
+        if (root.cfg?.lockEnabled ?? false) {
             out += "\n# Lock the session\n"
             out += "listener {\n"
             out += "    timeout = " + root._secs(root.cfg?.lockMinutes) + "\n"
@@ -58,11 +59,11 @@ Singleton {
             out += "listener {\n"
             out += "    timeout = " + root._secs(root.cfg?.screenOffMinutes) + "\n"
             out += "    on-timeout = hyprctl dispatch 'hl.dsp.dpms({ action = \"disable\" })'\n"
-            out += "    on-resume = hyprctl dispatch 'hl.dsp.dpms({ action = \"enable\" })' && brightnessctl -r\n"
+            out += "    on-resume = hyprctl dispatch 'hl.dsp.dpms({ action = \"enable\" })'\n"
             out += "}\n"
         }
 
-        if (root.cfg?.suspendEnabled ?? true) {
+        if (root.cfg?.suspendEnabled ?? false) {
             out += "\n# Suspend\n"
             out += "listener {\n"
             out += "    timeout = " + root._secs(root.cfg?.suspendMinutes) + "\n"
@@ -115,12 +116,7 @@ Singleton {
         onTriggered: root.apply()
     }
 
-    // Deliberately not applied on startup — that would rewrite the user's
-    // config just because the shell launched. Only an actual settings change
-    // regenerates the file.
-    property bool _armed: false
-    onCfgChanged: {
-        if (!root._armed) { root._armed = true; return }
+    function schedule() {
         debounce.restart()
     }
 }

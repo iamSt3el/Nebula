@@ -19,9 +19,19 @@ ShellRoot {
     property real overscan: 0
     property string source: ""
     property bool rose: false
+    readonly property string given: Quickshell.env("NEBULA_SPLASH_IMAGE") ?? ""
 
     function take() {
-        if (root.source !== "" || WallpaperTheme.wallpaperScreen === "")
+        if (root.source !== "")
+            return
+        if (root.given !== "") {
+            const f = Quickshell.env("NEBULA_SPLASH_FILL") ?? ""
+            root.fill = ["crop", "fill", "full"].indexOf(f) >= 0 ? f : "crop"
+            root.overscan = Number(Quickshell.env("NEBULA_SPLASH_OVERSCAN") ?? 0) || 0
+            root.source = root.given
+            return
+        }
+        if (WallpaperTheme.wallpaperScreen === "")
             return
         root.fill = Settings.wallpaperFillOrDefault(SettingsConfig.general.wallpaperFill)
         root.overscan = (SettingsConfig.general.wallpaperGlide ?? true) && root.fill !== "full" ? 0.25 : 0
@@ -29,7 +39,7 @@ ShellRoot {
     }
 
     Connections {
-        target: WallpaperTheme
+        target: root.given !== "" ? null : WallpaperTheme
         function onWallpaperScreenChanged() {
             root.take()
         }
@@ -115,7 +125,7 @@ ShellRoot {
                 property: "rise"
                 from: 0
                 to: 1
-                duration: 900
+                duration: 500
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
             }

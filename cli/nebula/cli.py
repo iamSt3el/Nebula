@@ -462,6 +462,43 @@ def _first_colors() -> bool:
     return True
 
 
+def _splash_frame() -> dict:
+    import hashlib
+    import math
+    try:
+        from nebula import settings
+        wp = json.loads(COLORS.read_text()).get("wallpaper") or ""
+        if not wp:
+            return {}
+        g = settings.section("general")
+        t = settings.section("theme")
+        raw_fill = g.get("wallpaperFill")
+        fill = raw_fill if raw_fill in ("crop", "fill", "full") else "crop"
+        glide = bool(True if g.get("wallpaperGlide") is None else g.get("wallpaperGlide"))
+        over = 1.25 if glide and raw_fill != "full" else 1
+        room = 1.15 if (True if g.get("wallpaperCamera") is None else g.get("wallpaperCamera")) else 1
+        out = subprocess.run(["hyprctl", "monitors", "-j"], capture_output=True, text=True, timeout=2).stdout
+        w = h = 0
+        for m in json.loads(out or "[]"):
+            mw, mh = int(m.get("width", 0)), int(m.get("height", 0))
+            if int(m.get("transform", 0)) % 2:
+                mw, mh = mh, mw
+            w, h = max(w, mw), max(h, mh)
+        cw = math.ceil((w or 1920) * over * room)
+        ch = math.ceil((h or 1080) * room)
+        kindle = t.get("matugenScheme", "") == "scheme-kindle"
+        kw = (t.get("kindleWallpaper") or "blank") if kindle else "keep"
+        tone = "" if kw == "keep" else "eink" if kw == "eink" else "grey"
+        name = hashlib.md5(wp.encode()).hexdigest() + f"-{cw}x{ch}" + (f"-{tone}" if tone else "") + ".jpg"
+        img = COLORS.parent / "wallpaper-screen" / name
+        if not img.is_file():
+            return {}
+        return {"NEBULA_SPLASH_IMAGE": str(img), "NEBULA_SPLASH_FILL": fill,
+                "NEBULA_SPLASH_OVERSCAN": "0.25" if glide and fill != "full" else "0"}
+    except Exception:
+        return {}
+
+
 def cmd_start(a) -> int:
     qs = _qs_bin()
     if not qs:
@@ -469,7 +506,7 @@ def cmd_start(a) -> int:
     env = _shell_env()
     splash = getattr(a, "splash", False) and not _shell_up(qs)
     if splash:
-        _spawn([qs, "-n", "-p", str(SHELL_DIR / "splash.qml")], env)
+        _spawn([qs, "-n", "-p", str(SHELL_DIR / "splash.qml")], {**env, **_splash_frame()})
         env["NEBULA_SPLASH"] = "1"
     migrate()
     if not _shell_up(qs):
