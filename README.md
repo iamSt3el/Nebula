@@ -20,6 +20,8 @@ A Material You desktop shell for Hyprland, built with [Quickshell](https://quick
 
 <img src="assets/showcase/desktop.jpg" alt="Nebula on Hyprland: the bar and dock along the bottom edge, a big clock on the left and widgets for the calendar, music, disk, CPU, weather and word of the day, over a mountain lake at sunset" width="100%">
 
+<img src="assets/showcase/desktop-blossom.jpg" alt="Nebula in a light theme: the bar along the bottom edge with workspaces, the dock and status items, a now-playing pill at the top, a big two-tone clock on the left and widgets for the calendar, music, disk, CPU and weather, over a pink blossom tree under a blue sky" width="100%">
+
 </div>
 
 ## What's inside
