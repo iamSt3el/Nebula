@@ -10,6 +10,9 @@ ShellRoot {
 
     property real close: 0
 
+    Component.onCompleted: Quickshell.execDetached(["sh", "-c",
+        "printf '\\033[2J\\033[3J\\033[H\\033[?25l' 2>/dev/null > \"/dev/tty${XDG_VTNR:-1}\""])
+
     GreeterContext {
         id: greeterContext
 
