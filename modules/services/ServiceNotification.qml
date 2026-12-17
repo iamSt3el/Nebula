@@ -187,12 +187,7 @@ Singleton {
         readonly property bool sticky: notifItem.progressValue >= 0
             || (notifItem.isCritical && (SettingsConfig.notifications?.urgentSticky ?? true))
         readonly property bool onScreen: root.visiblePopups === null || root.visiblePopups.indexOf(notifItem) >= 0
-        readonly property real lifeMs: {
-            const asked = notifItem.notification?.expireTimeout ?? 0
-            if (asked > 0)
-                return Math.max(2, Math.min(60, asked)) * 1000
-            return Math.max(1, SettingsConfig.notifications?.popupTimeout ?? 5) * 1000
-        }
+        readonly property real lifeMs: Math.max(1, SettingsConfig.notifications?.popupTimeout ?? 5) * 1000
 
         function repop() {
             if (notifItem.retired || root.muted || root._suppressPopups)

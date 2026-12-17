@@ -550,7 +550,7 @@ Item {
     property real limBottom: root.height
 
     function place() {
-        let lt = 0, lb = root.height
+        let lt = ServiceGaps.borderFor("top"), lb = root.height - ServiceGaps.borderFor("bottom")
         for (const s of root.host.surfaces) {
             if (!s || !s.visible || !s.present)
                 continue
@@ -573,12 +573,12 @@ Item {
                     const rc = s.blockRect(b)
                     const along = s.ghost ? 0 : b.centerOfItem(id)
                     const it = b.itemFor(id)
-                    const edgeY = s.ghost ? (s.side === "top" ? 0 : root.height) : 0
+                    const inset = ServiceGaps.borderFor(s.side)
                     switch (s.side) {
-                    case "top":    root.p = Qt.point(rc.x + along, s.ghost ? edgeY : rc.y + rc.height); break
-                    case "bottom": root.p = Qt.point(rc.x + along, s.ghost ? edgeY : rc.y); break
-                    case "left":   root.p = Qt.point(s.ghost ? 0 : rc.x + rc.width, rc.y + along); break
-                    default:       root.p = Qt.point(s.ghost ? root.width : rc.x, rc.y + along)
+                    case "top":    root.p = Qt.point(rc.x + along, s.ghost ? inset : rc.y + rc.height); break
+                    case "bottom": root.p = Qt.point(rc.x + along, s.ghost ? root.height - inset : rc.y); break
+                    case "left":   root.p = Qt.point(s.ghost ? inset : rc.x + rc.width, rc.y + along); break
+                    default:       root.p = Qt.point(s.ghost ? root.width - inset : rc.x, rc.y + along)
                     }
                     if (it && it.width > 0 && !s.ghost)
                         root.src = it.mapToItem(root, 0, 0, it.width, it.height)
@@ -590,7 +590,7 @@ Item {
             }
         }
         const top = root.host.surfaces.find(s => s && s.visible && s.present && s.side === "top")
-        root.p = Qt.point(root.width / 2, top ? top.bandRect.y + top.bandRect.height : 8)
+        root.p = Qt.point(root.width / 2, top ? top.bandRect.y + top.bandRect.height : Math.max(8, ServiceGaps.borderFor("top")))
         root.src = Qt.rect(root.p.x - 20, root.p.y - 20, 40, 40)
         root.dir = "top"
     }

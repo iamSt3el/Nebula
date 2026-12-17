@@ -14,6 +14,7 @@ Item {
     property string lastFrom: ""
     property bool morphing: false
     property string holdId: ""
+    property bool jumping: false
 
     property real clock: 0
     property bool running: false
@@ -132,7 +133,9 @@ Item {
         view.finish()
         view.lastOp = "push"
         view.lastFrom = "front"
+        view.jumping = true
         view.stack = ["front", want]
+        view.jumping = false
     }
 
     Component.onCompleted: Qt.callLater(view.takePending)
@@ -154,6 +157,7 @@ Item {
     }
 
     function riseIn(delay) {
+        view.takePending()
         const pg = view.activePage()
         if (!pg)
             return false

@@ -668,7 +668,11 @@ Item {
                         }
 
                         CustomText {
-                            Layout.alignment: Qt.AlignHCenter
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 16
+                            Layout.rightMargin: 16
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
                             content: root.adapter ? "Turn Bluetooth on to see your devices" : "No Bluetooth adapter found"
                             size: 12
                             weight: 500

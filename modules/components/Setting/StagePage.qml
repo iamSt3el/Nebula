@@ -49,7 +49,7 @@ Item {
     layer.enabled: !page.morphMode && page.opacity > 0.01 && page.opacity < 0.99
 
     Behavior on x {
-        enabled: page.settled && !page.morphMode
+        enabled: page.settled && !page.morphMode && !(page.view && page.view.jumping)
         SequentialAnimation {
             PauseAnimation { duration: page.active ? M3Motion.effects.fastDuration : 0 }
             NumberAnimation {
@@ -61,7 +61,7 @@ Item {
     }
 
     Behavior on opacity {
-        enabled: page.settled && !page.morphMode
+        enabled: page.settled && !page.morphMode && !(page.view && page.view.jumping)
         SequentialAnimation {
             PauseAnimation { duration: page.active ? M3Motion.effects.fastDuration : 0 }
             NumberAnimation {
@@ -85,7 +85,7 @@ Item {
             page.startFx()
             return
         }
-        if (!page.lazy || !page.active) {
+        if (!page.lazy || !page.active || (page.view && page.view.jumping)) {
             page.settled = true
             return
         }

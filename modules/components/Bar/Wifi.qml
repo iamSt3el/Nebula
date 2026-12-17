@@ -754,7 +754,11 @@ Item {
                         }
 
                         CustomText {
-                            Layout.alignment: Qt.AlignHCenter
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 16
+                            Layout.rightMargin: 16
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
                             content: root.hardwareOn ? "Turn Wi-Fi on to see networks" : "Wi-Fi is blocked"
                             size: 12
                             weight: 500

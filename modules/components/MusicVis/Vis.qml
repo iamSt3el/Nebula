@@ -1,5 +1,6 @@
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Hyprland
 import QtQuick
 import qs.modules.utils
 import qs.modules.services
@@ -44,6 +45,20 @@ PanelWindow {
         target: ServiceVideoWall
         function onFirstFrame() {
             if (panelWindow.behind && panelWindow.mapped)
+                panelWindow.remap()
+        }
+    }
+
+    function wallpaperLayer(ns) {
+        return ns !== "quickshell:musicVis"
+            && (ns === "quickshell:video" || /wallpaper|awww|swww|hyprpaper|mpvpaper|swaybg|wpaperd/i.test(ns))
+    }
+
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (event.name === "openlayer" && panelWindow.behind && panelWindow.mapped
+                    && panelWindow.wallpaperLayer(event.data.trim()))
                 panelWindow.remap()
         }
     }

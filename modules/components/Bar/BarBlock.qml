@@ -425,7 +425,7 @@ Item {
     readonly property real hideLift: !barBlock.bumpHiding ? 0 : barBlock.isPill ? barBlock.frame.slide
         : (1 - barBlock.frame.bumpDepth) * (barBlock.barH + barBlock.frame.edgeInset)
     readonly property real ghostLift: barBlock.ghostBlock
-        ? barBlock.drop + barBlock.sink + barBlock.barH + (barBlock.frame ? barBlock.frame.edgeInset : 0) : 0
+        ? barBlock.drop + barBlock.sink + barBlock.barH + (barBlock.frame ? barBlock.frame.edgeInset - barBlock.frame.borderNear : 0) : 0
     y: barBlock.far ? barBlock.edgeH - barBlock.barH - barBlock.drop - barBlock.sink + barBlock.hideLift + barBlock.ghostLift
                     : barBlock.drop + barBlock.sink - barBlock.hideLift - barBlock.ghostLift
     readonly property real edgeH: barBlock.edgeCfg.height
