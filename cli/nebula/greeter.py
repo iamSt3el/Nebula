@@ -15,10 +15,12 @@ CONFIG = ETC / "config.toml"
 BACKUP = ETC / "config.toml.nebula-bak"
 SWAY = ETC / "nebula-sway.conf"
 LAUNCH = ETC / "nebula-greeter.sh"
+SWAY_RUN = ETC / "nebula-greeter-sway.sh"
 PREVIOUS = ETC / "nebula-previous-dm"
 DM_LINK = Path("/etc/systemd/system/display-manager.service")
 QML_DIR = HOME / ".local" / "lib" / "qt6" / "qml"
 LOG = "/tmp/nebula-greeter.log"
+SWAY_LOG = "/tmp/nebula-greeter-sway.log"
 USER = "greeter"
 
 
@@ -31,7 +33,8 @@ def current_dm() -> str:
 
 def ours() -> bool:
     try:
-        return str(SWAY) in CONFIG.read_text(errors="ignore")
+        text = CONFIG.read_text(errors="ignore")
+        return str(SWAY) in text or str(SWAY_RUN) in text
     except OSError:
         return False
 
@@ -72,7 +75,7 @@ def _config_text() -> str:
         f"vt = {_vt()}\n"
         "\n"
         "[default_session]\n"
-        f'command = "sway --config {SWAY}"\n'
+        f'command = "{SWAY_RUN}"\n'
         f'user = "{USER}"\n'
     )
 
@@ -81,6 +84,15 @@ def _sway_text() -> str:
     return (
         "xwayland disable\n"
         f'exec "{LAUNCH}; swaymsg exit"\n'
+    )
+
+
+def _sway_run_text() -> str:
+    q = shlex.quote
+    return (
+        "#!/bin/sh\n"
+        "printf '\\033[2J\\033[3J\\033[H\\033[?25l'\n"
+        f"exec sway --config {q(str(SWAY))} > {SWAY_LOG} 2>&1\n"
     )
 
 
@@ -209,10 +221,11 @@ def enable() -> int:
         if not _sudo("cp", "-a", str(CONFIG), str(BACKUP)):
             return 1
     if not (_put(_launch_text(), LAUNCH, "755") and _put(_sway_text(), SWAY, "644")
+            and _put(_sway_run_text(), SWAY_RUN, "755")
             and _put(_config_text(), CONFIG, "644")):
         print("nebula greeter: could not write the files in /etc/greetd", file=sys.stderr)
         return 1
-    print(f"Wrote {CONFIG}, {SWAY.name} and {LAUNCH.name}")
+    print(f"Wrote {CONFIG}, {SWAY.name}, {SWAY_RUN.name} and {LAUNCH.name}")
 
     dm = st["dm"]
     if dm and dm != "greetd" and not PREVIOUS.exists():
@@ -247,7 +260,7 @@ def disable() -> int:
         ok = _sudo("systemctl", "disable", "greetd.service") and ok
         ok = _sudo("systemctl", "enable", prev + ".service") and ok
         print(f"{prev} is the login screen again from the next boot")
-    ok = _sudo("rm", "-f", str(SWAY), str(LAUNCH), str(PREVIOUS)) and ok
+    ok = _sudo("rm", "-f", str(SWAY), str(SWAY_RUN), str(LAUNCH), str(PREVIOUS)) and ok
     if not prev and not BACKUP.exists() and ours():
         print(f"greetd still points at Nebula's files; edit {CONFIG} to pick another greeter")
     return 0 if ok else 1
