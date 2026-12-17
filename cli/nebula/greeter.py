@@ -83,7 +83,7 @@ def _config_text() -> str:
 def _sway_text() -> str:
     return (
         "xwayland disable\n"
-        f'exec "{LAUNCH}; swaymsg exit"\n'
+        f'exec "{LAUNCH}; swaymsg exit > /dev/null 2>&1"\n'
     )
 
 
