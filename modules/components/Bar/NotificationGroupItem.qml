@@ -399,6 +399,7 @@ Item {
                                 iconSize: 15
                                 customColor: Colors.surfaceVariantText
                                 rotation: 180 * root.unfold
+                                renderType: Text.QtRendering
                             }
                         }
 

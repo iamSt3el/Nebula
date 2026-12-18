@@ -35,24 +35,57 @@ Item {
         return out
     }
     readonly property bool hasActions: row.appActs.length > 0
-    readonly property bool hasExtra: row.bigImage || row.hasActions || row.canReply
+    readonly property bool sharedRow: row.canReply ? false : row.appActs.length <= 1
+    readonly property var utils: [
+        { kind: "copy", label: row.copied ? "Copied" : "Copy", icon: row.copied ? "check" : "content_copy" },
+        { kind: "dismiss", label: "Dismiss", icon: "close" }
+    ]
     readonly property string clock: {
         const d = new Date(row.notifData?.arrivalTimestamp ?? Date.now())
         return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0")
     }
     readonly property string flatBody: (row.notifData?.body ?? "").replace(/\s+/g, " ")
 
-    property real ex: row.isExtended ? 1 : 0
-    Behavior on ex {
-        NumberAnimation {
-            duration: M3Motion.container.duration
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: M3Motion.container.curve
-        }
+    property real ex: 0
+    onIsExtendedChanged: {
+        exAnim.stop()
+        exAnim.to = row.isExtended ? 1 : 0
+        exAnim.duration = M3Motion.scaled(row.isExtended ? 440 : 320)
+        exAnim.start()
     }
-    readonly property real cFade: 1 - Math.min(1, row.ex / 0.3)
-    readonly property real fFade: Math.max(0, Math.min(1, (row.ex - 0.3) / 0.45))
-    readonly property real swapK: Math.max(0, Math.min(1, (row.ex - 0.35) / 0.3))
+    NumberAnimation {
+        id: exAnim
+        target: row
+        property: "ex"
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1, 1]
+    }
+    readonly property real cFade: 1 - row.ramp(0, 0.25)
+    readonly property real fullIn: row.ramp(0, 0.15)
+    readonly property real lineOut: 1 - row.ramp(0.15, 0.3)
+    readonly property real footIn: row.ramp(0.45, 0.9)
+
+    readonly property int colX: row.iconColumn ? 46 : 0
+    readonly property int wideW: Math.max(1, Math.floor(row.width) - row.colX)
+    readonly property int colW: Math.max(1, row.wideW - 34)
+    readonly property int bodyLine: Math.round(19 * Appearance.fontScale)
+    readonly property int titleY: Math.round(compact.y + cText.y + cHead.y + cSum.y)
+    readonly property int bodyY: Math.round(compact.y + cText.y + cBody.y) - row.bodyLead
+    readonly property int bodyLead: Math.max(0, Math.ceil((row.bodyLine - cBody.height) / 2))
+    readonly property int titleGrow: Math.max(0, Math.round(fullTitle.height - cSum.height))
+    readonly property int titleShift: Math.round(row.titleGrow * row.ex)
+    readonly property int textEnd: row.hasBody ? row.bodyY + row.titleGrow + Math.ceil(fullBody.height)
+                                               : row.titleY + Math.ceil(fullTitle.height)
+    readonly property int progEnd: row.textEnd + (progress.value >= 0 ? 6 + Math.ceil(progress.height) : 0)
+    readonly property int heroH: Math.min(170, Math.round(row.wideW * 0.56))
+    readonly property int heroEnd: row.progEnd + (row.bigImage ? 8 + row.heroH : 0)
+    readonly property int metaY: row.heroEnd + 6
+    readonly property int footY: row.metaY + Math.ceil(meta.height) + 8
+    readonly property int openHeight: row.footY + Math.ceil(foot.implicitHeight) + 2
+
+    function ramp(a, b) {
+        return Math.max(0, Math.min(1, (row.ex - a) / (b - a)))
+    }
 
     function lerp(a, b, k) {
         return a + (b - a) * k
@@ -61,7 +94,10 @@ Item {
     readonly property bool replyLive: row.canReply && row.isExtended
     property bool replyCounted: false
     onReplyLiveChanged: row.syncReply()
-    Component.onCompleted: row.syncReply()
+    Component.onCompleted: {
+        row.ex = row.isExtended ? 1 : 0
+        row.syncReply()
+    }
     Component.onDestruction: {
         if (row.replyCounted)
             GlobalStates.notifPanelReplies = Math.max(0, GlobalStates.notifPanelReplies - 1)
@@ -142,7 +178,7 @@ Item {
     readonly property string symbol: row.resolveSymbol(row.notifData?.appIcon, row.notifData?.appName)
     readonly property bool usesSymbol: row.symbol !== ""
 
-    implicitHeight: Math.round(row.lerp(row.lerp(compact.implicitHeight, line.implicitHeight, row.lineT), full.implicitHeight, row.ex))
+    implicitHeight: Math.round(row.lerp(row.lerp(compact.implicitHeight, line.implicitHeight, row.lineT), row.openHeight, row.ex))
 
     Item {
         id: swipe
@@ -213,7 +249,7 @@ Item {
                 Layout.fillWidth: true
                 opacity: 0
                 content: row.flatBody
-                size: 12
+                size: 13
                 elide: Text.ElideRight
                 maximumLineCount: 1
             }
@@ -276,16 +312,17 @@ Item {
                     visible: row.hasBody
                     opacity: 0
                     content: row.flatBody
-                    size: 12
+                    size: 13
                     elide: Text.ElideRight
                     maximumLineCount: 1
                 }
 
-                NotifProgress {
+                Item {
+                    id: cProg
+                    visible: progress.value >= 0
                     Layout.fillWidth: true
                     Layout.topMargin: 6
-                    opacity: row.cFade * (1 - row.lineT)
-                    notif: row.notifData
+                    Layout.preferredHeight: progress.implicitHeight
                 }
             }
 
@@ -303,284 +340,6 @@ Item {
                 Layout.preferredHeight: 24
                 Layout.alignment: Qt.AlignTop
                 Layout.topMargin: row.showIcon ? 6 : 0
-            }
-        }
-
-        ColumnLayout {
-            id: full
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            spacing: 0
-            enabled: row.isExtended
-
-            RowLayout {
-                id: fRow
-                Layout.fillWidth: true
-                spacing: 10
-
-                Item {
-                    visible: row.iconColumn
-                    Layout.preferredWidth: 36
-                    Layout.preferredHeight: 36
-                    Layout.alignment: Qt.AlignTop
-                }
-
-                ColumnLayout {
-                    id: fText
-                    Layout.fillWidth: true
-                    Layout.alignment: Qt.AlignVCenter
-                    spacing: 1
-
-                    RowLayout {
-                        id: fHead
-                        Layout.fillWidth: true
-                        spacing: 5
-
-                        CustomText {
-                            id: fHeadText
-                            Layout.fillWidth: !row.showAppName
-                            opacity: row.showAppName ? row.fFade : 0
-                            content: row.showAppName ? (row.notifData?.appName ?? "") : (row.notifData?.summary ?? "")
-                            size: row.showAppName ? 11 : 13
-                            weight: row.showAppName ? 500 : 700
-                            customColor: Colors.outline
-                            elide: Text.ElideRight
-                            wrapMode: row.showAppName ? Text.NoWrap : Text.Wrap
-                            maximumLineCount: 3
-                        }
-
-                        CustomText {
-                            opacity: row.fFade
-                            content: "·"
-                            size: 11
-                            customColor: Colors.outline
-                        }
-
-                        CustomText {
-                            opacity: row.fFade
-                            content: row.clock
-                            size: 11
-                            customColor: Colors.outline
-                        }
-
-                        Item { Layout.fillWidth: row.showAppName }
-                    }
-
-                    CustomText {
-                        id: fSum
-                        Layout.fillWidth: true
-                        visible: row.showAppName
-                        opacity: 0
-                        content: row.notifData?.summary ?? ""
-                        size: 13
-                        weight: 700
-                        wrapMode: Text.WordWrap
-                    }
-
-                    CustomText {
-                        id: fBody
-                        Layout.fillWidth: true
-                        visible: row.hasBody
-                        opacity: 0
-                        content: row.notifData?.body ?? ""
-                        size: 12
-                        wrapMode: Text.WordWrap
-                    }
-
-                    NotifProgress {
-                        Layout.fillWidth: true
-                        Layout.topMargin: 6
-                        opacity: row.fFade
-                        notif: row.notifData
-                    }
-                }
-
-                Row {
-                    Layout.alignment: Qt.AlignTop
-                    Layout.topMargin: row.showIcon ? 6 : 0
-                    spacing: 2
-                    opacity: row.fFade
-
-                    Repeater {
-                        model: [{ kind: "copy", icon: "content_copy" }, { kind: "dismiss", icon: "close" }]
-
-                        delegate: Rectangle {
-                            id: util
-                            required property var modelData
-                            width: 24
-                            height: 24
-                            radius: 12
-                            color: utilHover.containsMouse ? Colors.surfaceContainerHighest : "transparent"
-                            Behavior on color { EffectsColorAnim {} }
-
-                            MaterialIconSymbol {
-                                anchors.centerIn: parent
-                                content: util.modelData.kind === "copy" && row.copied ? "check" : util.modelData.icon
-                                iconSize: 15
-                                customColor: utilHover.containsMouse ? Colors.surfaceText : Colors.surfaceVariantText
-                            }
-
-                            MouseArea {
-                                id: utilHover
-                                anchors.fill: parent
-                                anchors.margins: -2
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: row.runAction(util.modelData)
-                            }
-                        }
-                    }
-                }
-
-                Item {
-                    id: fChev
-                    Layout.preferredWidth: 24
-                    Layout.preferredHeight: 24
-                    Layout.alignment: Qt.AlignTop
-                    Layout.topMargin: row.showIcon ? 6 : 0
-                }
-            }
-
-            ColumnLayout {
-                id: extraCol
-                visible: row.hasExtra
-                Layout.fillWidth: true
-                Layout.topMargin: 10
-                Layout.bottomMargin: 2
-                spacing: 10
-
-                Item {
-                    id: heroSlot
-                    visible: row.bigImage
-                    Layout.fillWidth: true
-                    Layout.leftMargin: row.iconColumn ? 46 : 0
-                    Layout.preferredHeight: Math.min(170, Math.round((extraCol.width - (row.iconColumn ? 46 : 0)) * 0.56))
-                }
-
-                RowLayout {
-                    visible: row.hasActions
-                    Layout.fillWidth: true
-                    spacing: 3
-                    opacity: row.fFade
-                    transform: Translate { y: 8 * (1 - row.fFade) }
-
-                    Repeater {
-                        model: row.appActs
-
-                        delegate: Rectangle {
-                            id: actionBtn
-                            required property var modelData
-                            required property int index
-                            readonly property bool primary: actionBtn.index === 0 && !row.canReply
-                            readonly property real startR: actionBtn.index === 0 ? 18 : 6
-                            readonly property real endR: actionBtn.index === row.appActs.length - 1 ? 18 : 6
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 1
-                            implicitHeight: 36
-                            topLeftRadius: actionBtn.startR
-                            bottomLeftRadius: actionBtn.startR
-                            topRightRadius: actionBtn.endR
-                            bottomRightRadius: actionBtn.endR
-                            color: actionBtn.primary
-                                ? (actionHover.containsMouse ? Qt.lighter(Colors.primary, 1.08) : Colors.primary)
-                                : actionHover.containsMouse ? Qt.lighter(Colors.surfaceContainerHighest, 1.18) : Colors.surfaceContainerHighest
-                            Behavior on color { EffectsColorAnim {} }
-
-                            CustomText {
-                                anchors.fill: parent
-                                anchors.leftMargin: 8
-                                anchors.rightMargin: 8
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                content: actionBtn.modelData.label
-                                size: 12
-                                weight: 600
-                                elide: Text.ElideRight
-                                customColor: actionBtn.primary ? Colors.primaryText : Colors.surfaceText
-                            }
-
-                            MouseArea {
-                                id: actionHover
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: row.runAction(actionBtn.modelData)
-                            }
-                        }
-                    }
-                }
-
-                RowLayout {
-                    visible: row.canReply
-                    Layout.fillWidth: true
-                    spacing: 6
-                    opacity: row.fFade
-                    transform: Translate { y: 8 * (1 - row.fFade) }
-
-                    Rectangle {
-                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 40
-                        radius: 20
-                        color: Colors.surfaceContainerHighest
-                        border.width: replyInput.activeFocus ? 2 : 0
-                        border.color: Colors.primary
-
-                        CustomText {
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.leftMargin: 16
-                            anchors.rightMargin: 16
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: replyInput.text === ""
-                            content: row.notifData?.notification?.inlineReplyPlaceholder || ("Reply to " + (row.notifData?.summary ?? ""))
-                            size: 12
-                            elide: Text.ElideRight
-                            maximumLineCount: 1
-                            customColor: Colors.outline
-                        }
-
-                        TextInput {
-                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                            id: replyInput
-                            anchors.fill: parent
-                            anchors.leftMargin: 16
-                            anchors.rightMargin: 16
-                            verticalAlignment: TextInput.AlignVCenter
-                            clip: true
-                            color: Colors.surfaceText
-                            selectionColor: Colors.primary
-                            selectedTextColor: Colors.primaryText
-                            selectByMouse: true
-                            font.family: cSum.font.family
-                            font.pixelSize: 13
-                            onAccepted: row.sendReply()
-                            Keys.onEscapePressed: replyInput.focus = false
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.preferredWidth: 40
-                        Layout.preferredHeight: 40
-                        radius: 14
-                        color: replyInput.text.trim() !== "" ? Colors.primary : Colors.surfaceContainerHighest
-                        Behavior on color { EffectsColorAnim {} }
-
-                        MaterialIconSymbol {
-                            anchors.centerIn: parent
-                            content: "send"
-                            iconSize: 18
-                            customColor: replyInput.text.trim() !== "" ? Colors.primaryText : Colors.surfaceVariantText
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: row.sendReply()
-                        }
-                    }
-                }
             }
         }
 
@@ -645,74 +404,226 @@ Item {
             }
         }
 
-        Item {
-            readonly property real fx: row.showAppName ? full.x + fRow.x + fText.x + fSum.x : full.x + fRow.x + fText.x + fHead.x + fHeadText.x
-            readonly property real fy: row.showAppName ? full.y + fRow.y + fText.y + fSum.y : full.y + fRow.y + fText.y + fHead.y + fHeadText.y
-            readonly property real fw: row.showAppName ? fSum.width : fHeadText.width
-            readonly property real fh: row.showAppName ? fSum.height : fHeadText.height
-            x: row.lerp(row.lerp(compact.x + cText.x + cHead.x + cSum.x, line.x + lSum.x, row.lineT), fx, row.ex)
-            y: row.lerp(row.lerp(compact.y + cText.y + cHead.y + cSum.y, line.y + lSum.y, row.lineT), fy, row.ex)
-            width: Math.max(0, row.lerp(row.lerp(cSum.width, lSum.width, row.lineT), fw, row.ex))
-            height: row.lerp(cSum.height, fh, row.ex)
-
-            CustomText {
-                width: parent.width
-                opacity: 1 - row.swapK
-                content: row.notifData?.summary ?? ""
-                size: 13
-                weight: 700
-                elide: Text.ElideRight
-                maximumLineCount: 1
-            }
-
-            CustomText {
-                width: parent.width
-                opacity: row.swapK
-                content: row.notifData?.summary ?? ""
-                size: 13
-                weight: 700
-                wrapMode: Text.WordWrap
-                elide: Text.ElideRight
-                maximumLineCount: row.showAppName ? 99 : 3
-            }
+        CustomText {
+            x: Math.round(row.lerp(row.colX, line.x + lSum.x, row.lineT))
+            y: Math.round(row.lerp(row.titleY, line.y + lSum.y, row.lineT))
+            width: Math.max(0, Math.round(row.lerp(cSum.width, lSum.width, row.lineT)))
+            opacity: row.lineOut
+            content: row.notifData?.summary ?? ""
+            size: 13
+            weight: 700
+            elide: Text.ElideRight
+            maximumLineCount: 1
         }
 
         Item {
-            visible: row.hasBody
-            clip: true
-            readonly property real u: 1 - row.lineT
-            x: row.lerp(row.lerp(line.x + lBody.x, compact.x + cText.x + cBody.x, u * u), full.x + fRow.x + fText.x + fBody.x, row.ex)
-            y: row.lerp(row.lerp(line.y + lBody.y + (lSum.height - lBody.height) / 2, compact.y + cText.y + cBody.y, Math.sqrt(u)), full.y + fRow.y + fText.y + fBody.y, row.ex)
-            width: Math.max(0, row.lerp(row.lerp(cBody.width, lBody.width, row.lineT), fBody.width, row.ex))
-            height: row.lerp(cBody.height, fBody.height, row.ex)
+            x: row.colX
+            y: row.titleY
+            width: row.colW
+            height: Math.ceil(cSum.height) + row.titleShift
+            clip: row.titleGrow > 0 && row.ex < 1
 
             CustomText {
+                id: fullTitle
                 width: parent.width
-                opacity: 1 - row.swapK
-                content: row.flatBody
-                size: 12
-                customColor: Colors.outline
-                elide: Text.ElideRight
-                maximumLineCount: 1
+                opacity: row.fullIn
+                content: row.notifData?.summary ?? ""
+                size: 13
+                weight: 700
+                wrapMode: Text.Wrap
+                maximumLineCount: 4
+            }
+        }
+
+        CustomText {
+            readonly property real u: 1 - row.lineT
+            visible: row.hasBody
+            x: Math.round(row.lerp(line.x + lBody.x, row.colX, u * u))
+            y: Math.round(row.lerp(line.y + lSum.y - row.bodyLead, row.bodyY, Math.sqrt(u))) + row.titleShift
+            width: Math.max(0, Math.round(row.lerp(cBody.width, lBody.width, row.lineT)))
+            opacity: row.lineOut
+            content: row.flatBody
+            size: 13
+            customColor: Colors.surfaceVariantText
+            elide: Text.ElideRight
+            maximumLineCount: 1
+            lineHeightMode: Text.FixedHeight
+            lineHeight: row.bodyLine
+        }
+
+        CustomText {
+            id: fullBody
+            visible: row.hasBody
+            x: row.colX
+            y: row.bodyY + row.titleShift
+            width: row.colW
+            opacity: row.fullIn
+            content: row.notifData?.body ?? ""
+            size: 13
+            customColor: Colors.surfaceVariantText
+            wrapMode: Text.Wrap
+            lineHeightMode: Text.FixedHeight
+            lineHeight: row.bodyLine
+        }
+
+        NotifProgress {
+            id: progress
+            x: row.colX
+            y: Math.round(row.lerp(compact.y + cText.y + cProg.y, row.textEnd + 6, row.ex))
+            width: cText.width
+            opacity: 1 - row.lineT
+            notif: row.notifData
+        }
+
+        CustomText {
+            id: meta
+            x: row.colX
+            y: row.metaY
+            width: row.colW
+            opacity: row.footIn
+            content: (row.showAppName && (row.notifData?.appName ?? "") !== "" ? row.notifData.appName + " · " : "") + row.clock
+            size: 11
+            weight: 500
+            customColor: Colors.outline
+            elide: Text.ElideRight
+            maximumLineCount: 1
+        }
+
+        ColumnLayout {
+            id: foot
+            x: row.colX
+            y: row.footY
+            width: row.wideW
+            spacing: 6
+            opacity: row.footIn
+            enabled: row.isExtended
+
+            GridLayout {
+                visible: row.hasActions && !row.sharedRow
+                Layout.fillWidth: true
+                columns: row.appActs.length > 3 ? 2 : Math.max(1, row.appActs.length)
+                columnSpacing: 6
+                rowSpacing: 6
+
+                Repeater {
+                    model: row.sharedRow ? [] : row.appActs
+
+                    delegate: NotificationAction {
+                        required property var modelData
+                        required property int index
+                        primary: index === 0 && !row.canReply
+                        Layout.preferredWidth: row.appActs.length > 3 ? 10 : primary ? 16 : 10
+                        label: modelData.label
+                        onTriggered: row.runAction(modelData)
+                    }
+                }
             }
 
-            CustomText {
-                width: fBody.width
-                opacity: row.swapK
-                content: row.notifData?.body ?? ""
-                size: 12
-                customColor: Colors.outline
-                wrapMode: Text.WordWrap
+            RowLayout {
+                visible: row.canReply
+                Layout.fillWidth: true
+                spacing: 6
+
+                Rectangle {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 40
+                    radius: 20
+                    color: Colors.surfaceContainerHighest
+                    border.width: replyInput.activeFocus ? 2 : 0
+                    border.color: Colors.primary
+
+                    CustomText {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.leftMargin: 16
+                        anchors.rightMargin: 16
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: replyInput.text === ""
+                        content: row.notifData?.notification?.inlineReplyPlaceholder || ("Reply to " + (row.notifData?.summary ?? ""))
+                        size: 12
+                        elide: Text.ElideRight
+                        maximumLineCount: 1
+                        customColor: Colors.outline
+                    }
+
+                    TextInput {
+                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
+                        id: replyInput
+                        anchors.fill: parent
+                        anchors.leftMargin: 16
+                        anchors.rightMargin: 16
+                        verticalAlignment: TextInput.AlignVCenter
+                        clip: true
+                        color: Colors.surfaceText
+                        selectionColor: Colors.primary
+                        selectedTextColor: Colors.primaryText
+                        selectByMouse: true
+                        font.family: cSum.font.family
+                        font.pixelSize: 13
+                        onAccepted: row.sendReply()
+                        Keys.onEscapePressed: replyInput.focus = false
+                    }
+                }
+
+                Rectangle {
+                    Layout.preferredWidth: 40
+                    Layout.preferredHeight: 40
+                    radius: 14
+                    color: replyInput.text.trim() !== "" ? Colors.primary : Colors.surfaceContainerHighest
+                    Behavior on color { EffectsColorAnim {} }
+
+                    MaterialIconSymbol {
+                        anchors.centerIn: parent
+                        content: "send"
+                        iconSize: 18
+                        customColor: replyInput.text.trim() !== "" ? Colors.primaryText : Colors.surfaceVariantText
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: row.sendReply()
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                Repeater {
+                    model: row.sharedRow ? row.appActs : []
+
+                    delegate: NotificationAction {
+                        required property var modelData
+                        primary: true
+                        label: modelData.label
+                        onTriggered: row.runAction(modelData)
+                    }
+                }
+
+                Repeater {
+                    model: 2
+
+                    delegate: NotificationAction {
+                        required property int index
+                        readonly property var util: row.utils[index]
+                        label: util.label
+                        icon: util.icon
+                        onTriggered: row.runAction(util)
+                    }
+                }
             }
         }
 
         ClippingRectangle {
             Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             visible: row.bigImage
-            x: row.lerp(compact.x + thumbSlot.x, full.x + extraCol.x + heroSlot.x, row.ex)
-            y: row.lerp(compact.y + thumbSlot.y, full.y + extraCol.y + heroSlot.y, row.ex)
-            width: row.lerp(40, heroSlot.width, row.ex)
-            height: row.lerp(40, heroSlot.height, row.ex)
+            x: Math.round(row.lerp(compact.x + thumbSlot.x, row.colX, row.ex))
+            y: Math.round(row.lerp(compact.y + thumbSlot.y, row.progEnd + 8, row.ex))
+            width: Math.round(row.lerp(40, row.wideW, row.ex))
+            height: Math.round(row.lerp(40, row.heroH, row.ex))
             radius: row.lerp(10, 14, row.ex)
             color: Colors.surfaceContainerHighest
 
@@ -729,8 +640,8 @@ Item {
             Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             visible: opacity > 0.001
             opacity: 1 - row.lineT
-            x: row.lerp(compact.x + cChev.x, full.x + fRow.x + fChev.x, row.ex)
-            y: row.lerp(compact.y + cChev.y, full.y + fRow.y + fChev.y, row.ex)
+            x: Math.round(compact.x + cChev.x)
+            y: Math.round(compact.y + cChev.y)
             width: 24
             height: 24
             radius: 12
@@ -742,6 +653,7 @@ Item {
                 iconSize: 16
                 customColor: Colors.surfaceVariantText
                 rotation: 180 * row.ex
+                renderType: Text.QtRendering
             }
 
             MouseArea {
