@@ -44,10 +44,12 @@ Singleton{
         onTriggered: root._ready = true
     }
 
-    onIsChargingChanged: {
+    readonly property bool pluggedIn: !UPower.onBattery
+
+    onPluggedInChanged: {
         if (!root._ready || !UPower.displayDevice.isLaptopBattery)
             return
-        if (isCharging) {
+        if (pluggedIn) {
             _lowNotified = false
             //Quickshell.execDetached(["notify-send", "-i", "battery_charging_full", "Battery", "Charging — " + Math.round(powerLevel) + "%"])
             ServiceNotification.sendNotification(
