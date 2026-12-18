@@ -61,8 +61,8 @@ Scope {
                     return (x1 - x0) + "x" + (y1 - y0) + "+" + x0 + "+" + y0
                 }
 
-                function finishFrozen(kind, crop) {
-                    overlay.pending = { kind: kind, crop: crop }
+                function finishFrozen(kind, crop, rect) {
+                    overlay.pending = { kind: kind, crop: crop, rect: rect ?? null }
                     overlay.flush()
                 }
 
@@ -74,7 +74,7 @@ Scope {
                     overlay.handedOff = true
                     GlobalStates.areaSelectOpen = false
                     if (job.kind === "ocr") ServiceTools.frozenOcr(frame, job.crop)
-                    else ServiceTools.frozenShot(frame, job.crop)
+                    else ServiceTools.frozenShot(frame, job.crop, job.rect)
                 }
 
                 Component.onDestruction: {
@@ -501,7 +501,8 @@ Scope {
                         onClicked: mouse => {
                             if (mouse.button !== Qt.LeftButton || !overlay.ready || overlay.pending) return
                             if (overlay.isScreenMode && overlay.frozenMode) {
-                                overlay.finishFrozen("shot", "")
+                                overlay.finishFrozen("shot", "", { x: overlay.screen.x, y: overlay.screen.y,
+                                                                   w: overlay.screen.width, h: overlay.screen.height })
                                 return
                             }
                             if (overlay.isScreenMode) {
@@ -518,7 +519,8 @@ Scope {
                             if (overlay.frozenMode) {
                                 const lx = w.at[0] - overlay.screen.x
                                 const ly = w.at[1] - overlay.screen.y
-                                overlay.finishFrozen("shot", overlay.physCrop(lx, ly, w.size[0], w.size[1]))
+                                overlay.finishFrozen("shot", overlay.physCrop(lx, ly, w.size[0], w.size[1]),
+                                                     { x: w.at[0], y: w.at[1], w: w.size[0], h: w.size[1] })
                                 return
                             }
                             var geo = w.at[0] + "," + w.at[1] + " " + w.size[0] + "x" + w.size[1]
@@ -539,7 +541,9 @@ Scope {
                                 if (overlay.pending) return
                                 overlay.dragging = false
                                 overlay.finishFrozen(GlobalStates.areaSelectMode === "ocr" ? "ocr" : "shot",
-                                                     overlay.physCrop(overlay.selX, overlay.selY, overlay.selW, overlay.selH))
+                                                     overlay.physCrop(overlay.selX, overlay.selY, overlay.selW, overlay.selH),
+                                                     { x: overlay.screen.x + overlay.selX, y: overlay.screen.y + overlay.selY,
+                                                       w: overlay.selW, h: overlay.selH })
                                 return
                             }
                             var geo  = overlay.geoX + "," + overlay.geoY + " " + overlay.geoW + "x" + overlay.geoH

@@ -664,6 +664,7 @@ Item {
             const s = IconUtil.imageSource(av.notif?.image)
             return s !== "" && !s.startsWith("image://icon/") ? s : ""
         }
+        readonly property string symbol: IconUtil.notifSymbol(av.notif?.appIcon, av.notif?.appName)
         implicitWidth: av.box
         implicitHeight: av.box
 
@@ -693,7 +694,7 @@ Item {
                 anchors.centerIn: parent
                 width: av.box * 0.62
                 height: width
-                source: (av.notif?.appIcon || av.notif?.appName) ? IconUtil.getIconPath(av.notif.appIcon || av.notif.appName, "") : ""
+                source: av.symbol === "" && (av.notif?.appIcon || av.notif?.appName) ? IconUtil.getIconPath(av.notif.appIcon || av.notif.appName, "") : ""
                 sourceSize: Qt.size(av.res, av.res)
                 fillMode: Image.PreserveAspectFit
                 visible: status === Image.Ready
@@ -702,7 +703,7 @@ Item {
             MaterialIconSymbol {
                 anchors.centerIn: parent
                 visible: appIcon.status !== Image.Ready
-                content: av.notif?.isCritical ? "priority_high" : "notifications"
+                content: av.symbol !== "" ? av.symbol : av.notif?.isCritical ? "priority_high" : "notifications"
                 iconSize: av.box * 0.52
                 customColor: av.tileInk
             }

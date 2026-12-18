@@ -186,7 +186,26 @@ Singleton{
         return "/tmp/quickshell-freeze-" + name.replace(/[^A-Za-z0-9_-]/g, "_") + "-" + Date.now() + ".png"
     }
 
-    function frozenShot(frame, crop) {
+    property var lastShotRect: null
+
+    function _rectFromGeo(geo) {
+        const m = /^(-?\d+),(-?\d+)\s+(\d+)x(\d+)/.exec(geo ?? "")
+        return m ? { x: +m[1], y: +m[2], w: +m[3], h: +m[4] } : null
+    }
+
+    function _screenRect(name) {
+        const s = Quickshell.screens.find(s => s.name === name)
+        return s ? { x: s.x, y: s.y, w: s.width, h: s.height } : null
+    }
+
+    function ocrFile(path) {
+        root._ocrText = ""
+        ocrProc.command = ["tesseract", path, "-", "--psm", "3"]
+        ocrProc.running = true
+    }
+
+    function frozenShot(frame, crop, rect) {
+        root.lastShotRect = rect ?? null
         const out = root._newShotPath()
         const cut = crop !== "" ? " -crop " + crop + " +repage" : ""
         root._areaScreenshotPath = out.path
@@ -618,6 +637,7 @@ Singleton{
     }
 
     function _doScreenshot(output) {
+        root.lastShotRect = output ? root._screenRect(output) : null
         if (output) {
             root._grimToFile("-o " + root._shq(output))
             return
@@ -632,6 +652,7 @@ Singleton{
     }
 
     function _doAreaScreenshot(geo) {
+        root.lastShotRect = root._rectFromGeo(geo)
         root._grimToFile("-g " + root._shq(geo))
     }
 
