@@ -12,6 +12,9 @@ Rectangle {
     property bool expandable: false
     signal clicked()
     signal opened()
+    readonly property Item morphChip: chip
+    readonly property Item morphIcon: chipIcon
+    readonly property Item morphTitle: wideLabel
 
     readonly property bool on: root.info.on ?? false
     readonly property color ink: root.on ? Colors.primaryText : Colors.surfaceText
@@ -31,6 +34,7 @@ Rectangle {
         spacing: 10
 
         Rectangle {
+            id: chip
             Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             Layout.preferredWidth: 40
             Layout.preferredHeight: 40
@@ -38,6 +42,7 @@ Rectangle {
             color: root.on ? Colors.primaryText : Colors.surfaceContainerHighest
 
             MaterialIconSymbol {
+                id: chipIcon
                 anchors.centerIn: parent
                 content: root.info.icon ?? ""
                 iconSize: 20
@@ -49,7 +54,7 @@ Rectangle {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 0
-            CustomText { Layout.fillWidth: true; content: root.info.label ?? ""; size: 13; weight: 800; customColor: root.ink }
+            CustomText { id: wideLabel; Layout.fillWidth: true; content: root.info.label ?? ""; size: 13; weight: 800; customColor: root.ink }
             CustomText { Layout.fillWidth: true; content: root.info.sub ?? ""; size: 11; weight: 600; customColor: root.subInk }
         }
 

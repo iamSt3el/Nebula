@@ -12,7 +12,13 @@ Item {
 
     property real t: 0
     property real span: 1
-    readonly property real p: flights.block.floating ? flights.block.emph(flights.t)
+    property bool rising: true
+    property real fromT: 0
+    property real fromP: 0
+    readonly property real floatP: flights.rising
+        ? flights.fromP + (1 - flights.fromP) * flights.block.emph((flights.t - flights.fromT) / Math.max(0.001, 1 - flights.fromT))
+        : flights.fromP * (1 - flights.block.emph((flights.fromT - flights.t) / Math.max(0.001, flights.fromT)))
+    readonly property real p: flights.block.floating ? flights.floatP
         : Math.max(0, Math.min(1, (flights.block.tabH - flights.block.barH) / Math.max(1, flights.span)))
     property var pairs: []
     property string owner: ""
@@ -84,16 +90,25 @@ Item {
         return false
     }
 
+    function aim(rising, t, p) {
+        flights.fromP = p
+        flights.fromT = t
+        flights.rising = rising
+    }
+
     function settle(to) {
         flights.retries = 0
         flights.passed = []
         flights.held = []
+        flights.aim(true, to, to)
         flights.t = to
         flights.pairs = []
     }
 
     function reset() {
         flightAnim.stop()
+        flights.clearHops()
+        flights.aim(true, 0, 0)
         flights.t = 0
         flights.pairs = []
     }
@@ -105,8 +120,10 @@ Item {
             flights.kind = b.shownKind
         }
         if (b.shownKind !== "" && !swap) {
-            if (!flightAnim.running)
+            if (!flightAnim.running) {
+                flights.aim(true, 0, 0)
                 flights.t = 0
+            }
             flights.retries = 0
             Qt.callLater(() => flights.fly(true))
         } else if (b.shownKind === "" && flights.kind !== "") {
@@ -114,12 +131,102 @@ Item {
         }
     }
 
-    function reholdDock() {
+    readonly property var dockKinds: ["dockPreview", "dockMenu"]
+    property var hops: []
+
+    Component {
+        id: hopComp
+        DockIconHop { host: flights }
+    }
+
+    function dockSlot() {
+        return flights.block.slots.find(s => s.kind === flights.kind && s.item) ?? null
+    }
+
+    function dockHead() {
+        const slot = flights.dockKinds.indexOf(flights.kind) >= 0 ? flights.dockSlot() : null
+        if (!slot)
+            return null
+        const tag = GlobalStates.heroTags.find(tg => tg.target && tg.key === "dockIcon" && tg.item
+            && flights.under(tg.item, slot))
+        return tag ? tag.item : null
+    }
+
+    function dockIcon() {
+        const tag = GlobalStates.heroTags.find(tg => !tg.target && tg.key === "dockIcon" && tg.item && tg.item.visible
+            && tg.owner && tg.owner.host === flights.block)
+        return tag ? tag.item : null
+    }
+
+    function sendHop(item, seat, to, owns, duration) {
+        let h = flights.hops.find(x => x.item === item)
+        if (!h) {
+            h = hopComp.createObject(flights, { item: item, seat: seat })
+            h.measure()
+            flights.hops = flights.hops.concat([h])
+        }
+        h.go(to, owns, duration)
+    }
+
+    function dropHop(h) {
+        flights.hops = flights.hops.filter(x => x !== h)
+        h.destroy()
+    }
+
+    function clearHops() {
+        const old = flights.hops
+        flights.hops = []
+        old.forEach(h => h.destroy())
+    }
+
+    function hopSeated(h) {
+        if (flights.block.shownKind !== "")
+            flights.held = [h.item]
+    }
+
+    function swapDock() {
         const b = flights.block
-        if (flights.flying || flights.held.length === 0 || ["dockPreview", "dockMenu"].indexOf(b.shownKind) < 0)
+        if (!b.sharedMotion || b.quickMotion || flights.dockKinds.indexOf(flights.kind) < 0)
             return
-        flights.held = GlobalStates.heroTags.filter(tg => !tg.target && tg.key === "dockIcon" && tg.item
-            && tg.owner && tg.owner.host === b).map(tg => tg.item)
+        const open = b.shownKind !== ""
+        const item = flights.dockIcon()
+        const pair = flights.flying ? flights.pairs.find(q => q.src && q.tag && q.tag.key === "dockIcon") : null
+        const from = pair ? pair.src : flights.held.find(i => !!i) ?? null
+        if (from === item || !from && flights.hops.length === 0)
+            return
+        const seat = pair ? flights.p : 1
+        const ms = open ? M3Motion.swap.slideDuration : b.spanDuration
+        if (from)
+            flights.sendHop(from, seat, 0, false, ms)
+        flights.hops.filter(h => h.item !== item).forEach(h => h.go(0, false, ms))
+        if (open && item)
+            flights.sendHop(item, 0, 1, true, ms)
+        flights.pairs = []
+        flights.linger = false
+        flightAnim.stop()
+        flights.settle(open ? 1 : 0)
+        const slot = flights.dockSlot()
+        if (open && slot)
+            slot.refresh()
+    }
+
+    function flyHops(opening) {
+        const b = flights.block
+        if (flights.hops.length === 0 || flights.dockKinds.indexOf(flights.kind) < 0)
+            return false
+        const item = flights.dockIcon()
+        if (opening) {
+            if (!item || !flights.dockHead())
+                return false
+            flights.sendHop(item, 0, 1, true, M3Motion.swap.slideDuration)
+        } else {
+            const own = flights.hops.find(h => h.item === item && h.inbound && !h.landed)
+            if (!own)
+                return false
+            own.go(0, true, b.floating ? M3Motion.morph.closeDuration : b.spanDuration)
+        }
+        flights.settle(opening ? 1 : 0)
+        return true
     }
 
     function pairsFromHandoff(slot, tags) {
@@ -156,10 +263,13 @@ Item {
         flightAnim.stop()
         if (!opening)
             flights.passed = []
-        if (!b.sharedMotion || b.quickMotion || b.panelSwap || b.phaseOn) {
+        if (!b.sharedMotion || b.quickMotion || b.panelSwap) {
+            flights.clearHops()
             flights.settle(to)
             return
         }
+        if (flights.flyHops(opening))
+            return
         const slot = b.slots.find(s => s.kind === flights.kind && s.item)
         const tags = GlobalStates.heroTags
         const found = !slot ? [] : flights.passed.length > 0 ? flights.pairsFromHandoff(slot, tags) : flights.pairsFromItem(slot, tags)
@@ -175,19 +285,19 @@ Item {
         flights.retries = 0
         flights.passed = []
         flights.pairs = found
+        flights.aim(opening, flights.t, flights.p)
         flightAnim.from = flights.t
         flightAnim.to = to
         flightAnim.duration = b.floating
-            ? Math.max(1, (opening ? M3Motion.morph.openDuration : M3Motion.morph.closeDuration) * Math.abs(to - flights.t))
-            : b.phaseOn ? Math.max(1, M3Motion.scaled(b.phaseDur))
-            : Math.max(1, b.spanDuration)
+            ? (opening ? M3Motion.morph.openDuration : M3Motion.morph.closeDuration)
+            : Math.max(1, b.spanDuration) + (opening ? b.sealLead ?? 0 : 0)
         flightAnim.start()
     }
 
     z: 60
     width: flights.block.vertical ? flights.block.height : flights.block.width
     height: flights.block.vertical ? flights.block.width : flights.block.height
-    visible: flights.flying || flights.linger
+    visible: flights.flying || flights.linger || flights.hops.length > 0
     transform: flights.block.vertical ? [flip] : []
 
     Matrix4x4 { id: flip; matrix: Qt.matrix4x4(0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }

@@ -47,7 +47,7 @@ Singleton {
 
     morph: QtObject {
         readonly property int openDuration: root.scaled(500)
-        readonly property int closeDuration: root.scaled(420)
+        readonly property int closeDuration: root.scaled(222)
         readonly property var curve: [0.2, 0, 0, 1, 1, 1]
     }
 

@@ -169,10 +169,23 @@ Item {
     Component {
         id: dashboardComp
         DashboardPanel {
+            id: dash
             closer: () => panels.block.closePanel()
             room: panels.block.heightRoom
             fixedH: BarLayout.panelH("dashboard")
             far: panels.block.far && !panels.block.vertical
+            vertical: panels.block.vertical
+            sideFar: panels.block.far
+            tabMoving: panels.block.tabMoving
+            tabDepth: panels.block.shownKind === "dashboard" ? Math.round(panels.block.tabH - panels.block.barH - panels.block.tuckShown) : 0
+            tabShift: {
+                const b = panels.block
+                if (!b.vertical || b.shownKind !== "dashboard")
+                    return 0
+                const x = b.growStill ? b.heldX : b.tabX
+                const w = b.growStill ? b.heldW : b.tabW
+                return Math.round(b.absX + x) - Math.round(b.absX + x + (w - dash.height) / 2)
+            }
         }
     }
     Component { id: phoneStatusComp; BarPhoneStatusPanel { onClosed: panels.block.closePanel() } }

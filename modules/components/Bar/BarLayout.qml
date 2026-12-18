@@ -234,7 +234,6 @@ Singleton {
 
     readonly property var panelStyleInfo: [
         { value: "attached", label: "Attached", desc: "Grows out of the bar" },
-        { value: "merged",   label: "Joined",   desc: "Joined to its block by a short neck" },
         { value: "floating", label: "Floating", desc: "Hangs free with a gap" }
     ]
 
@@ -410,6 +409,9 @@ Singleton {
     property QtObject editor: null
 
     property bool settled: false
+    property var placing: ({})
+    property bool placeLive: false
+    property string placeSwift: ""
 
     Timer {
         interval: 1000
@@ -559,6 +561,7 @@ Singleton {
         const next = BarOps.move(root.allBlocks, id, toBlock, index, i => root.entry(i))
         if (next)
             root._write(next)
+        return id
     }
 
     function hideItem(itemId) {
@@ -796,12 +799,11 @@ Singleton {
             return "floating"
         if (shape === "pill")
             return root.blockPanels(blockId, edge)
-        const v = root.ownPanels(blockId) || root.edgePanels(edge)
-        return v === "floating" || v === "merged" ? v : "attached"
+        return root.ownPanels(blockId) || root.edgePanels(edge) || "attached"
     }
 
     function validPanels(v) {
-        return v === "floating" || v === "attached" || v === "merged" ? v : ""
+        return v === "merged" ? "attached" : v === "floating" || v === "attached" ? v : ""
     }
 
     function ownPanels(blockId) {

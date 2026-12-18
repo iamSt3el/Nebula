@@ -241,7 +241,7 @@ function mergeFlush(rects) {
             for (let j = i + 1; j < out.length && !merged; j++) {
                 const a = out[i]
                 const b = out[j]
-                if (a.solo || b.solo || (a.gooKey && b.gooKey && a.gooKey !== b.gooKey))
+                if (a.solo || b.solo || a.free || b.free || (a.gooKey && b.gooKey && a.gooKey !== b.gooKey))
                     continue
                 if ((a.k ?? 0) !== (b.k ?? 0) || !near(a.clear ?? 0, b.clear ?? 0) || !near(a.tint ?? 0, b.tint ?? 0)
                         || (a.tintRgb ?? 0) !== (b.tintRgb ?? 0) || !near(a.slantX ?? 0, b.slantX ?? 0) || !near(a.slantY ?? 0, b.slantY ?? 0))
@@ -281,7 +281,7 @@ function snapFaces(rects) {
         for (let j = i + 1; j < out.length; j++) {
             const a = out[i]
             const b = out[j]
-            if (a.solo || b.solo || !touching(a, b))
+            if (a.solo || b.solo || a.free || b.free || !touching(a, b))
                 continue
             for (const [pos, len] of [["x", "w"], ["y", "h"]]) {
                 const lo = snap(a[pos], b[pos])
@@ -298,6 +298,123 @@ function snapFaces(rects) {
         }
     }
     return out
+}
+
+function sealEnds(pills, own, x, w) {
+    let first = own
+    let last = own
+    const met = []
+    for (const p of pills) {
+        const near = p.clear ? 0 : 8
+        if (p.id !== own.id && (p.l >= x + w + near || p.r <= x - near))
+            continue
+        met.push(p)
+        if (p.l < first.l)
+            first = p
+        if (p.r > last.r)
+            last = p
+    }
+    return { first: first, last: last, met: met }
+}
+
+function sealShift(pills, own, x, w, lo, hi, reach) {
+    const e = sealEnds(pills, own, x, w)
+    const opts = [e.first.l - x, e.last.r - x - w].filter(d => Math.abs(d) < reach && x + d >= lo - 0.5 && x + d + w <= hi + 0.5)
+    opts.sort((a, b) => Math.abs(a) - Math.abs(b))
+    for (const d of opts) {
+        const n = sealEnds(pills, own, x + d, w)
+        if (Math.abs(n.first.l - x - d) < 0.5 || Math.abs(n.last.r - x - d - w) < 0.5)
+            return x + d
+    }
+    return x
+}
+
+function sealSpan(pills, own, x, w) {
+    const e = sealEnds(pills, own, x, w)
+    const into = p => Math.min(24, (p.r - p.l) / 2)
+    const l = x < e.first.l - 0.5 ? x : e.first.id === own.id || e.first.clear ? e.first.l : e.first.r - into(e.first)
+    const r = x + w > e.last.r + 0.5 ? x + w : e.last.id === own.id || e.last.clear ? e.last.r : e.last.l + into(e.last)
+    return { l: Math.min(0, l - own.l), r: Math.max(0, r - own.r) }
+}
+
+function cornerSet(rad) {
+    return typeof rad === "object" ? Object.assign({}, rad) : { tl: rad, tr: rad, bl: rad, br: rad }
+}
+
+function clearer(it, host) {
+    return (it.b.pillClear ?? 0) > (host.b.pillClear ?? 0) + 0.001
+}
+
+function sealItems(items, rails, vertical) {
+    const starts = vertical ? ["tl", "tr"] : ["tl", "bl"]
+    const ends = vertical ? ["bl", "br"] : ["tr", "br"]
+    const was = items.slice().sort((a, b) => a.x - b.x).map(it => ({ id: it.b.blockId, l: it.x, r: it.x + it.w }))
+    let list = items.slice()
+    for (const rail of rails) {
+        const host = list.find(it => (it.ids ?? [it.b.blockId]).indexOf(rail.id) >= 0)
+        if (!host)
+            continue
+        let l = Math.min(host.x, rail.l)
+        let r = Math.max(host.x + host.w, rail.r)
+        let first = host
+        let last = host
+        const ids = (host.ids ?? [host.b.blockId]).slice()
+        for (let grown = true; grown;) {
+            grown = false
+            for (const it of list) {
+                if (it === host || ids.indexOf(it.b.blockId) >= 0 || !it.b.isPill
+                        || Math.abs(it.top - host.top) > 0.5 || Math.abs(it.bot - host.bot) > 0.5
+                        || it.x > r + 0.01 || it.x + it.w < l - 0.01)
+                    continue
+                if (clearer(it, host)) {
+                    if (it.x < l - 0.5 || it.x + it.w > r + 0.5)
+                        continue
+                    l = Math.min(l, it.x)
+                    r = Math.max(r, it.x + it.w)
+                    ids.push(it.b.blockId)
+                    grown = true
+                    continue
+                }
+                if (it.x <= first.x)
+                    first = it
+                if (it.x + it.w >= last.x + last.w)
+                    last = it
+                l = Math.min(l, it.x)
+                r = Math.max(r, it.x + it.w)
+                ids.push(...(it.ids ?? [it.b.blockId]))
+                grown = true
+            }
+        }
+        const rad = cornerSet(host.rad)
+        const a = cornerSet(first.rad)
+        const z = cornerSet(last.rad)
+        for (const c of starts)
+            rad[c] = a[c]
+        for (const c of ends)
+            rad[c] = z[c]
+        const made = Object.assign({}, host, { x: l, w: r - l, rad: rad, ids: ids })
+        list = list.filter(it => it !== host && ids.indexOf(it.b.blockId) < 0)
+        for (const it of list) {
+            if (clearer(it, host) || !(it.b.gapBefore >= 0 && it.b.gapBefore < 8) && !(host.b.gapBefore >= 0 && host.b.gapBefore < 8))
+                continue
+            const before = it.x + it.w <= l
+            const gap = before ? l - it.x - it.w : it.x - r
+            const i = was.findIndex(p => p.id === it.b.blockId)
+            const other = was[before ? i + 1 : i - 1]
+            const full = !other ? 0 : before ? other.l - was[i].r : was[i].l - other.r
+            if (gap < 0 || full <= 0.5 || gap >= full)
+                continue
+            const q = gap / full
+            const own = cornerSet(it.rad)
+            for (const c of before ? ends : starts)
+                own[c] *= q
+            for (const c of before ? starts : ends)
+                rad[c] *= q
+            it.rad = own
+        }
+        list.push(made)
+    }
+    return list
 }
 
 function gooCode(r, keys) {

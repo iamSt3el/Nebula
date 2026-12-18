@@ -215,8 +215,6 @@ Singleton {
                 motionSpeed: "normal",
                 panelSwapSlide: true,
                 panelZoom: true,
-                panelAttachedMotion: "unfold",
-                panelJoinedMotion: "stretch",
                 holidayCountry: "",
                 editTipSeen: false,
             })
@@ -294,8 +292,6 @@ Singleton {
                 motionSpeed: "normal",
                 panelSwapSlide: true,
                 panelZoom: true,
-                panelAttachedMotion: "unfold",
-                panelJoinedMotion: "stretch",
                 holidayCountry: "",
                 editTipSeen: false,
             })

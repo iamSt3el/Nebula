@@ -14,6 +14,17 @@ Item {
 
     property var actions: null
     signal opened(string key)
+    property int tileRev: 0
+
+    function tileOf(key) {
+        for (let i = 0; i < toggleRep.count; i++) {
+            const t = toggleRep.itemAt(i)
+            if (t && t.info.key === key)
+                return t
+        }
+        return null
+    }
+
     readonly property var fans: ServiceSystemInfo.fanRpms ?? []
     readonly property var cfg: SettingsConfig.general
     readonly property bool showProfile: root.cfg.dashProfile ?? true
@@ -63,6 +74,7 @@ Item {
 
                 Repeater {
                     id: toggleRep
+                    onItemAdded: root.tileRev++
                     model: root.actions ? root.actions.pick(["wifi", "bluetooth", "dnd", "caffeine", "reading", "game"]) : []
                     DashToggle {
                         required property var modelData

@@ -15,7 +15,7 @@ QtObject {
     readonly property real opacityPct: info.valid ? BarLayout.blockStyle(info.block, "opacity", 100) : 100
     readonly property bool fadable: info.shape === "pill" && !info.split
     readonly property string panels: info.blockData ? BarLayout.panelStyleFor(info.block, info.blockData.edge, info.shape) : ""
-    readonly property bool hasPanelGap: info.panels === "floating" || info.panels === "merged"
+    readonly property bool hasPanelGap: info.panels === "floating"
 
     readonly property var gaps: info.valid ? BarLayout.blockGaps(info.block, info.side) : null
     readonly property var ownEdgeGap: BarLayout.blockStyle(info.block, "edgeGap", null)

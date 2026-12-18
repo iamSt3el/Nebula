@@ -18,6 +18,7 @@ import qs.modules.services
 import qs.modules.customComponents
 import "../Bar/BarPath.js" as BarPath
 import "../Bar/BarOps.js" as BarOps
+import "../Bar/BarGeom.js" as Geom
 
 Item {
     id: surface
@@ -57,7 +58,7 @@ Item {
         const gaps = []
         let prev = null
         for (const b of all) {
-            const attached = b.tabOpen && !b.floating && !b.merged
+            const attached = b.tabOpen && !b.floating && !b.merged && !b.sealed
             const live = attached && b.shownKind !== ""
             const it = {
                 id: b.blockId, x: pos(b), w: b.width, open: b.tabOpen, pill: b.isPill, run: surface.runOf(b),
@@ -105,7 +106,7 @@ Item {
     readonly property var pushMotion: {
         let src = null
         for (const b of surface.visibleBlocks) {
-            if (!b || b.floating || b.merged || !b.panelMotion)
+            if (!b || b.floating || b.merged || b.sealed || !b.panelMotion)
                 continue
             if (!src || (b.tabOpen && !src.tabOpen))
                 src = b
@@ -396,6 +397,15 @@ Item {
 
     function markTabs() {
         Qt.callLater(surface.recomputeTabs)
+    }
+
+    signal tabsSynced()
+    property bool syncing: false
+    function syncTabs() {
+        surface.syncing = true
+        surface.recomputeTabs()
+        surface.syncing = false
+        surface.tabsSynced()
     }
 
     function recomputeTabs() {
@@ -746,8 +756,57 @@ Item {
         return sectionsRow.x + b.parent.x + b.x
     }
 
-    function crowds(b) {
-        const w = b.tabNaturalW
+    function pillRects(b) {
+        return surface.visibleBlocks.filter(o => o.isPill && !o.leaving && !o.tuckedAway && o.width > 0)
+            .map(o => ({ id: o.blockId, l: surface.blockX(o), r: surface.blockX(o) + o.width, b: o,
+                         clear: !!b && o.pillClear > b.pillClear + 0.001 }))
+    }
+
+    function ownRect(b) {
+        return { id: b.blockId, l: surface.blockX(b), r: surface.blockX(b) + b.width, b: b }
+    }
+
+    function sealShift(b, x, w) {
+        const at = surface.blockX(b)
+        return Geom.sealShift(surface.pillRects(b), surface.ownRect(b), at + x, w, surface.spanStart, surface.spanEnd,
+                              surface.disX + surface.barH / 2) - at
+    }
+
+    function sealSpan(b, x, w) {
+        return Geom.sealSpan(surface.pillRects(b), surface.ownRect(b), surface.blockX(b) + x, w)
+    }
+
+    function canSeal(b, x, w) {
+        if (!b.isPill || surface.visibleBlocks.some(o => !o.isPill && !o.leaving && o.width > 0))
+            return false
+        const look = o => JSON.stringify([Math.round(surface.blockTop(o)), Math.round(surface.hOf(o)), o.pillTintT,
+                                          o.pillTintT > 0.001 ? o.pillTintRgb : 0, o.gaps?.slant ?? 0])
+        return Geom.sealEnds(surface.pillRects(b), surface.ownRect(b), surface.blockX(b) + x, w).met
+            .every(p => look(p.b) === look(b) && p.b.pillClear > b.pillClear - 0.001)
+    }
+
+    function rails() {
+        const out = []
+        for (const b of surface.visibleBlocks) {
+            if (b.isPill && (b.sealL < -0.01 || b.sealR > 0.01))
+                out.push({ id: b.blockId, l: surface.blockX(b) + b.sealL, r: surface.blockX(b) + b.width + b.sealR })
+        }
+        return out
+    }
+
+    function sealOpen(b, goal) {
+        const items = surface.pillRects().map(p => ({ b: p.b, x: p.l, w: p.r - p.l, top: 0, bot: 1, rad: 0 }))
+        const it = Geom.sealItems(items, surface.rails(), surface.vertical).find(i => (i.ids ?? [i.b.blockId]).indexOf(b.blockId) >= 0)
+        if (!it)
+            return 1
+        const l = it.x - surface.blockX(b)
+        const r = it.x + it.w - surface.blockX(b) - b.width
+        const left = (now, want) => Math.abs(want) < 0.5 ? 0 : Math.max(0, Math.min(1, (want - now) / want))
+        return Math.max(left(l, goal.l), left(r, goal.r))
+    }
+
+    function crowds(b, along) {
+        const w = along ?? b.tabNaturalW
         if (!(w > 0.5))
             return false
         const x0 = surface.blockX(b)
@@ -1085,8 +1144,8 @@ Item {
                 id: b.blockId,
                 x: bx + b.tabX,
                 w: b.tabW,
-                gl: b.shownKind !== "" ? b.tabTargetX : b.srcEdgeX,
-                gr: b.width - (b.shownKind !== "" ? b.tabTargetX + b.tabTargetW : b.srcEdgeX + b.srcEdgeW),
+                gl: b.sealed ? 0 : b.shownKind !== "" ? b.tabTargetX : b.srcEdgeX,
+                gr: b.sealed ? 0 : b.width - (b.shownKind !== "" ? b.tabTargetX + b.tabTargetW : b.srcEdgeX + b.srcEdgeW),
                 bot: bridge + (top + b.tabPathH - bridge) * p,
                 bx: bx,
                 bw: b.width,
@@ -1103,7 +1162,7 @@ Item {
                 stripL: open ? r.L : 0,
                 stripR: open ? r.R : 0,
                 pr: b.isPill ? b.pillRadius : undefined,
-                rad: b.panelCorner,
+                rad: b.gooShape.r ?? b.panelCorner,
                 limL: surface.spanStart,
                 limR: surface.spanEnd,
                 run: surface.runOf(b),
@@ -1176,7 +1235,7 @@ Item {
         }
         const half = surface.barH / 2
         const steppedR = surface.gaps ? Math.min(surface.radiusShown, half) : surface.disX
-        const items = []
+        let items = []
         for (const b of surface.visibleBlocks) {
             if (b.tuckedAway)
                 continue
@@ -1197,6 +1256,13 @@ Item {
         surface.fillReach(items)
         if (!ServiceArrival.idle)
             surface.chainSpans(items)
+        const rails = surface.rails()
+        if (rails.length)
+            items = Geom.sealItems(items, rails, surface.vertical)
+        const hostOf = id => {
+            const it = items.find(q => q.b.blockId === id || q.ids && q.ids.indexOf(id) >= 0)
+            return it && it.b.blockId !== id ? Object.assign({}, it, { b: surface.visibleBlocks.find(q => q.blockId === id) ?? it.b }) : it
+        }
         for (const it of items) {
             const a = it.span ? surface.arrivalAt(it.span.x, it.span.w) : null
             if (a) {
@@ -1207,14 +1273,105 @@ Item {
             }
             it.o = push(it.x, it.top, it.w, it.bot, it.rad, it.b)
         }
+        const beam = (host, key, k) => {
+            let l = host.x
+            let r = host.x + host.w
+            let first = host
+            let last = host
+            for (let grown = true; grown;) {
+                grown = false
+                for (const it of items) {
+                    if (!it.o || Math.abs(it.top - host.top) > 0.5 || Math.abs(it.bot - host.bot) > 0.5)
+                        continue
+                    if (it.x < l - 0.01 && it.x + it.w >= l - 1) {
+                        l = it.x
+                        first = it
+                        grown = true
+                    }
+                    if (it.x + it.w > r + 0.01 && it.x <= r + 1) {
+                        r = it.x + it.w
+                        last = it
+                        grown = true
+                    }
+                }
+            }
+            const curve = it => typeof it.rad === "object" ? Math.max(it.rad.bl, it.rad.br) : it.rad
+            if (l > ServiceGaps.borderFor(surface.vertical ? "top" : "left") + 0.5)
+                l += curve(first)
+            if (r < surface.width - ServiceGaps.borderFor(surface.vertical ? "bottom" : "right") - 0.5)
+                r -= curve(last)
+            const o = push(l, host.top, r - l, host.bot, 0)
+            if (o)
+                Object.assign(o, { gooKey: key, gooK: k, solo: true })
+        }
         for (const t of surface.tabShapes) {
-            const rad = Math.max(t.rtl ?? 0, t.rtr ?? 0, t.rbl ?? 0, t.rbr ?? 0, 8)
+            const owner = t.goo || t.merged ? null : hostOf(t.id)
+            const grower = owner && owner.b.growLive ? owner : null
+            const pill = !!owner && owner.b.isPill
+            const loose = grower ? grower.b.growSoft : 0
+            const sheet = !!grower && grower.b.drawer
+            let flowing = false
+            const plain = Math.max(t.rtl ?? 0, t.rtr ?? 0, t.rbl ?? 0, t.rbr ?? 0, 8)
+            const rad = grower ? Math.max(pill ? owner.b.pillRadius : 8, Math.min(grower.b.panelCorner, t.w / 2, (t.bot - t.top) / 2)) : plain
             const top = t.merged ? (t.nb ?? t.top) + (t.conL ?? 0) : t.top
-            const tab = push(t.x, top, t.w, t.bot, rad)
+            const round = inner => {
+                const a = surface.edge === "bottom" || surface.edge === "right" ? rad : inner
+                const b = surface.edge === "bottom" || surface.edge === "right" ? inner : rad
+                return surface.vertical ? { tl: a, bl: a, tr: b, br: b } : { tl: a, tr: a, bl: b, br: b }
+            }
+            const hung = t.merged ? {
+                tl: surface.edge === "top" || surface.edge === "left" ? t.rtl : t.rbl,
+                tr: surface.edge === "top" ? t.rtr : surface.edge === "right" ? t.rtl : t.rbl,
+                bl: surface.edge === "left" ? t.rtr : surface.edge === "bottom" ? t.rtl : t.rbl,
+                br: surface.edge === "right" || surface.edge === "bottom" ? t.rtr : t.rbl
+            } : null
+            const tall = owner ? owner.bot - t.top - 2 : 0
+            const near = pill ? Math.min(Math.max(plain, owner.b.pillRadius), tall) : plain
+            const held = pill ? Math.min(owner.b.pillRadius, tall) : 0
+            const rise = owner ? Math.max(0, t.bot - owner.bot) : 0
+            const ledgeL = pill ? Math.max(0, t.x - owner.x) : Infinity
+            const ledgeR = pill ? Math.max(0, owner.x + owner.w - t.x - t.w) : Infinity
+            const fit = (want, start) => {
+                if (!pill)
+                    return { k: want, l: 0, r: 0 }
+                const drop = Math.max(0, held - start)
+                const arc = held - Math.sqrt(Math.max(0, held * held - drop * drop))
+                const k = Math.max(0, Math.min(want, Math.max(ledgeL, ledgeR) - arc, Math.min(ledgeL, ledgeR) + Math.max(0, t.w - 2 * rad) - arc))
+                return k > 0 ? { k: k, l: Math.max(0, k + arc - ledgeL), r: Math.max(0, k + arc - ledgeR) } : { k: 0, l: 0, r: 0 }
+            }
+            const cover = pill ? push(t.x, top, t.w, t.bot, round(held)) : null
+            if (cover)
+                Object.assign(cover, { crisp: true, free: true, k: Math.min(surface.disX, 0.7 * rise) })
+            const spareH = Math.max(0, t.bot - t.top - 2 * rad)
+            const from = Math.min(tall, surface.disX + near / 2, spareH)
+            const main = fit(Math.min(surface.disX * (1 - loose), 0.7 * rise, Math.max(0, from - 0.3 * held)), from)
+            const tab = pill ? main.k > 0 ? push(t.x + main.l, top + from, t.w - main.l - main.r, t.bot, round(Math.max(0, held - from))) : null
+                : push(t.x, top, t.w, t.bot, grower ? round(near) : t.merged ? hung : rad)
+            if (tab && pill)
+                tab.k = main.k
+            if (tab && grower)
+                tab.free = true
+            if ((tab || cover) && grower && grower.o && loose > 0) {
+                const soft = fit(Math.min(sheet ? Math.min(60, surface.disX * (1 + loose)) : surface.disX, 0.7 * rise), Math.min(near, tall, spareH))
+                const bend = soft.k
+                if (!pill)
+                    tab.k = Math.min(surface.disX, bend)
+                const lift = Math.min(Math.max(bend, near), tall, spareH)
+                const skirt = bend > 0.5 ? push(t.x + soft.l, t.top + lift, t.w - soft.l - soft.r, t.bot, round(Math.max(0, held - lift))) : null
+                if (skirt) {
+                    const key = surface.edge + ":" + t.id
+                    Object.assign(skirt, { gooKey: key, gooK: bend, solo: true })
+                    if (sheet || grower.o.gooKey)
+                        beam(grower, key, bend)
+                    else
+                        Object.assign(grower.o, { gooKey: key, gooK: bend })
+                    flowing = sheet
+                }
+            }
             if (tab && t.goo) {
                 const key = surface.edge + ":" + t.id
                 Object.assign(tab, { gooKey: key, gooK: t.k, solo: true })
-                const host = items.find(it => it.b.blockId === t.id)
+                const host = hostOf(t.id)
                 if (t.k > 0.01 && host && host.b.split && t.hostR - t.hostL > 0.5) {
                     const plate = push(t.hostL, t.hostT, t.hostR - t.hostL, t.hostB, t.hostRad)
                     if (plate)
@@ -1223,15 +1380,18 @@ Item {
                     Object.assign(host.o, { gooKey: key, gooK: t.k })
                 }
             }
-            const crispHost = tab && !t.goo && !t.merged ? items.find(it => it.b.blockId === t.id && it.o && it.o.crisp) : null
+            const crispHost = (tab || cover) && !flowing && !t.goo && !t.merged && owner && owner.o && owner.o.crisp ? owner : null
             if (crispHost) {
                 const l = Math.max(t.x, crispHost.x)
                 const r = Math.min(t.x + t.w, crispHost.x + crispHost.w)
-                const neck = push(l, crispHost.bot - 1, r - l, Math.min(crispHost.bot + surface.disX + 1, t.bot - rad), 0)
+                const neck = push(l, crispHost.bot - 1, r - l, Math.min(crispHost.bot + surface.disX + 1, t.bot - plain), 0)
                 if (neck) {
                     const key = surface.edge + ":" + t.id
                     Object.assign(neck, { gooKey: key, gooK: surface.disX, solo: true })
-                    Object.assign(crispHost.o, { gooKey: key, gooK: surface.disX })
+                    if (crispHost.b.drawer)
+                        beam(crispHost, key, surface.disX)
+                    else
+                        Object.assign(crispHost.o, { gooKey: key, gooK: surface.disX })
                 }
             }
             if (t.merged && (t.conL ?? 0) > 0.5) {
@@ -1241,6 +1401,27 @@ Item {
                 push(l, t.nb - 0.5, r - l, top + 0.5, 0)
                 if (out.length > at)
                     out[at].k = Math.min(surface.disX, t.conL / 2)
+                const bendL = Math.max(0, -(t.rfL ?? 0))
+                const bendR = Math.max(0, -(t.rfR ?? 0))
+                const key = surface.edge + ":" + t.id
+                if (tab && Math.abs(bendL - bendR) < 0.5) {
+                    const root = bendL > 0.5 ? push(l, t.nb - Math.min(bendL, surface.barH / 2), r - l, top + 0.5, 0) : null
+                    if (root) {
+                        Object.assign(root, { gooKey: key, gooK: bendL, solo: true })
+                        Object.assign(tab, { gooKey: key, gooK: bendL })
+                    }
+                } else if (tab) {
+                    const mid = (l + r) / 2
+                    for (const [id, k, a, b] of [["l", bendL, l, mid], ["r", bendR, mid, r]]) {
+                        if (k <= 0.5)
+                            continue
+                        const root = push(a, t.nb - Math.min(k, surface.barH / 2), b - a, top + 0.5, 0)
+                        const near = push(t.x, top, t.w, t.bot, hung)
+                        for (const o of [root, near])
+                            if (o)
+                                Object.assign(o, { gooKey: key + id, gooK: k, solo: true })
+                    }
+                }
             }
         }
         return out
@@ -1249,7 +1430,7 @@ Item {
     readonly property var tabRects: {
         const out = []
         for (const b of surface.openTabs) {
-            if (b.tabW <= 0.5 || b.floating || b.merged)
+            if (b.tabW <= 0.5 || b.floating || b.merged || b.sealed)
                 continue
             out.push({ id: b.blockId, l: b.absX + b.tabX, r: b.absX + b.tabX + b.tabW })
         }
@@ -1755,7 +1936,7 @@ Item {
                 easing.bezierCurve: surface.pushMotion.curve
             }
         }
-        x: (gb.groupItem.lay.xs[gb.index] ?? 0) + gb.pushX
+        x: (gb.groupItem.lay.xs[gb.index] ?? 0) + gb.pushX + gb.flipX
         editor: surface.editor
         absX: sectionsRow.x + gb.groupItem.x + gb.x
         coverTabs: surface.tabRects

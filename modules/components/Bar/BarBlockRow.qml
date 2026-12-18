@@ -174,12 +174,37 @@ Item {
                     EffectsAnim { speed: "fast" }
                 }
 
-                transform: Translate {
-                    x: rowClip.block.slotShift(slot.listIndex)
-                    Behavior on x {
-                        SpatialAnim { speed: "fast" }
-                    }
+                property real flip: 0
+                readonly property real nudge: shiftBy.x + slot.flip
+
+                function flipFrom(dx) {
+                    flipAnim.stop()
+                    slot.flip = Math.abs(dx) < 0.5 ? 0 : dx
+                    if (slot.flip !== 0)
+                        flipAnim.start()
                 }
+
+                NumberAnimation {
+                    id: flipAnim
+                    target: slot
+                    property: "flip"
+                    to: 0
+                    duration: M3Motion.scaled(380)
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: M3Motion.morph.curve
+                }
+
+                transform: [
+                    Translate {
+                        id: shiftBy
+                        x: rowClip.block.slotShift(slot.listIndex)
+                        Behavior on x {
+                            enabled: BarLayout.settled
+                            SpatialAnim { speed: "fast" }
+                        }
+                    },
+                    Translate { x: slot.flip }
+                ]
 
                 BarItemPlate {
                     x: slot.margin[0]
@@ -289,8 +314,10 @@ Item {
                     Matrix4x4 { id: uprightM; matrix: rowClip.block.flipAbout(slot.rawW, slot.rawH) }
                     Matrix4x4 { id: sidewaysM; matrix: rowClip.block.mirrorAbout(slot.rawW, slot.rawH) }
                     visible: slot.itemShown
-                    opacity: slot.isOpener || (rowClip.block.layoutRef.flyHidden[slot.itemId] ?? false) ? 0 : 1
+                    opacity: slot.isOpener || (rowClip.block.layoutRef.flyHidden[slot.itemId] ?? false)
+                        || BarLayout.placing[slot.itemId] === true ? 0 : 1
                     Behavior on opacity {
+                        enabled: !BarLayout.placeLive
                         EffectsAnim { speed: "fast" }
                     }
                     onLoaded: {

@@ -1131,35 +1131,6 @@ Item {
                     onPicked: v => root.patch({ panelMorph: v })
                 }
 
-                StageChoiceRow {
-                    title: "Attached panels"
-                    subtitle: Settings.panelAttachedMotion === "unfold"
-                        ? "A thin lip runs along the bar, then the panel drops down from it"
-                        : Settings.panelAttachedMotion === "slide"
-                        ? "Panels open at full width and slide out of the bar"
-                        : "Panels grow in width and height from the item"
-                    options: [
-                        { value: "unfold", label: "Unfold", icon: "unfold_more" },
-                        { value: "grow", label: "Grow", icon: "open_in_full" },
-                        { value: "slide", label: "Slide out", icon: "vertical_align_bottom" }
-                    ]
-                    current: Settings.panelAttachedMotion
-                    onPicked: v => root.patch({ panelAttachedMotion: v })
-                }
-
-                StageChoiceRow {
-                    title: "Joined panels"
-                    subtitle: Settings.panelJoinedMotion === "stretch"
-                        ? "The block stretches down at its own width, then widens into the panel"
-                        : "Panels grow from the block with a little bounce"
-                    options: [
-                        { value: "stretch", label: "Stretch", icon: "expand" },
-                        { value: "grow", label: "Grow", icon: "open_in_full" }
-                    ]
-                    current: Settings.panelJoinedMotion
-                    onPicked: v => root.patch({ panelJoinedMotion: v })
-                }
-
                 StageSwitchRow {
                     icon: "swap_horiz"
                     title: "Slide between panels"

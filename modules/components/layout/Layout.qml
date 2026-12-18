@@ -655,6 +655,124 @@ PanelWindow{
             barEditor.dropBlockIndex = slot.idx
         }
 
+        function liveBlocks() {
+            const out = []
+            for (const s of layout.surfaces) {
+                if (!s || !s.visible)
+                    continue
+                for (const b of s.blockItems)
+                    if (b && b.parent && !b.leaving && b.blockId !== "__sys")
+                        out.push({ surf: s, block: b })
+            }
+            return out
+        }
+
+        function placeSnapshot() {
+            const out = { blocks: {}, slots: {} }
+            for (const e of root.liveBlocks()) {
+                const x = e.surf.blockX(e.block)
+                out.blocks[e.block.blockId] = { edge: e.surf.edge, x: x, w: e.block.width }
+                for (const s of e.block.slotSpots())
+                    out.slots[s.id] = { edge: e.surf.edge, x: x + s.x }
+            }
+            return out
+        }
+
+        function placeTarget(list, ids, blockId) {
+            const own = blockId !== "" ? list.find(e => e.block.blockId === blockId) : null
+            if (own) {
+                const row = own.block.rowItem
+                const q = row.mapToItem(root, 0, 0, row.width, row.height)
+                return { x: q.x + q.width / 2, y: q.y + q.height / 2, w: q.width, h: q.height, vertical: own.surf.vertical }
+            }
+            let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity
+            let vertical = false
+            for (const e of list) {
+                for (const s of e.block.slotSpots()) {
+                    if (ids.indexOf(s.id) < 0)
+                        continue
+                    const q = s.slot.mapToItem(root, s.slot.margin[0], 0, s.slot.innerWidth, s.slot.height)
+                    vertical = e.surf.vertical
+                    l = Math.min(l, q.x)
+                    t = Math.min(t, q.y)
+                    r = Math.max(r, q.x + q.width)
+                    b = Math.max(b, q.y + q.height)
+                }
+            }
+            return l < r ? { x: (l + r) / 2, y: (t + b) / 2, w: r - l, h: b - t, vertical: vertical } : null
+        }
+
+        function placeFlip(before, ids, blockId) {
+            for (const s of layout.surfaces)
+                if (s)
+                    s.collectBlocks()
+            const list = root.liveBlocks()
+            for (const e of list) {
+                e.block.measureEdges()
+                e.block.flipReset()
+                for (const s of e.block.slotSpots())
+                    s.slot.flipFrom(0)
+            }
+            const at = root.placeTarget(list, ids, blockId)
+            for (const e of list) {
+                e.x = e.surf.blockX(e.block)
+                e.w = e.block.width
+                const o = before.blocks[e.block.blockId]
+                e.old = o && o.edge === e.surf.edge ? o : null
+            }
+            for (const e of list) {
+                e.block.flipDW = e.old ? e.old.w - e.w : -Math.max(0, e.w - e.surf.barH)
+                e.block.flipK = 1
+            }
+            for (const e of list) {
+                const start = e.old ? e.old.x : e.x + (e.w - e.block.width) / 2
+                e.dx = start - e.surf.blockX(e.block)
+            }
+            for (const e of list)
+                e.block.flipDX = e.dx
+            for (const e of list) {
+                const x = e.surf.blockX(e.block)
+                for (const s of e.block.slotSpots()) {
+                    const o = before.slots[s.id]
+                    if (o && o.edge === e.surf.edge && ids.indexOf(s.id) < 0)
+                        s.slot.flipFrom(o.x - x - s.x)
+                }
+                e.block.flipGo()
+            }
+            return at
+        }
+
+        function place(fn, opts) {
+            const o = opts ?? {}
+            const before = root.placeSnapshot()
+            BarLayout.placeSwift = o.swift ?? ""
+            BarLayout.placeLive = true
+            BarLayout.settled = false
+            placeDone.restart()
+            if (o.land)
+                dragGhost.catchUp()
+            barEditor.cancel()
+            const ids = fn() ?? []
+            if (o.land) {
+                const hide = {}
+                for (const id of ids)
+                    hide[id] = true
+                BarLayout.placing = hide
+            }
+            const at = root.placeFlip(before, o.land ? ids : [], o.block ?? "")
+            if (o.land)
+                dragGhost.fly(at)
+        }
+
+        Timer {
+            id: placeDone
+            interval: 60
+            onTriggered: {
+                BarLayout.settled = true
+                BarLayout.placeLive = false
+            }
+        }
+
         function nearestSurface(x, y) {
             const dist = s => {
                 const r = s.bandRect
@@ -708,6 +826,9 @@ PanelWindow{
             property real liftDY: 0
             property real liftW: 0
             property real liftH: 0
+            property bool liftTurned: false
+            property bool liftWait: false
+            property real liftRadius: 14
 
             onDrawerModeChanged: {
                 if (barEditor.drawerMode === "options" && barEditor.selectedItem.indexOf("dash:") === 0)
@@ -745,6 +866,9 @@ PanelWindow{
                 barEditor.dropBlock = blockId
                 barEditor.dropIndex = Math.max(0, idx)
                 barEditor.overDrawer = false
+                barEditor.liftTurned = false
+                barEditor.liftWait = false
+                barEditor.liftRadius = 14
                 barEditor.mode = "item"
             }
 
@@ -754,7 +878,34 @@ PanelWindow{
                 barEditor.icon = "drag_indicator"
                 barEditor.dropAnchor = ""
                 barEditor.caretX = -1
+                barEditor.liftUrl = ""
+                barEditor.liftFor = ""
+                barEditor.liftWait = false
                 barEditor.mode = "block"
+                barEditor.liftBlock(blockId)
+            }
+
+            function liftBlock(blockId) {
+                const hit = root.liveBlocks().find(e => e.block.blockId === blockId)
+                const row = hit ? hit.block.rowItem : null
+                if (!row || row.width < 1 || row.height < 1)
+                    return
+                const turned = hit.surf.vertical
+                const r = row.mapToItem(root, 0, 0, row.width, row.height)
+                const round = hit.block.isPill ? hit.block.pillRadius : 14
+                barEditor.liftWait = row.grabToImage(g => {
+                    barEditor.liftWait = false
+                    if (barEditor.mode !== "block" || barEditor.fromBlock !== blockId)
+                        return
+                    barEditor.liftTurned = turned
+                    barEditor.liftW = r.width
+                    barEditor.liftH = r.height
+                    barEditor.liftRadius = Math.min(round + 6, Math.min(r.width, r.height) / 2 + 6)
+                    barEditor.liftDX = turned ? r.width / 2 : Math.max(12, Math.min(r.width - 12, barEditor.px - r.x))
+                    barEditor.liftDY = turned ? Math.max(12, Math.min(r.height - 12, barEditor.py - r.y)) : r.height / 2
+                    barEditor.liftUrl = g.url
+                    barEditor.liftFor = blockId
+                })
             }
 
             function beginApp(appId, pinned, w) {
@@ -793,12 +944,10 @@ PanelWindow{
                 const appIndex = barEditor.appDropIndex
                 const join = barEditor.joinTarget
                 const joinEnd = barEditor.joinAtEnd
-                if (mode === "item" && !hide && toBlock !== "")
-                    dragGhost.beginLanding(id)
                 if (mode === "item")
                     EditSession.hint = id
-                barEditor.cancel()
                 if (mode === "app") {
+                    barEditor.cancel()
                     if (hide) {
                         if (appPinned) Qt.callLater(() => ServiceApps.unpinById(appId))
                     } else if (appIndex >= 0) {
@@ -809,20 +958,34 @@ PanelWindow{
                 if (mode === "item") {
                     if (hide) {
                         if (id === barEditor.selectedItem) barEditor.selectedItem = ""
-                        if (from !== "") Qt.callLater(() => BarLayout.hideItem(id))
+                        if (from !== "") Qt.callLater(() => root.place(() => BarLayout.hideItem(id)))
+                        else barEditor.cancel()
                     } else if (toBlock.indexOf("+") === 0) {
                         const spec = toBlock.slice(1).split(":")
                         const at = spec.length > 2 ? parseInt(spec[2]) : 1e9
-                        Qt.callLater(() => BarLayout.placeInNewBlock(id, spec[1], at, spec[0]))
+                        Qt.callLater(() => root.place(() => BarLayout.blockById(BarLayout.placeInNewBlock(id, spec[1], at, spec[0]))?.items, { land: true }))
                     } else if (toBlock !== "") {
-                        Qt.callLater(() => BarLayout.moveItem(id, toBlock, toIndex))
+                        Qt.callLater(() => root.place(() => [BarLayout.moveItem(id, toBlock, toIndex)], { land: true }))
+                    } else {
+                        barEditor.cancel()
                     }
                 } else if (mode === "block" && join !== "") {
                     if (barEditor.selectedBlock === from)
                         barEditor.selectedBlock = join
-                    Qt.callLater(() => BarLayout.joinBlocks(from, join, joinEnd))
+                    Qt.callLater(() => root.place(() => {
+                        const ids = (BarLayout.blockById(from)?.items ?? []).slice()
+                        BarLayout.joinBlocks(from, join, joinEnd)
+                        return ids
+                    }, { land: true }))
                 } else if (mode === "block" && side !== "") {
-                    Qt.callLater(() => BarLayout.moveBlock(from, side, sideIndex, edge))
+                    Qt.callLater(() => root.place(() => {
+                        const was = BarLayout.blockById(from)
+                        BarLayout.placeSwift = was && was.edge === edge ? from : ""
+                        BarLayout.moveBlock(from, side, sideIndex, edge)
+                        return (BarLayout.blockById(from)?.items ?? []).slice()
+                    }, { land: true, block: from }))
+                } else {
+                    barEditor.cancel()
                 }
             }
 
@@ -892,8 +1055,14 @@ PanelWindow{
         BarBlobLayer {
             id: barBlob
             anchors.fill: parent
-            opacity: barFlight.shapeIn
             surfaces: layout.surfaces
+        }
+
+        BarFlight {
+            id: barFlight
+            anchors.fill: parent
+            surfaces: layout.surfaces
+            field: barBlob
         }
 
         component EdgeSurface: BarSurface {
@@ -1258,51 +1427,70 @@ PanelWindow{
             }
         }
 
-        BarFlight {
-            id: barFlight
-            anchors.fill: parent
-            z: 290
-            surfaces: layout.surfaces
-            shape: barBlob
-        }
-
         Item {
             id: dragGhost
             z: 300
-            readonly property bool lifted: barEditor.mode === "item" && barEditor.liftUrl !== ""
-                && barEditor.liftFor === barEditor.itemId
+            readonly property bool lifted: barEditor.liftUrl !== "" && (barEditor.mode === "item" ? barEditor.liftFor === barEditor.itemId
+                : barEditor.mode === "block" && barEditor.liftFor === barEditor.fromBlock)
             property bool landing: false
             property bool landLifted: false
             property string landUrl: ""
-            property string landId: ""
-            property real landX: 0
-            property real landY: 0
+            property bool landBlock: false
+            property bool landSwap: false
+            property real landTurn: 0
+            readonly property real swapped: {
+                const t = dragGhost.landing && dragGhost.landSwap ? Math.max(0, Math.min(1, (dragGhost.land - 0.35) / 0.4)) : 0
+                return t * t * (3 - 2 * t)
+            }
+            onLandChanged: if (dragGhost.landing && dragGhost.landSwap && dragGhost.land > 0.6) dragGhost.reveal()
+            property real land: 0
+            property point landFrom: Qt.point(0, 0)
+            property point landTo: Qt.point(0, 0)
             readonly property bool useImage: dragGhost.landing ? dragGhost.landLifted : dragGhost.lifted
+            readonly property real bare: {
+                const t = dragGhost.landing ? Math.max(0, Math.min(1, (dragGhost.land - 0.6) / 0.4)) : 0
+                return t * t * (3 - 2 * t)
+            }
+            readonly property real holdX: dragGhost.lifted ? barEditor.px - barEditor.liftDX + barEditor.liftW / 2 : barEditor.px
+            readonly property real holdY: dragGhost.lifted ? barEditor.py - barEditor.liftDY + barEditor.liftH / 2 - 6 : barEditor.py
 
             visible: barEditor.mode !== "" || dragGhost.landing
             width: dragGhost.useImage ? liftBox.width : labelPill.width
             height: dragGhost.useImage ? liftBox.height : labelPill.height
-            x: dragGhost.landing ? dragGhost.landX
-                : dragGhost.useImage ? barEditor.px - barEditor.liftDX - 6 : barEditor.px - width / 2
-            y: dragGhost.landing ? dragGhost.landY
-                : dragGhost.useImage ? barEditor.py - barEditor.liftDY - 12 : barEditor.py - height / 2
-            Behavior on x { enabled: dragGhost.landing; SpatialAnim {} }
-            Behavior on y { enabled: dragGhost.landing; SpatialAnim {} }
+            x: (dragGhost.landing ? dragGhost.landFrom.x + (dragGhost.landTo.x - dragGhost.landFrom.x) * dragGhost.land : dragGhost.holdX) - width / 2
+            y: (dragGhost.landing ? dragGhost.landFrom.y + (dragGhost.landTo.y - dragGhost.landFrom.y) * dragGhost.land : dragGhost.holdY) - height / 2
 
-            function beginLanding(id) {
+            function catchUp() {
                 dragGhost.landLifted = dragGhost.lifted
+                dragGhost.landBlock = dragGhost.lifted && barEditor.mode === "block"
                 dragGhost.landUrl = barEditor.liftUrl
-                dragGhost.landId = id
-                dragGhost.landX = dragGhost.x
-                dragGhost.landY = dragGhost.y
+                dragGhost.landFrom = Qt.point(dragGhost.holdX, dragGhost.holdY)
+            }
+
+            function reveal() {
+                if (Object.keys(BarLayout.placing).length)
+                    BarLayout.placing = ({})
+            }
+
+            function fly(at) {
+                landRun.stop()
+                if (!at) {
+                    dragGhost.cancelLanding()
+                    return
+                }
+                const turn = dragGhost.landBlock && at.vertical !== barEditor.liftTurned
+                dragGhost.landTurn = turn ? (at.vertical ? 90 : -90) : 0
+                dragGhost.landSwap = dragGhost.landLifted && (turn || Math.abs(at.w - barEditor.liftW) > 6 || Math.abs(at.h - barEditor.liftH) > 6)
+                dragGhost.landTo = Qt.point(at.x, at.y)
+                dragGhost.land = 0
                 dragGhost.opacity = 1
                 dragGhost.landing = true
-                landFind.restart()
+                landRun.start()
             }
 
             function cancelLanding() {
-                landFind.stop()
-                landFade.stop()
+                landRun.stop()
+                BarLayout.placing = ({})
                 dragGhost.landing = false
                 dragGhost.opacity = 1
             }
@@ -1315,44 +1503,20 @@ PanelWindow{
                 }
             }
 
-            function itemRect(id) {
-                for (const surf of layout.surfaces) {
-                    if (!surf || !surf.visible)
-                        continue
-                    for (const b of surf.visibleBlocks) {
-                        if (!b.hasItem(id))
-                            continue
-                        const it = b.itemFor(id)
-                        if (it)
-                            return it.mapToItem(dragGhost.parent, 0, 0, it.width, it.height)
-                    }
-                }
-                return null
-            }
-
-            Timer {
-                id: landFind
-                interval: 90
-                onTriggered: {
-                    const r = dragGhost.itemRect(dragGhost.landId)
-                    if (r) {
-                        dragGhost.landX = dragGhost.landLifted ? r.x - 6 : r.x + r.width / 2 - dragGhost.width / 2
-                        dragGhost.landY = dragGhost.landLifted ? r.y - 6 : r.y + r.height / 2 - dragGhost.height / 2
-                    }
-                    landFade.restart()
-                }
-            }
-
             SequentialAnimation {
-                id: landFade
-                PauseAnimation { duration: 340 }
-                NumberAnimation { target: dragGhost; property: "opacity"; to: 0; duration: 140 }
-                ScriptAction {
-                    script: {
-                        dragGhost.landing = false
-                        dragGhost.opacity = 1
-                    }
+                id: landRun
+                NumberAnimation {
+                    target: dragGhost
+                    property: "land"
+                    to: 1
+                    duration: M3Motion.scaled(380)
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: M3Motion.morph.curve
                 }
+                ScriptAction { script: dragGhost.reveal() }
+                PauseAnimation { duration: M3Motion.effects.fastDuration }
+                NumberAnimation { target: dragGhost; property: "opacity"; to: 0; duration: M3Motion.scaled(140) }
+                ScriptAction { script: dragGhost.cancelLanding() }
             }
 
             Rectangle {
@@ -1361,12 +1525,13 @@ PanelWindow{
                 visible: dragGhost.useImage
                 width: barEditor.liftW + 12
                 height: barEditor.liftH + 12
-                radius: 14
-                color: Colors.surfaceContainerHighest
+                radius: barEditor.liftRadius
+                rotation: dragGhost.landing ? dragGhost.landTurn * Math.min(1, dragGhost.land) : 0
+                color: Qt.alpha(Colors.surfaceContainerHighest, 1 - dragGhost.bare)
                 layer.enabled: dragGhost.useImage
                 layer.effect: MultiEffect {
                     shadowEnabled: true
-                    shadowColor: Qt.rgba(0, 0, 0, 0.45)
+                    shadowColor: Qt.rgba(0, 0, 0, 0.45 * (1 - dragGhost.bare))
                     shadowBlur: 0.8
                     shadowVerticalOffset: 6
                     autoPaddingEnabled: true
@@ -1375,17 +1540,25 @@ PanelWindow{
                 Image {
                     x: 6
                     y: 6
-                    width: barEditor.liftW
-                    height: barEditor.liftH
+                    width: barEditor.liftTurned ? barEditor.liftH : barEditor.liftW
+                    height: barEditor.liftTurned ? barEditor.liftW : barEditor.liftH
                     source: dragGhost.landing ? dragGhost.landUrl : barEditor.liftUrl
+                    transform: Matrix4x4 {
+                        matrix: barEditor.liftTurned ? Qt.matrix4x4(0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) : Qt.matrix4x4()
+                    }
                     cache: false
+                    opacity: 1 - dragGhost.swapped
                 }
             }
 
             Rectangle {
                 Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: labelPill
-                visible: !dragGhost.useImage
+                readonly property bool tag: dragGhost.lifted && barEditor.mode === "block" && barEditor.joinTarget !== ""
+                visible: labelPill.tag || (!dragGhost.useImage && !barEditor.liftWait)
+                x: labelPill.tag ? (dragGhost.width - width) / 2 : 0
+                y: labelPill.tag ? -height - 8 : 0
+                opacity: dragGhost.landing ? 1 - dragGhost.bare : 1
                 width: ghostRow.implicitWidth + 20
                 height: 32
                 radius: 16
@@ -1475,7 +1648,7 @@ PanelWindow{
                 const target = BarLayout.blockById(blocks[bi])
                 const id = info.id
                 EditSession.hint = id
-                Qt.callLater(() => BarLayout.moveItem(id, target.id, along > 0 ? 0 : target.items.length))
+                Qt.callLater(() => root.place(() => { BarLayout.moveItem(id, target.id, along > 0 ? 0 : target.items.length) }))
             } else if (alt) {
                 const blk = BarLayout.blockById(info.block)
                 const idx = blk.items.indexOf(info.id)
@@ -1484,7 +1657,7 @@ PanelWindow{
                     return
                 const id = info.id
                 EditSession.hint = id
-                Qt.callLater(() => BarLayout.moveItem(id, blk.id, to))
+                Qt.callLater(() => root.place(() => { BarLayout.moveItem(id, blk.id, to) }))
             } else {
                 const i = same.findIndex(n => n.id === info.id) + along
                 if (i >= 0 && i < same.length)

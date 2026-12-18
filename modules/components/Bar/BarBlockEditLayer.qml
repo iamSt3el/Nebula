@@ -111,12 +111,13 @@ Item {
                 else if (editArea.pressList >= 0) {
                     const it = editArea.pressGrab
                     const want = editArea.pressGrabId
-                    if (it && it.width > 0 && it.height > 0)
-                        it.grabToImage(r => {
-                            e.liftUrl = r.url
-                            e.liftFor = want
-                        })
+                    const grabbing = it && it.width > 0 && it.height > 0 && it.grabToImage(r => {
+                        e.liftWait = false
+                        e.liftUrl = r.url
+                        e.liftFor = want
+                    })
                     e.beginItem(editArea.pressId, edits.block.blockId, editArea.pressList, editArea.pressW)
+                    e.liftWait = grabbing === true
                 }
             }
             if (e.mode !== "") {

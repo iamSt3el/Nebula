@@ -17,6 +17,8 @@ Item {
     anchors.fill: parent
 
     signal backClicked
+    readonly property Item morphBack: backBtn
+    readonly property Item morphTitle: wifiHeading
     property bool showBack: true
     property bool heroHeading: false
 
@@ -360,6 +362,7 @@ Item {
             spacing: 8
 
             M3IconButton {
+                id: backBtn
                 Layout.preferredWidth: 36
                 Layout.preferredHeight: 36
                 icon: "chevron_backward"

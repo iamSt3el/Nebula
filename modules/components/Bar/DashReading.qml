@@ -12,6 +12,8 @@ Item {
     anchors.fill: parent
 
     signal backClicked
+    readonly property Item morphBack: backBtn
+    readonly property Item morphTitle: readingHeading
     readonly property string displayFamily: SettingsConfig.general?.displayFont || "Titan One"
 
     ColumnLayout {
@@ -26,6 +28,7 @@ Item {
             spacing: 10
 
             M3IconButton {
+                id: backBtn
                 Layout.preferredWidth: 32
                 Layout.preferredHeight: 32
                 radius: 16
@@ -39,6 +42,7 @@ Item {
                 spacing: 0
 
                 CustomText {
+                    id: readingHeading
                     Layout.fillWidth: true
                     content: "Reading"
                     family: root.displayFamily

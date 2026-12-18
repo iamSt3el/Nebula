@@ -34,6 +34,7 @@ Loader {
     property real drift: 0
     property bool quiet: false
     property bool ride: false
+    property bool stay: false
     property real swapIn: 1
     property real swapShift: 0
 
@@ -62,6 +63,27 @@ Loader {
     }
     readonly property bool morphKeep: slot.block.morphHold && slot.kind === slot.block.heroKind
     readonly property real rideY: slot.block.far ? Math.max(0, slot.pinY) : Math.min(slot.pinY, slot.box.areaH - slot.fh)
+
+    property bool fresh: false
+
+    function refresh() {
+        if (!slot.shown || swapFx.running || !slot.block.sharedMotion)
+            return
+        freshAnim.stop()
+        slot.fresh = true
+        freshAnim.start()
+    }
+
+    NumberAnimation {
+        id: freshAnim
+        target: slot
+        property: "swapIn"
+        from: 0
+        to: 1
+        duration: M3Motion.swap.fadeDuration
+        easing.type: Easing.OutCubic
+        onStopped: slot.fresh = false
+    }
 
     function enter() {
         if (!slot.shown)
@@ -143,11 +165,14 @@ Loader {
     }
 
     onShownChanged: {
+        freshAnim.stop()
         if (slot.shown) {
             slotCache.stop()
-            slot.quiet = slot.block.panelSwap || slot.block.caeStyle || slot.block.morphFloat || slot.block.phaseOn || slot.block.growOpening
-            slot.ride = slot.block.caeStyle && !slot.block.panelSwap
-            slot.homeX = Qt.binding(() => slot.block.tabX + (slot.block.tabW - slot.fw) / 2)
+            slot.quiet = slot.block.panelSwap || slot.block.caeStyle || slot.block.morphFloat || slot.block.growLive
+            slot.ride = slot.block.caeStyle && !slot.block.panelSwap && !slot.block.growLive
+            slot.stay = false
+            slot.homeX = Qt.binding(() => slot.block.growStill ? slot.block.heldX + (slot.block.heldW - slot.fw) / 2
+                                                               : slot.block.tabX + (slot.block.tabW - slot.fw) / 2)
             swapFx.stop()
             swapOutFx.stop()
             if (slot.block.swapSlide) {
@@ -166,7 +191,8 @@ Loader {
                 swapOutFx.start()
             }
             slotCache.restart()
-            slot.ride = slot.block.caeStyle && slot.block.shownKind === ""
+            slot.stay = slot.block.growLive && slot.block.shownKind === ""
+            slot.ride = slot.block.caeStyle && slot.block.shownKind === "" && !slot.stay
             slot.homeX = slot.homeX
         }
     }
@@ -176,7 +202,7 @@ Loader {
 
     x: Math.round(slot.block.absX + slot.homeX + slot.swapShift) - slot.block.absX - slot.clipX
     y: Math.round(slot.clipY + (slot.ride ? slot.rideY
-        : slot.shown || slot.morphKeep ? slot.pinY + (slot.block.far ? 1 : -1) * (slot.drift + slot.block.contentDrift)
+        : slot.shown || slot.morphKeep || slot.stay ? slot.pinY + (slot.block.far ? 1 : -1) * (slot.drift + slot.block.contentDrift)
         : slot.slideY)) - slot.clipY - slot.clipShift
     active: slot.kind !== ""
     opacity: slot.shown ? slot.swapIn : slot.morphKeep ? 1 : 0
@@ -199,7 +225,7 @@ Loader {
     }
 
     Behavior on opacity {
-        enabled: (slot.opacity > 0.5 || slot.block.caeStyle) && !swapFx.running
+        enabled: (slot.opacity > 0.5 || slot.block.caeStyle) && !swapFx.running && !slot.fresh
         EffectsAnim { speed: slot.block.swapSlide ? "fast" : "default" }
     }
 

@@ -30,19 +30,32 @@ QtObject {
             b.hoverKind = ""
     }
 
+    function show(id) {
+        if (dock.appId === id)
+            return
+        dock.appId = id
+        dock.block.dockSwapped()
+    }
+
     function entered(appEntry, item) {
         const b = dock.block
         if (b.editing || !appEntry)
             return
         dock.leaveTimer.stop()
-        if (b.panelKind === "dockMenu" || b.clickedKind !== "")
+        if (b.panelKind === "dockMenu" && b.clickedKind === "dockMenu") {
+            dock.nextEntry = appEntry
+            dock.nextItem = item
+            dock.followTimer.restart()
+            return
+        }
+        if (b.clickedKind !== "")
             return
         if (appEntry.toplevels.length === 0) {
             if (b.panelKind === "dockPreview")
                 b.hoverKind = ""
             return
         }
-        dock.appId = appEntry.appId ?? ""
+        dock.show(appEntry.appId ?? "")
         if (b.panelKind === "dockPreview") {
             b.sourceFrom(item)
             b.hoverKind = "dockPreview"
@@ -51,7 +64,17 @@ QtObject {
         b.hoverOpen("dockPreview", item)
     }
 
+    function follow() {
+        const b = dock.block
+        const id = dock.nextEntry?.appId ?? ""
+        if (!dock.nextItem || id === "" || id === dock.appId || b.panelKind !== "dockMenu" || b.clickedKind !== "dockMenu")
+            return
+        dock.show(id)
+        b.sourceFrom(dock.nextItem)
+    }
+
     function exited() {
+        dock.followTimer.stop()
         if (dock.block.panelKind === "dockPreview")
             dock.leaveTimer.restart()
     }
@@ -61,17 +84,25 @@ QtObject {
         if (b.editing || !appEntry)
             return
         dock.leaveTimer.stop()
+        dock.followTimer.stop()
         if (b.panelKind === "dockMenu" && dock.appId === (appEntry.appId ?? "")) {
             b.closePanel()
             return
         }
-        dock.appId = appEntry.appId ?? ""
+        dock.show(appEntry.appId ?? "")
         if (b.panelKind === "dockPreview" || b.panelKind === "dockMenu") {
             b.sourceFrom(item)
             b.clickedKind = "dockMenu"
             return
         }
         b.beginOpen("dockMenu", item, true)
+    }
+
+    property var nextEntry: null
+    property Item nextItem: null
+    readonly property Timer followTimer: Timer {
+        interval: 160
+        onTriggered: dock.follow()
     }
 
     readonly property Timer leaveTimer: Timer {
