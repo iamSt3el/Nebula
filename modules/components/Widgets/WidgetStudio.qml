@@ -381,6 +381,7 @@ Item {
         anchors.fill: parent
         z: 2
         open: GlobalStates.widgetEditMode
+        zone: "desktop"
         mode: root.surfMode
         hidden: root.surfMode !== "home" && root.surfMode !== "add" && root.surfMode !== "look"
             && (root.dragHost !== null || (root.target !== null && root.target.resizing))

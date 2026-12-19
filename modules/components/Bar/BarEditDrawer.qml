@@ -266,7 +266,7 @@ Item {
         anchors.fill: parent
         srcWidth: drawer.fromAbs.width
         srcHeight: drawer.fromAbs.height
-        srcRadius: drawer.fromAbs.height / 2
+        srcRadius: Math.min(28, drawer.fromAbs.height / 2)
         srcX: drawer.fromAbs.x - drawer.x
         srcY: drawer.fromAbs.y - drawer.y
         contentHeight: drawer.height
@@ -320,11 +320,15 @@ Item {
                                         spacing: 12
 
                                         EditPill {
-                                            visible: drawer.returnItem !== ""
                                             box: 36
                                             icon: "arrow_back"
-                                            tip: "Back to " + (BarLayout.entry(drawer.returnItem)?.label ?? "the item")
-                                            onClicked: drawer.backToItem()
+                                            tip: drawer.returnItem !== "" ? "Back to " + (BarLayout.entry(drawer.returnItem)?.label ?? "the item") : "Back · Esc"
+                                            onClicked: {
+                                                if (drawer.returnItem !== "")
+                                                    drawer.backToItem()
+                                                else if (drawer.editor)
+                                                    drawer.editor.drawerMode = ""
+                                            }
                                         }
 
                                         ColumnLayout {
@@ -347,6 +351,7 @@ Item {
                                             }
                                         }
                                         M3IconButton {
+                                            visible: drawer.returnItem !== ""
                                             icon: "close"
                                             tip: "Close · Esc"
                                             onClicked: if (drawer.editor) drawer.editor.drawerMode = ""

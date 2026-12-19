@@ -15,6 +15,8 @@ Singleton {
     property bool peeked: false
     property string hint: ""
     property bool holding: false
+    property var hand: null
+    property Item handPeer: null
 
     readonly property bool canUndo: root.index > 0
     readonly property bool canRedo: root.index >= 0 && root.index < root.history.length - 1

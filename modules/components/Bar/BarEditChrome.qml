@@ -13,6 +13,7 @@ Item {
     anchors.fill: parent
 
     property QtObject editor: null
+    property Item drawerHost: null
     property var surfaces: []
     readonly property Item surfTop: chrome.surfaces.find(s => s && s.edge === "top") ?? null
     readonly property Item surfBottom: chrome.surfaces.find(s => s && s.edge === "bottom") ?? null
@@ -81,7 +82,7 @@ Item {
 
     function closeOverlays() {
         if (GlobalStates.editKeysOpen) { GlobalStates.editKeysOpen = false; return true }
-        return homePane.row.closeAll()
+        return homePane.closeAll() || pillPane.row.closeAll()
     }
 
     function closeAll() {
@@ -201,7 +202,7 @@ Item {
     }
 
     function toolRects() {
-        return surface.shown && chrome.surfMode !== "home" ? [surface.rect] : []
+        return surface.shown && !chrome.homeLike ? [surface.rect] : []
     }
 
     function openStage(itemId) {
@@ -212,6 +213,39 @@ Item {
         chrome.editor.selectedItem = itemId
         chrome.editor.panelStage = true
     }
+
+    function leaveStage() {
+        if (!chrome.editor)
+            return
+        chrome.editor.panelStage = false
+        chrome.deselect()
+    }
+
+    function openEdge(side) {
+        if (!chrome.editor)
+            return
+        if (chrome.drawerHost) {
+            if (side !== "")
+                chrome.drawerHost.edgeSide = side
+            chrome.drawerHost.tab = side === "" ? "general" : "edges"
+        }
+        chrome.editor.drawerFrom = surface.rect
+        chrome.editor.drawerMode = "settings"
+    }
+
+    function resetBar() {
+        if (!chrome.resetArmed) {
+            chrome.resetArmed = true
+            resetDisarm.restart()
+            return
+        }
+        chrome.resetArmed = false
+        resetDisarm.stop()
+        chrome.deselect()
+        BarLayout.reset()
+    }
+
+    onPopChanged: if (chrome.pop !== "more") chrome.resetArmed = false
 
     function openOptions() {
         if (!chrome.editor)
@@ -289,23 +323,9 @@ Item {
         ? chrome.surfTop.thickness + (chrome.topGrips ? 46 : 16)
         : chrome.surfTop && chrome.surfTop.visible ? 56 : 20
     readonly property bool lowered: !(chrome.bottomBusy && !chrome.topBusy)
-    readonly property real homeW: homePane.implicitWidth
-    readonly property real homeX: (chrome.width - chrome.homeW) / 2 + chrome.capShift
-    readonly property real homeY: chrome.lowered ? chrome.dockTop - 56 - 52 : chrome.homeTopY
-
-    function avoidCap(x, w, y, h) {
-        const cx = chrome.homeX
-        const cw = chrome.homeW
-        const cy = chrome.homeY
-        const lo = 12
-        const hi = chrome.height - h - 12
-        let out = Math.max(lo, Math.min(hi, y))
-        if (x + w <= cx - 8 || x >= cx + cw + 8)
-            return out
-        if (out < cy + 56 + 12 && out + h > cy - 12)
-            out = chrome.lowered ? Math.min(out, cy - h - 12) : Math.max(out, cy + 56 + 12)
-        return Math.max(lo, Math.min(hi, out))
-    }
+    readonly property real pillW: pillPane.implicitWidth
+    readonly property real pillX: (chrome.width - chrome.pillW) / 2 + chrome.capShift
+    readonly property real pillY: chrome.lowered ? chrome.dockTop - 56 - 52 : chrome.homeTopY
 
     readonly property real cardTop: chrome.lowered ? chrome.homeTopY : chrome.homeTopY + 56 + 14
 
@@ -426,7 +446,9 @@ Item {
     readonly property string surfMode: chrome.itemShown ? (chrome.pop === "style" && itemInfo.styleSpec !== null ? "style" : "item")
         : chrome.blockShown ? (chrome.pop === "tint" ? "tint"
             : chrome.pop === "block" ? "blockMore" : "block")
-        : "home"
+        : chrome.pop === "more" ? "more"
+        : chrome.stage ? "pill" : "home"
+    readonly property bool homeLike: chrome.surfMode === "home" || chrome.surfMode === "pill" || chrome.surfMode === "more"
 
     function beside(r, edge, w, h, gap) {
         let x = r.x + r.width / 2 - w / 2
@@ -451,8 +473,12 @@ Item {
         const m = chrome.surfMode
         const w = surface.paneW
         const h = surface.paneH
-        if (m === "home")
-            return { x: chrome.homeX, y: chrome.homeY, side: "", at: 0 }
+        if (m === "pill")
+            return { x: chrome.pillX, y: chrome.pillY, side: "", at: 0 }
+        if (m === "more" && chrome.stage)
+            return { x: chrome.pillX + (chrome.pillW - w) / 2, y: chrome.lowered ? chrome.pillY + 56 - h : chrome.pillY, side: "", at: 0 }
+        if (m === "home" || m === "more")
+            return { x: (chrome.width - w) / 2, y: (chrome.height - h) / 2, side: "", at: 0 }
         if (m === "item" || m === "style")
             return chrome.beside(chrome.selRect, chrome.selEdge, w, h, 16)
         return chrome.beside(chrome.blockRect, chrome.blockEdge, w, h, 42)
@@ -477,11 +503,11 @@ Item {
     readonly property rect surfOrigin: {
         const d = chrome.dockRect
         if (d.width > 0 && chrome.lowered) {
-            const w = Math.min(chrome.homeW, d.width)
+            const w = Math.min(chrome.pillW, d.width)
             return Qt.rect(d.x + d.width / 2 - w / 2, d.y - 4, w, 4)
         }
-        const w = chrome.homeW * 0.6
-        return Qt.rect((chrome.width - w) / 2, chrome.homeY + (chrome.lowered ? 52 : 0), w, 4)
+        const w = chrome.pillW * 0.6
+        return Qt.rect((chrome.width - w) / 2, chrome.pillY + (chrome.lowered ? 52 : 0), w, 4)
     }
 
     BarEdgeLanes {
@@ -494,20 +520,12 @@ Item {
         host: chrome
     }
 
-    MouseArea {
-        anchors.fill: parent
-        visible: homePane.row.moreOpen
-        onClicked: {
-            homePane.row.moreOpen = false
-            chrome.resetArmed = false
-        }
-    }
-
     EditSurface {
         id: surface
         anchors.fill: parent
         z: 2
         open: chrome.editing
+        zone: "edges"
         mode: chrome.surfMode
         hidden: chrome.dragging || chrome.drawerShown || chrome.shelfOpen
         origin: chrome.surfOrigin
@@ -518,6 +536,13 @@ Item {
 
         BarEditPaneHome {
             id: homePane
+            host: chrome
+        }
+        BarEditPanePill {
+            id: pillPane
+            host: chrome
+        }
+        BarEditPaneMore {
             host: chrome
         }
         BarEditPaneItem {
@@ -546,11 +571,19 @@ Item {
     readonly property bool homeSettled: chrome.surfMode === "home" && surface.settled && !surface.hidden
 
     EditHistoryCard {
+        id: historyCard
         z: 5
-        open: homePane.row.historyOpen && chrome.editing && chrome.surfMode === "home"
-        x: Math.max(12, Math.min(chrome.width - width - 12, surface.rect.x + surface.rect.width / 2 - width / 2))
-        y: chrome.lowered ? surface.rect.y - height - 10 : surface.rect.y + surface.rect.height + 10
-        onPicked: homePane.row.historyOpen = false
+        readonly property bool inPill: chrome.surfMode === "pill"
+        readonly property bool rightRoom: surface.rect.x + surface.rect.width + 12 + width <= chrome.width - 12
+        open: chrome.editing && (historyCard.inPill ? pillPane.row.historyOpen : homePane.historyOpen && chrome.surfMode === "home")
+        x: Math.max(12, Math.min(chrome.width - width - 12, historyCard.inPill ? surface.rect.x + surface.rect.width / 2 - width / 2
+            : historyCard.rightRoom ? surface.rect.x + surface.rect.width + 12 : surface.rect.x - width - 12))
+        y: !historyCard.inPill ? Math.max(12, surface.rect.y + surface.rect.height - height)
+            : chrome.lowered ? surface.rect.y - height - 10 : surface.rect.y + surface.rect.height + 10
+        onPicked: {
+            homePane.historyOpen = false
+            pillPane.row.historyOpen = false
+        }
     }
 
     Rectangle {
@@ -558,12 +591,12 @@ Item {
         id: altHint
         z: 3
         readonly property bool shown: chrome.editing && chrome.homeSettled && !chrome.stage
-            && !homePane.row.moreOpen && !homePane.row.historyOpen
-        opacity: altHint.shown && altHint.x > chrome.insetLeft + 12 ? 1 : 0
+            && !homePane.historyOpen
+        opacity: altHint.shown ? 1 : 0
         visible: opacity > 0.01
         Behavior on opacity { EffectsAnim { speed: "fast" } }
-        x: chrome.homeX - width - 12
-        y: chrome.homeY + (56 - height) / 2
+        x: Math.round((chrome.width - width) / 2)
+        y: surface.goalY + surface.paneH + 12
         width: altRow.implicitWidth + 24
         height: 34
         radius: 17
@@ -601,49 +634,12 @@ Item {
         }
     }
 
-    EditMoreMenu {
-        z: 6
-        open: homePane.row.moreOpen && chrome.editing && chrome.surfMode === "home"
-        x: Math.max(12, Math.min(chrome.width - width - 12, surface.rect.x + homePane.row.x + homePane.row.moreX - width / 2))
-        y: chrome.lowered ? surface.rect.y - height - 10 : surface.rect.y + surface.rect.height + 10
-        armed: chrome.resetArmed ? "reset" : ""
-        entries: [
-            { key: "keys", icon: "keyboard", label: "Keys and shortcuts", keys: "?" },
-            { key: "peek", icon: "visibility", label: "Peek at the result", keys: "hold Space", hold: true },
-            { key: "settings", icon: "tune", label: "Bar settings", external: true },
-            { key: "reset", icon: "restart_alt", label: "Reset layout", sub: "Puts the default bar back · asks first",
-              armedLabel: "Press again to reset the bar", danger: true, divider: true }
-        ]
-        onPicked: key => {
-            if (key === "keys") {
-                homePane.row.moreOpen = false
-                GlobalStates.editKeysOpen = !GlobalStates.editKeysOpen
-            } else if (key === "settings") {
-                homePane.row.moreOpen = false
-                GlobalStates.closeEdit()
-                GlobalStates.settingsPage = 9
-                GlobalStates.settingsOpen = true
-            } else if (key === "reset") {
-                if (!chrome.resetArmed) {
-                    chrome.resetArmed = true
-                    resetDisarm.restart()
-                    return
-                }
-                chrome.resetArmed = false
-                resetDisarm.stop()
-                homePane.row.moreOpen = false
-                chrome.deselect()
-                BarLayout.reset()
-            }
-        }
-    }
-
     EditFirstTip {
         z: 4
         allowed: chrome.editing && chrome.homeSettled && chrome.sel === "" && chrome.selBlock === ""
-            && !chrome.stage && !homePane.row.historyOpen && !homePane.row.moreOpen
-        x: Math.max(12, Math.min(chrome.width - width - 12, chrome.homeX + chrome.homeW / 2 - width / 2))
-        y: chrome.lowered ? chrome.homeY - height - 14 : chrome.homeY + 56 + 14
+            && !chrome.stage && !homePane.historyOpen
+        x: Math.round((chrome.width - width) / 2)
+        y: Math.max(12, surface.goalY - height - 14)
     }
 
     property bool resetArmed: false
@@ -773,7 +769,7 @@ Item {
             chrome.openKey = key
             chrome.openNow = rects
         }
-        const w = chrome.homeW
+        const w = chrome.pillW
         const x = (chrome.width - w) / 2
         const bottomY = chrome.dockTop - 56 - 52
         const topY = chrome.surfTop && chrome.surfTop.present ? chrome.surfTop.thickness + 16 : 20

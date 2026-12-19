@@ -8,6 +8,7 @@ Item {
     id: surf
 
     property bool open: false
+    property string zone: ""
     property string mode: ""
     property bool hidden: false
     property rect origin: Qt.rect(0, 0, 0, 0)
@@ -72,9 +73,12 @@ Item {
         surf.vw = 0
         surf.vh = 0
         surf.vr = 0
+        surf.moved()
     }
 
     function kick() {
+        if (surf.handing || (surf.open && !surf.entered))
+            return
         if (M3Motion.speed <= 0) {
             surf.snapTo(surf.goal)
             return
@@ -119,6 +123,8 @@ Item {
         surf.vr = vr
         if (surf.near())
             surf.snapTo(g)
+        else
+            surf.moved()
     }
 
     FrameAnimation {
@@ -132,6 +138,8 @@ Item {
     property real hopA: 1
 
     function decide() {
+        if (surf.handing || (surf.open && !surf.entered))
+            return
         const g = surf.goal
         const l = surf.lastGoal
         const sameMode = surf.mode === surf.lastMode
@@ -177,28 +185,126 @@ Item {
 
     onGoalChanged: Qt.callLater(surf.decide)
 
-    onOpenChanged: {
-        hop.stop()
-        surf.hopA = 1
-        if (surf.open && !surf.shown)
-            surf.snapTo(surf.originGoal())
+    property bool entered: false
+    property bool handing: false
+    property bool followed: false
+
+    function enter() {
+        if (!surf.open || surf.entered)
+            return
+        const h = EditSession.hand
+        const taken = h !== null && surf.zone !== "" && h.zone !== surf.zone && Date.now() - h.at < 600
+        if (taken) {
+            surf.snapTo(h)
+            surf.vx = h.vx
+            surf.vy = h.vy
+            surf.vw = h.vw
+            surf.vh = h.vh
+            surf.vr = h.vr
+            EditSession.hand = null
+            fadeA.stop()
+            surf.openA = 1
+            EditSession.handPeer = surf
+        } else {
+            if (!surf.shown)
+                surf.snapTo(surf.originGoal())
+            surf.fade(1)
+        }
+        surf.entered = true
         surf.lastGoal = surf.goal
         surf.lastMode = surf.mode
         surf.kick()
     }
 
-    Component.onCompleted: {
-        surf.snapTo(surf.originGoal())
+    function leave() {
+        surf.entered = false
+        surf.lastGoal = surf.goal
+        surf.lastMode = surf.mode
+        if (surf.zone !== "" && GlobalStates.editMode && card.opacity > 0.5) {
+            EditSession.handPeer = null
+            EditSession.hand = {
+                zone: surf.zone, at: Date.now(),
+                x: surf.cx, y: surf.cy, w: surf.cw, h: surf.ch, r: surf.cr,
+                vx: surf.vx, vy: surf.vy, vw: surf.vw, vh: surf.vh, vr: surf.vr
+            }
+            driver.stop()
+            surf.handing = true
+            handWait.restart()
+            return
+        }
+        surf.fade(0)
         surf.kick()
     }
 
-    property real openA: surf.open ? 1 : 0
-    Behavior on openA {
-        NumberAnimation {
-            duration: surf.open ? M3Motion.scaled(120) : M3Motion.scaled(220)
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: surf.open ? [0.2, 0, 0, 1, 1, 1] : [0.3, 0, 0.8, 0.15, 1, 1]
+    function fade(to) {
+        fadeA.stop()
+        fadeA.to = to
+        fadeA.duration = surf.followed ? M3Motion.scaled(140) : to > 0 ? M3Motion.scaled(120) : M3Motion.scaled(220)
+        fadeA.easing.bezierCurve = to > 0 ? [0.2, 0, 0, 1, 1, 1] : [0.3, 0, 0.8, 0.15, 1, 1]
+        fadeA.start()
+    }
+
+    onOpenChanged: {
+        hop.stop()
+        surf.hopA = 1
+        handWait.stop()
+        surf.handing = false
+        surf.followed = false
+        if (surf.open)
+            Qt.callLater(surf.enter)
+        else
+            surf.leave()
+    }
+
+    Connections {
+        target: EditSession
+        enabled: surf.handing
+        function onHandPeerChanged() {
+            if (EditSession.handPeer === null || EditSession.handPeer === surf)
+                return
+            handWait.stop()
+            surf.followed = true
+            surf.fade(0)
         }
+    }
+
+    Timer {
+        id: handWait
+        interval: 500
+        onTriggered: surf.fade(0)
+    }
+
+    signal moved
+
+    function follow() {
+        const p = EditSession.handPeer
+        if (p === null)
+            return
+        surf.cx = p.cx
+        surf.cy = p.cy
+        surf.cw = p.cw
+        surf.ch = p.ch
+        surf.cr = p.cr
+    }
+
+    Connections {
+        target: surf.followed && surf.openA > 0 ? EditSession.handPeer : null
+        ignoreUnknownSignals: true
+        function onMoved() { surf.follow() }
+    }
+
+    Component.onCompleted: {
+        surf.snapTo(surf.originGoal())
+        if (surf.open)
+            Qt.callLater(surf.enter)
+    }
+
+    property real openA: 0
+    NumberAnimation {
+        id: fadeA
+        target: surf
+        property: "openA"
+        easing.type: Easing.BezierSpline
     }
     property real hideA: surf.hidden ? 0 : 1
     Behavior on hideA { EffectsAnim { speed: "fast" } }

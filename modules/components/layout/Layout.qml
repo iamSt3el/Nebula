@@ -1332,14 +1332,6 @@ PanelWindow{
             color: Colors.primary
         }
 
-        BarEdgeCompass {
-            z: 205
-            anchors.centerIn: parent
-            editor: barEditor
-            drawerHost: layout.drawerHost
-            live: layout.barEditing
-        }
-
         BarBlockGimbal {
             z: 252
             anchors.fill: parent
@@ -1355,6 +1347,7 @@ PanelWindow{
                 opacity: 1 - BarLayout.gapDragT
                 visible: BarLayout.gapDragT < 0.999
                 editor: barEditor
+                drawerHost: layout.drawerHost
                 surfaces: layout.surfaces
                 editing: layout.barEditing && layout.editorsLive
                 previewRight: layout.previewRight
@@ -1376,7 +1369,9 @@ PanelWindow{
                     : layout.previewRight ? (surfLeft.visible && surfLeft.present ? surfLeft.thickness : 0) + 16
                     : root.width - drawerItem.liveW - (surfRight.visible && surfRight.present ? surfRight.thickness : 0) - 16)
                 readonly property real liveY: Math.round(drawerItem.beside ? layout.editChrome.besideY(drawerItem.liveW, drawerItem.height)
+                    : drawerItem.centred ? Math.max(12, (root.height - drawerItem.height) / 2)
                     : layout.editChrome ? layout.editChrome.cardTop : surfTop.thickness + 48)
+                readonly property bool centred: barEditor.drawerMode === "settings" && !layout.anyPreview
                 maxHeight: layout.height * 0.7
                 width: Math.min(400, root.width - 32)
                 opacity: EditSession.peek ? 0 : 1
@@ -1385,6 +1380,8 @@ PanelWindow{
                 property real placedH: -1
                 property bool jumpY: false
                 property bool modeMove: false
+                property bool modeSwap: false
+                property string lastMode: ""
                 Timer {
                     id: modeMoveT
                     interval: 650
@@ -1394,6 +1391,8 @@ PanelWindow{
                     target: barEditor
                     function onDrawerModeChanged() {
                         drawerItem.modeMove = true
+                        drawerItem.modeSwap = drawerItem.lastMode !== ""
+                        drawerItem.lastMode = barEditor.drawerMode
                         modeMoveT.restart()
                     }
                 }
@@ -1402,7 +1401,8 @@ PanelWindow{
                     drawerItem.placedH = drawerItem.height
                     drawerItem.width = drawerItem.liveW
                     drawerItem.x = drawerItem.liveX
-                    drawerItem.jumpY = grew && drawerItem.beside && !drawerItem.modeMove
+                    drawerItem.jumpY = (grew && drawerItem.beside && !drawerItem.modeMove)
+                        || (drawerItem.centred && !(drawerItem.modeMove && drawerItem.modeSwap))
                     drawerItem.y = drawerItem.liveY
                     drawerItem.jumpY = false
                 }

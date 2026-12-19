@@ -15,8 +15,10 @@ CustomCard {
     property bool section: false
     property bool accent: false
     property bool lit: false
+    property bool danger: false
     default property alias trailing: trail.data
     readonly property bool hovered: hov.hovered
+    readonly property alias heldDown: ripple.pressed
     signal clicked
 
     isCustomCard: !row.section
@@ -36,7 +38,7 @@ CustomCard {
             visible: row.icon !== "" && !row.section
             content: row.icon
             iconSize: 20
-            customColor: row.lit ? Colors.secondaryContainerText : row.accent ? Colors.primary : Colors.surfaceVariantText
+            customColor: row.danger ? Colors.error : row.lit ? Colors.secondaryContainerText : row.accent ? Colors.primary : Colors.surfaceVariantText
         }
 
         ColumnLayout {
@@ -50,7 +52,7 @@ CustomCard {
                 size: row.section ? 12 : 14
                 weight: row.section || row.accent ? 600 : 500
                 elide: Text.ElideRight
-                customColor: row.section || row.accent ? Colors.primary
+                customColor: row.danger ? Colors.error : row.section || row.accent ? Colors.primary
                     : row.lit ? Colors.secondaryContainerText : Colors.surfaceText
             }
 
@@ -107,6 +109,7 @@ CustomCard {
     }
 
     RippleEffect {
+        id: ripple
         parent: row
         anchors.fill: parent
         z: -1
