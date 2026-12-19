@@ -15,9 +15,10 @@ Item {
     property var upd: ({})
     property bool updReady: false
     readonly property int behind: root.upd.behind ?? 0
-    readonly property bool canUpdate: root.updReady && !!root.upd.repo && root.behind > 0 && !root.upd.dirty && (root.upd.error ?? "") === ""
+    readonly property bool unfinished: root.behind === 0 && !!root.upd.unfinished
+    readonly property bool canUpdate: root.updReady && !!root.upd.repo && (root.unfinished || (root.behind > 0 && !root.upd.dirty)) && (root.upd.error ?? "") === ""
     readonly property var updSteps: root.upd.steps ?? []
-    readonly property var sudoGroups: ["sysupdate", "base", "aur", "packages", "fonts", "plugins", "system", "login"]
+    readonly property var sudoGroups: ["sysupdate", "base", "packages", "fonts", "plugins", "system", "login"]
     readonly property bool needsPassword: root.installMode || root.runGroups.some(g => root.sudoGroups.indexOf(g) >= 0)
     readonly property bool ready: root.updateMode ? root.probed && root.canUpdate : root.probed && root.featsReady && root.lookReady
 
@@ -30,7 +31,6 @@ Item {
     property string hyprVersion: ""
     property bool hasLua: false
     property bool confOnly: false
-    property string aurHelper: ""
     property string freeSpace: ""
     property string configSize: ""
     property bool keysActive: false
@@ -114,9 +114,10 @@ Item {
         const out = []
         const has = g => root.updSteps.indexOf(g) >= 0
         const pick = list => list.filter(g => has(g))
-        out.push({ id: "pull", label: "Get the new version", sub: (root.upd.current ?? "") + " → " + (root.upd.latest ?? ""), groups: [], secs: 10 })
-        if (pick(["base", "aur", "packages"]).length > 0)
-            out.push({ id: "packages", label: "Packages", sub: "Anything new from pacman and the AUR", groups: pick(["base", "aur", "packages"]), secs: 90 })
+        if (!root.unfinished)
+            out.push({ id: "pull", label: "Get the new version", sub: (root.upd.current ?? "") + " → " + (root.upd.latest ?? ""), groups: [], secs: 10 })
+        if (pick(["base", "packages"]).length > 0)
+            out.push({ id: "packages", label: "Packages", sub: "Anything new from pacman and the AUR", groups: pick(["base", "packages"]), secs: 90 })
         if (has("fonts"))
             out.push({ id: "fonts", label: "Fonts", sub: "Rubik, Titan One, Google Sans Flex", groups: ["fonts"], secs: 20 })
         if (pick(["python", "plugins"]).length > 0)
@@ -138,7 +139,7 @@ Item {
                 out.push({ id: "backup", label: "Back up ~/.config", sub: (root.configSize !== "" ? root.configSize + " to " : "To ") + "~/nebula-backup", groups: ["backup"], secs: 40 })
             if (root.updateNeeded)
                 out.push({ id: "sysupdate", label: "Update the system", sub: "pacman -Syu", groups: ["sysupdate"], secs: 120 })
-            out.push({ id: "packages", label: "Install packages", sub: "pacman, the AUR and uv", groups: ["base", "aur", "packages"], secs: 180 })
+            out.push({ id: "packages", label: "Install packages", sub: "pacman, and grimblast from the AUR", groups: ["base", "packages"], secs: 180 })
             out.push({ id: "fonts", label: "Fonts", sub: "Rubik, Titan One, Google Sans Flex", groups: ["fonts"], secs: 20 })
             out.push({ id: "build", label: "Python and plugins", sub: "Nebula, WfRecorder, video wallpapers", groups: ["python", "plugins"], secs: 90 })
             out.push({ id: "system", label: "Command and services", sub: "nebula command, services, groups", groups: ["system"], secs: 15 })
@@ -266,7 +267,6 @@ Item {
             'command -v Hyprland >/dev/null && echo "hypr=$(Hyprland --version 2>/dev/null | sed -n "s/^Hyprland \\([0-9][0-9.]*\\).*/\\1/p" | head -n1)"',
             '[ -f "$h/hypr/hyprland.lua" ] && echo lua=1',
             '[ -f "$h/hypr/hyprland.conf" ] && [ ! -f "$h/hypr/hyprland.lua" ] && echo conf=1',
-            'for a in yay paru; do command -v $a >/dev/null && { echo aur=$a; break; }; done',
             'echo "free=$(df -h --output=avail "$HOME" 2>/dev/null | tail -n1 | tr -d " ")"',
             '[ -f "$h/kitty/kitty.conf" ] && echo kitty=1',
             '[ -f "$h/starship.toml" ] && echo star=1',
@@ -286,7 +286,6 @@ Item {
                 root.hyprVersion = v.hypr ?? ""
                 root.hasLua = v.lua === "1"
                 root.confOnly = v.conf === "1"
-                root.aurHelper = v.aur ?? ""
                 root.freeSpace = v.free ?? ""
                 root.hasKittyConf = v.kitty === "1"
                 root.hasStarship = v.star === "1"

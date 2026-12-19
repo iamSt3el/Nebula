@@ -22,15 +22,6 @@ SetupSection {
     }
 
     SetupRow {
-        visible: root.setup.installMode
-        icon: root.setup.aurHelper !== "" ? "check_circle" : "download"
-        iconFill: 1
-        iconColor: Colors.primary
-        label: "AUR helper"
-        detail: root.setup.aurHelper !== "" ? root.setup.aurHelper : "yay-bin gets installed"
-    }
-
-    SetupRow {
         icon: "hard_drive"
         label: "Free space"
         detail: root.setup.freeSpace !== "" ? root.setup.freeSpace : "…"
@@ -56,7 +47,7 @@ SetupSection {
     SetupRow {
         kind: "switch"
         icon: "login"
-        label: "Nebula login screen"
+        label: "Login screen"
         detail: root.setup.loginDetail
         detailColor: root.setup.otherDm && !root.setup.hasLogin ? Colors.error : Colors.surfaceVariantText
         enabled: root.setup.probed

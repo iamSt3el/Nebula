@@ -33,11 +33,11 @@
 <h2 id="one-command">One command</h2>
 <p>Run this from a terminal inside Hyprland:</p>
 <pre class="code"><code>bash &lt;(curl -fsSL https://raw.githubusercontent.com/iamSt3el/Nebula/master/install.sh)</code></pre>
-<p>The script installs Quickshell and the fonts first, then opens the setup window. Nothing else changes until you press Install there.</p>
+<p>The script updates your system, installs Quickshell and the fonts, builds two small plugins, then opens the setup window. Nothing else changes until you press Install there.</p>
 
 <h2 id="setup-window">The setup window</h2>
 <p>The window shows everything on one page, with the plan on the right. As you change a choice, the plan and its time estimate update.</p>
-<div class="table"><table><thead><tr><th>Card</th><th>What you choose</th></tr></thead><tbody><tr><td>System</td><td>Whether to back up <code>~/.config</code> first and whether to update the system. It also shows your Hyprland version, AUR helper and free space.</td></tr><tr><td>Look</td><td>Your wallpaper, light or dark, and how strong the colours are: Calm, Balanced or Vivid.</td></tr><tr><td>Hyprland</td><td>Keep your own <code>hyprland.lua</code> or start from Nebula's. If you keep yours, you also choose whether to add Nebula's shortcuts. Any that clash with yours are listed first.</td></tr><tr><td>Terminal</td><td>The kitty theme and font, the Starship prompt, and a fastfetch greeting in your palette. Existing files are backed up.</td></tr><tr><td>Features</td><td>Which optional parts are on, such as clipboard history, the phone panel, weather, headlines or sound effects. You can change these later in Settings.</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Card</th><th>What you choose</th></tr></thead><tbody><tr><td>System</td><td>Whether to back up <code>~/.config</code> first and whether to update the system. It also shows your Hyprland version and free space.</td></tr><tr><td>Look</td><td>Your wallpaper, light or dark, and how strong the colours are: Calm, Balanced or Vivid.</td></tr><tr><td>Hyprland</td><td>Keep your own <code>hyprland.lua</code> or start from Nebula's. If you keep yours, you also choose whether to add Nebula's shortcuts. Any that clash with yours are listed first.</td></tr><tr><td>Terminal</td><td>The kitty theme and font, the Starship prompt, and a fastfetch greeting in your palette. Existing files are backed up.</td></tr><tr><td>Features</td><td>Which optional parts are on, such as clipboard history, the phone panel, weather, headlines or sound effects. You can change these later in Settings.</td></tr></tbody></table></div>
 <p>Press <b>Install</b> and it asks for your password once, before the packages. Each step ticks off as it finishes. If one fails, you can retry it, skip it or stop, and <b>Details</b> shows the full log.</p>
 <p>Open the same window later with <code>nebula setup</code> to change the look, the features or the terminal setup.</p>
 
@@ -46,12 +46,12 @@
 
 <h2 id="what-it-does">What it does</h2>
 <ul>
-<li>Installs the pacman and AUR packages (see <a href="dependencies.html">Dependencies</a>), and <code>yay</code> if you have no AUR helper.</li>
+<li>Installs the pacman and AUR packages (see <a href="dependencies.html">Dependencies</a>). Only the screenshot tool comes from the AUR, and it is built without an AUR helper if you have none.</li>
 <li>Clones Nebula to <code>~/.config/quickshell/nebula</code>.</li>
 <li>Creates the Python environment at <code>~/.local/state/quickshell/.venv</code>.</li>
 <li>Builds the plugins: screen recording, the stats and shapes plugin, and the video wallpaper engine.</li>
 <li>Builds the <code>nebula</code> command and installs it to <code>/usr/local/bin</code>, and adds Nebula Settings to your app list.</li>
-<li>Turns on the pipewire, NetworkManager, bluetooth and upower services.</li>
+<li>Turns on the pipewire, NetworkManager, bluetooth and upower services. If something else already runs your network, NetworkManager is left off and you are told how to switch.</li>
 <li>Adds Nebula's Hyprland files. See <a href="hyprland.html">Hyprland setup</a>.</li>
 </ul>
 <aside class="note info"><b>Your Hyprland config stays yours</b><p>If you already have <code>~/.config/hypr/hyprland.lua</code>, Nebula puts its own files in <code>~/.config/hypr/nebula/</code> and adds one <code>require</code> line for each. Nothing else in your config is touched.</p></aside>

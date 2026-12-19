@@ -5,15 +5,17 @@ import subprocess
 import sys
 
 from nebula import __version__
-from nebula.paths import SHELL_DIR
+from nebula.paths import SHELL_DIR, STATE_DIR
 
-ALL_STEPS = ["base", "aur", "packages", "fonts", "python", "plugins", "system", "hypr"]
+PENDING = STATE_DIR / "update-pending"
+ALL_STEPS = ["base", "packages", "fonts", "python", "plugins", "system", "hypr"]
 RULES = [
     ("plugins/", ["plugins"]),
     ("cli/launcher/", ["system"]),
     ("assets/applications/", ["system"]),
     ("assets/fonts/", ["fonts"]),
     ("config/hypr/nebula/", ["hypr"]),
+    ("config/matugen/", ["system"]),
 ]
 
 ENV = dict(os.environ, GIT_TERMINAL_PROMPT="0", LC_ALL="C")
@@ -39,9 +41,26 @@ def steps_for(files):
     return [s for s in ALL_STEPS if s in want]
 
 
+def pending() -> list:
+    try:
+        saved = PENDING.read_text().split()
+    except OSError:
+        return []
+    return [s for s in ALL_STEPS if s in saved]
+
+
+def _save_pending(steps):
+    want = set(steps) | set(pending())
+    if not want:
+        return
+    PENDING.parent.mkdir(parents=True, exist_ok=True)
+    PENDING.write_text("".join(f"{s}\n" for s in ALL_STEPS if s in want))
+
+
 def status(fetch=True) -> dict:
     out = {"repo": False, "behind": 0, "dirty": False, "changes": [], "current": "", "latest": "",
-           "dir": str(SHELL_DIR), "error": "", "files": [], "steps": [],
+           "dir": str(SHELL_DIR), "error": "", "files": [], "steps": pending(),
+           "unfinished": bool(pending()),
            "version": __version__, "latestVersion": ""}
     code, upstream = _git("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
     if code != 0 or not upstream:
@@ -70,7 +89,8 @@ def status(fetch=True) -> dict:
                 out["changes"].append({"sha": parts[0], "subject": parts[1], "date": parts[2]})
         _, files = _git("diff", "--name-only", "HEAD", "@{u}")
         out["files"] = [f for f in files.splitlines() if f]
-        out["steps"] = steps_for(out["files"])
+        want = set(steps_for(out["files"])) | set(out["steps"])
+        out["steps"] = [s for s in ALL_STEPS if s in want]
     _, ahead = _git("rev-list", "--count", "@{u}..HEAD")
     out["ahead"] = int(ahead) if ahead.isdigit() else 0
     return out
@@ -81,18 +101,19 @@ def pull() -> int:
     if not s["repo"]:
         print(s["error"], file=sys.stderr)
         return 1
+    if s["behind"] == 0:
+        print("Already up to date.")
+        return 0
     if s["dirty"]:
         print(f"Your Nebula folder has changes of its own ({s['dir']}). Commit or stash them, then update again.",
               file=sys.stderr)
         return 1
-    if s["behind"] == 0:
-        print("Already up to date.")
-        return 0
     code, _ = _git("merge", "--ff-only", "@{u}", timeout=60)
     if code != 0:
         print("Your Nebula folder has commits that are not on GitHub, so it can't move to the new version.",
               file=sys.stderr)
         return 1
+    _save_pending(s["steps"])
     _, now = _git("rev-parse", "--short", "HEAD")
     print(f"Moved to {now} ({s['behind']} new {'change' if s['behind'] == 1 else 'changes'}).")
     return 0
@@ -117,11 +138,14 @@ def run(yes=False) -> int:
     if s["error"]:
         print(s["error"], file=sys.stderr)
         return 1
-    if s["behind"] == 0:
+    if s["behind"] == 0 and not s["unfinished"]:
         print(f"Nebula is up to date ({s['current']}).")
         return 0
-    _print_changes(s)
-    if s["dirty"]:
+    if s["behind"]:
+        _print_changes(s)
+    else:
+        print("The last update did not finish. Running the steps that are left.")
+    if s["behind"] and s["dirty"]:
         print(f"\nYour Nebula folder has changes of its own ({s['dir']}). Commit or stash them, then update again.",
               file=sys.stderr)
         return 1
@@ -150,6 +174,8 @@ def main(action, as_json=False, fetch=True, yes=False) -> int:
             print(json.dumps(s))
         elif not s["repo"]:
             print(s["error"])
+        elif s["behind"] == 0 and s["unfinished"]:
+            print("The last update did not finish. Run `nebula update` to finish it.")
         elif s["behind"] == 0:
             print(f"Nebula is up to date ({s['current']}).")
         else:

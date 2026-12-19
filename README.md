@@ -41,8 +41,8 @@ Arch Linux only.
 bash <(curl -fsSL https://raw.githubusercontent.com/iamSt3el/Nebula/master/install.sh)
 ```
 
-Run it from a terminal inside Hyprland. It installs Quickshell and the fonts first, then
-opens a setup window where you pick everything else: whether to back up `~/.config`, keep
+Run it from a terminal inside Hyprland. It updates your system, installs Quickshell and the
+fonts, builds two small plugins, then opens a setup window where you pick everything else: whether to back up `~/.config`, keep
 your own Hyprland config or start from the starter one, Nebula's shortcuts, the kitty theme,
 Starship and the greeter, your wallpaper and colours, and which features are on. Press
 Install and the window shows each step as it runs. It asks for your password once, before
@@ -77,7 +77,8 @@ own files first.
 
 When it finishes, Nebula starts with the wallpaper and colours you picked. Log in again
 once so new group memberships apply. Running the installer again replaces the files in `~/.config/hypr/nebula/`
-that it ships, so keep your own changes in a file of your own.
+that it ships. If you had edited one, your copy stays next to it as a `.bak` file, but it is
+better to keep your own changes in a file of your own.
 
 ## Updating
 

@@ -15,7 +15,7 @@ RULE='────────────────────────�
 WIZARD_RUN=false
 
 STEP_N=0
-TOTAL_STEPS=21
+TOTAL_STEPS=0
 WARNINGS=()
 START_TS=$SECONDS
 
@@ -46,7 +46,11 @@ PLUGIN_DIR="$INSTALL_DIR/plugins/WfRecorder"
 NEBULA_PLUGIN_DIR="$INSTALL_DIR/plugins/Nebula"
 VIDEOWALL_DIR="$INSTALL_DIR/plugins/VideoWall"
 LAUNCHER_DIR="$INSTALL_DIR/cli/launcher"
+FONTS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/fonts"
+PENDING_FILE="$XDG_STATE_HOME/nebula/update-pending"
+NEBULA_BIN="/usr/local/bin/nebula"
 NEBULA_CMD="nebula"
+[[ ! -x "$NEBULA_BIN" && -e "$HOME/.local/bin/nebula" ]] && NEBULA_CMD="$HOME/.local/bin/nebula"
 
 # ── option defaults ───────────────────────────────────────────────────────────
 ask=true
@@ -97,9 +101,9 @@ elif $ask && ! $NO_WIZARD && [[ -n "$WAYLAND_DISPLAY" ]]; then
 fi
 want() {
   case $MODE in
-    full) return 0 ;;
-    boot) [[ ",base,aur,source,fonts," == *",$1,"* ]] ;;
-    update) [[ "${W_STEPS:-,base,aur,packages,fonts,python,plugins,system,hypr,}" == *",$1,"* ]] ;;
+    full) [[ $1 != keys ]] ;;
+    boot) [[ ",base,sysupdate,source,fonts," == *",$1,"* ]] ;;
+    update) [[ "${W_STEPS:-,base,packages,fonts,python,plugins,system,hypr,}" == *",$1,"* ]] ;;
     run)  [[ "$W_STEPS" == *",$1,"* ]] ;;
   esac
 }
@@ -126,7 +130,11 @@ if $WIZARD_RUN; then
   umask 022
 fi
 
-$SKIP_SYSUPDATE && TOTAL_STEPS=$((TOTAL_STEPS - 1))
+for pair in backup:1 base:1 sysupdate:1 source:1 packages:2 fonts:1 python:1 plugins:3 system:6 hypr:1 keys:1 terminal:1; do
+  [[ $pair == sysupdate:* ]] && $SKIP_SYSUPDATE && continue
+  want "${pair%:*}" && TOTAL_STEPS=$((TOTAL_STEPS + ${pair#*:}))
+done
+[[ $MODE == boot ]] && TOTAL_STEPS=$((TOTAL_STEPS + 2))
 
 # ── interactive wrapper (mirrors dots-hyprland's v()) ─────────────────────────
 # Shows the command, optionally waits for confirmation, and handles failures.
@@ -153,6 +161,7 @@ v() {
     x "$@"
   else
     warn "Skipped: $*"
+    return 1
   fi
 }
 
@@ -171,10 +180,58 @@ x() {
     fi
     case $p in
       r|R|"") "$@" && status=0 || status=$? ;;
-      i|I)    warn "Ignoring failure: $*"; return 0 ;;
+      i|I)    warn "Ignoring failure: $*"; return 1 ;;
       e|E)    die "Aborted." ;;
     esac
   done
+}
+
+install_pkgs() {
+  local -a need
+  mapfile -t need < <(pacman -T "$@")
+  if [[ ${#need[@]} -eq 0 ]]; then
+    ok "Already installed"
+    return 0
+  fi
+  info "If pacman can't find a file (404), update with: sudo pacman -Syu"
+  v sudo pacman -S --needed --noconfirm "${need[@]}"
+}
+
+symbols_font() {
+  fc-list 2>/dev/null | grep -q "Material Symbols Rounded" || echo ttf-material-symbols-variable
+}
+
+build_aur() {
+  local dir status=0
+  dir="$(mktemp -d)"
+  (git clone -q "https://aur.archlinux.org/$1.git" "$dir/$1" && cd "$dir/$1" && makepkg -si --noconfirm) || status=$?
+  rm -rf "$dir"
+  return $status
+}
+
+hypr_version() {
+  has Hyprland && Hyprland --version 2>/dev/null | sed -n 's/^Hyprland \([0-9][0-9.]*\).*/\1/p' | head -n1
+}
+
+hypr_too_old() {
+  [[ -n "$1" && "$(printf '%s\n' 0.56 "$1" | sort -V | head -n1)" != "0.56" ]]
+}
+
+shipped_lua() {
+  local hash
+  hash="$(sed 's|"[^" ]*/nebula start|"nebula start|' "$2" | git hash-object --stdin)"
+  git -C "$INSTALL_DIR" log --format= --raw --no-abbrev -- "config/hypr/nebula/$1" 2>/dev/null | grep -q "$hash"
+}
+
+clear_pending() {
+  [[ -f "$PENDING_FILE" ]] || return 0
+  local left=""
+  [[ -n "$W_STEPS" ]] && left="$(tr ',' '\n' <<<"$W_STEPS" | sed '/^$/d' | grep -vxFf - "$PENDING_FILE")"
+  if [[ -n "$left" ]]; then
+    printf '%s\n' "$left" > "$PENDING_FILE"
+  else
+    rm -f "$PENDING_FILE"
+  fi
 }
 
 legacy_install() {
@@ -235,9 +292,8 @@ has pacman || die "pacman not found — this installer is for Arch Linux only."
 HYPR_DIR="$XDG_CONFIG_HOME/hypr"
 
 echo -e "  ${BOLD}Nebula needs Hyprland 0.56+ with a Lua config${RESET} ${DIM}(~/.config/hypr/hyprland.lua).${RESET}"
-HYPR_VER=""
-has Hyprland && HYPR_VER="$(Hyprland --version 2>/dev/null | sed -n 's/^Hyprland \([0-9][0-9.]*\).*/\1/p' | head -n1)"
-if [[ -n "$HYPR_VER" && "$(printf '%s\n' 0.56 "$HYPR_VER" | sort -V | head -n1)" != "0.56" ]]; then
+HYPR_VER="$(hypr_version)"
+if hypr_too_old "$HYPR_VER"; then
   $SKIP_SYSUPDATE && die "Hyprland $HYPR_VER is older than 0.56 and --skip-sysupdate is set. Update Hyprland first, then re-run."
   echo -e "  ${YELLOW}▲ Hyprland $HYPR_VER is older than 0.56.${RESET} ${DIM}The system update step upgrades it.${RESET}"
 elif [[ -n "$HYPR_VER" ]]; then
@@ -298,31 +354,13 @@ fi
 if ! $SKIP_SYSUPDATE && want sysupdate; then
   group sysupdate
   step "System update"
-  if $WIZARD_RUN; then
+  if ! $ask; then
     v sudo pacman -Syu --noconfirm
   else
     v sudo pacman -Syu
   fi
-fi
-
-# ── AUR helper ────────────────────────────────────────────────────────────────
-if want aur; then
-group aur
-step "AUR helper"
-AUR_HELPER=""
-for h in yay paru; do has "$h" && { AUR_HELPER="$h"; break; }; done
-
-if [[ -z "$AUR_HELPER" ]]; then
-  warn "No AUR helper found — installing yay-bin..."
-  v sudo pacman -S --needed --noconfirm base-devel
-  tmpdir=$(mktemp -d)
-  v git clone https://aur.archlinux.org/yay-bin.git "$tmpdir/yay-bin"
-  (cd "$tmpdir/yay-bin" && x makepkg -si --noconfirm)
-  rm -rf "$tmpdir"
-  AUR_HELPER="yay"
-fi
-ok "AUR helper: $AUR_HELPER"
-
+  HYPR_VER="$(hypr_version)"
+  hypr_too_old "$HYPR_VER" && die "Hyprland $HYPR_VER is still older than 0.56. Update the system, then re-run."
 fi
 
 # ── clone / update repo ───────────────────────────────────────────────────────
@@ -381,17 +419,20 @@ else
     mv "$INSTALL_DIR" "${INSTALL_DIR}.bak.$(date +%s)"
     ok "Backed up"
   fi
-  v git clone "$REPO_URL" "$INSTALL_DIR"
+  v git clone "$REPO_URL" "$INSTALL_DIR" || die "Nebula was not downloaded, so there is nothing to install."
 fi
 
 fi
 
 if [[ $MODE == boot ]]; then
   step "Setup window"
-  BOOT_PKGS=(qt6-base qt6-declarative qt6-wayland qt6-svg qt6-shadertools python)
-  pacman -Qq quickshell-git &>/dev/null || BOOT_PKGS+=(quickshell)
-  v sudo pacman -S --needed "${BOOT_PKGS[@]}"
-  fc-list | grep -qi "Material Symbols" || v "$AUR_HELPER" -S --needed ttf-material-symbols-variable-git
+  install_pkgs quickshell qt6-base qt6-declarative qt6-wayland qt6-svg qt6-shadertools qt6-5compat qt6-imageformats \
+    gcc make pkgconf cmake extra-cmake-modules python fontconfig $(symbols_font)
+  step "Interface plugins"
+  for dir in "$NEBULA_PLUGIN_DIR" "$PLUGIN_DIR"; do
+    v bash "$dir/build.sh" || die "The setup window can't open without this plugin. Run again with --no-wizard to see each step in the terminal."
+    ok "$(basename "$dir") built"
+  done
 fi
 
 # ── pacman packages ───────────────────────────────────────────────────────────
@@ -399,55 +440,42 @@ if want packages; then
 group packages
 step "Pacman packages"
 PACMAN_PKGS=(
-  hyprland hypridle hyprpicker
+  quickshell hyprland hypridle hyprpicker
   pipewire pipewire-pulse wireplumber libpipewire libpulse
   networkmanager bluez bluez-utils upower
-  python grim slurp wf-recorder swappy wl-clipboard wtype ffmpeg ffmpegthumbnailer
+  python python-gobject uv grim slurp wf-recorder swappy wl-clipboard wtype ffmpeg ffmpegthumbnailer
   cava brightnessctl playerctl curl unzip jq xdg-utils xdg-user-dirs libnotify qrencode sound-theme-freedesktop
   imagemagick kdeconnect sshfs mpv tesseract tesseract-data-eng gperftools
-  qt6-base qt6-declarative qt6-wayland qt6-svg qt6-multimedia qt6-shadertools
+  matugen cliphist rsync pciutils pacman-contrib
+  qt6-base qt6-declarative qt6-wayland qt6-svg qt6-multimedia qt6-shadertools qt6-5compat qt6-imageformats
   libqalculate
-  noto-fonts noto-fonts-cjk noto-fonts-emoji ttf-fira-sans ttf-fira-code ttf-jetbrains-mono ttf-firacode-nerd
+  fontconfig noto-fonts noto-fonts-cjk noto-fonts-emoji ttf-fira-sans ttf-fira-code ttf-jetbrains-mono ttf-firacode-nerd
   kitty fastfetch librsvg starship
-  gcc cmake extra-cmake-modules
-  libva wayland-protocols
+  gcc make pkgconf cmake extra-cmake-modules
+  libva wayland wayland-protocols
+  $(symbols_font)
 )
-pacman -Qq quickshell-git &>/dev/null || PACMAN_PKGS+=(quickshell)
 PACMAN_PKGS_OPT=(ddcutil papirus-icon-theme yt-dlp easyeffects qt6ct adw-gtk-theme)
-v sudo pacman -S --needed --noconfirm "${PACMAN_PKGS[@]}"
-sudo pacman -S --needed --noconfirm "${PACMAN_PKGS_OPT[@]}" \
-  || warn "Optional packages failed (${PACMAN_PKGS_OPT[*]})"
-
-# ── uv (fast Python package manager) ─────────────────────────────────────────
-step "uv (Python toolchain)"
-if ! has uv; then
-  info "Installing uv (direct binary download — avoids installer script hang)..."
-  _UV_ARCH="$(uname -m)-unknown-linux-gnu"
-  _UV_TMP="/tmp/uv-${_UV_ARCH}.tar.gz"
-  mkdir -p "$HOME/.local/bin"
-  curl -LsSf \
-    "https://github.com/astral-sh/uv/releases/latest/download/uv-${_UV_ARCH}.tar.gz" \
-    -o "$_UV_TMP"
-  tar -xzf "$_UV_TMP" -C /tmp/
-  install -m755 "/tmp/uv-${_UV_ARCH}/uv"  "$HOME/.local/bin/uv"
-  install -m755 "/tmp/uv-${_UV_ARCH}/uvx" "$HOME/.local/bin/uvx"
-  rm -rf "$_UV_TMP" "/tmp/uv-${_UV_ARCH}"
-  export PATH="$HOME/.local/bin:$PATH"
+install_pkgs "${PACMAN_PKGS[@]}"
+mapfile -t OPT_NEED < <(pacman -T "${PACMAN_PKGS_OPT[@]}")
+if [[ ${#OPT_NEED[@]} -gt 0 ]] && ! sudo pacman -S --needed --noconfirm "${OPT_NEED[@]}"; then
+  for pkg in "${OPT_NEED[@]}"; do
+    sudo pacman -S --needed --noconfirm "$pkg" || warn "Optional package failed: $pkg"
+  done
 fi
-ok "uv: $(uv --version 2>/dev/null || echo 'installed')"
 
-# ── AUR packages ──────────────────────────────────────────────────────────────
-step "AUR packages"
-AUR_PKGS=(
-  grimblast-git cliphist
-  matugen-bin
-  ttf-material-symbols-variable-git
-)
-
-if $ask; then
-  for pkg in "${AUR_PKGS[@]}"; do v "$AUR_HELPER" -S --needed "$pkg"; done
+step "Screenshot tool"
+if has grimblast; then
+  ok "grimblast already installed"
 else
-  v "$AUR_HELPER" -S --needed --noconfirm "${AUR_PKGS[@]}"
+  AUR_HELPER=""
+  for h in yay paru; do has "$h" && { AUR_HELPER="$h"; break; }; done
+  if [[ -n "$AUR_HELPER" ]]; then
+    v "$AUR_HELPER" -S --needed --noconfirm grimblast-git
+  else
+    install_pkgs base-devel git && v build_aur grimblast-git
+  fi
+  has grimblast && ok "grimblast installed" || warn "grimblast is missing, so screenshots won't work. Install grimblast-git from the AUR."
 fi
 
 fi
@@ -458,7 +486,6 @@ group fonts
 # straight from the Google Fonts repo;
 # the ttf-rubik AUR package is broken
 step "Fonts"
-FONTS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/fonts"
 GF="https://raw.githubusercontent.com/google/fonts/main"
 mkdir -p "$FONTS_DIR"
 
@@ -486,26 +513,36 @@ fc-cache -f "$FONTS_DIR" >/dev/null
 fi
 
 if [[ $MODE == boot ]]; then
-  has qs || die "Quickshell did not install. Run again with --no-wizard to install from the terminal."
+  has qs || die "Quickshell did not install. Run again with --no-wizard to see each step in the terminal."
   echo ""
   info "Opening the setup window. Choose what to install there."
   info "If it doesn't open, run: bash install.sh --no-wizard"
-  NEBULA_SETUP_MODE=install NEBULA_INSTALL_DIR="$INSTALL_DIR" qs -n -p "$INSTALL_DIR/setup.qml" >/dev/null 2>&1
-  exit $?
+  BOOT_LOG="$(mktemp -t nebula-setup.XXXXXX.log)"
+  if QML_IMPORT_PATH="$HOME/.local/lib/qt6/qml:${QML_IMPORT_PATH:-}" NEBULA_SETUP_MODE=install NEBULA_INSTALL_DIR="$INSTALL_DIR" qs -n -p "$INSTALL_DIR/setup.qml" >"$BOOT_LOG" 2>&1; then
+    rm -f "$BOOT_LOG"
+    exit 0
+  fi
+  warn "The setup window stopped with an error. Its log is $BOOT_LOG"
+  grep -E 'ERROR|caused by|FATAL' "$BOOT_LOG" | tail -n 8
+  echo -e "  Carry on in the terminal instead? [Y/n]"
+  read -rp "   ❯ " cont || cont=n
+  [[ "${cont,,}" == "n" ]] && exit 1
+  exec env NEBULA_INSTALL_DIR="$INSTALL_DIR" bash "$INSTALL_DIR/install.sh" --no-wizard --skip-sysupdate
 fi
 
 # ── Python venv via uv ────────────────────────────────────────────────────────
 if want python; then
 group python
 step "Python environment"
-mkdir -p "$(dirname "$VENV_DIR")"
+mkdir -p "$(dirname "$VENV_DIR")" "$FONTS_DIR"
+has uv || install_pkgs uv
 if "$VENV_DIR/bin/python" -c 'import sys; sys.exit(sys.version_info[:2] != (3, 12))' 2>/dev/null; then
   ok "Python venv already there, keeping it"
 else
   v uv venv --clear --prompt nebula "$VENV_DIR" -p 3.12
 fi
-v uv pip install materialyoucolor Pillow fonttools skia-pathops --python "$VENV_DIR/bin/python"
-ok "Python venv ready at $VENV_DIR"
+v uv pip install materialyoucolor Pillow fonttools skia-pathops --python "$VENV_DIR/bin/python" \
+  && ok "Python venv ready at $VENV_DIR"
 CLOCK_FONT_SRC="$FONTS_DIR/GoogleSansFlex[ROND,opsz,slnt,wdth,wght].ttf"
 [[ -f "$CLOCK_FONT_SRC" ]] || CLOCK_FONT_SRC="$(fc-list -f '%{file}\n' 'Google Sans Flex' | grep -m1 'GoogleSansFlex\[')"
 if [[ -f "$CLOCK_FONT_SRC" && ! -f "$FONTS_DIR/GoogleSansFlexClock-Regular.ttf" ]]; then
@@ -521,9 +558,8 @@ if want plugins; then
 group plugins
 step "WfRecorder plugin"
 if [[ -f "$PLUGIN_DIR/build.sh" ]]; then
-  v sudo pacman -S --needed --noconfirm cmake extra-cmake-modules
-  v bash "$PLUGIN_DIR/build.sh"
-  ok "Plugin built"
+  install_pkgs gcc make pkgconf cmake extra-cmake-modules wayland-protocols
+  v bash "$PLUGIN_DIR/build.sh" && ok "Plugin built"
 else
   warn "No build.sh at $PLUGIN_DIR — skipping (screen recording may not work)"
 fi
@@ -531,8 +567,7 @@ fi
 # ── Nebula plugin (stats, sparklines, material shapes) ────────────────────────
 step "Nebula plugin"
 if [[ -f "$NEBULA_PLUGIN_DIR/build.sh" ]]; then
-  v bash "$NEBULA_PLUGIN_DIR/build.sh"
-  ok "Plugin built"
+  v bash "$NEBULA_PLUGIN_DIR/build.sh" && ok "Plugin built"
 else
   warn "No build.sh at $NEBULA_PLUGIN_DIR — stats, sparklines and shapes need it"
 fi
@@ -551,7 +586,6 @@ fi
 if want system; then
 group system
 step "nebula command"
-NEBULA_BIN="/usr/local/bin/nebula"
 NEBULA_CMD="nebula"
 if [[ -f "$LAUNCHER_DIR/build.sh" ]]; then
   v bash "$LAUNCHER_DIR/build.sh"
@@ -592,13 +626,27 @@ step "Systemd services"
 for svc in pipewire wireplumber; do
   systemctl --user enable --now "$svc" 2>/dev/null && ok "$svc (user)" || warn "Could not enable $svc"
 done
+OTHER_NET=""
+if ! systemctl is-active -q NetworkManager; then
+  for svc in systemd-networkd iwd dhcpcd connman; do
+    systemctl is-active -q "$svc" && { OTHER_NET="$svc"; break; }
+  done
+fi
 for svc in NetworkManager bluetooth upower; do
+  if [[ $svc == NetworkManager && -n "$OTHER_NET" ]]; then
+    warn "$OTHER_NET runs your network, so NetworkManager was left off. Nebula's Wi-Fi panel needs it: turn $OTHER_NET off, then run sudo systemctl enable --now NetworkManager"
+    continue
+  fi
   sudo systemctl enable --now "$svc" 2>/dev/null && ok "$svc (system)" || warn "Could not enable $svc"
 done
 
 # ── user groups ───────────────────────────────────────────────────────────────
 step "User groups"
-v sudo usermod -aG video,input "$(whoami)"
+if id -nG "$(whoami)" | grep -qw video; then
+  ok "Already in the video group"
+else
+  v sudo usermod -aG video "$(whoami)" && ok "Added to the video group"
+fi
 
 # ── NEBULA_VENV env var + QML_IMPORT_PATH ─────────────────────────────────────
 step "Shell environment"
@@ -688,10 +736,15 @@ if $HYPR_OWN && ! "$INSTALL_DIR/bin/nebula" hypr status "$HYPR_DIR/nebula/keybin
 fi
 $WIZARD_RUN && $HYPR_OWN && [[ $W_KEYS == 1 ]] && NEBULA_KEYS=true
 for f in "$INSTALL_DIR/config/hypr/nebula/"*.lua; do
-  [[ "$(basename "$f")" == "keybinds.lua" ]] && ! $NEBULA_KEYS && continue
+  name="$(basename "$f")"
+  [[ "$name" == "keybinds.lua" ]] && ! $NEBULA_KEYS && continue
+  if [[ -f "$HYPR_DIR/nebula/$name" ]] && ! cmp -s "$f" "$HYPR_DIR/nebula/$name" && ! shipped_lua "$name" "$HYPR_DIR/nebula/$name"; then
+    cp "$HYPR_DIR/nebula/$name" "$HYPR_DIR/nebula/$name.bak"
+    warn "You had changed nebula/$name. Your copy is kept as $HYPR_DIR/nebula/$name.bak"
+  fi
   cp "$f" "$HYPR_DIR/nebula/"
 done
-[[ "$NEBULA_CMD" != "nebula" ]] && sed -i "s|\"nebula start\"|\"$NEBULA_CMD start\"|" "$HYPR_DIR/nebula/autostart.lua"
+[[ "$NEBULA_CMD" != "nebula" ]] && sed -i "s|\"nebula start|\"$NEBULA_CMD start|" "$HYPR_DIR/nebula/autostart.lua"
 HYPR_FILES=(environment autostart rules)
 $NEBULA_KEYS && HYPR_FILES+=(keybinds)
 for name in "${HYPR_FILES[@]}"; do
@@ -711,8 +764,7 @@ if want keys; then
   step "Nebula shortcuts"
   mkdir -p "$HYPR_DIR/nebula"
   [[ -f "$HYPR_DIR/nebula/keybinds.lua" ]] || cp "$INSTALL_DIR/config/hypr/nebula/keybinds.lua" "$HYPR_DIR/nebula/"
-  v "$INSTALL_DIR/bin/nebula" hypr require "$HYPR_DIR/nebula/keybinds.lua"
-  ok "Shortcuts added to hyprland.lua"
+  v "$INSTALL_DIR/bin/nebula" hypr require "$HYPR_DIR/nebula/keybinds.lua" && ok "Shortcuts added to hyprland.lua"
 fi
 
 # ── terminal: kitty, starship, fastfetch greeter ─────────────────────────────
@@ -810,13 +862,16 @@ elif [[ $MODE == full ]] && $ask; then
 fi
 if $T_LOGIN; then
   group login
+  TOTAL_STEPS=$((TOTAL_STEPS + 1))
   step "Login screen"
-  v sudo pacman -S --needed --noconfirm greetd sway
-  v "$INSTALL_DIR/bin/nebula" greeter enable
-  ok "Nebula's login screen is set up for the next boot"
+  install_pkgs greetd sway
+  v "$INSTALL_DIR/bin/nebula" greeter enable && ok "Nebula's login screen is set up for the next boot"
 fi
 
 # ── done ──────────────────────────────────────────────────────────────────────
+if $WIZARD_RUN || $UPDATE; then
+  clear_pending
+fi
 if $WIZARD_RUN; then
   echo "@@done"
   exit 0

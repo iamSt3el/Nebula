@@ -13,7 +13,7 @@ SetupSection {
     readonly property string problem: !root.setup.updReady ? ""
         : !root.upd.repo ? (root.upd.error ?? "This copy of Nebula doesn't follow GitHub.")
         : (root.upd.error ?? "") !== "" ? root.upd.error
-        : root.upd.dirty ? "Your Nebula folder has changes of its own (" + (root.upd.dir ?? "").split(root.setup.home).join("~") + "). Commit or stash them, then update again."
+        : root.upd.dirty && !root.setup.unfinished ? "Your Nebula folder has changes of its own (" + (root.upd.dir ?? "").split(root.setup.home).join("~") + "). Commit or stash them, then update again."
         : ""
 
     title: "What's new"
@@ -59,7 +59,7 @@ SetupSection {
 
             MaterialIconSymbol {
                 anchors.centerIn: parent
-                content: root.problem !== "" ? "priority_high" : "check"
+                content: root.problem !== "" ? "priority_high" : root.setup.unfinished ? "restart_alt" : "check"
                 iconSize: 20
                 customColor: root.problem !== "" ? Colors.errorContainerText : Colors.primaryContainerText
             }
@@ -70,7 +70,9 @@ SetupSection {
             Layout.alignment: Qt.AlignVCenter
             wrapMode: Text.Wrap
             elide: Text.ElideNone
-            content: root.problem !== "" ? root.problem : "You're on the latest Nebula (" + (root.upd.version ?? "") + ", " + (root.upd.current ?? "") + ")."
+            content: root.problem !== "" ? root.problem
+                : root.setup.unfinished ? "The last update didn't finish. Press Update to run the steps that are left."
+                : "You're on the latest Nebula (" + (root.upd.version ?? "") + ", " + (root.upd.current ?? "") + ")."
             size: 13
             weight: 400
             customColor: Colors.surfaceText

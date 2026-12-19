@@ -302,6 +302,7 @@ def cmd_setup(a) -> int:
     if a.close:
         return subprocess.run([qs, "kill", "-p", config], capture_output=True).returncode
     env = dict(os.environ)
+    _add_plugins(env)
     if a.update:
         env["NEBULA_SETUP_MODE"] = "update"
     return subprocess.run([qs, "-n", "-d", "-p", config], env=env,
@@ -364,13 +365,17 @@ def _display_drivers() -> set:
     return drivers
 
 
-def _shell_env() -> dict:
-    env = dict(os.environ)
-    env.setdefault("QSG_RENDER_LOOP", "threaded")
+def _add_plugins(env: dict) -> None:
     qml = str(HOME / ".local/lib/qt6/qml")
     paths = [p for p in env.get("QML_IMPORT_PATH", "").split(":") if p]
     if qml not in paths:
         env["QML_IMPORT_PATH"] = ":".join([qml, *paths])
+
+
+def _shell_env() -> dict:
+    env = dict(os.environ)
+    env.setdefault("QSG_RENDER_LOOP", "threaded")
+    _add_plugins(env)
     drivers = _display_drivers()
     if ("__EGL_VENDOR_LIBRARY_FILENAMES" not in env and os.path.exists(MESA_EGL)
             and drivers and "nvidia" not in drivers):

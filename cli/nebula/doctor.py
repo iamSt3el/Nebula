@@ -10,7 +10,7 @@ TOOLS = [
     ("quickshell",    "quickshell",     "The shell itself"),
     ("hyprctl",       "hyprland",       "Compositor"),
     ("hypridle",      "hypridle",       "Idle and sleep timeouts"),
-    ("matugen",       "matugen-bin",    "Album-art colours"),
+    ("matugen",       "matugen",        "Album-art colours"),
     ("cliphist",      "cliphist",       "Clipboard"),
     ("wl-copy",       "wl-clipboard",   "Copy and paste"),
     ("wtype",         "wtype",          "Paste from the clipboard pocket"),
@@ -37,6 +37,7 @@ TOOLS = [
     ("ddcutil",       "ddcutil",        "Monitor brightness over DDC"),
     ("easyeffects",   "easyeffects",    "Sound effects"),
     ("qt6ct",         "qt6ct",          "Qt apps follow your colours"),
+    ("checkupdates",  "pacman-contrib", "Package update count"),
     ("grub-mkfont",   "grub",           "GRUB theme (nebula grub)"),
 ]
 
@@ -58,6 +59,10 @@ def check():
     tcmalloc = "/usr/lib/libtcmalloc_minimal.so.4"
     rows.append({"kind": "file", "name": "libtcmalloc_minimal", "package": "gperftools",
                  "what": "Lower memory use (nebula start preloads it)", "ok": os.path.exists(tcmalloc)})
+    for path, pkg, what in (("/usr/lib/qt6/qml/Qt5Compat/GraphicalEffects", "qt6-5compat", "Ripples and scroll fades"),
+                            ("/usr/lib/qt6/plugins/imageformats/libqwebp.so", "qt6-imageformats", "WebP wallpapers")):
+        rows.append({"kind": "file", "name": os.path.basename(path), "package": pkg, "what": what,
+                     "ok": os.path.exists(path)})
     hypr_lua = HOME / ".config" / "hypr" / "hyprland.lua"
     rows.append({"kind": "file", "name": "~/.config/hypr/hyprland.lua", "package": "",
                  "what": "Lua Hyprland config (hyprland.conf is not supported)", "ok": hypr_lua.is_file()})
