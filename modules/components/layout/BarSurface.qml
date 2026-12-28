@@ -1951,6 +1951,16 @@ Item {
         onGone: surface.blockGone(gb.groupModel, gb.groupName, gb.groupLeaving, gb.blockId)
     }
 
+    readonly property Item underlay: pourFloor
+
+    Item {
+        id: pourFloor
+        z: -1
+        transform: surface.vertical ? [underFlip] : []
+
+        Matrix4x4 { id: underFlip; matrix: Qt.matrix4x4(0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
+    }
+
     Item {
         id: sectionsRow
         transform: [surface.rowSlide]

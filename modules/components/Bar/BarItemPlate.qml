@@ -20,6 +20,7 @@ Item {
     property string shapeOverride: ""
     property real shapeInset: 0
     property bool hovered: false
+    property bool held: false
     readonly property color tone: root.hovered && root.shapeOverride === "" ? Colors.primaryContainer : root.fill
 
     readonly property real plateH: BarLayout.plateH(root.itemId, root.barH)
@@ -32,7 +33,7 @@ Item {
     readonly property real shadowLift: root.far ? -BarLayout.shadowLift : BarLayout.shadowLift
     readonly property real edgeW: KindleMode.outlines ? KindleMode.edge : 0
 
-    visible: opacity > 0.01
+    visible: opacity > 0.01 && !root.held
     opacity: root.shown ? 1 : 0
     Behavior on opacity {
         EffectsAnim { speed: "fast" }

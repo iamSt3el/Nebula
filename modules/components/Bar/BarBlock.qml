@@ -285,7 +285,7 @@ Item {
     readonly property bool sharedMotion: (SettingsConfig.general.panelMorph ?? "default") === "shared"
     readonly property bool morphFloat: barBlock.sharedMotion && barBlock.floating && !barBlock.quickMotion
     readonly property bool morphRide: barBlock.morphFloat && barBlock.gooFrom === null
-    readonly property real rideDx: barBlock.morphRide && barBlock.goo < 0.999
+    readonly property real rideDx: barBlock.morphRide && !barBlock.pouring && barBlock.goo < 0.999
         ? Math.round((1 - barBlock.morphPose.far) * (barBlock.srcX + barBlock.srcW / 2 - barBlock.gooX - barBlock.gooW / 2)) : 0
     function bezAt(x1, y1, x2, y2, x) {
         if (x <= 0)
@@ -411,6 +411,7 @@ Item {
 
     onShownKindChanged: {
         barBlock.aimMorph()
+        barBlock.aimPour()
         heroes.shownChanged(barBlock.panelSwap)
         if (barBlock.shownKind === "")
             barBlock.gooFrom = null
@@ -432,8 +433,50 @@ Item {
     property real plateW: 0
     property real plateH: 0
     property real plateR: 0
+    property Item pourMeter: null
+    readonly property var pourMeters: {
+        barBlock.slotRev
+        const out = []
+        if (!barBlock.split || !barBlock.morphFloat)
+            return out
+        for (let i = 0; i < itemRow.repeater.count; i++) {
+            const s = itemRow.repeater.itemAt(i)
+            const m = s && s.loaderItem ? s.loaderItem.pourMeter ?? null : null
+            if (m)
+                out.push(m)
+        }
+        return out
+    }
+    readonly property Item pourLayer: pourLoader.item
+    readonly property bool pouring: !!barBlock.pourLayer && barBlock.pourLayer.live
+    readonly property var pourPose: barBlock.pourLayer ? barBlock.pourLayer.pose : null
+    readonly property Item pourHost: barBlock.pouring ? barBlock.pourLayer.meter : null
+    onPouringChanged: if (barBlock.frame && barBlock.frame.syncTabs) barBlock.frame.syncTabs()
+
+    function aimPour() {
+        const layer = barBlock.pourLayer
+        if (!layer)
+            return
+        if (barBlock.panelSwap)
+            layer.drop()
+        else
+            layer.go(barBlock.shownKind !== "")
+    }
+
+    Loader {
+        id: pourLoader
+        parent: barBlock.frame && barBlock.frame.underlay ? barBlock.frame.underlay : barBlock
+        active: barBlock.pourMeters.length > 0
+        source: "BarPour.qml"
+        onLoaded: {
+            pourLoader.item.block = barBlock
+            pourLoader.item.meters = Qt.binding(() => barBlock.pourMeters)
+        }
+    }
+
     function plateFrom(item) {
         barBlock.plateW = 0
+        barBlock.pourMeter = null
         if (!item || !barBlock.split)
             return
         for (let i = 0; i < itemRow.repeater.count; i++) {
@@ -450,6 +493,7 @@ Item {
             barBlock.plateH = ih
             barBlock.plateR = shaped ? ih / 2 : Math.max(0, BarLayout.plateRadius(s.itemId, h) - 1)
             barBlock.plateW = w
+            barBlock.pourMeter = item.pourMeter ?? null
             return
         }
     }
@@ -459,11 +503,14 @@ Item {
         : { x: 0, w: barBlock.width, y: 0, h: barBlock.barH, r: barBlock.pillRadius }
     readonly property real contentT: barBlock.growLive || growInAnim.running ? barBlock.growText
         : !barBlock.floating ? 1
+        : barBlock.pouring ? barBlock.pourPose.text
         : barBlock.morphRide ? barBlock.morphPose.text
         : barBlock.morphFloat ? barBlock.bezAt(0, 0, 0.6, 1, Math.max(0, Math.min(1, (barBlock.goo * 500 - 60) / 200)))
         : barBlock.quickMotion ? Math.max(0, Math.min(1, (barBlock.goo - 0.55) / 0.35))
         : Math.max(0, Math.min(1, (barBlock.goo - 0.75) / 0.25))
     readonly property var gooShape: {
+        if (barBlock.pouring)
+            return Object.assign({}, barBlock.pourLayer.frame, { k: 0 })
         if (barBlock.morphFloat) {
             const f = barBlock.gooFrom
             const p = barBlock.morphPose.far
@@ -509,7 +556,7 @@ Item {
             k: 16 * (1 - s2)
         }
     }
-    onGooShapeChanged: if (barBlock.morphLive && barBlock.frame && barBlock.frame.syncTabs) barBlock.frame.syncTabs()
+    onGooShapeChanged: if ((barBlock.morphLive || barBlock.pouring) && barBlock.frame && barBlock.frame.syncTabs) barBlock.frame.syncTabs()
     readonly property bool bumpHiding: !!barBlock.frame && barBlock.frame.bumpMode === true
     readonly property real hideT: !barBlock.bumpHiding ? 1
         : Math.max(0, Math.min(1, barBlock.isPill ? barBlock.frame.reveal : barBlock.frame.bumpDepth))
@@ -985,6 +1032,7 @@ Item {
     readonly property int trayCols: Math.max(1, Math.min(6, barBlock.trayHidden))
     readonly property int trayRows: Math.max(1, Math.ceil(barBlock.trayHidden / 6))
     property var trayMenuItem: null
+    onTrayMenuItemChanged: heroes.release()
     readonly property bool trayMenuAlive: barBlock.trayMenuItem !== null && ServiceSystemTray.items
         && ServiceSystemTray.items.values.indexOf(barBlock.trayMenuItem) >= 0
 
@@ -1120,7 +1168,7 @@ Item {
                 barBlock.frame.syncTabs()
         }
     }
-    readonly property real contentDrift: barBlock.morphRide ? Math.round((barBlock.shownKind !== "" ? 8 : 6) * (1 - barBlock.contentT)) : 0
+    readonly property real contentDrift: barBlock.morphRide && !barBlock.pouring ? Math.round((barBlock.shownKind !== "" ? 8 : 6) * (1 - barBlock.contentT)) : 0
 
     SequentialAnimation {
         id: growInAnim
@@ -1421,6 +1469,8 @@ Item {
     }
 
     function snapShut() {
+        if (barBlock.pourLayer)
+            barBlock.pourLayer.drop()
         tabXAnim.stop()
         tabWAnim.stop()
         tabHAnim.stop()
@@ -2083,7 +2133,7 @@ Item {
             id: panelClip
             readonly property real areaY: barBlock.far ? 0 : barBlock.barH + Math.round(barBlock.floatGap)
             readonly property real areaH: Math.max(0, tabHost.height - barBlock.barH - Math.round(barBlock.floatGap))
-            readonly property bool morphing: barBlock.morphFloat && barBlock.goo < 0.999
+            readonly property bool morphing: barBlock.morphFloat && (barBlock.pouring ? barBlock.pourPose.far < 0.9995 : barBlock.goo < 0.999)
             readonly property bool travel: panelClip.morphing && barBlock.gooFrom !== null
             readonly property var box: {
                 if (!panelClip.morphing)

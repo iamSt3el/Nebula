@@ -135,13 +135,15 @@ Item {
                             Layout.fillWidth: true
                             implicitHeight: body.implicitHeight + 24
                             clip: true
-                            color: card.sel ? Colors.primaryContainer
+                            HeroTag { key: card.sel ? "pour" : "-"; item: card; target: true }
+                            property bool poured: false
+                            color: card.poured ? Qt.alpha(Colors.primaryContainer, 0) : card.sel ? Colors.primaryContainer
                                  : cardArea.containsMouse ? Colors.surfaceContainerHighest : Colors.surfaceContainerHigh
                             topLeftRadius: card.topR
                             topRightRadius: card.topR
                             bottomLeftRadius: card.botR
                             bottomRightRadius: card.botR
-                            Behavior on color { EffectsColorAnim {} }
+                            Behavior on color { enabled: !card.poured; EffectsColorAnim {} }
 
                             CustomMouseArea {
                                 id: cardArea

@@ -18,11 +18,28 @@ Item {
     readonly property real floatP: flights.rising
         ? flights.fromP + (1 - flights.fromP) * flights.block.emph((flights.t - flights.fromT) / Math.max(0.001, 1 - flights.fromT))
         : flights.fromP * (1 - flights.block.emph((flights.fromT - flights.t) / Math.max(0.001, flights.fromT)))
-    readonly property real p: flights.block.floating ? flights.floatP
+    readonly property var pose: flights.block.pouring ? flights.block.pourPose : null
+    function reach(r, along) {
+        const b = flights.block
+        const q = flights.pose
+        if (!q)
+            return flights.p
+        if (along)
+            return q.wide
+        const c = b.vertical ? r.x + r.width / 2 : r.y + r.height / 2
+        const d = (b.far ? b.barH - c : c) - b.barH - b.floatGap
+        const f = Math.max(0, Math.min(1, d / Math.max(1, b.gooH)))
+        const half = b.pourLayer.size * 0.342
+        const near = (b.barH / 2 + b.floatGap + half) * (1 - f)
+        const far = Math.max(1, b.gooH + b.floatGap + b.barH / 2 - half) * f
+        return (q.near * near + q.far * far) / Math.max(1, near + far)
+    }
+    readonly property real p: flights.pose ? flights.pose.far : flights.block.floating ? flights.floatP
         : Math.max(0, Math.min(1, (flights.block.tabH - flights.block.barH) / Math.max(1, flights.span)))
     property var pairs: []
     property string owner: ""
     property string kind: ""
+    property bool keeps: false
     readonly property bool flying: flightAnim.running
     property var held: []
     property bool linger: false
@@ -44,7 +61,7 @@ Item {
             return
         }
         const landedOpen = flightAnim.to === 1 && flights.block.shownKind !== ""
-        flights.held = landedOpen ? flights.pairs.map(q => q.src).filter(s => !!s) : []
+        flights.held = landedOpen && flights.keeps ? flights.pairs.map(q => q.src).filter(s => !!s) : []
         if (flights.pairs.length === 0)
             return
         if (landedOpen)
@@ -105,6 +122,11 @@ Item {
         flights.pairs = []
     }
 
+    function release() {
+        flights.keeps = false
+        flights.held = []
+    }
+
     function reset() {
         flightAnim.stop()
         flights.clearHops()
@@ -115,6 +137,9 @@ Item {
 
     function shownChanged(swap) {
         const b = flights.block
+        const docked = flights.dockKinds.indexOf(flights.kind) >= 0 && flights.dockKinds.indexOf(b.shownKind) >= 0
+        if (swap && !docked)
+            flights.release()
         if (b.shownKind !== "") {
             flights.owner = b.openerId !== "" ? b.openerId : b.heroOpener
             flights.kind = b.shownKind
@@ -180,7 +205,7 @@ Item {
     }
 
     function hopSeated(h) {
-        if (flights.block.shownKind !== "")
+        if (flights.dockKinds.indexOf(flights.block.shownKind) >= 0)
             flights.held = [h.item]
     }
 
@@ -285,6 +310,7 @@ Item {
         flights.retries = 0
         flights.passed = []
         flights.pairs = found
+        flights.keeps = opening
         flights.aim(opening, flights.t, flights.p)
         flightAnim.from = flights.t
         flightAnim.to = to
@@ -394,8 +420,8 @@ Item {
                 onTriggered: flight.measure()
             }
 
-            x: flight.sr.x + (flight.dr.x - flight.sr.x) * flight.p
-            y: flight.sr.y + (flight.dr.y - flight.sr.y) * flight.p
+            x: flight.sr.x + (flight.dr.x - flight.sr.x) * flights.reach(flight.dr, !flights.block.vertical)
+            y: flight.sr.y + (flight.dr.y - flight.sr.y) * flights.reach(flight.dr, flights.block.vertical)
             width: flight.sr.width + (flight.dr.width - flight.sr.width) * flight.p
             height: flight.sr.height + (flight.dr.height - flight.sr.height) * flight.p
 

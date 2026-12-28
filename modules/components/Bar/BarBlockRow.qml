@@ -222,6 +222,7 @@ Item {
                     shapeInset: slot.loaded ? (loader.item.plateInset ?? 0) : 0
                     hovered: slotHover.hovered && !BarLayout.isGroup(slot.itemId) && (!slot.loaded || loader.item.hoverPlate !== false)
                     shown: slot.itemShown && rowClip.block.split
+                    held: !!rowClip.block.pourHost && slot.loaded && loader.item.pourMeter === rowClip.block.pourHost
                 }
 
                 BarItemChip {

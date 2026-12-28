@@ -163,13 +163,15 @@ Item {
                             implicitHeight: dev.sel ? devCol.implicitHeight + 24 : 64
                             Behavior on implicitHeight { SpatialAnim {} }
                             clip: true
-                            color: dev.sel ? Colors.primaryContainer
+                            HeroTag { key: dev.sel ? "pour" : "-"; item: dev; target: true }
+                            property bool poured: false
+                            color: dev.poured ? Qt.alpha(Colors.primaryContainer, 0) : dev.sel ? Colors.primaryContainer
                                  : devArea.containsMouse ? Colors.surfaceContainerHighest : Colors.surfaceContainerHigh
                             topLeftRadius: dev.topR
                             topRightRadius: dev.topR
                             bottomLeftRadius: dev.botR
                             bottomRightRadius: dev.botR
-                            Behavior on color { EffectsColorAnim {} }
+                            Behavior on color { enabled: !dev.poured; EffectsColorAnim {} }
 
                             CustomMouseArea {
                                 id: devArea

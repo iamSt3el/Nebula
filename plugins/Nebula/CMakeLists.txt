@@ -28,6 +28,8 @@ qt_add_qml_module(nebulaplugin
         shapes.cpp
         shapepainter.h
         shapepainter.cpp
+        shapefield.h
+        shapefield.cpp
         blobfield.h
         blobfield.cpp
         cuttext.h

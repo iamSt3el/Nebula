@@ -24,6 +24,7 @@ Item {
     readonly property bool bigFill: root.filled && !!root.host && root.host.split === true
     readonly property string shapeName: BarLayout.opt(root.itemId, "shape") ?? "sunny"
     readonly property string plateShape: root.bigFill ? root.shapeName : ""
+    readonly property Item pourMeter: root.bigFill ? sunFill : null
     readonly property bool hoverPlate: !root.filled
     readonly property color plateTone: root.bigFill ? (root.host.plateFill ?? Colors.surface) : Colors.surface
     readonly property string toneRole: BarLayout.opt(root.itemId, "color") ?? "primary"
@@ -90,6 +91,7 @@ Item {
                 Layout.preferredWidth: root.bigFill ? BarLayout.plateH(root.itemId, root.host.barH) : Math.round(root.iconPx * 1.45)
                 Layout.preferredHeight: Layout.preferredWidth
                 filled: true
+                bare: !!root.host && root.host.pourHost === sunFill
                 shape: root.shapeName
                 angle: BarLayout.itemStyle(root.itemId, "rotate", 0)
                 iconSize: BarLayout.itemStyle(root.itemId, "iconSize", 0)

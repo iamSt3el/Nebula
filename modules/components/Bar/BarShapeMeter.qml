@@ -24,6 +24,8 @@ Item {
     property color ink: Colors.surfaceText
     property color onTone: Colors.primaryText
     property real thickness: -1
+    property bool bare: false
+    readonly property color levelTone: m.onPlate ? Qt.tint(m.ground, Qt.alpha(m.tone, 0.35)) : m.tone
 
     property real shown: Math.max(0, Math.min(1, m.value))
     Behavior on shown { SpatialAnim {} }
@@ -33,13 +35,14 @@ Item {
 
     MaterialShapes.ShapeCanvas {
         anchors.centerIn: parent
+        visible: !m.bare
         width: m.filled ? m.width : m.plated ? m.width - 2 * m.ring : m.width - 3 * m.ring
         height: width
         roundedPolygon: m.poly
         angle: m.angle
         color: m.plated ? m.ground : m.track
         fillLevel: m.filled ? m.shown : -1
-        levelColor: m.onPlate ? Qt.tint(m.ground, Qt.alpha(m.tone, 0.35)) : m.tone
+        levelColor: m.levelTone
     }
 
     MaterialShapes.ShapeCanvas {

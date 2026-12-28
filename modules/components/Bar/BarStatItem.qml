@@ -41,6 +41,7 @@ Item {
 
     readonly property bool bigShape: root.shaped && !!root.host && root.host.split === true
     readonly property string plateShape: root.bigShape ? root.shapeName : ""
+    readonly property Item pourMeter: root.bigShape && root.filled ? bigMeter.item : null
     readonly property bool hoverPlate: false
     readonly property real plateInset: root.bigShape && !root.filled && bigMeter.item ? bigMeter.item.ring : 0
     readonly property color plateTone: root.bigShape ? (root.host.plateFill ?? Colors.surface) : Colors.surface
@@ -129,6 +130,7 @@ Item {
             height: width
             onPlate: true
             iconSize: root.customIcon
+            bare: !!root.pourMeter && root.host.pourHost === root.pourMeter
         }
     }
 
