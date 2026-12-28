@@ -139,7 +139,7 @@ Item {
         property: "shownH"
         duration: M3Motion.scaled(440)
         easing.type: Easing.BezierSpline
-        easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1, 1]
+        easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
     }
     Timer {
         id: settleTimer
@@ -150,7 +150,7 @@ Item {
     property real countShow: root.count > 0 ? 1 : 0
     Behavior on countShow {
         enabled: root.visible
-        NumberAnimation { duration: M3Motion.scaled(420); easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1, 1] }
+        NumberAnimation { duration: M3Motion.scaled(440); easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
     }
     property int lastCount: 0
     onCountChanged: if (root.count > 0) root.lastCount = root.count
@@ -344,7 +344,7 @@ Item {
     RowLayout {
         id: header
         anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 14; leftMargin: 18; rightMargin: 12 }
-        spacing: 8
+        spacing: 0
         opacity: root.headFade
         transform: Translate { y: root.headLift }
 
@@ -354,6 +354,7 @@ Item {
             clip: true
             Layout.preferredWidth: Math.round((bigCount.implicitWidth + 4) * root.countShow)
             Layout.preferredHeight: Math.round(bigCount.implicitHeight * root.countShow)
+            Layout.rightMargin: Math.round(8 * root.countShow)
 
             CustomText {
                 id: bigCount
@@ -370,6 +371,7 @@ Item {
 
         ColumnLayout {
             Layout.fillWidth: true
+            Layout.rightMargin: 8
             spacing: 0
 
             HeroTag { key: "bell"; item: notifTitle; target: true }
@@ -435,6 +437,7 @@ Item {
             clip: true
             opacity: root.countShow
             Layout.preferredWidth: Math.round((clearText.implicitWidth + 28) * root.countShow)
+            Layout.leftMargin: Math.round(8 * root.countShow)
             Layout.preferredHeight: 36
             radius: 18
             color: clearMa.containsMouse ? Qt.alpha(Colors.primary, 0.10) : Qt.alpha(Colors.primary, 0)

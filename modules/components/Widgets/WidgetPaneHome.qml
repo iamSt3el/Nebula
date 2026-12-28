@@ -18,14 +18,11 @@ EditSurfacePane {
         addLabel: "Add"
         addLit: home.host.pop === "add"
         actions: [
-            { key: "tidy", icon: "auto_awesome_motion", label: "Tidy" },
             { key: "look", icon: "palette", label: "Look", lit: home.host.pop === "look" }
         ]
         onAdd: home.host.toggleAdd()
         onAction: key => {
-            if (key === "tidy")
-                WidgetLayout.tidy()
-            else if (key === "look")
+            if (key === "look")
                 home.host.pop = home.host.pop === "look" ? "" : "look"
         }
     }

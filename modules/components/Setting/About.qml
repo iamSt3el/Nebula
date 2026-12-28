@@ -87,7 +87,7 @@ Item {
         const out = []
         if (home > 0) {
             out.push({ label: "Home", bytes: home, color: Colors.primary })
-            out.push({ label: "System and other", bytes: Math.max(0, used - home), color: Colors.secondary })
+            out.push({ label: "System and other", bytes: Math.max(0, used - home), color: Qt.tint(Colors.surfaceContainerHighest, Qt.alpha(Colors.primary, 0.5)) })
         } else {
             out.push({ label: "Used", bytes: used, color: Colors.primary })
         }

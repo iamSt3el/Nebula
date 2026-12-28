@@ -6,15 +6,24 @@
 set -u
 D="${1:?dir required}"
 J=$(nproc 2>/dev/null || echo 8)
+set -m
+stop() {
+    for g in $(jobs -p); do kill -- "-$g" 2>/dev/null; done
+    exit 143
+}
+trap stop TERM INT HUP
+
 RD=$(stat -c '%d' "$D" 2>/dev/null) || exit 0
 
 find "$D" -mindepth 1 -maxdepth 1 ! -type d -printf '%s\t0\t%f\n' 2>/dev/null \
 | sort -rn \
-| awk -F'\t' 'NR<=60 { print; next } { o += $1 } END { if (o > 0) printf "%d\t0\t(other)\n", o }'
+| awk -F'\t' 'NR<=60 { print; next } { o += $1 } END { if (o > 0) printf "%d\t0\t(other)\n", o }' &
+wait
 
 find "$D" -mindepth 1 -maxdepth 1 -type d -printf '%D\t%p\0' 2>/dev/null \
 | awk -v RS='\0' -F'\t' -v r="$RD" '$1 == r { printf "%s%c", $2, 0 }' \
 | xargs -0 -r -P "$J" -n 1 bash -c '
     b=$(du -sxb -- "$1" 2>/dev/null | cut -f1)
     [ -n "$b" ] && printf "%s\t1\t%s\n" "$b" "${1##*/}"
-  ' _
+  ' _ &
+wait

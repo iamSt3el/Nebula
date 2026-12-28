@@ -230,8 +230,8 @@ Item {
     Connections {
         target: ServiceNetwork
         enabled: root.showQr
-        function onQrGenerated(path) {
-            root.qrSource = path + "?" + Date.now()
+        function onQrGenerated(source) {
+            root.qrSource = source
         }
         function onQrFailed() {
             root.qrFailed = true

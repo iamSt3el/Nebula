@@ -47,11 +47,14 @@ Item {
     readonly property int monitorCount: Hyprland.monitors?.values?.length ?? 1
     readonly property bool showOtherIndicator: perMonitorMode && monitorCount > 1
 
-    readonly property string style: BarLayout.opt(root.itemId, "style") ?? "pill"
+    readonly property string style: {
+        const s = BarLayout.opt(root.itemId, "style") ?? "pill"
+        return root.retiredStyles.indexOf(s) >= 0 ? "pill" : s
+    }
+    readonly property var retiredStyles: ["kanji", "lanterns", "house", "stars", "map"]
     readonly property string screenName: layout.screen.name
     readonly property real screenW: layout.screen.width
     readonly property real screenH: layout.screen.height
-    readonly property var cozyStyles: ["lanterns", "house", "stars", "map", "dial"]
     readonly property var quietStyles: ["ring", "viewfinder"]
     readonly property var motionStyles: ["goo", "bounce"]
     readonly property var expressiveStyles: ["connected", "slider", "wavy", "morph"]
@@ -65,7 +68,7 @@ Item {
     readonly property bool vertical: !!root.host && root.host.vertical === true
     readonly property var turningStyles: ["goo", "bounce", "pill", "shapes", "worm", "ring", "viewfinder"]
     readonly property bool rotatesWithBar: root.vertical && root.turningStyles.indexOf(root.style) >= 0
-    readonly property bool verticalReady: root.vertical && !root.rotatesWithBar && root.cozyStyles.indexOf(root.style) < 0
+    readonly property bool verticalReady: root.vertical && !root.rotatesWithBar && root.style !== "dial"
 
     Component.onCompleted: GlobalStates.registerWsItem(root)
     Component.onDestruction: GlobalStates.unregisterWsItem(root)
@@ -107,8 +110,6 @@ Item {
                 return expressiveComp
             if (root.verticalReady)
                 return columnComp
-            if (root.cozyStyles.indexOf(root.style) >= 0)
-                return cozyComp
             if (root.quietStyles.indexOf(root.style) >= 0)
                 return quietComp
             if (root.motionStyles.indexOf(root.style) >= 0)
@@ -117,7 +118,7 @@ Item {
             case "shapes":  return shapesComp
             case "worm":    return wormComp
             case "numbers": return numbersComp
-            case "kanji":   return kanjiComp
+            case "dial":    return dialComp
             case "nav":     return navComp
             }
             return pillComp
@@ -188,10 +189,9 @@ Item {
     }
 
     Component {
-        id: cozyComp
-        BarWsCozy {
+        id: dialComp
+        BarWsDial {
             owner: root
-            style: root.style
         }
     }
 
@@ -503,43 +503,6 @@ Item {
                 radius: 1.5 * root.k
                 color: Colors.primary
                 Behavior on x { SpatialAnim { speed: "fast" } }
-            }
-        }
-    }
-
-    Component {
-        id: kanjiComp
-        Row {
-            spacing: 3 * root.k
-            Repeater {
-                model: root.wsIds
-                delegate: Rectangle {
-                    id: kan
-                    required property int modelData
-                    WsState { id: st; wsId: kan.modelData }
-                    width: 26 * root.k
-                    height: 26 * root.k
-                    radius: 13 * root.k
-                    color: st.active ? Colors.primary : Qt.alpha(Colors.primary, 0)
-                    Behavior on color { EffectsColorAnim {} }
-
-                    CustomText {
-                        anchors.centerIn: parent
-                        content: ServiceJp.count(kan.modelData)
-                        family: ServiceJp.serif
-                        size: Math.round((String(ServiceJp.count(kan.modelData)).length > 1 ? 10 : 14) * root.k)
-                        weight: 700
-                        customColor: st.active ? Colors.primaryText
-                                   : st.occupied ? Colors.surfaceText : Colors.outlineVariant
-                        Behavior on customColor { EffectsColorAnim {} }
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.focusWs(kan.modelData, st.ws)
-                    }
-                }
             }
         }
     }

@@ -54,8 +54,7 @@ Singleton {
     }
 
     readonly property var catalog: BarCatalog.build({
-        barHeight: Appearance.size.barHeight,
-        launcherStyles: ServiceLauncher.styles
+        barHeight: Appearance.size.barHeight
     })
 
     readonly property var anchorNames: ["left", "center", "right"]
@@ -1177,9 +1176,17 @@ Singleton {
         root._patch({ margins: next })
     }
 
+    readonly property bool weatherOverview: root.opt("weather", "panelStyle") === "overview"
+
+    function sizeKey(kind) {
+        return kind === "weather" && root.weatherOverview ? "weatherOverview" : kind
+    }
+
     readonly property var panelSpecs: ({
         "calendar":  { "label": "Calendar",  "minW": 320, "maxW": 640, "defW": 400, "minH": 300, "maxH": 560,  "defH": 400 },
-        "weather":   { "label": "Weather",   "minW": 300, "maxW": 720, "defW": 340, "minH": 360, "maxH": 1600, "defH": -1 },
+        "weather":   root.weatherOverview
+            ? { "label": "Weather", "minW": 360, "maxW": 1040, "defW": 800, "minH": 420, "maxH": 1600, "defH": -1 }
+            : { "label": "Weather",   "minW": 300, "maxW": 720, "defW": 340, "minH": 360, "maxH": 1600, "defH": -1 },
         "dashboard": { "label": "Dashboard", "minW": 360, "maxW": 980, "defW": 460, "minH": 400, "maxH": 1600, "defH": -1, "fitOnly": true },
         "launcher":  { "label": "Launcher", "minW": ServiceLauncher.minWidth, "maxW": ServiceLauncher.maxWidth,
                        "defW": ServiceLauncher.defaultWidth, "minH": ServiceLauncher.minHeight,
@@ -1200,7 +1207,7 @@ Singleton {
     }
 
     function panelCustom(kind) {
-        return kind === "launcher" ? ServiceLauncher.customSize : kind in root.panelSizes
+        return kind === "launcher" ? ServiceLauncher.customSize : root.sizeKey(kind) in root.panelSizes
     }
 
     function isPlaced(id) {
@@ -1296,7 +1303,7 @@ Singleton {
         if (!s) return 0
         const d = root.panelDraft
         if (d && d.kind === kind) return d.w
-        const own = root.panelSizes[kind]
+        const own = root.panelSizes[root.sizeKey(kind)]
         const w = own && typeof own.w === "number" ? root.clampPanelW(kind, own.w) : s.defW
         if (!s.fitOnly)
             return w
@@ -1310,7 +1317,7 @@ Singleton {
         if (s.fitOnly) return -1
         const d = root.panelDraft
         if (d && d.kind === kind) return d.h
-        const own = root.panelSizes[kind]
+        const own = root.panelSizes[root.sizeKey(kind)]
         return own && typeof own.h === "number" ? root.clampPanelH(kind, own.h)
             : s.defH > 0 ? Math.min(s.defH, root.panelCapH) : s.defH
     }
@@ -1372,8 +1379,8 @@ Singleton {
         const next = Object.assign({}, root.panelSizes)
         const cw = root.clampPanelW(kind, w)
         const ch = root.clampPanelH(kind, h)
-        if (cw === s.defW && ch === s.defH) delete next[kind]
-        else next[kind] = { "w": cw, "h": ch }
+        if (cw === s.defW && ch === s.defH) delete next[root.sizeKey(kind)]
+        else next[root.sizeKey(kind)] = { "w": cw, "h": ch }
         root.panelDraft = null
         root._patch({ panelSizes: next })
     }
@@ -1384,10 +1391,10 @@ Singleton {
             return
         }
         root.panelDraft = null
-        if (!(kind in root.panelSizes))
+        if (!(root.sizeKey(kind) in root.panelSizes))
             return
         const next = Object.assign({}, root.panelSizes)
-        delete next[kind]
+        delete next[root.sizeKey(kind)]
         root._patch({ panelSizes: next })
     }
 
@@ -1433,7 +1440,9 @@ Singleton {
             return (SettingsConfig[s.section ?? "general"] ?? {})[s.setting] ?? s.default
         const own = root.itemOptions[id]
         const v = own ? own[key] : undefined
-        return v !== undefined ? v : (s ? s.default : undefined)
+        if (v !== undefined)
+            return s && s.legacy && s.legacy[v] !== undefined ? s.legacy[v] : v
+        return s ? s.default : undefined
     }
 
     function setOption(id, key, value) {

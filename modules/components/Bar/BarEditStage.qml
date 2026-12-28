@@ -19,8 +19,8 @@ EditKit.Card {
     readonly property string kind: stageCard.panel ? stageCard.panel.kind : ""
     readonly property var spec: stageCard.kind !== "" ? BarLayout.panelSpecs[stageCard.kind] ?? null : null
     readonly property var styleOpt: {
-        const map = { launcher: ["launcher", "style"], wallpaper: ["wallpaper", "style"], clipboard: ["clipboard", "style"],
-                      calendar: ["clock", "panel"], osd: ["osd", "style"],
+        const map = { wallpaper: ["wallpaper", "style"], clipboard: ["clipboard", "style"],
+                      calendar: ["clock", "panel"], weather: ["weather", "panelStyle"], osd: ["osd", "style"],
                       notifPopup: ["popups", "look"] }
         const m = map[stageCard.kind]
         if (!m) return null
@@ -104,7 +104,7 @@ EditKit.Card {
 
     readonly property bool wanted: stageCard.host.editing && stageCard.host.stage && !stageCard.host.drawerShown
     readonly property var panelOpts: {
-        const map = { launcher: ["launcher", ["sort", "iconSize", "radius", "hModes", "calc", "run", "emoji", "windows"]],
+        const map = { launcher: ["launcher", ["sort", "radius", "hModes", "calc", "run", "emoji", "windows"]],
                       notifPopup: ["popups", ["look", "timeout", "cards", "group", "sticky"]],
                       dashboard: ["dashboard", ["hSections", "profile", "toggles", "sliders", "media", "stats", "notifs"]] }
         const m = map[stageCard.kind]

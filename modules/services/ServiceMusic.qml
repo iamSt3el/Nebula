@@ -74,7 +74,7 @@ Singleton{
                              "--data-urlencode", "entity=song", "--data-urlencode", "limit=8"]
         diskCheck.forKey = key
         diskCheck.file = root._artDir + "/" + Qt.md5(key) + ".jpg"
-        diskCheck.command = ["test", "-s", diskCheck.file]
+        diskCheck.command = ["sh", "-c", "[ -s \"$1\" ] && touch -c \"$1\"", "sh", diskCheck.file]
         diskCheck.running = true
     }
 
@@ -197,7 +197,21 @@ Singleton{
         onExited: code => {
             root._applyHd(artFetch.forKey, code === 0 ? artFetch.file : "")
             hdKick.restart()
+            if (code === 0)
+                artPruneKick.restart()
         }
+    }
+
+    Process {
+        id: artPrune
+        command: [root._cli, "art-prune"]
+    }
+
+    Timer {
+        id: artPruneKick
+        interval: 60000
+        running: true
+        onTriggered: artPrune.running = true
     }
 
     readonly property string _cli: Quickshell.shellDir + "/bin/nebula"
@@ -271,22 +285,14 @@ Singleton{
             }
 
             Component.onDestruction: {
-                if (root.trackedPlayer == null || !root.trackedPlayer.isPlaying) {
-                    for (const player of Mpris.players.values) {
-                        if (player.playbackState.isPlaying) {
-                            root.trackedPlayer = player
-                            break
-                        }
-                    }
-
-                    if (trackedPlayer == null && Mpris.players.values.length != 0) {
-                        trackedPlayer = Mpris.players.values[0]
-                    }
-                }
+                if (root.trackedPlayer && root.trackedPlayer !== modelData && root.trackedPlayer.isPlaying)
+                    return
+                const others = Mpris.players.values.filter(p => p && p !== modelData)
+                root.trackedPlayer = others.find(p => p.isPlaying) ?? others[0] ?? null
             }
 
             function onPlaybackStateChanged() {
-                if (root.trackedPlayer !== modelData) root.trackedPlayer = modelData
+                if (modelData.isPlaying || !root.trackedPlayer) root.trackedPlayer = modelData
             }
         }
     }

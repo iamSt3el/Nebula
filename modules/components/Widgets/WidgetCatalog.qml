@@ -45,6 +45,7 @@ Singleton {
     readonly property Component cClockStack:     Component { ClockStack     { preview: true } }
     readonly property Component cClockCondensed: Component { ClockCondensed { preview: true } }
     readonly property Component cClockDisplay:   Component { ClockDisplay   { preview: true } }
+    readonly property Component cClockStretch:   Component { ClockStretch   { preview: true } }
     readonly property Component cAnalogClassic: Component { AnalogClockClassic     { preview: true } }
     readonly property Component cAnalogMinimal: Component { AnalogClockMinimal     { preview: true } }
     readonly property Component cAnalogShape:   Component { AnalogClockShape       { preview: true } }
@@ -144,7 +145,8 @@ Singleton {
             { label: "Script",    key: "clock", comp: root.cClockScript,    show: "showClock", styleKey: "digitalClockStyle", style: "script",    def: "veil" },
             { label: "Stack",     key: "clock", comp: root.cClockStack,     show: "showClock", styleKey: "digitalClockStyle", style: "stack",     def: "veil" },
             { label: "Condensed", key: "clock", comp: root.cClockCondensed, show: "showClock", styleKey: "digitalClockStyle", style: "condensed", def: "veil" },
-            { label: "Display",   key: "clock", comp: root.cClockDisplay,   show: "showClock", styleKey: "digitalClockStyle", style: "display",   def: "veil" }
+            { label: "Display",   key: "clock", comp: root.cClockDisplay,   show: "showClock", styleKey: "digitalClockStyle", style: "display",   def: "veil" },
+            { label: "Stretch",   key: "clock", comp: root.cClockStretch,   show: "showClock", styleKey: "digitalClockStyle", style: "stretch",   def: "veil" }
         ]},
         { section: "Analog Clock", icon: "watch", items: [
             { label: "Classic", key: "analogClock", comp: root.cAnalogClassic, show: "showAnalogClock", styleKey: "analogClockStyle", style: "classic", def: "classic" },

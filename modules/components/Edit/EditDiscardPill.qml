@@ -13,7 +13,7 @@ EditPill {
         : "Discard " + EditSession.changes + (EditSession.changes === 1 ? " change?" : " changes?")
     alarm: pill.armed
     usable: EditSession.changes > 0 || pill.armed
-    tip: pill.armed ? "Press again to put everything back · Esc cancels" : "Put everything back as it was when you opened edit mode"
+    tip: pill.armed ? "Press again to put everything back · Esc cancels" : "Put everything back as it was when you opened Zero-G"
     onClicked: {
         if (!pill.armed) {
             pill.armed = true

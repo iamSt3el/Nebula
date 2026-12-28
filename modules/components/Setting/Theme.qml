@@ -9,6 +9,7 @@ import qs.modules.settings
 import qs.modules.services
 import qs.modules.customComponents
 import qs.modules.components.WallpaperSelector
+import qs.modules.components.LockScreen
 
 Item {
     id: root
@@ -302,7 +303,7 @@ Item {
                 readonly property bool hasWallpaper: wpPath.length > 0
                 readonly property string wpName: hasWallpaper ? wpPath.substring(wpPath.lastIndexOf("/") + 1) : "No wallpaper"
                 readonly property int wsCount: Math.max(1, Math.min(6, root.general.workspaceCount ?? 10))
-                readonly property string greeting: clock.hours < 12 ? "Good morning" : clock.hours < 18 ? "Good afternoon" : "Good evening"
+                readonly property string greeting: LockSession.greeting
 
                 ClippingRectangle {
                     Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }

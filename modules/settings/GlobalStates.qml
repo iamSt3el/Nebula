@@ -210,6 +210,8 @@ Singleton{
     }
     property bool panelHold: false
     property bool areaSelectOpen: false
+    property bool toolsWidgetShown: false
+    property bool toolsWidgetHurry: false
     property bool liveTextOpen: false
     readonly property bool capturing: root.toolsWidgetOpen || root.areaSelectOpen || root.liveTextOpen
     property bool sessionLocked: false

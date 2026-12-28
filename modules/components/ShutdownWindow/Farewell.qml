@@ -63,7 +63,8 @@ Scope {
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
             property real p: 0
-            property bool built: false
+            property bool held: false
+            readonly property bool built: win.held || ServiceFarewell.phase >= 3
 
             readonly property real step: Motion.emph(Motion.seg(win.p, 0, 0.3))
             readonly property real fall: Motion.accel(Motion.seg(win.p, 0.64, 0.96))
@@ -75,7 +76,7 @@ Scope {
                 id: heldTimer
                 interval: 34
                 onTriggered: {
-                    win.built = true
+                    win.held = true
                     ServiceFarewell.frameHeld()
                 }
             }
@@ -120,7 +121,7 @@ Scope {
 
                     anchors.fill: parent
                     radius: 28 * win.step + 12 * win.fall
-                    color: "black"
+                    color: win.built ? "black" : "transparent"
 
                     ScreencopyView {
                         id: capture

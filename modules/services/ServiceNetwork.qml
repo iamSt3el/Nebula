@@ -130,8 +130,8 @@ Singleton {
         command: ["nmcli", "device", "wifi", "rescan"]
     }
 
-    property string qrImagePath: "/tmp/wifi_qr.png"
-    signal qrGenerated(string path)
+    property bool _qrAgain: false
+    signal qrGenerated(string source)
     signal qrFailed()
 
     property string _pendingSsid: ""
@@ -142,17 +142,28 @@ Singleton {
     function generateQr(ssid, security) {
         root._pendingSsid = ssid
         root._pendingAuth = _securityToQrAuth(security)
-        root._fetchedPassword = ""
-
-        if (root._pendingAuth === "nopass") {
-            // open network — no password needed
-            var wifiString = "WIFI:T:nopass;S:" + _escapeWifi(ssid) + ";;"
-            qrProcess.command = ["qrencode", "-o", root.qrImagePath, "-s", "10", wifiString]
-            qrProcess.running = true
-        } else {
-            passwordFetcher.command = ["nmcli", "-s", "-g", "802-11-wireless-security.psk", "connection", "show", ssid]
-            passwordFetcher.running = true
+        if (passwordFetcher.running || qrProcess.running) {
+            root._qrAgain = true
+            return
         }
+        root._startQr()
+    }
+
+    function _startQr() {
+        root._qrAgain = false
+        root._fetchedPassword = ""
+        if (root._pendingAuth === "nopass") {
+            root._encodeQr("WIFI:T:nopass;S:" + _escapeWifi(root._pendingSsid) + ";;")
+            return
+        }
+        passwordFetcher.command = ["nmcli", "-s", "-e", "no", "-g", "802-11-wireless-security.psk", "connection", "show", root._pendingSsid]
+        passwordFetcher.running = true
+    }
+
+    function _encodeQr(text) {
+        qrProcess.payload = text
+        qrProcess.stdinEnabled = true
+        qrProcess.running = true
     }
 
     function _securityToQrAuth(security) {
@@ -180,29 +191,43 @@ Singleton {
         id: passwordFetcher
         running: false
         stdout: SplitParser {
-            onRead: function(line) {
-                root._fetchedPassword = line.trim()
-            }
+            onRead: line => root._fetchedPassword = line
         }
-        onExited: function(code) {
-            if (code === 0 && root._fetchedPassword !== "") {
-                var wifiString = "WIFI:T:" + root._pendingAuth
-                    + ";S:" + root._escapeWifi(root._pendingSsid)
-                    + ";P:" + root._escapeWifi(root._fetchedPassword) + ";;"
-                qrProcess.command = ["qrencode", "-o", root.qrImagePath, "-s", "10", wifiString]
-                qrProcess.running = true
-            } else {
-                root.qrFailed()
+        onExited: code => {
+            if (root._qrAgain) {
+                Qt.callLater(root._startQr)
+                return
             }
+            if (code !== 0 || root._fetchedPassword === "") {
+                root.qrFailed()
+                return
+            }
+            root._encodeQr("WIFI:T:" + root._pendingAuth
+                + ";S:" + root._escapeWifi(root._pendingSsid)
+                + ";P:" + root._escapeWifi(root._fetchedPassword) + ";;")
+            root._fetchedPassword = ""
         }
     }
 
     Process {
         id: qrProcess
+        property string payload: ""
         running: false
-        onExited: function(code) {
-            if (code === 0)
-                root.qrGenerated(root.qrImagePath)
+        command: ["sh", "-c", "qrencode -s 10 -o - | base64 -w0"]
+        stdout: StdioCollector { id: qrOut }
+        onStarted: {
+            qrProcess.write(qrProcess.payload)
+            qrProcess.payload = ""
+            qrProcess.stdinEnabled = false
+        }
+        onExited: code => {
+            if (root._qrAgain) {
+                Qt.callLater(root._startQr)
+                return
+            }
+            const png = qrOut.text.trim()
+            if (code === 0 && png !== "")
+                root.qrGenerated("data:image/png;base64," + png)
             else
                 root.qrFailed()
         }

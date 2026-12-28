@@ -2,7 +2,6 @@ pragma Singleton
 
 import Quickshell
 import QtQuick
-import qs.modules.settings
 
 Singleton {
     id: root
@@ -90,56 +89,5 @@ Singleton {
             }
         }
         return best
-    }
-
-    function tidyPlan() {
-        const S = WidgetSizes
-        const g = S.gutter
-        const limit = g + S.pitch
-        const items = root.hosts.map(h => ({ h: h, x: h.homeX, y: h.homeY, w: h.width, ht: h.height }))
-
-        function clear(it, x, y) {
-            return !items.some(o => o !== it && root.overlaps(x, y, it.w, it.ht, o.x, o.y, o.w, o.ht))
-        }
-
-        items.slice().sort((a, b) => a.y - b.y).forEach(it => {
-            let edge = -1
-            items.forEach(o => {
-                if (o !== it && o.x < it.x + it.w - 0.5 && it.x < o.x + o.w - 0.5 && o.y + o.ht <= it.y + 0.5)
-                    edge = Math.max(edge, o.y + o.ht)
-            })
-            if (edge < 0) return
-            const gap = it.y - edge
-            if (gap <= g + 0.5 || gap >= limit) return
-            const ny = S.snapY(edge + g, it.ht)
-            if (ny < it.y && clear(it, it.x, ny)) it.y = ny
-        })
-
-        items.slice().sort((a, b) => a.x - b.x).forEach(it => {
-            let edge = -1
-            items.forEach(o => {
-                if (o !== it && o.y < it.y + it.ht - 0.5 && it.y < o.y + o.ht - 0.5 && o.x + o.w <= it.x + 0.5)
-                    edge = Math.max(edge, o.x + o.w)
-            })
-            if (edge < 0) return
-            const gap = it.x - edge
-            if (gap <= g + 0.5 || gap >= limit) return
-            const nx = S.snapX(edge + g, it.w)
-            if (nx < it.x && clear(it, nx, it.y)) it.x = nx
-        })
-
-        const patch = {}
-        items.forEach(it => {
-            if (it.x === it.h.homeX && it.y === it.h.homeY) return
-            patch[it.h.configKey + "X"] = it.x
-            patch[it.h.configKey + "Y"] = it.y
-        })
-        return patch
-    }
-
-    function tidy() {
-        const patch = root.tidyPlan()
-        if (Object.keys(patch).length > 0)
-            SettingsConfig.widgets = Object.assign({}, SettingsConfig.widgets, patch)
     }
 }

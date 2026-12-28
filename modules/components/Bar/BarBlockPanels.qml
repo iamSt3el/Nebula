@@ -56,7 +56,7 @@ Item {
         case "phoneCall": return phoneCallComp
         case "dockPreview": return dockPreviewComp
         case "dockMenu":  return dockMenuComp
-        case "weather":   return weatherComp
+        case "weather":   return BarLayout.opt("weather", "panelStyle") === "overview" ? weatherOverviewComp : weatherComp
         case "clipboard": return (SettingsConfig.general.clipboardStyle ?? "list") === "fan" ? clipFanComp
             : (SettingsConfig.general.clipboardStyle ?? "list") === "board" ? clipBoardComp : clipComp
         case "wallpaper": return wallComp
@@ -234,6 +234,7 @@ Item {
             onClosed: panels.block.closePanel()
         }
     }
+    Component { id: weatherOverviewComp; WeatherPanelOverview {} }
     Component {
         id: clipComp
         ClipboardContent {
@@ -282,8 +283,6 @@ Item {
         id: launcherComp
         AppLauncherContent {
             entranceDelay: 0
-            outerCorners: ({ tl: panels.block.contentCorner("tl", 20), tr: panels.block.contentCorner("tr", 20),
-                             bl: panels.block.contentCorner("bl", 20), br: panels.block.contentCorner("br", 20) })
             preview: GlobalStates.launcherPreview
             enabled: !GlobalStates.launcherPreview
             onClosed: GlobalStates.appLauncherOpen = false

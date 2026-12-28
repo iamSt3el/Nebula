@@ -605,6 +605,7 @@ PanelWindow{
                 case "stacked":   return clockStack
                 case "condensed": return clockCondensed
                 case "display":   return clockDisplay
+                case "stretch":   return clockStretch
                 default:          return clockVeil
                 }
             }
@@ -617,6 +618,7 @@ PanelWindow{
         Component { id: clockStack;     ClockStack     {} }
         Component { id: clockCondensed; ClockCondensed {} }
         Component { id: clockDisplay;   ClockDisplay   {} }
+        Component { id: clockStretch;   ClockStretch   {} }
 
         WidgetSlot {
             show: "showAnalogClock"

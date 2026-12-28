@@ -226,7 +226,7 @@ StageLazy {
             content: "For a shortcut, bind a key to quickshell:minimize, for example hl.bind(\"SUPER + M\", hl.dsp.global(\"quickshell:minimize\"))."
         }
 
-        StageHeading { text: "Overview and edit mode" }
+        StageHeading { text: "Overview and Zero-G" }
 
         StageSwitchRow {
             enabled: Features.genie
@@ -240,7 +240,7 @@ StageLazy {
         StageSwitchRow {
             enabled: Features.genie
             icon: "edit"
-            title: "Step windows back in edit mode"
+            title: "Step windows back in Zero-G"
             subtitle: "Windows shrink toward the middle and dim while you edit the bar, dock and widgets"
             checked: wm.general.genieRecede ?? true
             onToggled: on => wm.patchGeneral({ genieRecede: on })

@@ -37,6 +37,35 @@ Singleton{
         return "mic"
     }
 
+    readonly property string audioMode: SettingsConfig.recording.audioEnabled
+                                        ? (SettingsConfig.recording.audioSource ?? "mic") : "off"
+    readonly property string audioIcon: root.audioMode === "mic" ? "mic"
+                                      : root.audioMode === "system" ? "volume_up"
+                                      : root.audioMode === "both" ? "graphic_eq" : "mic_off"
+    readonly property string audioTip: root.audioMode === "mic" ? "Recording the mic"
+                                     : root.audioMode === "system" ? "Recording desktop sound"
+                                     : root.audioMode === "both" ? "Recording mic and desktop sound" : "Recording without sound"
+
+    function cycleAudio() {
+        const seq = ["off", "mic", "system", "both"]
+        const next = seq[(seq.indexOf(root.audioMode) + 1) % seq.length]
+        SettingsConfig.recording = Object.assign({}, SettingsConfig.recording,
+            next === "off" ? { audioEnabled: false } : { audioEnabled: true, audioSource: next })
+    }
+
+    function cycleDelay() {
+        const seq = [0, 3, 5, 10]
+        root.captureDelay = seq[(seq.indexOf(root.captureDelay) + 1) % seq.length]
+    }
+
+    property var recordingRect: null
+
+    function screenAt(rect) {
+        if (!rect) return null
+        const x = rect.x + rect.w / 2, y = rect.y + rect.h / 2
+        return Quickshell.screens.find(s => x >= s.x && x < s.x + s.width && y >= s.y && y < s.y + s.height) ?? null
+    }
+
     function humanBytes(bytes) {
         const b = Number(bytes)
         if (!isFinite(b) || b <= 0) return ""
@@ -81,6 +110,8 @@ Singleton{
         if (root.isRecording) {
             root.recordingMarks = []
             root.recordingBytes = 0
+        } else {
+            root.recordingRect = null
         }
     }
 
@@ -228,6 +259,8 @@ Singleton{
 
     property string _pendingKind: ""
     property string _pendingGeo:  ""
+    property bool   _pendingNow:  false
+    readonly property var countdownRect: root._pendingKind === "Area" ? root._rectFromGeo(root._pendingGeo) : null
     readonly property var countdownScreen: {
         const g = root._pendingGeo
         if (root._pendingKind === "Screen")
@@ -252,7 +285,8 @@ Singleton{
         }
     }
 
-    function _beginCapture(kind, geo) {
+    function _beginCapture(kind, geo, now) {
+        root._pendingNow  = now === true && root.captureDelay <= 0
         root._pendingKind = kind
         root._pendingGeo  = geo
         if (root.captureDelay > 0) {
@@ -265,10 +299,11 @@ Singleton{
 
     function _runPendingCapture() {
         const k = root._pendingKind, g = root._pendingGeo
+        const now = root._pendingNow
         root._pendingKind = ""
         root._pendingGeo  = ""
-        if (k === "Screen")    root._doScreenshot(g)
-        else if (k === "Area") root._doAreaScreenshot(g)
+        if (k === "Screen")    root._doScreenshot(g, now)
+        else if (k === "Area") root._doAreaScreenshot(g, now)
     }
 
     function cancelCountdown() {
@@ -590,6 +625,7 @@ Singleton{
             return
         }
 
+        root.recordingRect = null
         if (mode === "Screen")
             root._startRecording(mode, "-o " + root._shq(geometry || Hyprland.focusedMonitor.name))
         else if (mode === "Area")
@@ -632,14 +668,14 @@ Singleton{
         WfRecorder.stop()
     }
 
-    function takeScreenshot(mode, output) {
-        if (mode === "Screen") root._beginCapture("Screen", output ?? "")
+    function takeScreenshot(mode, output, now) {
+        if (mode === "Screen") root._beginCapture("Screen", output ?? "", now)
     }
 
-    function _doScreenshot(output) {
+    function _doScreenshot(output, now) {
         root.lastShotRect = output ? root._screenRect(output) : null
         if (output) {
-            root._grimToFile("-o " + root._shq(output))
+            root._grimToFile("-o " + root._shq(output), now)
             return
         }
         screenshotProc.command = ["sh", "-c", "sleep 0.5 && grimblast copysave output"]
@@ -647,13 +683,13 @@ Singleton{
     }
 
     // Called after the in-shell area selector provides a geometry string "x,y WxH"
-    function takeAreaScreenshot(geo) {
-        root._beginCapture("Area", geo)
+    function takeAreaScreenshot(geo, now) {
+        root._beginCapture("Area", geo, now)
     }
 
-    function _doAreaScreenshot(geo) {
+    function _doAreaScreenshot(geo, now) {
         root.lastShotRect = root._rectFromGeo(geo)
-        root._grimToFile("-g " + root._shq(geo))
+        root._grimToFile("-g " + root._shq(geo), now)
     }
 
     function _newShotPath() {
@@ -668,18 +704,19 @@ Singleton{
         return { dir: dir, path: dir + "/screenshot_" + ts + ".png" }
     }
 
-    function _grimToFile(grimArgs) {
+    function _grimToFile(grimArgs, now) {
         var out  = root._newShotPath()
         var dir  = out.dir
         var path = out.path
         root._areaScreenshotPath = path
         areaScreenshotProc.command = ["sh", "-c",
-            "mkdir -p " + root._shq(dir) + " && sleep 0.4 && grim " + grimArgs + " " + root._shq(path) + " && wl-copy < " + root._shq(path)]
+            "mkdir -p " + root._shq(dir) + (now ? "" : " && sleep 0.4") + " && grim " + grimArgs + " " + root._shq(path) + " && wl-copy < " + root._shq(path)]
         areaScreenshotProc.running = true
     }
 
     // Start recording with a geometry string provided by the in-shell area selector
     function startWithGeometry(mode, geometry) {
+        root.recordingRect = root._rectFromGeo(geometry)
         root._startRecording(mode, "-g " + root._shq(geometry))
     }
 

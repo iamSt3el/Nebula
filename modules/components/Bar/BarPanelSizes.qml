@@ -17,7 +17,7 @@ QtObject {
 
     function widthOf(k) {
         switch (k) {
-        case "weather":   return BarLayout.panelW("weather")
+        case "weather":   return Math.min(BarLayout.panelW("weather"), sizes.block.widthRoom)
         case "calendar":  return BarLayout.panelW("calendar")
         case "musicPoster": return 480
         case "musicDial": return 380

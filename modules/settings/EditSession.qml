@@ -84,7 +84,7 @@ Singleton {
         root.peek = false
         root.peeked = false
         root.index = -1
-        root.history = [{ s: root.canonOf(root.current()), label: "When you opened edit mode", t: Date.now() }]
+        root.history = [{ s: root.canonOf(root.current()), label: "When you opened Zero-G", t: Date.now() }]
         root.index = 0
     }
 

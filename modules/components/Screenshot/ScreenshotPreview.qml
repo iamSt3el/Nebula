@@ -78,6 +78,16 @@ Scope {
     }
 
     Connections {
+        target: GlobalStates
+        function onAreaSelectOpenChanged() {
+            if (!GlobalStates.areaSelectOpen)
+                return
+            scope.dismiss()
+            scope.alive = false
+        }
+    }
+
+    Connections {
         target: ServiceTools
         function onScreenshotReady(p) {
             const r = ServiceTools.lastShotRect

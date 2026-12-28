@@ -77,13 +77,13 @@ Rectangle {
                 spacing: 1
 
                 CustomText {
-                    content: "You're editing the real thing"
+                    content: "You're in Zero-G"
                     size: 16
                     weight: 600
                 }
 
                 CustomText {
-                    content: "Every change shows up live. Undo and Discard put things back."
+                    content: "Move anything and it changes live. Undo and Discard put things back."
                     size: 12
                     customColor: Colors.surfaceVariantText
                 }

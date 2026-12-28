@@ -45,7 +45,7 @@ Singleton {
         "note":               { name: "New note",          desc: "Sticky note on the screen edge",                icon: "sticky_note_2" },
         "lock":               { name: "Lock",              desc: "Lock the session",                              icon: "lock" },
         "shutdown":           { name: "Power menu",        desc: "Open the bar's power panel: lock, sleep, log out, restart, power off", icon: "power_settings_new" },
-        "barEdit":            { name: "Edit mode",         desc: "Rearrange and restyle the bar and widgets",     icon: "edit_square" },
+        "barEdit":            { name: "Zero-G",            desc: "Edit the bar, dock and widgets right on the screen",     icon: "edit_square" },
         "wordJournal":        { name: "Word journal",      desc: "Saved words, review and practice sentences",   icon: "menu_book" },
         "words":              { name: "Word lens",         desc: "Meaning, a better word, or an essay check for the selection", icon: "dictionary" },
         "books":              { name: "Reading mode",      desc: "Library of free books and a two-page reader",   icon: "menu_book" },

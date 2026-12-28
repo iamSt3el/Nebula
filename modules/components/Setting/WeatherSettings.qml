@@ -428,6 +428,14 @@ Item {
                 onToggled: on => root.patchShot({ freeze: on })
             }
 
+            StageSwitchRow {
+                icon: "crop"
+                title: "Adjust the area before capturing"
+                subtitle: "Off captures as soon as you let go of the mouse"
+                checked: root.shot.adjust === true
+                onToggled: on => root.patchShot({ adjust: on })
+            }
+
             StageRow {
                 icon: "photo_camera"
                 title: "Shutter sound"

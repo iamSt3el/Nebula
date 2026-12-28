@@ -103,7 +103,7 @@ Item {
                 }
                 CustomText {
                     Layout.fillWidth: true
-                    content: "Keys in edit mode"
+                    content: "Keys in Zero-G"
                     size: 18
                     weight: 600
                 }

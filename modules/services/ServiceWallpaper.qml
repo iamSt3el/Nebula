@@ -271,22 +271,34 @@ Singleton {
     readonly property string _statusMark: "@@NEBULA_HTTP@@"
     property string _fetchBuffer: ""
     property string _pendingDownloadPath: ""
-    property string _partialPath: ""
+    property string onlineQuery: ""
+    readonly property var onlineFilter: {
+        const w = SettingsConfig.wallhaven
+        return onlineQuery === "" ? w : Object.assign({}, w,
+            { sorting: w.searchSorting ?? "relevance", topRange: w.searchRange ?? "1y" })
+    }
     property string onlineError: ""
     property string onlineErrorKind: ""
+    property double _failedAt: 0
     property string onlineColor: ""
-    property string downloadingId: ""
-    property int downloadedBytes: 0
-    property int downloadTotalBytes: 0
-    readonly property real downloadProgress: downloadTotalBytes > 0
-        ? Math.min(1.0, downloadedBytes / downloadTotalBytes) : 0
+    property var downloadingItem: null
+    readonly property string downloadingId: downloadingItem ? downloadingItem.id : ""
+    property string downloadState: ""
+    property real downloadProgress: 0
+    readonly property real downloadTotalBytes: downloadingItem ? downloadingItem.fileSize || 0 : 0
+    readonly property real downloadedBytes: Math.round(downloadProgress * downloadTotalBytes)
+    property int downloadLeft: -1
+    property var _speedLog: []
+    property var finishedItem: null
+    property bool finishedApplied: false
+    property var failedItem: null
+    property var _failedSaves: ({})
     property bool _cancelingDownload: false
     property var _downloadQueue: []
     readonly property var queuedIds: _downloadQueue.map(w => w.id)
     readonly property var queuedItems: _downloadQueue
     property var failedIds: []
     property string _applyId: ""
-    readonly property string applyId: _applyId
     signal downloadApplying(string id)
     property var _thumbQueue: []
 
@@ -344,6 +356,7 @@ Singleton {
         onlineRetry.stop()
         onlineRetryIn = 0
         if (onlineMode) {
+            onlineQuery = ""
             onlineWallpapers = []
             onlinePage = 1
             onlineError = ""
@@ -359,13 +372,18 @@ Singleton {
         return queuedIds.indexOf(id) + 1
     }
 
+    function sortHasOrder(sorting) {
+        return ["date_added", "views", "favorites"].indexOf(sorting) >= 0
+    }
+
     function buildWallhavenUrl(page, wh) {
-        const w = wh || SettingsConfig.wallhaven
+        const w = wh || onlineFilter
         const p = []
         p.push("categories=" + w.categories)
         p.push("purity="     + w.purity)
         p.push("sorting="    + w.sorting)
-        p.push("order="      + w.order)
+        if (sortHasOrder(w.sorting))
+            p.push("order=" + w.order)
         if (w.sorting === "toplist")
             p.push("topRange=" + w.topRange)
         if ((w.atleast ?? "").length > 0)
@@ -374,8 +392,8 @@ Singleton {
             p.push("ratios=" + encodeURIComponent(w.ratios))
         if (onlineColor.length > 0)
             p.push("colors=" + onlineColor)
-        if (currentSearchText.length > 0)
-            p.push("q=" + encodeURIComponent(currentSearchText))
+        if (onlineQuery.length > 0)
+            p.push("q=" + encodeURIComponent(onlineQuery))
         if ((w.apiKey ?? "").length > 0)
             p.push("apikey=" + encodeURIComponent(w.apiKey))
         p.push("page=" + page)
@@ -384,12 +402,16 @@ Singleton {
 
     function fetchWallhaven(resetPage) {
         if (isFetchingOnline) {
-            if (resetPage) _refetchPending = true
+            if (resetPage) {
+                _refetchPending = true
+                wallhavenFetcher.running = false
+            }
             return
         }
         onlineRetry.stop()
         onlineRetryIn = 0
         if (resetPage) {
+            _dropThumbs()
             onlinePage = 1
             onlineWallpapers = []
             onlineTotal = 0
@@ -410,7 +432,7 @@ Singleton {
     }
 
     function searchOnline(text) {
-        currentSearchText = text
+        onlineQuery = text
         fetchWallhaven(true)
     }
 
@@ -421,7 +443,14 @@ Singleton {
     }
 
     function patchWallhaven(p) {
-        SettingsConfig.wallhaven = Object.assign({}, SettingsConfig.wallhaven, p)
+        const next = Object.assign({}, p)
+        if (onlineQuery !== "") {
+            if (next.sorting !== undefined) next.searchSorting = next.sorting
+            if (next.topRange !== undefined) next.searchRange = next.topRange
+            delete next.sorting
+            delete next.topRange
+        }
+        SettingsConfig.wallhaven = Object.assign({}, SettingsConfig.wallhaven, next)
         fetchWallhaven(true)
     }
 
@@ -445,6 +474,12 @@ Singleton {
             { recent: recentSearches.filter(t => t !== text) })
     }
 
+    function _fail(kind, text) {
+        onlineErrorKind = kind
+        onlineError = text
+        _failedAt = Date.now()
+    }
+
     function _rateLimited() {
         onlineRetryIn = 15
         onlineErrorKind = "rate"
@@ -462,13 +497,11 @@ Singleton {
             return
         }
         if (status === 401) {
-            onlineErrorKind = "key"
-            onlineError = "Wallhaven didn't accept your API key"
+            _fail("key", "Wallhaven didn't accept your API key")
             return
         }
         if (status !== 200) {
-            onlineErrorKind = "http"
-            onlineError = "Wallhaven returned an error (HTTP " + status + ")"
+            _fail("http", "Wallhaven returned an error (HTTP " + status + ")")
             console.error("[ServiceWallpaper] Wallhaven HTTP", status, "| body:", body.trim().slice(0, 200))
             return
         }
@@ -476,8 +509,7 @@ Singleton {
         try {
             const data = JSON.parse(body)
             if (data.error) {
-                onlineErrorKind = "http"
-                onlineError = data.error
+                _fail("http", data.error)
                 console.error("[ServiceWallpaper] Wallhaven API error:", data.error)
                 return
             }
@@ -510,21 +542,21 @@ Singleton {
 
             _queueThumbs(parsed)
             onlineTotal = meta.total || onlineWallpapers.length
-            if (_requestPage === 1 && onlineTotal > 0 && currentSearchText.trim().length > 0)
-                _rememberSearch(currentSearchText.trim())
+            if (_requestPage === 1 && onlineTotal > 0 && onlineQuery.trim().length > 0)
+                _rememberSearch(onlineQuery.trim())
             onlineLastPage = meta.last_page || 1
             hasMorePages = (meta.current_page || 1) < (meta.last_page || 1)
             onlineError = ""
             onlineErrorKind = ""
+            _failedAt = 0
         } catch (e) {
-            onlineErrorKind = "http"
-            onlineError = "Wallhaven sent something unreadable — try again"
+            _fail("http", "Wallhaven sent something unreadable — try again")
             console.error("[ServiceWallpaper] Wallhaven parse error:", e, "| body:", body.trim().slice(0, 200))
         }
     }
 
     function fetchNextPage() {
-        if (!hasMorePages || isFetchingOnline || onlineRetry.running) return
+        if (!hasMorePages || isFetchingOnline || onlineRetry.running || Date.now() - _failedAt < 8000) return
         _requestPage = onlinePage + 1
         fetchWallhaven(false)
     }
@@ -572,6 +604,13 @@ Singleton {
             _runThumbs()
     }
 
+    function _dropThumbs() {
+        _thumbWant = []
+        if (!thumbBatch.running) return
+        thumbBatch._dropped = true
+        thumbBatch.running = false
+    }
+
     function _runThumbs() {
         const batch = _thumbWant.slice(0, 24)
         _thumbWant = _thumbWant.slice(24)
@@ -582,6 +621,7 @@ Singleton {
         thumbBatch._ids = batch.map(it => it.id)
         thumbBatch.command = ["sh", Quickshell.shellDir + "/scripts/wallhaven_thumbs.sh", onlineThumbDir, ...args]
         thumbBatch._got = ({})
+        thumbBatch._dropped = false
         thumbBatch.running = true
     }
     readonly property string onlineThumbDir: Paths.cache("wallhaven-thumbs")
@@ -627,7 +667,8 @@ Singleton {
             return
         }
         countProc._buf = ""
-        countProc.command = ["curl", "-sS", "--max-time", "15", buildWallhavenUrl(1, _countDraft)]
+        countProc._url = buildWallhavenUrl(1, _countDraft)
+        countProc.command = ["curl", "-sS", "--max-time", "15", countProc._url]
         countProc.running = true
     }
 
@@ -640,6 +681,7 @@ Singleton {
         if (!wallpaper || typeof wallpaper !== "object" || !wallpaper.fullUrl) return
         const applyIt = apply !== false
         failedIds = failedIds.filter(x => x !== wallpaper.id)
+        if (failedItem && (failedItem.id === wallpaper.id || downloadingId === "")) failedItem = null
         const local = localFor(wallpaper)
         if (local !== "") {
             if (applyIt) {
@@ -663,19 +705,45 @@ Singleton {
         downloadAndSetWallpaper(wallpaper, false)
     }
 
+    function retryDownload(wallpaper) {
+        if (!wallpaper) return
+        downloadAndSetWallpaper(wallpaper, _failedSaves[wallpaper.id] !== true)
+    }
+
     function _startDownload(wallpaper) {
         const savePath = _savePathFor(wallpaper)
         _pendingDownloadPath = savePath
-        _partialPath = onlineThumbDir + "/" + wallpaper.id + ".part"
-        downloadingId = wallpaper.id
-        downloadedBytes = 0
-        downloadTotalBytes = wallpaper.fileSize || 0
-        downloadPoller.restart()
-        wallhavenDownloader.command = ["sh", "-c",
-            "mkdir -p \"$(dirname \"$1\")\" || exit 1; curl -sSfL --max-time 300 -o \"$1\" \"$3\" & c=$!; "
-            + "trap 'kill $c 2>/dev/null; exit 143' TERM INT; wait $c || exit $?; mv -f \"$1\" \"$2\"",
-            "sh", _partialPath, savePath, wallpaper.fullUrl]
+        downloadingItem = wallpaper
+        _resetProgress("connecting")
+        speedClock.restart()
+        wallhavenDownloader.command = ["sh", Quickshell.shellDir + "/scripts/wallhaven_download.sh",
+            onlineThumbDir + "/" + wallpaper.id + ".part", savePath, wallpaper.fullUrl]
         wallhavenDownloader.running = true
+    }
+
+    function _resetProgress(state) {
+        downloadState = state
+        downloadProgress = 0
+        downloadLeft = -1
+        _speedLog = []
+    }
+
+    function _takeProgress(percent) {
+        if (percent >= 100 || percent / 100 <= downloadProgress) return
+        if (downloadState !== "downloading") _speedLog = [{ t: Date.now(), p: percent / 100 }]
+        downloadProgress = percent / 100
+        downloadState = "downloading"
+    }
+
+    function _measureSpeed() {
+        if (downloadState !== "downloading") return
+        const now = Date.now()
+        const log = _speedLog.filter(x => now - x.t <= 3000).concat([{ t: now, p: downloadProgress }])
+        _speedLog = log
+        const span = (now - log[0].t) / 1000
+        const gain = downloadProgress - log[0].p
+        if (span < 0.9) return
+        downloadLeft = gain > 0 ? Math.ceil((1 - downloadProgress) * span / gain) : -1
     }
 
     function _nextDownload() {
@@ -704,12 +772,6 @@ Singleton {
         if (!wallhavenDownloader.running) return
         _cancelingDownload = true
         wallhavenDownloader.running = false
-    }
-
-    function cancelAllDownloads() {
-        _downloadQueue = []
-        _applyId = ""
-        cancelDownload()
     }
 
     function openOnWallhaven(item) {
@@ -919,6 +981,7 @@ Singleton {
     }
 
     function updateWallpapersList() {
+        if (!root._pointsAt(folderModel, root.wallpaperDir) || folderModel.status !== FolderListModel.Ready) return
         const entries = []
         const names = {}
         for (let i = 0; i < folderModel.count; i++) {
@@ -973,19 +1036,20 @@ Singleton {
         onExited: (exitCode) => {
             const raw = root._fetchBuffer
             root._fetchBuffer = ""
-            root.isFetchingOnline = false
             if (root._refetchPending || !root.onlineMode) {
                 root._refetchPending = false
+                root.hasMorePages = false
+                root.isFetchingOnline = false
                 if (root.onlineMode) root.fetchWallhaven(true)
                 return
             }
             if (exitCode === 0) {
                 root._parseWallhavenResults(raw)
             } else {
-                root.onlineErrorKind = "network"
-                root.onlineError = "Can't reach Wallhaven — check your connection"
+                root._fail("network", "Can't reach Wallhaven — check your connection")
                 console.error("[ServiceWallpaper] Wallhaven curl failed, exit:", exitCode)
             }
+            root.isFetchingOnline = false
         }
     }
 
@@ -1006,20 +1070,40 @@ Singleton {
 
     Process {
         id: wallhavenDownloader
-        onExited: (exitCode) => {
-            downloadPoller.stop()
-            const savePath = root._pendingDownloadPath
-            const partial = root._partialPath
-            root._partialPath = ""
+        stdout: SplitParser {
+            onRead: line => {
+                if (!line.startsWith("retry")) return
+                root.downloadState = "retrying"
+                root.downloadLeft = -1
+                root._speedLog = []
+            }
+        }
+        stderr: SplitParser {
+            splitMarker: "\r"
+            onRead: chunk => {
+                const hit = chunk.match(/([\d.]+)%/)
+                if (hit) root._takeProgress(parseFloat(hit[1]))
+            }
+        }
+        onExited: exitCode => {
+            const item = root.downloadingItem
             const id = root.downloadingId
+            const savePath = root._pendingDownloadPath
+            speedClock.stop()
             root._pendingDownloadPath = ""
-            root.downloadingId = ""
-            root.downloadedBytes = 0
+            root.downloadingItem = null
+            root._resetProgress("")
             if (root._cancelingDownload) {
-                Quickshell.execDetached(["rm", "-f", partial])
                 root._cancelingDownload = false
                 if (root._applyId === id) root._applyId = ""
             } else if (exitCode === 0) {
+                const names = Object.assign({}, root.localNames)
+                names[savePath.split("/").pop()] = savePath
+                root.localNames = names
+                root.finishedApplied = root._applyId === id
+                root.finishedItem = item
+                finishedClear.interval = root._downloadQueue.length > 0 ? 1000 : 1600
+                finishedClear.restart()
                 root.processedFiles[savePath] = true
                 root._thumbQueue = [...root._thumbQueue, {
                     savePath: savePath,
@@ -1033,9 +1117,10 @@ Singleton {
                 }
             } else {
                 console.error("[ServiceWallpaper] Download failed for:", savePath, "exit", exitCode)
-                Quickshell.execDetached(["rm", "-f", partial])
+                root._failedSaves[id] = root._applyId !== id
                 if (root._applyId === id) root._applyId = ""
                 root.failedIds = [...root.failedIds.filter(x => x !== id), id]
+                root.failedItem = item
                 ServiceNotification.sendNotification(
                     "Wallpaper Download Failed",
                     savePath.split("/").pop(),
@@ -1045,6 +1130,20 @@ Singleton {
             }
             root._nextDownload()
         }
+    }
+
+    Timer {
+        id: speedClock
+        interval: 500
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: root._measureSpeed()
+    }
+
+    Timer {
+        id: finishedClear
+        interval: 1600
+        onTriggered: root.finishedItem = null
     }
 
     Process {
@@ -1109,6 +1208,7 @@ Singleton {
         id: thumbBatch
         property var _ids: []
         property var _got: ({})
+        property bool _dropped: false
         stdout: SplitParser {
             onRead: line => {
                 const id = line.trim()
@@ -1120,7 +1220,7 @@ Singleton {
             }
         }
         onExited: {
-            const miss = thumbBatch._ids.filter(id => !thumbBatch._got[id])
+            const miss = thumbBatch._dropped ? [] : thumbBatch._ids.filter(id => !thumbBatch._got[id])
             if (miss.length > 0) {
                 const next = Object.assign({}, root.onlineThumbMiss)
                 for (const id of miss) next[id] = true
@@ -1156,8 +1256,10 @@ Singleton {
     Process {
         id: countProc
         property string _buf: ""
+        property string _url: ""
         stdout: SplitParser { onRead: line => countProc._buf += line }
         onExited: exitCode => {
+            if (countProc._url !== root.buildWallhavenUrl(1, root._countDraft)) return
             if (exitCode === 0) {
                 try {
                     const meta = JSON.parse(countProc._buf).meta
@@ -1172,34 +1274,6 @@ Singleton {
         }
     }
 
-    Timer {
-        id: downloadPoller
-        interval: 300
-        repeat: true
-        running: false
-        onTriggered: {
-            if (root._partialPath.length > 0 && !fileSizeChecker.running) {
-                fileSizeChecker._buf = ""
-                fileSizeChecker.command = ["stat", "-c", "%s", root._partialPath]
-                fileSizeChecker.running = true
-            }
-        }
-    }
-
-    Process {
-        id: fileSizeChecker
-        property string _buf: ""
-        stdout: SplitParser {
-            onRead: line => fileSizeChecker._buf += line
-        }
-        onExited: (exitCode) => {
-            if (exitCode === 0) {
-                const sz = parseInt(fileSizeChecker._buf.trim())
-                if (!isNaN(sz)) root.downloadedBytes = sz
-            }
-            fileSizeChecker._buf = ""
-        }
-    }
     // ── End Wallhaven processes ─────────────────────────────────────────────
 
     // ── Favorites processes ─────────────────────────────────────────────────

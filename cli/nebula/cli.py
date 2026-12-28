@@ -17,6 +17,7 @@ PASSTHROUGH = {
     "claude-usage":  ("nebula.claude_usage",  "[--days N] [--rescan]", "Claude Code token usage"),
     "claude-limits": ("nebula.claude_limits", "[--ttl S]", "Claude plan limits"),
     "art-palette":   ("nebula.art",           "<art-url>", "colours from album art"),
+    "art-prune":     ("nebula.art_prune",     "[limit-mb]", "trim the album art cache, oldest covers first"),
     "grey-icons":    ("nebula.grey_icons",    "[--apply|--restore|--force]", "Kindle grey copy of the icon theme"),
     "phone-thumbs":  ("nebula.phonethumbs",   "<file>...", "cached thumbnails for files on the phone"),
     "books":         ("nebula.books",         "popular|search Q|asura|asura-search Q|local|open SRC ID|find TITLE [AUTHOR]|suggest [--refresh]", "books for reading mode, JSON"),

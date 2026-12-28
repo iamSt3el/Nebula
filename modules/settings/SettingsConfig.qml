@@ -389,7 +389,8 @@ Singleton {
                 outputPath: "~/Pictures",
                 soundEnabled: true,
                 soundPath: "",
-                freeze: false
+                freeze: false,
+                adjust: false
             })
 
             property var widgets: ({

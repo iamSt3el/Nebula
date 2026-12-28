@@ -25,8 +25,7 @@ Item {
     readonly property var last: (ServiceCaptures.items ?? []).length > 0 ? ServiceCaptures.items[0] : null
     readonly property bool lastVideo: !!root.last && root.last.kind === "video"
 
-    readonly property string audio: SettingsConfig.recording.audioEnabled
-                                    ? (SettingsConfig.recording.audioSource ?? "mic") : "off"
+    readonly property string audio: ServiceTools.audioMode
 
     readonly property var actions: [
         { icon: "select",             label: root.cam ? "Capture an area"    : "Record an area",   act: "area"     },
@@ -122,6 +121,7 @@ Item {
         else if (act === "screen" && Quickshell.screens.length > 1)
             selectorMode = root.cam ? "screen-screenshot" : "screen-recording"
 
+        GlobalStates.toolsWidgetHurry = selectorMode !== ""
         root.close()
 
         if (selectorMode !== "") {
@@ -149,20 +149,6 @@ Item {
             return true
         }
         return false
-    }
-
-    function cycleDelay() {
-        const seq = [0, 3, 5, 10]
-        ServiceTools.captureDelay = seq[(seq.indexOf(ServiceTools.captureDelay) + 1) % seq.length]
-    }
-
-    function cycleAudio() {
-        const seq = ["off", "mic", "system", "both"]
-        const next = seq[(seq.indexOf(root.audio) + 1) % seq.length]
-        if (next === "off")
-            SettingsConfig.recording = Object.assign({}, SettingsConfig.recording, { audioEnabled: false })
-        else
-            SettingsConfig.recording = Object.assign({}, SettingsConfig.recording, { audioEnabled: true, audioSource: next })
     }
 
     Component.onCompleted: ServiceCaptures.refresh()
@@ -371,7 +357,7 @@ Item {
                     label: ServiceTools.captureDelay > 0 ? ServiceTools.captureDelay + "s" : ""
                     toggled: ServiceTools.captureDelay > 0
                     tip: ServiceTools.captureDelay > 0 ? "Wait " + ServiceTools.captureDelay + " seconds" : "No delay"
-                    onClicked: root.cycleDelay()
+                    onClicked: ServiceTools.cycleDelay()
                 }
                 ToolBtn {
                     visible: root.cam
@@ -382,14 +368,10 @@ Item {
                 }
                 ToolBtn {
                     visible: !root.cam
-                    icon: root.audio === "mic" ? "mic"
-                        : root.audio === "system" ? "volume_up"
-                        : root.audio === "both" ? "graphic_eq" : "mic_off"
+                    icon: ServiceTools.audioIcon
                     toggled: root.audio !== "off"
-                    tip: root.audio === "mic" ? "Recording the mic"
-                       : root.audio === "system" ? "Recording desktop sound"
-                       : root.audio === "both" ? "Recording mic and desktop sound" : "Recording without sound"
-                    onClicked: root.cycleAudio()
+                    tip: ServiceTools.audioTip
+                    onClicked: ServiceTools.cycleAudio()
                 }
                 ToolBtn {
                     icon: "folder_open"

@@ -40,7 +40,7 @@ Singleton {
         if (h < 5) return "Still up,"
         if (h < 12) return "Good morning,"
         if (h < 17) return "Good afternoon,"
-        if (h < 21) return "Good evening,"
+        if (h < 22) return "Good evening,"
         return "Good night,"
     }
 

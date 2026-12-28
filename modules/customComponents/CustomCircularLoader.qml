@@ -15,6 +15,7 @@ Item {
     property real waveAmplitude: 0
     property real wavelength: 15
     property real trackGap: 4
+    property bool flat: false
 
     readonly property bool indeterminate: root.value < 0
     readonly property bool spinning: root.indeterminate && root.visible
@@ -29,6 +30,7 @@ Item {
 
     property real currentAmplitude: 0.0
     readonly property real _targetAmplitude: {
+        if (root.flat) return 0.0
         if (root.indeterminate) return 1.0
         const p = Math.max(0, Math.min(1, root.value))
         return (p > 0.1 && p < 0.95) ? 1.0 : 0.0

@@ -33,23 +33,13 @@ Singleton {
         const p = root._g.launcherPosition ?? "item"
         return p === "center" || p === "block" ? p : "item"
     }
-    readonly property var styles: [
-        { value: "palette",    label: "Palette",    icon: "bolt",              w: 560, h: 560 },
-        { value: "hearth",     label: "Hearth",     icon: "fireplace",         w: 660, h: 720 }
-    ]
-
-    readonly property string style: {
-        const s = root._g.launcherStyle ?? "palette"
-        return root.styles.some(x => x.value === s) ? s : "palette"
-    }
-    readonly property var styleSpec: root.styles.find(x => x.value === root.style)
-    readonly property int defaultWidth: root.styleSpec.w
-    readonly property int defaultHeight: root.styleSpec.h
+    readonly property int defaultWidth: 560
+    readonly property int defaultHeight: 560
     readonly property int minWidth: 320
     readonly property int maxWidth: 1200
     readonly property int minHeight: 360
     readonly property int maxHeight: 1200
-    readonly property var savedSize: (root._g.launcherSizes ?? {})[root.style] ?? null
+    readonly property var savedSize: (root._g.launcherSizes ?? {}).palette ?? null
     property var draft: null
     readonly property int panelWidth: root.draft ? root.draft.w
         : root.savedSize && typeof root.savedSize.w === "number" ? root.clampW(root.savedSize.w) : root.defaultWidth
@@ -66,29 +56,21 @@ Singleton {
     }
 
     function setSize(w, h) {
-        const all = Object.assign({}, root._g.launcherSizes ?? {})
         const cw = root.clampW(w)
         const ch = root.clampH(h)
-        if (cw === root.defaultWidth && ch === root.defaultHeight) delete all[root.style]
-        else all[root.style] = { w: cw, h: ch }
+        const own = cw !== root.defaultWidth || ch !== root.defaultHeight
         root.draft = null
-        SettingsConfig.general = Object.assign({}, SettingsConfig.general, { launcherSizes: all })
+        SettingsConfig.general = Object.assign({}, SettingsConfig.general, { launcherSizes: own ? { palette: { w: cw, h: ch } } : {} })
     }
 
     function clearSize() {
         root.draft = null
         if (!root.customSize) return
-        const all = Object.assign({}, root._g.launcherSizes ?? {})
-        delete all[root.style]
-        SettingsConfig.general = Object.assign({}, SettingsConfig.general, { launcherSizes: all })
+        SettingsConfig.general = Object.assign({}, SettingsConfig.general, { launcherSizes: {} })
     }
     readonly property real radius: (root._g.launcherRadius ?? -1) < 0
         ? ((SettingsConfig.bar ?? {}).radius ?? 18) : root._g.launcherRadius
-    readonly property int iconSize: root._g.launcherIconSize ?? 30
 
-    readonly property var _styleIconSizes: ({
-        hearth: [root.iconSize + 2, 42], palette: [48, 36]
-    })
     property var _iconSizes: []
     property var _iconQueue: []
     property var _iconKept: ({})
@@ -144,10 +126,9 @@ Singleton {
         interval: 4000
         running: true
         onTriggered: {
-            const sizes = (root._styleIconSizes[root.style] ?? [root.iconSize + 8]).concat(root._iconSizes)
             root._iconSizes = []
-            for (let i = 0; i < sizes.length; i++)
-                root.noteIconSize(sizes[i])
+            for (const size of [48, 36])
+                root.noteIconSize(size)
         }
     }
 

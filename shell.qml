@@ -106,6 +106,8 @@ ShellRoot{
     // Delayed-capture countdown
     CaptureCountdown {}
 
+    CaptureRecording {}
+
     // Workspace manager with live previews — hyprctl dispatch global quickshell:overview
     Overview {}
 

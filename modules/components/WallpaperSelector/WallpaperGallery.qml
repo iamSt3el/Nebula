@@ -37,7 +37,7 @@ Item {
     readonly property int videoCount: (ServiceWallpaper.wallpapers ?? [])
         .filter(p => ServiceVideoWall.isVideo(ServiceWallpaper.getOriginalPath(p))).length
     readonly property int itemCount: root.items ? root.items.length : 0
-    readonly property var wh: SettingsConfig.wallhaven
+    readonly property var wh: ServiceWallpaper.onlineFilter
 
     readonly property string pickedId: root.online ? root.idOf(root.picked) : ""
     readonly property string pickedLocal: root.online ? ServiceWallpaper.localFor(root.picked) : ""
@@ -50,6 +50,7 @@ Item {
     readonly property string pickedStill: !root.pickedVideo ? ""
         : root.pickedPreview ? root.pickedPreview.still
         : typeof root.picked === "string" && root.picked !== "" ? root.picked : ""
+    onItemCountChanged: if (!root.online && root.picked === null && root.itemCount > 0) root.pickDefault()
     onPickedFileChanged: {
         ServiceWallpaper.requestInfo(root.pickedFile)
         if (root.pickedVideo)
@@ -87,8 +88,31 @@ Item {
     readonly property bool downloading: root.pickedId !== "" && ServiceWallpaper.downloadingId === root.pickedId
     readonly property bool queued: root.pickedId !== "" && ServiceWallpaper.queuedIds.indexOf(root.pickedId) >= 0
     readonly property bool pickFailed: root.pickedId !== "" && ServiceWallpaper.failedIds.indexOf(root.pickedId) >= 0
-    readonly property int queueLen: ServiceWallpaper.queuedIds.length
-    readonly property bool busy: ServiceWallpaper.downloadingId !== "" || root.queueLen > 0
+    readonly property bool justSet: root.pickedId !== "" && ServiceWallpaper.finishedApplied
+        && root.idOf(ServiceWallpaper.finishedItem) === root.pickedId
+    property real dlShown: 0
+
+    NumberAnimation {
+        id: dlGlide
+        target: root
+        property: "dlShown"
+        duration: 320
+        easing.type: Easing.OutCubic
+    }
+
+    Connections {
+        target: ServiceWallpaper
+        function onDownloadProgressChanged() {
+            dlGlide.stop()
+            const p = ServiceWallpaper.downloadProgress
+            if (p <= root.dlShown) {
+                root.dlShown = p
+                return
+            }
+            dlGlide.to = p
+            dlGlide.start()
+        }
+    }
 
     readonly property var sortNames: ({ date_added: "Latest", toplist: "Top", views: "Views", favorites: "Favs", random: "Random", relevance: "Relevant" })
     readonly property var rangeNames: ({ "1d": "1 day", "3d": "3 days", "1w": "1 week", "1M": "1 month", "3M": "3 months", "6M": "6 months", "1y": "1 year" })
@@ -195,6 +219,11 @@ Item {
         grid.contentY = Math.min(maxY, Math.floor(i / grid.cols) * grid.cellHeight)
     }
 
+    function toTop() {
+        scroller.stop()
+        grid.contentY = 0
+    }
+
     function shuffle() {
         if (root.itemCount < 2) return
         let i = Math.floor(Math.random() * root.itemCount)
@@ -213,11 +242,12 @@ Item {
                 ServiceWallpaper.fetchWallhaven(true)
             }
         } else {
+            root.tab = t
+            root.toTop()
             if (root.online) {
                 search.text = ""
                 ServiceWallpaper.onlineMode = false
             }
-            root.tab = t
         }
         grid.currentIndex = -1
     }
@@ -227,6 +257,11 @@ Item {
         search.text = t
         grid.contentY = 0
         ServiceWallpaper.searchOnline(t)
+    }
+
+    function clearSearch() {
+        if (root.online && ServiceWallpaper.onlineQuery !== "") root.searchFor("")
+        else search.text = ""
     }
 
     function showMenu(x, y, data, isOnline) {
@@ -248,7 +283,7 @@ Item {
         const p = summaryChip.mapToItem(root, 0, summaryChip.height + 6)
         root.sheetX = p.x
         root.sheetY = p.y
-        root.draft = Object.assign({}, SettingsConfig.wallhaven)
+        root.draft = Object.assign({}, ServiceWallpaper.onlineFilter)
         root.filterOpen = true
         ServiceWallpaper.requestCount(root.draft)
     }
@@ -268,14 +303,17 @@ Item {
     }
 
     function resetDraft() {
-        root.setDraft({ categories: "111", purity: "100", sorting: "toplist", order: "desc", topRange: "1M", atleast: "", ratios: "" })
+        const words = ServiceWallpaper.onlineQuery !== ""
+        root.setDraft({ categories: "111", purity: "100", sorting: words ? "relevance" : "toplist", order: "desc",
+            topRange: words ? "1y" : "1M", atleast: "", ratios: "" })
     }
 
     function applySheet() {
-        SettingsConfig.wallhaven = Object.assign({}, root.draft)
+        const d = root.draft
         root.filterOpen = false
         grid.contentY = 0
-        ServiceWallpaper.fetchWallhaven(true)
+        ServiceWallpaper.patchWallhaven({ categories: d.categories, purity: d.purity, sorting: d.sorting, order: d.order,
+            topRange: d.topRange, atleast: d.atleast, ratios: d.ratios })
     }
 
     function openColours() {
@@ -351,10 +389,15 @@ Item {
             onlineModel.clear()
             return
         }
-        const n = ServiceWallpaper.onlineWallpapers.length
+        const list = ServiceWallpaper.onlineWallpapers
+        const n = list.length
         if (n < onlineModel.count) onlineModel.clear()
+        const fresh = onlineModel.count === 0
         for (let i = onlineModel.count; i < n; i++) onlineModel.append({})
-        if (root.idOf(root.picked) === "" && n > 0) root.picked = ServiceWallpaper.onlineWallpapers[0]
+        if (n === 0) return
+        const id = root.idOf(root.picked)
+        const gone = fresh && ServiceWallpaper.onlineQuery !== "like:" + id && root.indexOfItem(root.picked) < 0
+        if (id === "" || gone) root.picked = list[0]
     }
 
     function pickDefault() {
@@ -371,6 +414,11 @@ Item {
     }
 
     ListModel { id: onlineModel }
+
+    ScriptModel {
+        id: localModel
+        values: root.online ? [] : root.items ?? []
+    }
 
     Connections {
         target: ServiceWallpaper
@@ -413,6 +461,7 @@ Item {
     }
 
     Component.onCompleted: {
+        if (root.online) search.text = ServiceWallpaper.onlineQuery
         root.syncOnline()
         root.pickDefault()
         if (!GlobalStates.barEditMode) search.forceActiveFocus()
@@ -434,6 +483,7 @@ Item {
         property color containerHighest: root.preview ? root.preview.surfaceContainerHighest : Colors.surfaceContainerHighest
         property color text: root.preview ? root.preview.surfaceText : Colors.surfaceText
         property color subtext: root.preview ? root.preview.surfaceVariantText : Colors.surfaceVariantText
+        property color outline: root.preview ? root.preview.outline : Colors.outline
         property color outlineVariant: root.preview ? root.preview.outlineVariant : Colors.outlineVariant
 
         Behavior on primary { EffectsColorAnim { speed: "slow" } }
@@ -449,6 +499,7 @@ Item {
         Behavior on containerHighest { EffectsColorAnim { speed: "slow" } }
         Behavior on text { EffectsColorAnim { speed: "slow" } }
         Behavior on subtext { EffectsColorAnim { speed: "slow" } }
+        Behavior on outline { EffectsColorAnim { speed: "slow" } }
         Behavior on outlineVariant { EffectsColorAnim { speed: "slow" } }
     }
 
@@ -585,25 +636,6 @@ Item {
             weight: 600
             customColor: srow.tone ? srow.tone.subtext : Colors.surfaceVariantText
         }
-    }
-
-    component EdgePath: ShapePath {
-        property real o: 1.5
-        property real r: 17
-        property real w: 10
-        property real h: 10
-        fillColor: "transparent"
-        strokeWidth: 3
-        startX: o + r
-        startY: o
-        PathLine { x: o + w - r; y: o }
-        PathArc { x: o + w; y: o + r; radiusX: r; radiusY: r }
-        PathLine { x: o + w; y: o + h - r }
-        PathArc { x: o + w - r; y: o + h; radiusX: r; radiusY: r }
-        PathLine { x: o + r; y: o + h }
-        PathArc { x: o; y: o + h - r; radiusX: r; radiusY: r }
-        PathLine { x: o; y: o + r }
-        PathArc { x: o + r; y: o; radiusX: r; radiusY: r }
     }
 
     RowLayout {
@@ -831,6 +863,7 @@ Item {
                                 onTextChanged: if (!root.online) {
                                     if (root.tab === "favorites" && text.length > 0) root.tab = "all"
                                     ServiceWallpaper.updateSearch(text)
+                                    root.toTop()
                                 }
                                 Keys.onReturnPressed: {
                                     if (root.online) {
@@ -844,7 +877,7 @@ Item {
                                 }
                                 Keys.onEscapePressed: event => {
                                     if (root.filterOpen || root.colourOpen) root.closeOverlays()
-                                    else if (text !== "") text = ""
+                                    else if (text !== "") root.clearSearch()
                                     else event.accepted = false
                                 }
                                 Keys.onDownPressed: {
@@ -877,7 +910,7 @@ Item {
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: search.text = ""
+                                onClicked: root.clearSearch()
                             }
                         }
                     }
@@ -888,7 +921,10 @@ Item {
                     Layout.preferredHeight: 40
                     model: [{ value: "name", label: "Name", icon: "sort_by_alpha" }, { value: "newest", label: "Newest", icon: "schedule" }]
                     activeCheck: v => ServiceWallpaper.localSortBy === v
-                    onSegmentClicked: v => ServiceWallpaper.localSortBy = v
+                    onSegmentClicked: v => {
+                        ServiceWallpaper.localSortBy = v
+                        root.toTop()
+                    }
                     activeColor: pal.primary
                     activeTextColor: pal.primaryText
                     inactiveColor: pal.containerHigh
@@ -950,6 +986,10 @@ Item {
 
             Item {
                 id: gridWrap
+                property real spare: dlPill.open ? 84 : 0
+                property real lift: dlPill.open ? 74 : 0
+                Behavior on spare { EffectsAnim {} }
+                Behavior on lift { SpatialAnim {} }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
@@ -964,7 +1004,7 @@ Item {
                     currentIndex: -1
                     keyNavigationEnabled: true
                     highlightFollowsCurrentItem: false
-                    model: root.online ? onlineModel : root.items
+                    model: root.online ? onlineModel : localModel
                     cacheBuffer: cellHeight * 2
                     ScrollBar.vertical: CustomScrollBar {}
 
@@ -987,14 +1027,14 @@ Item {
                     }
 
                     onContentYChanged: if (root.online && contentY > contentHeight - height - cellHeight * 2)
-                        ServiceWallpaper.fetchNextPage()
+                        Qt.callLater(ServiceWallpaper.fetchNextPage)
 
                     footer: Item {
                         id: skel
                         readonly property bool shown: root.online && ServiceWallpaper.isFetchingOnline
                             && ServiceWallpaper.requestPage > 1
                         width: grid.width
-                        height: skel.shown ? grid.cellHeight : 0
+                        height: (skel.shown ? grid.cellHeight : 0) + gridWrap.spare
                         visible: skel.shown
                         Row {
                             Repeater {
@@ -1024,7 +1064,9 @@ Item {
                     delegate: Item {
                         id: cell
                         required property int index
-                        readonly property var modelData: cell.index < root.itemCount ? root.items[cell.index] : null
+                        required property var model
+                        readonly property var modelData: !root.online ? cell.model.modelData ?? null
+                            : cell.index < root.itemCount ? root.items[cell.index] : null
                         width: grid.cellWidth
                         height: grid.cellHeight
 
@@ -1217,47 +1259,58 @@ Item {
                         }
 
                         Loader {
+                            id: veil
+                            readonly property bool on: cell.dl || cell.failed
                             anchors.fill: tile
-                            active: cell.dl || cell.failed
+                            active: veil.on || veil.opacity > 0
+                            opacity: veil.on ? 1 : 0
+                            Behavior on opacity { EffectsAnim { speed: "fast" } }
                             sourceComponent: Item {
+                                id: dim
+                                readonly property real level: root.dlShown
+                                property real held: 0
+                                onLevelChanged: if (cell.dl) dim.held = dim.level
+                                Component.onCompleted: dim.held = dim.level
+
                                 Rectangle {
                                     anchors.fill: parent
                                     radius: 17
-                                    color: Qt.rgba(0, 0, 0, 0.42)
+                                    color: Qt.rgba(0, 0, 0, 0.5)
                                 }
 
-                                Shape {
-                                    id: edge
-                                    anchors.fill: parent
-                                    visible: cell.dl
-                                    preferredRendererType: Shape.CurveRenderer
-                                    readonly property real per: 2 * (width - 3 - 34) + 2 * (height - 3 - 34) + 2 * Math.PI * 17
-                                    EdgePath {
-                                        w: edge.width - 3
-                                        h: edge.height - 3
-                                        strokeColor: Qt.rgba(1, 1, 1, 0.18)
-                                    }
-                                    EdgePath {
-                                        w: edge.width - 3
-                                        h: edge.height - 3
-                                        strokeColor: pal.primary
-                                        capStyle: ShapePath.FlatCap
-                                        strokeStyle: ShapePath.DashLine
-                                        dashPattern: [Math.max(0.01, ServiceWallpaper.downloadProgress * edge.per / 3), edge.per / 3 * 2]
-                                    }
+                                CustomCircularLoader {
+                                    id: tileRing
+                                    readonly property bool waiting: cell.dl && ServiceWallpaper.downloadState === "connecting"
+                                    anchors.centerIn: parent
+                                    visible: !cell.failed
+                                    size: 54
+                                    waveAmplitude: 1.6
+                                    wavelength: 14
+                                    trackGap: 9
+                                    flat: ServiceWallpaper.downloadState === "retrying"
+                                    value: tileRing.waiting ? -1 : dim.held
+                                    highlightColor: tileRing.flat ? Qt.rgba(1, 1, 1, 0.75)
+                                        : pal.primary.hslLightness > pal.primaryContainer.hslLightness ? pal.primary : pal.primaryContainer
+                                    trackColor: Qt.rgba(1, 1, 1, 0.3)
+                                }
+
+                                CustomText {
+                                    anchors.centerIn: parent
+                                    visible: !cell.failed && !tileRing.waiting
+                                    content: Math.round(dim.held * 100) + "%"
+                                    size: 12
+                                    weight: 700
+                                    customColor: "white"
                                 }
 
                                 Pill {
                                     anchors.centerIn: parent
+                                    visible: cell.failed
                                     implicitHeight: 30
-                                    icon: cell.failed ? "refresh" : "download"
-                                    label: cell.failed ? "Failed · tap to retry"
-                                        : Math.round(ServiceWallpaper.downloadProgress * 100) + "%"
-                                          + (ServiceWallpaper.downloadTotalBytes > 0
-                                             ? " · " + (ServiceWallpaper.downloadedBytes / 1048576).toFixed(1)
-                                               + " / " + (ServiceWallpaper.downloadTotalBytes / 1048576).toFixed(1) + " MB" : "")
-                                    color: cell.failed ? Colors.errorContainer : Qt.rgba(0, 0, 0, 0.58)
-                                    fg: cell.failed ? Colors.errorContainerText : "white"
+                                    icon: "refresh"
+                                    label: "Failed · tap to retry"
+                                    color: Colors.errorContainer
+                                    fg: Colors.errorContainerText
                                 }
                             }
                         }
@@ -1266,7 +1319,7 @@ Item {
                             anchors.right: tile.right
                             anchors.top: tile.top
                             anchors.margins: 8
-                            active: cell.isPicked && !(cell.hovered && cell.canSave)
+                            active: cell.isPicked && !cell.dl && !(cell.hovered && cell.canSave)
                             sourceComponent: Rectangle {
                                 width: 26
                                 height: 26
@@ -1296,7 +1349,7 @@ Item {
                                 root.closeOverlays()
                                 grid.forceActiveFocus()
                                 root.pick(cell.index)
-                                if (cell.failed) ServiceWallpaper.downloadAndSetWallpaper(cell.modelData)
+                                if (cell.failed) ServiceWallpaper.retryDownload(cell.modelData)
                             }
                             onDoubleClicked: root.apply(cell.modelData)
                         }
@@ -1516,8 +1569,8 @@ Item {
                     CustomText {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
-                        content: ServiceWallpaper.currentSearchText.length > 0
-                            ? "Nothing for “" + ServiceWallpaper.currentSearchText + "”"
+                        content: ServiceWallpaper.onlineQuery.length > 0
+                            ? "Nothing for “" + ServiceWallpaper.onlineQuery + "”"
                             : "Nothing matches these filters"
                         size: 17
                         weight: 600
@@ -1703,7 +1756,7 @@ Item {
                     id: loadPill
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 14
+                    anchors.bottomMargin: 14 + gridWrap.lift
                     visible: root.online && ServiceWallpaper.isFetchingOnline && ServiceWallpaper.requestPage > 1
                     implicitHeight: 34
                     implicitWidth: loadRow.implicitWidth + 28
@@ -1740,6 +1793,7 @@ Item {
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     anchors.margins: 14
+                    anchors.bottomMargin: 14 + gridWrap.lift
                     readonly property bool rate: ServiceWallpaper.onlineErrorKind === "rate"
                     visible: root.online && (toast.rate || (root.itemCount > 0
                         && ["network", "http"].indexOf(ServiceWallpaper.onlineErrorKind) >= 0))
@@ -1842,6 +1896,16 @@ Item {
                             }
                         }
                     }
+                }
+
+                DownloadPill {
+                    id: dlPill
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 14 - (1 - dlPill.reveal) * 30
+                    tone: pal
+                    progress: root.dlShown
+                    maxWidth: gridWrap.width - 28
                 }
 
                 Rectangle {
@@ -1996,14 +2060,13 @@ Item {
                         anchors.centerIn: parent
                         spacing: 6
                         MaterialIconSymbol {
-                            content: root.downloading ? "download" : root.pickedIsCurrent ? "check_circle"
+                            content: root.pickedIsCurrent ? "check_circle"
                                 : root.online ? "public" : "auto_awesome"
                             iconSize: 16
                             customColor: "white"
                         }
                         CustomText {
-                            content: root.downloading ? "Downloading · " + Math.round(ServiceWallpaper.downloadProgress * 100) + "%"
-                                : root.pickedIsCurrent ? "In use"
+                            content: root.pickedIsCurrent ? "In use"
                                 : root.online ? "Wallhaven" + (root.pickedId !== "" && root.picked.category
                                                                ? " · " + root.capital(root.picked.category) : "")
                                 : "Previewing — nothing applied yet"
@@ -2011,24 +2074,6 @@ Item {
                             weight: 500
                             customColor: "white"
                         }
-                    }
-                }
-
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    anchors.margins: 14
-                    visible: root.downloading
-                    height: 6
-                    radius: 3
-                    color: Qt.rgba(1, 1, 1, 0.25)
-                    Rectangle {
-                        width: parent.width * ServiceWallpaper.downloadProgress
-                        height: parent.height
-                        radius: 3
-                        color: pal.primary
-                        Behavior on width { SpatialAnim { speed: "fast" } }
                     }
                 }
 
@@ -2067,10 +2112,7 @@ Item {
                     }
                     CustomText {
                         Layout.fillWidth: true
-                        content: root.online ? (root.downloading && ServiceWallpaper.downloadTotalBytes > 0
-                                ? (ServiceWallpaper.downloadedBytes / 1048576).toFixed(1) + " of "
-                                  + (ServiceWallpaper.downloadTotalBytes / 1048576).toFixed(1) + " MB downloaded"
-                                : root.statsText)
+                        content: root.online ? root.statsText
                             : !ServiceWallpaper.previewUsable ? ServiceWallpaper.previewBlockedText
                             : root.pickedIsCurrent ? "Your shell is wearing these colours"
                             : root.preview ? "Your shell will take these colours"
@@ -2137,7 +2179,7 @@ Item {
             Item {
                 Layout.fillWidth: true
                 implicitHeight: 28
-                visible: root.online && root.queueLen === 0 && root.details !== null && root.details.tags.length > 0
+                visible: root.online && root.details !== null && root.details.tags.length > 0
                 clip: true
                 Row {
                     spacing: 6
@@ -2169,85 +2211,10 @@ Item {
                 }
             }
 
-            ColumnLayout {
-                Layout.fillWidth: true
-                visible: root.online && root.queueLen > 0
-                spacing: 6
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    CustomText { content: "Up next"; size: 12; weight: 600; customColor: pal.subtext }
-                    Item { Layout.fillWidth: true }
-                    CustomText { content: root.queueLen + " waiting"; size: 12; customColor: pal.subtext }
-                }
-
-                Repeater {
-                    model: ServiceWallpaper.queuedItems.slice(0, 2)
-                    Rectangle {
-                        id: qrow
-                        required property var modelData
-                        readonly property bool applies: ServiceWallpaper.applyId === qrow.modelData.id
-                        Layout.fillWidth: true
-                        implicitHeight: 56
-                        radius: 16
-                        color: pal.containerHigh
-                        border.width: qrow.applies ? 2 : 0
-                        border.color: pal.primary
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 8
-                            anchors.rightMargin: 6
-                            spacing: 12
-                            ClippingRectangle {
-                                implicitWidth: 64
-                                implicitHeight: 40
-                                radius: 10
-                                color: pal.container
-                                Image {
-                                    anchors.fill: parent
-                                    source: ServiceWallpaper.onlineThumbUrl(qrow.modelData)
-                                    sourceSize.width: 160
-                                    sourceSize.height: 160
-                                    asynchronous: true
-                                    fillMode: Image.PreserveAspectCrop
-                                }
-                            }
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 2
-                                CustomText { content: "wallhaven-" + qrow.modelData.id; size: 13; weight: 600; customColor: pal.text }
-                                CustomText {
-                                    content: ServiceWallpaper.formatBytes(qrow.modelData.fileSize || 0)
-                                        + (qrow.applies ? " · applies when done" : " · saves to your folder")
-                                    size: 11
-                                    customColor: pal.subtext
-                                }
-                            }
-                            PalIconButton {
-                                tone: pal
-                                icon: "close"
-                                box: 36
-                                onClicked: ServiceWallpaper.unqueueDownload(qrow.modelData.id)
-                            }
-                        }
-                    }
-                }
-
-                CustomText {
-                    Layout.fillWidth: true
-                    content: (root.queueLen > 2 ? "+" + (root.queueLen - 2) + " more. " : "")
-                        + "Only your last pick gets applied; the rest are saved to your folder."
-                    size: 12
-                    wrapMode: Text.WordWrap
-                    customColor: pal.subtext
-                }
-            }
-
             Item { Layout.fillHeight: true }
 
             ColumnLayout {
                 Layout.fillWidth: true
-                visible: !(root.online && root.queueLen > 0)
                 spacing: 3
 
                 Rectangle {
@@ -2327,7 +2294,8 @@ Item {
 
                 Rectangle {
                     id: applyBtn
-                    readonly property bool usable: root.picked !== null && !root.pickedIsCurrent && !root.downloading && !root.queued
+                    readonly property bool usable: root.picked !== null && !root.pickedIsCurrent && !root.justSet
+                        && !root.downloading && !root.queued
                     Layout.fillWidth: true
                     implicitHeight: 48
                     radius: applyArea.pressed ? 14 : 24
@@ -2338,15 +2306,16 @@ Item {
                         anchors.centerIn: parent
                         spacing: 8
                         MaterialIconSymbol {
-                            content: root.queued ? "schedule" : root.pickFailed ? "refresh"
+                            content: root.downloading ? "download" : root.queued ? "schedule" : root.pickFailed ? "refresh"
                                 : root.online && root.pickedLocal === "" ? "wallpaper" : "check"
                             iconSize: 20
                             customColor: applyBtn.usable ? pal.primaryText : pal.subtext
                         }
                         CustomText {
-                            content: root.downloading ? "Downloading " + Math.round(ServiceWallpaper.downloadProgress * 100) + "%"
+                            content: root.downloading ? "Downloading"
                                 : root.queued ? "Queued · " + ServiceWallpaper.queuePosition(root.pickedId)
                                 : root.pickFailed ? "Retry download"
+                                : root.justSet ? "Wallpaper set"
                                 : root.pickedIsCurrent ? "In use"
                                 : root.online ? "Set wallpaper" : "Apply wallpaper"
                             size: 14
@@ -2358,16 +2327,16 @@ Item {
                         id: applyArea
                         radius: applyBtn.radius
                         enabled: applyBtn.usable
-                        onClicked: root.apply(root.picked)
+                        onClicked: root.pickFailed ? ServiceWallpaper.retryDownload(root.picked) : root.apply(root.picked)
                     }
                 }
 
                 PalIconButton {
                     tone: pal
-                    visible: root.online && root.busy
-                    icon: "cancel"
+                    visible: root.queued
+                    icon: "close"
                     box: 48
-                    onClicked: ServiceWallpaper.cancelAllDownloads()
+                    onClicked: ServiceWallpaper.unqueueDownload(root.pickedId)
                 }
 
                 PalIconButton {
@@ -2631,7 +2600,7 @@ Item {
                     SRow {
                         tone: pal
                         label: "Order"
-                        visible: sheet.d.sorting !== "random" && sheet.d.sorting !== "relevance"
+                        visible: ServiceWallpaper.sortHasOrder(sheet.d.sorting)
                         FChip {
                             tone: pal
                             h: 30

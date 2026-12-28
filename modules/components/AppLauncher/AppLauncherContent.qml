@@ -13,12 +13,7 @@ import qs.modules.customComponents
 Item {
     id: appLauncher
 
-    property var outerCorners: null
     readonly property real contentInset: 10
-    function innerCorner(c) {
-        const o = appLauncher.outerCorners ? (appLauncher.outerCorners[c] ?? ServiceLauncher.radius) : ServiceLauncher.radius
-        return Math.max(0, o - appLauncher.contentInset)
-    }
     implicitHeight: parent.height
 
     signal closed
@@ -333,7 +328,7 @@ Item {
             id: styleLoader
             anchors.fill: parent
             active: false
-            sourceComponent: ServiceLauncher.style === "hearth" ? hearthComp : paletteComp
+            sourceComponent: paletteComp
             onLoaded: {
                 const q = appLauncher.query
                 if (appLauncher.searchField) appLauncher.searchField.text = q
@@ -342,8 +337,7 @@ Item {
         }
     }
 
-    Component { id: hearthComp;     LauncherStyleHearth     { launcher: appLauncher } }
-    Component { id: paletteComp;    LauncherStylePalette    { launcher: appLauncher } }
+    Component { id: paletteComp; LauncherStylePalette { launcher: appLauncher } }
 
     M3ContextMenu {
         id: ctxMenu

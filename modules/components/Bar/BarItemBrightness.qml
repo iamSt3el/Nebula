@@ -19,22 +19,16 @@ Item {
     readonly property real labelPx: BarLayout.scaleFor(root.iconPx, 18, 13, 8)
     readonly property real gapPx: BarLayout.scaleFor(root.iconPx, 18, 6, 3)
     readonly property real padPx: root.plate - root.iconPx
-    readonly property bool showPercent: BarLayout.opt(root.itemId, "showPercent") !== false
-    readonly property string style: {
-        const s = BarLayout.opt(root.itemId, "style") ?? "icon"
-        return s === "sweep" ? "cookie" : s
-    }
-    readonly property bool cookie: root.style === "cookie" || root.style === "fill"
-    readonly property bool ring: root.style === "ring"
-    readonly property bool capsule: root.style === "capsule"
-    readonly property bool level2: root.ring || root.capsule
-    readonly property bool meter: root.cookie || root.level2
-    readonly property bool filled: root.style === "fill" || BarLayout.opt(root.itemId, "meter") === "fill"
-    readonly property bool bigCookie: root.cookie && !!root.host && root.host.split === true
+    readonly property bool filled: root.style === "fill"
+    readonly property bool showPercent: !root.filled && BarLayout.opt(root.itemId, "showPercent") !== false
+    readonly property bool bigFill: root.filled && !!root.host && root.host.split === true
     readonly property string shapeName: BarLayout.opt(root.itemId, "shape") ?? "sunny"
-    readonly property string plateShape: root.bigCookie ? root.shapeName : ""
-    readonly property real plateInset: root.bigCookie && !root.filled ? sunCookie.ring : 0
-    readonly property bool hoverPlate: !root.meter
+    readonly property string plateShape: root.bigFill ? root.shapeName : ""
+    readonly property bool hoverPlate: !root.filled
+    readonly property color plateTone: root.bigFill ? (root.host.plateFill ?? Colors.surface) : Colors.surface
+    readonly property string toneRole: BarLayout.opt(root.itemId, "color") ?? "primary"
+    readonly property string style: BarLayout.opt(root.itemId, "style") ?? "waves"
+    readonly property color ink: hov.containsMouse ? Colors.primaryContainerText : Colors.surfaceText
     property bool armed: false
     property real sunAngle: 0
     property real lastLevel: -1
@@ -55,8 +49,6 @@ Item {
         running: true
         onTriggered: root.armed = true
     }
-    readonly property color plateTone: root.bigCookie ? (root.host.plateFill ?? Colors.surface) : Colors.surface
-
     readonly property var monitor: ServiceBrightness.getMonitorForScreen(layout.screen)
     readonly property real realLevel: root.monitor?.brightness ?? 0
     readonly property string pv: BarLayout.previewOf(root.itemId)
@@ -66,7 +58,7 @@ Item {
     readonly property bool onSide: !!root.host && root.host.vertical === true
     readonly property bool sideCompact: root.onSide && (!root.host.compactFor || root.host.compactFor(root.itemId))
     readonly property bool vertical: root.onSide
-    readonly property bool sideNum: root.vertical && !root.sideCompact && root.showPercent && !root.meter
+    readonly property bool sideNum: root.vertical && !root.sideCompact && root.showPercent
     readonly property bool verticalReady: root.vertical
 
     implicitWidth: pill.width
@@ -75,15 +67,13 @@ Item {
     Rectangle {
         id: pill
         anchors.verticalCenter: parent.verticalCenter
-        width: root.bigCookie ? root.host.barH
-            : root.level2 ? Math.max(root.plate, row.implicitWidth)
+        width: root.bigFill ? root.host.barH
             : root.vertical ? Math.max(root.plate, row.implicitWidth + 8)
-            : root.showPercent && !root.meter ? row.implicitWidth + root.padPx : root.plate
-        height: root.bigCookie ? root.host.barH
-            : root.level2 ? Math.max(root.plate, row.implicitHeight)
+            : root.showPercent ? row.implicitWidth + root.padPx : Math.max(root.plate, row.implicitWidth)
+        height: root.bigFill ? root.host.barH
             : root.sideNum ? row.implicitHeight + 8 : root.plate
         radius: Math.min(width, height) / 2
-        color: root.plateless || root.meter ? Qt.alpha(root.plateColor, 0) : root.plateColor
+        color: root.plateless || root.filled ? Qt.alpha(root.plateColor, 0) : root.plateColor
         Behavior on color { ColorAnimation { duration: 150 } }
 
         GridLayout {
@@ -94,63 +84,49 @@ Item {
             columnSpacing: root.gapPx
 
             BarShapeMeter {
-                id: sunCookie
+                id: sunFill
                 Layout.alignment: Qt.AlignHCenter
-                visible: root.cookie
-                Layout.preferredWidth: root.bigCookie ? BarLayout.plateH(root.itemId, root.host.barH) : Math.round(root.iconPx * 1.45)
+                visible: root.filled
+                Layout.preferredWidth: root.bigFill ? BarLayout.plateH(root.itemId, root.host.barH) : Math.round(root.iconPx * 1.45)
                 Layout.preferredHeight: Layout.preferredWidth
-                value: root.level
+                filled: true
                 shape: root.shapeName
-                thickness: BarLayout.opt(root.itemId, "thickness") ?? -1
-                filled: root.filled
-                iconFit: root.filled ? 1 : 0.88
-                tone: BarLayout.roleColor(BarLayout.opt(root.itemId, "color") ?? "primary")
-                onTone: BarLayout.onRoleColor(BarLayout.opt(root.itemId, "color") ?? "primary")
                 angle: BarLayout.itemStyle(root.itemId, "rotate", 0)
+                iconSize: BarLayout.itemStyle(root.itemId, "iconSize", 0)
+                tone: BarLayout.roleColor(root.toneRole)
+                onTone: BarLayout.onRoleColor(root.toneRole)
+                track: root.bigFill ? "transparent" : Colors.surfaceContainerHighest
+                ground: root.plateTone
+                onPlate: root.bigFill
+                value: root.level
                 icon: root.level > 0.66 ? "brightness_high" : root.level > 0.33 ? "brightness_medium" : "brightness_low"
                 iconAngle: root.sunAngle
                 spins: true
-                iconSize: BarLayout.itemStyle(root.itemId, "iconSize", 0)
-                track: root.bigCookie ? "transparent" : Colors.surfaceContainerHighest
-                ground: root.plateTone
-                onPlate: root.bigCookie
             }
 
-            BarLevelMeter {
+            LevelGlyph {
+                visible: !root.filled
+                id: sunGlyph
                 Layout.alignment: Qt.AlignHCenter
-                visible: root.level2
-                mode: root.capsule ? "capsule" : "ring"
-                upright: root.vertical
-                iconPx: root.iconPx
-                numberInside: BarLayout.opt(root.itemId, "ringNumber") === true
-                size: BarLayout.opt(root.itemId, "capsuleSize") ?? "regular"
-                value: root.level
-                icon: root.level > 0.66 ? "brightness_7" : root.level > 0.33 ? "brightness_6" : "brightness_5"
-                label: Math.round(root.level * 100) + ""
-                tone: BarLayout.roleColor(BarLayout.opt(root.itemId, "color") ?? "primary")
-                onTone: BarLayout.onRoleColor(BarLayout.opt(root.itemId, "color") ?? "primary")
+                sun: true
+                kind: root.style
+                size: Math.round(root.iconPx * 20 / 18)
+                level: root.level
+                spin: root.sunAngle
+                ink: root.ink
+                ground: root.plateOn ? Qt.tint(Colors.surface, root.plateColor) : Colors.surface
             }
 
-            HeroTag { key: "heading"; item: sunIcon.visible ? sunIcon : sunCookie; owner: root }
+            HeroTag { key: "heading"; item: root.filled ? sunFill : sunGlyph; owner: root }
             HeroTag { key: sunText.visible ? "percent" : "-"; item: sunText; owner: root }
-            MaterialIconSymbol {
-                id: sunIcon
-                Layout.alignment: Qt.AlignHCenter
-                visible: !root.meter
-                content: sunText.visible || root.sideNum ? "brightness_7" : root.level > 0.66 ? "brightness_7" : root.level > 0.33 ? "brightness_6" : "brightness_5"
-                iconSize: root.iconPx
-                customColor: hov.containsMouse ? Colors.primaryContainerText : Colors.surfaceText
-                Behavior on customColor { ColorAnimation { duration: 150 } }
-            }
-
             CustomText {
                 id: sunText
-                visible: root.showPercent && !root.vertical && !root.meter
+                visible: root.showPercent && !root.vertical
                 Layout.alignment: Qt.AlignHCenter
                 content: Math.round(root.level * 100) + (root.vertical ? "" : "%")
                 size: root.vertical ? root.labelPx - 2 : root.labelPx
                 weight: 700
-                customColor: hov.containsMouse ? Colors.primaryContainerText : Colors.surfaceText
+                customColor: root.ink
                 Behavior on customColor { ColorAnimation { duration: 150 } }
             }
 
@@ -159,7 +135,7 @@ Item {
                 Layout.alignment: Qt.AlignHCenter
                 value: Math.round(root.level * 100) + ""
                 maxWidth: (root.host ? root.host.barH : 40) - 10
-                ink: hov.containsMouse ? Colors.primaryContainerText : Colors.surfaceText
+                ink: root.ink
                 size: root.labelPx - 1
             }
         }

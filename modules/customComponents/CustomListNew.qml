@@ -24,7 +24,12 @@ Item {
     readonly property real itemH: 34
     readonly property real gap: 2
     readonly property int count: (root.list ?? []).length
-    readonly property real fullH: Math.max(0, Math.min(root.count * (root.itemH + root.gap) - root.gap, 284))
+    readonly property real wantH: Math.max(0, Math.min(root.count * (root.itemH + root.gap) - root.gap, 284))
+    readonly property real fullH: root.expandsInline ? root.wantH : Math.min(root.wantH, root.room)
+    readonly property real edgePad: 14
+    property real room: 284
+    property bool placed: false
+    property bool up: false
     readonly property real bottomR: root.fh / 2
 
     implicitHeight: root.expandsInline ? root.fieldHeight + (root.reveal > 0 ? root.gap + root.fullH * root.reveal : 0) : 30
@@ -47,6 +52,23 @@ Item {
         return -1
     }
 
+    function fitRoom() {
+        const win = root.QsWindow.window
+        const tall = win?.screen?.height ?? 0
+        root.placed = tall > 0 && win.exclusionMode !== undefined && win.height >= tall
+        if (!root.placed) {
+            root.room = 284
+            root.up = false
+            return
+        }
+        const y = root.mapToItem(null, 0, 0).y
+        const above = y - root.gap - root.edgePad
+        const below = win.height - y - root.height - root.gap - root.edgePad
+        root.up = below < Math.min(root.wantH, 3 * (root.itemH + root.gap) - root.gap) && above > below
+        const step = root.itemH + root.gap
+        root.room = Math.max(1, Math.floor(((root.up ? above : below) + root.gap) / step)) * step - root.gap
+    }
+
     property bool expanded: false
     property real reveal: 0
     readonly property real openT: root.expanded ? 1 : 0
@@ -60,6 +82,8 @@ Item {
             GlobalStates.panelHold = true
             root._holding = true
         }
+        if (!root.expandsInline && !root.isListClicked)
+            root.fitRoom()
         root.isListClicked = true
         root.expanded = true
         closeAnim.stop()
@@ -124,6 +148,8 @@ Item {
     onIsListClickedChanged: if (!root.isListClicked) root.release()
     Component.onDestruction: root.release()
 
+    readonly property real headCorner: root.up ? root.cornerB : root.fh / 2
+    readonly property real tailCorner: root.up ? root.fh / 2 : root.cornerB
     property real cornerB: root.expanded ? 4 : root.fh / 2
     Behavior on cornerB {
         NumberAnimation {
@@ -152,8 +178,10 @@ Item {
             focus: true
 
             Component.onCompleted: {
-                if (body.dd.selectedIndex >= 0)
-                    listView.positionViewAtIndex(body.dd.selectedIndex, ListView.Contain)
+                const rows = Math.max(1, Math.round((listView.height + body.dd.gap) / (body.dd.itemH + body.dd.gap)))
+                const top = Math.min(body.dd.count - rows, body.dd.selectedIndex - Math.floor((rows - 1) / 2))
+                if (top > 0)
+                    listView.positionViewAtIndex(top, ListView.Beginning)
                 listView.forceActiveFocus()
             }
 
@@ -173,6 +201,7 @@ Item {
                 required property var modelData
                 required property int index
                 readonly property bool selected: row.index === body.dd.selectedIndex
+                readonly property bool first: row.index === 0
                 readonly property bool last: row.index === body.dd.count - 1
                 readonly property bool keyed: listView.activeFocus && row.index === listView.currentIndex && !row.selected
                 readonly property bool hot: itemArea.containsMouse || row.keyed
@@ -181,18 +210,21 @@ Item {
 
                 width: ListView.view.width
                 height: body.dd.itemH
-                readonly property real delay: Math.min(8, Math.max(0, (row.y - listView.contentY) / (body.dd.itemH + body.dd.gap))) * 0.07
+                readonly property real edgeDist: body.dd.up ? listView.contentY + listView.height - row.y - row.height : row.y - listView.contentY
+                readonly property real delay: Math.min(8, Math.max(0, row.edgeDist / (body.dd.itemH + body.dd.gap))) * 0.07
                 opacity: Math.max(0, Math.min(1, (body.dd.reveal * 1.3 - 0.2 - row.delay) / 0.4))
 
                 Rectangle {
                     id: rowBg
                     anchors.fill: parent
                     readonly property real inner: row.selected ? 12 : 4
-                    readonly property real outer: row.last ? Math.max(row.selected ? 12 : 4, body.dd.bottomR) : rowBg.inner
-                    topLeftRadius: rowBg.inner
-                    topRightRadius: rowBg.inner
-                    bottomLeftRadius: rowBg.outer
-                    bottomRightRadius: rowBg.outer
+                    readonly property real outer: Math.max(rowBg.inner, body.dd.bottomR)
+                    readonly property real headR: row.first && body.dd.up ? rowBg.outer : rowBg.inner
+                    readonly property real tailR: row.last && !body.dd.up ? rowBg.outer : rowBg.inner
+                    topLeftRadius: rowBg.headR
+                    topRightRadius: rowBg.headR
+                    bottomLeftRadius: rowBg.tailR
+                    bottomRightRadius: rowBg.tailR
                     color: row.selected ? Colors.tertiaryContainer : body.dd.color
                     Behavior on color { EffectsColorAnim {} }
 
@@ -264,8 +296,8 @@ Item {
                 id: labelSeg
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                topLeftRadius: root.fh / 2
-                bottomLeftRadius: root.cornerB
+                topLeftRadius: root.headCorner
+                bottomLeftRadius: root.tailCorner
                 topRightRadius: 4
                 bottomRightRadius: 4
                 color: root.color
@@ -301,8 +333,8 @@ Item {
                 Layout.preferredWidth: 36
                 topLeftRadius: 4
                 bottomLeftRadius: 4
-                topRightRadius: root.fh / 2
-                bottomRightRadius: root.cornerB
+                topRightRadius: root.headCorner
+                bottomRightRadius: root.tailCorner
                 color: root.expanded ? Colors.secondaryContainer : root.color
                 Behavior on color { EffectsColorAnim {} }
 
@@ -370,16 +402,16 @@ Item {
         sourceComponent: PopupWindow {
             id: popup
 
-            readonly property real shadowPad: 14
+            readonly property real shadowPad: root.edgePad
 
             anchor.window: root.QsWindow.window
             anchor.rect.x: root.mapToItem(null, 0, 0).x - popup.shadowPad
             anchor.rect.y: root.mapToItem(null, 0, 0).y + (popup.shadowPad - root.gap)
             anchor.rect.width: root.width + popup.shadowPad * 2
             anchor.rect.height: Math.max(1, root.height - 2 * (popup.shadowPad - root.gap))
-            anchor.edges: Edges.Bottom | Edges.Left
-            anchor.gravity: Edges.Bottom | Edges.Right
-            anchor.adjustment: PopupAdjustment.FlipY | PopupAdjustment.SlideX
+            anchor.edges: (root.up ? Edges.Top : Edges.Bottom) | Edges.Left
+            anchor.gravity: (root.up ? Edges.Top : Edges.Bottom) | Edges.Right
+            anchor.adjustment: root.placed ? PopupAdjustment.SlideX : PopupAdjustment.FlipY | PopupAdjustment.SlideX
 
             visible: true
             color: "transparent"
@@ -395,7 +427,7 @@ Item {
             Item {
                 id: frame
                 x: popup.shadowPad
-                y: popup.shadowPad
+                y: popup.shadowPad + (root.up ? root.fullH * (1 - root.reveal) : 0)
                 width: root.width
                 height: root.fullH * root.reveal
 
@@ -413,10 +445,10 @@ Item {
                     Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: backing
                     anchors.fill: parent
-                    topLeftRadius: 4
-                    topRightRadius: 4
-                    bottomLeftRadius: root.bottomR
-                    bottomRightRadius: root.bottomR
+                    topLeftRadius: root.up ? root.bottomR : 4
+                    topRightRadius: root.up ? root.bottomR : 4
+                    bottomLeftRadius: root.up ? 4 : root.bottomR
+                    bottomRightRadius: root.up ? 4 : root.bottomR
                     color: Colors.surfaceContainerLow
                     opacity: Math.min(1, root.reveal * 2)
                 }
@@ -427,6 +459,7 @@ Item {
 
                     ListBody {
                         dd: root
+                        y: root.up ? parent.height - root.fullH : 0
                         width: parent.width
                         height: root.fullH
                         onChosen: i => root.choose(i)

@@ -91,7 +91,6 @@ def summary(sections: dict) -> dict:
         info["dashboardItems"] = len(d.get("items") or [])
     p = sections.get("panels")
     if p is not None:
-        info["launcherStyle"] = p.get("launcherStyle", "")
         info["clipboardStyle"] = p.get("clipboardStyle", "")
         info["notifStyle"] = p.get("notifPopupStyle", "")
     ls = sections.get("lockscreen")

@@ -17,6 +17,7 @@ Scope {
         function onToolsWidgetOpenChanged() {
             if (GlobalStates.toolsWidgetOpen) {
                 unloadTimer.stop()
+                GlobalStates.toolsWidgetHurry = false
                 scope.loaded = true
             } else {
                 unloadTimer.restart()
@@ -46,17 +47,23 @@ Scope {
                 target: panelWindow
                 property: "clock"
                 from: 0
-                to: panelWindow.shouldOpen ? panelWindow.openEnd : panelWindow.closeEnd
-                duration: M3Motion.scaled(panelWindow.shouldOpen ? panelWindow.openEnd : panelWindow.closeEnd)
             }
 
-            onShouldOpenChanged: {
+            function play() {
+                const end = panelWindow.shouldOpen ? panelWindow.openEnd : panelWindow.closeEnd
+                clockAnim.stop()
                 panelWindow.clock = 0
-                clockAnim.restart()
+                clockAnim.to = end
+                clockAnim.duration = M3Motion.scaled(!panelWindow.shouldOpen && GlobalStates.toolsWidgetHurry ? end * 0.3 : end)
+                clockAnim.start()
             }
-            Component.onCompleted: clockAnim.restart()
+
+            onShouldOpenChanged: panelWindow.play()
+            Component.onCompleted: panelWindow.play()
 
             visible: panelWindow.shouldOpen || clockAnim.running
+            onVisibleChanged: GlobalStates.toolsWidgetShown = panelWindow.visible
+            Component.onDestruction: GlobalStates.toolsWidgetShown = false
             anchors { top: true; bottom: true; left: true; right: true }
             WlrLayershell.namespace: "quickshell:toolsWidget"
             WlrLayershell.layer: WlrLayer.Overlay

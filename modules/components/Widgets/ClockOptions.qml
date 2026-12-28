@@ -10,18 +10,20 @@ ColumnLayout {
     id: root
 
     property var rows: []
+    property bool hasDate: true
 
     spacing: 3
 
     Repeater {
-        model: [{ key: "clockUse24", label: "24-hour time", def: false },
-                { key: "clockShowDate", label: "Show date", def: true }].concat(root.rows)
+        model: [{ key: "clockUse24", label: "24-hour time", def: false }]
+               .concat(root.hasDate ? [{ key: "clockShowDate", label: "Show date", def: true }] : [])
+               .concat(root.rows)
 
         delegate: CustomCard {
             id: row
             required property var modelData
             required property int index
-            readonly property int count: 2 + root.rows.length
+            readonly property int count: (root.hasDate ? 2 : 1) + root.rows.length
 
             autoRadius: false
             topRadius: row.index === 0 ? 18 : 5

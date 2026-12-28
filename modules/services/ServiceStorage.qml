@@ -70,7 +70,19 @@ Singleton {
         root.mapScanning = true
         childrenProc.rows = []
         childrenProc.dirty = false
-        childrenProc.command = [root.cli, "storage", path]
+        if (childrenProc.running) {
+            childrenProc.again = true
+            childrenProc.running = false
+            return
+        }
+        root._startScan()
+    }
+
+    function _startScan() {
+        childrenProc.again = false
+        childrenProc.rows = []
+        childrenProc.dirty = false
+        childrenProc.command = [root.cli, "storage", root.scanTarget]
         childrenProc.running = true
     }
 
@@ -155,9 +167,11 @@ Singleton {
         id: childrenProc
         property var rows: []
         property bool dirty: false
+        property bool again: false
 
         stdout: SplitParser {
             onRead: line => {
+                if (childrenProc.again) return
                 const t = line.replace(/\n$/, "")
                 if (t.trim() === "") return
                 const p = t.split("\t")
@@ -174,6 +188,10 @@ Singleton {
         }
 
         onExited: {
+            if (childrenProc.again) {
+                Qt.callLater(root._startScan)
+                return
+            }
             root.publishRows()
             childrenProc.rows = []
             childrenProc.dirty = false

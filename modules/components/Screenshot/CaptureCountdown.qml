@@ -25,47 +25,54 @@ Scope {
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
             exclusionMode:               ExclusionMode.Ignore
 
-            mask: Region { item: ring }
+            mask: Region { item: pill }
+
+            readonly property var geo: ServiceTools.countdownRect
+            readonly property bool partial: win.geo !== null
+            readonly property rect area: win.partial
+                ? Qt.rect(win.geo.x - (win.screen?.x ?? 0), win.geo.y - (win.screen?.y ?? 0), win.geo.w, win.geo.h)
+                : Qt.rect(0, 0, win.width, win.height)
 
             Item {
                 anchors.fill: parent
                 focus: true
                 Keys.onEscapePressed: ServiceTools.cancelCountdown()
 
-                Rectangle {
-                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                    id: ring
-                    anchors.centerIn: parent
-                    width: 132; height: 132
-                    radius: 66
-                    color: Colors.surfaceContainer
+                CaptureLine {
+                    id: line
+                    anchors.fill: parent
+                    visible: win.partial
+                    area: win.area
+                    headColor: Colors.tertiary
 
-                    CustomText {
-                        id: countText
-                        anchors.centerIn: parent
-                        content: ServiceTools.countdownRemaining.toString()
-                        size: 56
-                        weight: 700
-                        color: Colors.primary
+                    NumberAnimation on progress {
+                        from: 0
+                        to: 1
+                        duration: ServiceTools.captureDelay * 1000
+                    }
+                }
 
-                        onContentChanged: tick.restart()
-                        SequentialAnimation {
-                            id: tick
-                            NumberAnimation { target: countText; property: "scale"; to: 1.22; duration: 90 }
-                            SpatialAnim     { target: countText; property: "scale"; to: 1.0;  speed: "fast" }
+                CapturePill {
+                    id: pill
+                    area: win.area
+                    insideAllowed: true
+
+                    Item {
+                        width: 48
+                        height: parent.height
+                        CustomText {
+                            anchors.centerIn: parent
+                            content: ServiceTools.countdownRemaining.toString()
+                            size: 24
+                            weight: 700
+                            customColor: Colors.primary
+                            font.features: { "tnum": 1 }
                         }
                     }
 
-                    CustomText {
-                        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 12 }
-                        content: "Esc to cancel"
-                        size: 9
-                        color: Colors.outline
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
+                    M3Button {
+                        variant: "tonal"
+                        label: "Cancel"
                         onClicked: ServiceTools.cancelCountdown()
                     }
                 }

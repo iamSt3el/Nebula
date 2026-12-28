@@ -23,40 +23,15 @@ Rectangle {
     readonly property real gapPx: BarLayout.scaleFor(root.iconPx, 18, 4, 2)
     readonly property real padPx: root.plate - root.iconPx
     readonly property bool low: root.pLevel < 0.2 && !root.pCharging
-    readonly property string style: {
-        const s = BarLayout.opt(root.itemId, "style") ?? "icon"
-        return s === "sweep" ? "shape" : s
-    }
+    readonly property string style: BarLayout.opt(root.itemId, "style") ?? "solid"
     readonly property string pv: BarLayout.previewOf(root.itemId)
     readonly property real pLevel: root.pv === "critical" ? 0.08 : root.pv === "low" ? 0.18 : root.pv === "full" ? 1
         : root.pv === "charging" ? 0.6 : ServiceUPower.powerLevel
     readonly property bool pCharging: root.pv === "charging" || (root.pv === "" && ServiceUPower.isCharging)
-    readonly property bool shaped: root.style === "fill" || root.style === "shape"
-    readonly property bool showPercent: BarLayout.opt(root.itemId, "showPercent") === true
-        && root.style !== "pill" && !root.shaped
-    readonly property bool glyph: ["cell", "pill", "ring", "tall", "bars"].indexOf(root.style) >= 0
-    readonly property bool bigCookie: root.shaped && !!root.host && root.host.split === true
-    readonly property string plateShape: root.bigCookie ? (BarLayout.opt(root.itemId, "shape") ?? "cookie9") : ""
-    readonly property bool hoverPlate: !root.shaped
-    readonly property real plateInset: root.bigCookie && root.style === "shape" ? battMeter.ring : 0
-    readonly property color plateTone: root.bigCookie ? (root.host.plateFill ?? Colors.surface) : Colors.surface
-    readonly property string iconName: {
-        if (root.pCharging) return "battery_android_bolt"
-        const l = root.pLevel
-        if (l === 1)  return "battery_android_full"
-        if (l > 0.9)  return "battery_android_6"
-        if (l > 0.7)  return "battery_android_5"
-        if (l > 0.5)  return "battery_android_4"
-        if (l > 0.3)  return "battery_android_3"
-        if (l > 0.2)  return "battery_android_2"
-        if (l > 0.0)  return "battery_android_1"
-        return "battery_android_0"
-    }
+    readonly property bool showPercent: BarLayout.opt(root.itemId, "showPercent") === true && root.style !== "number"
     readonly property real glyphSize: {
-        const s = root.style === "pill" ? Math.round(root.iconPx * 1.45) : Math.round(root.iconPx * 1.3)
-        if (root.style === "pill" && root.onSide && root.host)
-            return Math.min(s, Math.floor((root.host.barH - 6) / 1.5))
-        return s
+        const s = Math.round(root.iconPx * 20 / 18)
+        return root.onSide && root.host ? Math.min(s, Math.floor((root.host.barH - 6) * 20 / 30)) : s
     }
     readonly property bool onSide: !!root.host && root.host.vertical === true
     readonly property bool sideCompact: root.onSide && (!root.host.compactFor || root.host.compactFor(root.itemId))
@@ -76,13 +51,11 @@ Rectangle {
     readonly property color ink: hov.containsMouse ? Colors.primaryContainerText
                                : root.low ? Colors.error : Colors.surfaceText
 
-    implicitWidth: root.bigCookie ? root.host.barH
-        : root.vertical ? Math.max(root.plate, battRow.implicitWidth + 8)
-        : root.showPercent || (root.glyph && glyphItem.implicitWidth > root.plate - 4) ? battRow.implicitWidth + root.padPx : root.plate
-    implicitHeight: root.bigCookie ? root.host.barH
-        : root.sideNum ? battRow.implicitHeight + 8 : root.plate
+    implicitWidth: root.vertical ? Math.max(root.plate, battRow.implicitWidth + 8)
+        : root.showPercent || glyphItem.implicitWidth > root.plate - 8 ? battRow.implicitWidth + root.padPx : root.plate
+    implicitHeight: root.sideNum ? battRow.implicitHeight + 8 : root.plate
     radius: Math.min(width, height) / 2
-    color: root.plateless || root.shaped ? Qt.alpha(root.plateColor, 0) : root.plateColor
+    color: root.plateless ? Qt.alpha(root.plateColor, 0) : root.plateColor
     Behavior on color { ColorAnimation { duration: 150 } }
 
     Grid {
@@ -94,29 +67,9 @@ Rectangle {
         horizontalItemAlignment: Grid.AlignHCenter
         verticalItemAlignment: Grid.AlignVCenter
 
-        BarShapeMeter {
-            id: battMeter
-            visible: root.shaped
-            width: root.bigCookie ? BarLayout.plateH(root.itemId, root.host.barH) : Math.round(root.iconPx * 1.45)
-            height: width
-            value: root.pLevel
-            shape: BarLayout.opt(root.itemId, "shape") ?? "cookie9"
-            thickness: BarLayout.opt(root.itemId, "thickness") ?? -1
-            filled: root.style === "fill"
-            angle: BarLayout.itemStyle(root.itemId, "rotate", 0)
-            icon: root.iconName
-            iconSize: BarLayout.itemStyle(root.itemId, "iconSize", 0)
-            tone: root.low ? Colors.error : BarLayout.roleColor(BarLayout.opt(root.itemId, "color") ?? "primary")
-            onTone: root.low ? Colors.errorText : BarLayout.onRoleColor(BarLayout.opt(root.itemId, "color") ?? "primary")
-            track: root.bigCookie ? "transparent" : Colors.surfaceContainerHighest
-            ground: root.plateTone
-            onPlate: root.bigCookie
-        }
-
         BatteryGlyph {
             id: glyphItem
-            visible: root.glyph
-            kind: root.glyph ? root.style : "cell"
+            kind: root.style
             size: root.glyphSize
             level: root.pLevel
             charging: root.pCharging
@@ -124,17 +77,9 @@ Rectangle {
                 : !root.pCharging && !UPower.onBattery && UPower.displayDevice.isPresent
             saver: root.pv === "" && ServiceUPower.powerProfile === 0
             missing: root.pv === "" && !UPower.displayDevice.isPresent
-            showNumber: root.style === "pill"
             mono: hov.containsMouse
             ink: hov.containsMouse ? Colors.primaryContainerText : Colors.surfaceText
             ground: root.plateOn ? Qt.tint(Colors.surface, root.plateColor) : Colors.surface
-        }
-
-        MaterialIconSymbol {
-            visible: !root.glyph && !root.shaped
-            content: root.iconName
-            iconSize: root.iconPx
-            customColor: root.ink
         }
 
         CustomText {

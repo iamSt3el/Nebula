@@ -15,6 +15,8 @@ Rectangle {
     radius: 20
 
     property var network
+    property string qrSource: ""
+    property bool failed: false
     signal close
 
     implicitWidth: 280
@@ -34,11 +36,12 @@ Rectangle {
 
     Connections {
         target: ServiceNetwork
-        function onQrGenerated(path) {
-            qrImage.source = path
+        function onQrGenerated(source) {
+            root.failed = false
+            root.qrSource = source
         }
         function onQrFailed() {
-            statusText.visible = true
+            root.failed = true
         }
     }
 
@@ -66,8 +69,10 @@ Rectangle {
                 id: qrImage
                 anchors.fill: parent
                 fillMode: Image.PreserveAspectFit
-                visible: source !== ""
+                source: root.qrSource
+                visible: root.qrSource !== ""
                 smooth: false
+                cache: false
             }
         }
 
@@ -75,9 +80,9 @@ Rectangle {
             Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: statusText
             anchors.centerIn: parent
-            text: qrImage.source !== "" ? "" : (statusText.visible ? "Failed to generate QR" : "Generating...")
-            color: Colors.onSurface
-            visible: qrImage.source === ""
+            text: root.failed ? "Couldn't make a code" : "Making a code…"
+            color: Colors.surfaceText
+            visible: root.qrSource === ""
         }
     }
 }

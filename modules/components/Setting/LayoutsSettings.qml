@@ -112,7 +112,6 @@ Item {
             out.push({ icon: "widgets", label: "Widgets", value: (r.widgets ?? 0) + " on the desktop" })
         if (has("panels")) {
             const bits = []
-            if (r.launcherStyle) bits.push(root.cap(r.launcherStyle) + " launcher")
             if (r.clipboardStyle) bits.push(root.cap(r.clipboardStyle) + " clipboard")
             if (r.notifStyle) bits.push(root.cap(r.notifStyle) + " popups")
             out.push({ icon: "view_carousel", label: "Panel styles", value: bits.length ? bits.join(" · ") : "Defaults" })
