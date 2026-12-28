@@ -61,6 +61,7 @@ button { font: inherit; border: 0; padding: 0; cursor: pointer; flex: none; disp
 .time { font-weight: 620; font-variant-numeric: tabular-nums; white-space: nowrap; }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 #play:focus-visible { outline-color: var(--primaryContainerText); }
+footer, nav { display: flex; flex-wrap: wrap; gap: 4px 28px; }
 footer { display: flex; flex-wrap: wrap; gap: 4px 28px; align-items: center; width: max(var(--w), 288px); margin: 0 auto; padding: 28px 0 24px; }
 footer p { margin: 0 auto 0 0; }
 footer a { min-height: 48px; display: inline-flex; align-items: center; font-weight: 640; color: inherit; text-underline-offset: 4px; }
@@ -93,9 +94,12 @@ footer a { min-height: 48px; display: inline-flex; align-items: center; font-wei
 </main>
 <footer>
   <p>Nebula is free software under the GPL v3.</p>
-  <a href="https://github.com/iamSt3el/Nebula" target="_blank" rel="noopener">Source on GitHub</a>
-  <a href="https://github.com/iamSt3el/Nebula/issues" target="_blank" rel="noopener">Report a problem</a>
-  <a href="https://quickshell.outfoxxed.me" target="_blank" rel="noopener">Built with Quickshell</a>
+  <nav aria-label="Links">
+    <a href="install.html">Install</a>
+    <a href="https://github.com/iamSt3el/Nebula" target="_blank" rel="noopener">Source on GitHub</a>
+    <a href="https://github.com/iamSt3el/Nebula/issues" target="_blank" rel="noopener">Report a problem</a>
+    <a href="https://quickshell.outfoxxed.me" target="_blank" rel="noopener">Built with Quickshell</a>
+  </nav>
 </footer>
 <script>
 {
