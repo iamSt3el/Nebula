@@ -10,7 +10,8 @@ QtObject {
         { value: "deck",     label: "Deck",     role: "Music",      blurb: "Album art in a cookie with the progress on its edge",  backdrop: "deck", handoff: true, handoffFrom: "music", clearHand: true, flight: "music", flyDelay: 160, flyIn: 950, flyOut: 720, shadeDelay: 200, handBack: 0, clearBack: 440 },
         { value: "window",   label: "Window",   role: "Shape",      blurb: "Your wallpaper gathers into a Material cookie",        backdrop: "window", deskBlur: false, clear: true, handoff: true, handoffFrom: "clock+music", flight: "glide", flyDelay: 100, flyIn: 900, flyOut: 700, handBack: 0, clearBack: 440, deskFade: 700, deskBack: 0 },
         { value: "ring",     label: "Day ring", role: "Time",       blurb: "Your whole day on a 24-hour ring that closes in from the border", backdrop: "ring", deskBlur: false, clear: true, handoff: true, flight: "glide", flyDelay: 240, flyIn: 900, flyOut: 700, handBack: 0, clearBack: 440, deskFade: 900, deskBack: 0 },
-        { value: "layers",   label: "Layers",   role: "Desktop",    blurb: "Wallpaper, windows and bar lift apart into a stack", backdrop: "flat", carry: true, deskBlur: false, deskFade: 300, deskBack: 500 }
+        { value: "layers",   label: "Layers",   role: "Desktop",    blurb: "Wallpaper, windows and bar lift apart into a stack", backdrop: "flat", carry: true, deskBlur: false, deskFade: 300, deskBack: 500 },
+        { value: "planet",   label: "Planet",   role: "Space",      blurb: "Your desktop curls into a planet lit by today's sun", backdrop: "planet", carry: true, deskBlur: false, deskFade: 300, deskBack: 500 }
     ]
 
     readonly property string fallback: "veil"

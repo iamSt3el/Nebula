@@ -587,6 +587,8 @@ Item {
             sources: root.carry
             desk: root.desk
             bar: root.primary ? root.bar : ""
+            clockFirst: root.clockOn
+            dozing: !root.awake
             onLoaded: Qt.callLater(() => {
                 root.focusInput()
                 root.flushPending()

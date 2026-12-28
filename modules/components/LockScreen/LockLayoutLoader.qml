@@ -17,6 +17,8 @@ Loader {
     property var sources: ({})
     property url desk: ""
     property url bar: ""
+    property bool clockFirst: false
+    property bool dozing: false
     property var cfg: root.greeter ? LockSession.greeterCfg : LockSession.lockCfg
 
     readonly property Item authField: root.item ? root.item.authField : null
@@ -27,6 +29,7 @@ Loader {
         case "window":   return cWindow
         case "ring":     return cRing
         case "layers":   return cLayers
+        case "planet":   return cPlanet
         default:         return cVeil
         }
     }
@@ -36,4 +39,5 @@ Loader {
     Component { id: cWindow;   LockLayoutWindow   { context: root.context; preview: root.preview; exiting: root.exiting; greeter: root.greeter; cfg: root.cfg; handoff: root.handoff; handoffReveal: root.handoffReveal; handoffDate: root.handoffDate; handoffRoles: root.handoffRoles } }
     Component { id: cRing;     LockLayoutRing     { context: root.context; preview: root.preview; exiting: root.exiting; greeter: root.greeter; cfg: root.cfg; handoff: root.handoff; handoffReveal: root.handoffReveal; handoffDate: root.handoffDate } }
     Component { id: cLayers; LockLayoutLayers { context: root.context; preview: root.preview; exiting: root.exiting; greeter: root.greeter; cfg: root.cfg; sources: root.sources; desk: root.desk; bar: root.bar } }
+    Component { id: cPlanet; LockLayoutPlanet { context: root.context; preview: root.preview; exiting: root.exiting; greeter: root.greeter; cfg: root.cfg; sources: root.sources; desk: root.desk; clockFirst: root.clockFirst; dozing: root.dozing } }
 }

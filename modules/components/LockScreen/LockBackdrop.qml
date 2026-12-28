@@ -21,7 +21,7 @@ Item {
 
     readonly property bool _veil: root.style === "veil"
     readonly property bool _deck: root.style === "deck"
-    readonly property bool _window: root.style === "window" || root.style === "ring"
+    readonly property bool _window: root.style === "window" || root.style === "ring" || root.style === "planet"
     readonly property bool _carry: root.style === "carry"
     readonly property bool _flat: root.style === "flat"
     readonly property bool _dim: root.style === "dim"
