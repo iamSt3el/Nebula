@@ -2,239 +2,211 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nebula shell</title>
-<meta name="description" content="Nebula is a desktop shell for Hyprland written in Quickshell. Colours from your wallpaper, a bar you edit in place, widgets, a launcher, a lock screen and a setup window.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Nebula is a desktop shell for Hyprland, built with Quickshell and Material 3. Watch the tour.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600&family=Titan+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wdth,wght,ROND@6..144,25..151,1..1000,0..100&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..700,0..1,0&icon_names=fullscreen,pause,play_arrow&display=block">
 <style>
-:root{color-scheme:light dark;
---bg:light-dark(#ffffff,#111318);--ink:light-dark(#1a1b20,#e3e2e9);--soft:light-dark(#5b5e69,#a9abb6);
---card:light-dark(#f1f2f6,#1a1c22);--line:light-dark(#dcdde4,#2b2d35);
---pri:light-dark(#525e7a,#bac6e6);--on:light-dark(#ffffff,#243048);--pink:light-dark(#8b4f80,#e0bcd8);
---lo:light-dark(#1a1c23,#dfe2f0);--lm:light-dark(#4c5877,#bac6e6);--li:light-dark(#5a5e6a,#c3c6d4);--lc:light-dark(#72556e,#e0bcd8)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth;scroll-padding-top:24px}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Rubik,system-ui,sans-serif;overflow-x:clip}
-a{color:inherit}
-img{max-width:100%;display:block}
-h1,h2{font-family:"Titan One",Rubik,sans-serif;font-weight:400;line-height:1.05;margin:0}
-h1{font-size:clamp(44px,6vw,52px)}
-h2{font-size:clamp(30px,4vw,40px);margin-bottom:16px}
-p{margin:0 0 14px}
-code{font:15px/1.5 ui-monospace,"JetBrains Mono",monospace;overflow-wrap:anywhere}
-.wrap{max-width:1240px;margin:0 auto;padding-inline:max(5vw,16px)}
-nav{display:flex;align-items:center;gap:24px;padding-block:22px}
-nav .mark{display:flex;align-items:center;gap:10px;text-decoration:none;font:22px "Titan One",Rubik,sans-serif;margin-right:auto}
-nav .mark svg{width:34px;height:34px}
-nav a{text-decoration:none;color:var(--soft);font-weight:500}
-nav a:hover{color:var(--ink)}
-.top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px 56px;align-items:end;padding-block:28px 32px}
-.top p{color:var(--soft);font-size:18px;max-width:34em;margin:16px 0 0}
-.cmd{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 16px 14px}
-.cmd .row{display:flex;gap:12px;align-items:center}
-.cmd code{flex:1;padding:4px 2px}
-.cmd small{display:block;color:var(--soft);font-size:14px;margin-top:10px}
-button{font:500 15px Rubik,sans-serif;border:0;cursor:pointer;color:inherit;background:none}
-button:focus-visible,a:focus-visible{outline:2px solid var(--pri);outline-offset:3px}
-.copy{flex:none;min-height:44px;padding:0 18px;border-radius:22px;background:var(--pri);color:var(--on)}
-.screen{border-radius:18px;overflow:hidden;border:1px solid var(--line);background:#0d0e12;aspect-ratio:16/9;box-shadow:0 30px 60px -30px rgb(0 0 0/.45)}
-.screen img{width:100%;height:100%;object-fit:cover;transition:opacity .25s}
-.screen img.out{opacity:0}
-.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;align-items:center}
-.tabs button{min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--line);color:var(--soft)}
-.tabs button[aria-selected=true]{background:var(--pri);border-color:var(--pri);color:var(--on)}
-.tabs button:hover:not([aria-selected=true]){color:var(--ink);border-color:var(--soft)}
-#cap{color:var(--soft);margin:14px 0 0;min-height:1.6em}
-section{padding-block:clamp(48px,7vw,96px)}
-.list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 56px;margin-top:8px}
-.list div{padding-block:18px;border-top:1px solid var(--line)}
-.list b{display:block;font-weight:600;margin-bottom:4px}
-.list span{color:var(--soft)}
-.setup{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:40px 56px;align-items:center}
-.setup img{height:auto;border-radius:18px;border:1px solid var(--line)}
-.setup p{color:var(--soft)}
-.setup p b{color:var(--ink);font-weight:500}
-.lay{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 32px;margin-top:32px}
-.lay figure{margin:0}
-.lay figure:first-child{grid-column:1/-1}
-.lay img{border-radius:16px;border:1px solid var(--line);width:100%;height:auto}
-.lay figcaption{margin-top:14px;color:var(--soft)}
-.lay figcaption b{display:block;color:var(--ink);font-weight:600;font-size:18px;margin-bottom:2px}
-.intro{color:var(--soft);max-width:40em}
-.band{background:var(--card);border-block:1px solid var(--line)}
-pre{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin:0;overflow-x:auto;font:15px/1.75 ui-monospace,"JetBrains Mono",monospace}
-pre i{font-style:normal;color:var(--soft)}
-.cli{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:32px 56px;align-items:start}
-.cli p{color:var(--soft)}
-.guides{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 40px;margin-top:8px}
-.guides a{display:block;padding-block:16px;border-top:1px solid var(--line);text-decoration:none}
-.guides a b{display:block;font-weight:600}
-.guides a span{color:var(--soft);font-size:15px}
-.guides a:hover b{color:var(--pri)}
-footer{padding-block:40px 56px;color:var(--soft);font-size:15px}
-footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center}
-footer span{margin-right:auto}
-@media(max-width:860px){.top,.setup,.cli,.lay{grid-template-columns:minmax(0,1fr)}.list,.guides{grid-template-columns:minmax(0,1fr)}nav{gap:16px}}
-@media(max-width:480px){nav a:not(.mark):not(:last-child){display:none}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.screen img{transition:none}}
+:root {
+  --primaryContainer: light-dark(#5b3b68, #5b3b68);
+  --primaryContainerText: light-dark(#d0a8dd, #d0a8dd);
+  --surface: light-dark(#fff7fb, #151216);
+}
+:root {
+  color-scheme: light dark;
+  --spring: linear(0, .009, .037 2%, .16 4.6%, .62 11%, .84 15%, .97 19%, 1.03 23%, 1.052 28%, 1.047 34%, 1.012 49%, 1.001 60%, 1);
+  --gutter: clamp(16px, 4.4vw, 72px);
+  --w: min(100vw - 2 * var(--gutter), (100svh - 112px) * 16 / 9);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: var(--primaryContainer);
+  color: var(--primaryContainerText);
+  font: 460 17px/1.5 "Google Sans Flex", "Google Sans", system-ui, sans-serif;
+  overflow-x: clip;
+}
+main { width: max(var(--w), 288px); margin: auto; padding-top: clamp(16px, 3.2svh, 36px); }
+h1 { margin: 0; }
+.word {
+  display: flex; justify-content: space-between; margin: 0 -.034em 0 -.058em;
+  font-size: calc(var(--w) * .205); line-height: .86; font-weight: 900; font-kerning: none;
+  font-optical-sizing: none; white-space: nowrap; cursor: default; user-select: none;
+}
+.word span { display: block; font-variation-settings: "opsz" 144, "ROND" 100, "wdth" var(--wd, 130); }
+.player { container-type: inline-size; margin-top: clamp(14px, 2.6svh, 28px); }
+video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: calc(22 / 1920 * 100cqw); background: var(--surface); cursor: pointer; }
+video:fullscreen { border-radius: 0; object-fit: contain; }
+.bar { display: flex; align-items: center; gap: 16px; padding-top: 14px; }
+button { font: inherit; border: 0; padding: 0; cursor: pointer; flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 24px; background: none; color: inherit; transition: border-radius .45s var(--spring), width .45s var(--spring); }
+#play { width: 72px; background: var(--primaryContainerText); color: var(--primaryContainer); }
+#play[aria-pressed="true"] { border-radius: 16px; }
+#full:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.sym { font: 500 26px/1 "Material Symbols Rounded"; font-variation-settings: "FILL" 1; width: 26px; height: 26px; overflow: hidden; user-select: none; }
+.seek { position: relative; flex: 1; min-width: 0; height: 48px; }
+.seek svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; }
+.seek .rest { opacity: .34; }
+.seek .stem { stroke-width: 5; }
+.seek input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.seek:has(input:focus-visible) { outline: 3px solid; outline-offset: 2px; border-radius: 16px; }
+.time { font-weight: 620; font-variant-numeric: tabular-nums; white-space: nowrap; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+#play:focus-visible { outline-color: var(--primaryContainerText); }
+footer { display: flex; flex-wrap: wrap; gap: 4px 28px; align-items: center; width: max(var(--w), 288px); margin: 0 auto; padding: 28px 0 24px; }
+footer p { margin: 0 auto 0 0; }
+footer a { min-height: 48px; display: inline-flex; align-items: center; font-weight: 640; color: inherit; text-underline-offset: 4px; }
+@media (min-width: 761px) and (min-height: 600px) {
+  :root { --w: min(100vw - 2 * var(--gutter), (100svh - 76px - 5.8svh) / .74); }
+}
+@media (max-width: 760px) {
+  .word { font-size: calc(var(--w) * .25); }
+  .bar { gap: 10px; }
+  footer p { width: 100%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .player { animation: rise .9s var(--spring) .15s backwards; }
+  @keyframes rise { from { opacity: 0; scale: .9; translate: 0 70px; } 35% { opacity: 1; } }
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-<nav>
-<a class="mark" href="#"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M37.09 14.53L38.76 14.00L40.44 13.55L42.15 13.17L43.87 12.88L45.60 12.67L47.34 12.53L49.08 12.48L50.82 12.51L52.55 12.62L54.28 12.81L55.99 13.08L57.69 13.43L59.37 13.86L61.02 14.36L62.65 14.94L64.25 15.59L65.82 16.32L67.35 17.12L68.84 17.98L70.28 18.92L71.68 19.92L73.03 20.98L74.33 22.10L75.58 23.28L76.77 24.52L77.89 25.81L78.96 27.14L79.96 28.53L80.90 29.96L81.77 31.43L82.56 32.93L83.29 34.48L83.95 36.05L84.53 37.65L85.03 39.27L85.46 40.91L85.81 42.57L86.09 44.24L86.28 45.93L86.40 47.61L86.44 49.30L86.40 50.99L86.29 52.68L86.09 54.35L85.82 56.01L85.47 57.66L85.05 59.29L84.55 60.89L83.98 62.47L83.33 64.02L82.62 65.54L81.84 67.02L80.99 68.46L80.07 69.86L79.09 71.21L78.05 72.51L76.96 73.77L75.80 74.97L74.60 76.12L73.34 77.20L72.03 78.23L70.68 79.20L69.29 80.10L67.86 80.93L66.39 81.70L64.89 82.39L63.36 83.02L61.81 83.57L60.23 84.05L58.63 84.46L57.02 84.79L55.39 85.05L53.76 85.23L52.12 85.34L50.48 85.36L48.84 85.32L47.21 85.19L45.59 84.99L43.98 84.72L42.38 84.37L40.80 83.95L39.25 83.46L37.72 82.90L36.22 82.26L34.76 81.56L33.32 80.79L31.93 79.96L30.58 79.06L29.27 78.11L28.01 77.09L26.80 76.02L25.64 74.89L24.54 73.72L23.49 72.49L22.50 71.22L21.58 69.90A5.30 5.30 0 0 0 12.89 75.98L14.16 77.66L15.51 79.27L16.92 80.81L18.41 82.29L19.96 83.69L21.57 85.03L23.25 86.28L24.97 87.45L26.75 88.55L28.58 89.55L30.45 90.48L32.36 91.31L34.30 92.05L36.28 92.70L38.28 93.26L40.31 93.73L42.35 94.10L44.40 94.38L46.47 94.56L48.54 94.64L50.61 94.63L52.67 94.52L54.73 94.32L56.78 94.02L58.80 93.63L60.81 93.14L62.78 92.56L64.73 91.90L66.65 91.14L68.52 90.29L70.36 89.36L72.14 88.35L73.88 87.26L75.56 86.08L77.19 84.84L78.75 83.51L80.25 82.12L81.68 80.66L83.05 79.14L84.34 77.56L85.55 75.92L86.69 74.23L87.74 72.48L88.72 70.70L89.61 68.87L90.41 67.00L91.12 65.10L91.75 63.16L92.28 61.21L92.73 59.23L93.08 57.23L93.33 55.22L93.50 53.21L93.57 51.19L93.54 49.17L93.43 47.15L93.22 45.15L92.91 43.15L92.52 41.18L92.04 39.23L91.46 37.30L90.80 35.40L90.05 33.54L89.21 31.71L88.30 29.93L87.30 28.19L86.22 26.51L85.07 24.87L83.84 23.29L82.54 21.78L81.17 20.32L79.74 18.93L78.25 17.61L76.70 16.36L75.09 15.18L73.44 14.08L71.73 13.06L69.98 12.12L68.19 11.27L66.36 10.50L64.50 9.81L62.62 9.21L60.70 8.70L58.77 8.28L56.82 7.95L54.86 7.71L52.90 7.56L50.93 7.51L48.96 7.54L46.99 7.67L45.04 7.88L43.10 8.19L41.17 8.58L39.27 9.07L37.40 9.64L35.55 10.30A2.25 2.25 0 0 0 37.09 14.53Z" fill="var(--lo)"/><path d="M74.87 54.38L74.61 55.53L74.30 56.65L73.94 57.77L73.53 58.86L73.07 59.93L72.56 60.98L72.01 62.00L71.41 62.99L70.76 63.95L70.07 64.89L69.34 65.78L68.57 66.64L67.76 67.47L66.91 68.25L66.03 69.00L65.12 69.70L64.17 70.36L63.20 70.97L62.20 71.54L61.18 72.05L60.13 72.52L59.07 72.95L57.99 73.32L56.89 73.64L55.78 73.90L54.66 74.12L53.53 74.29L52.40 74.40L51.27 74.46L50.13 74.46L49.00 74.42L47.87 74.32L46.75 74.17L45.64 73.96L44.54 73.71L43.45 73.41L42.38 73.05L41.33 72.65L40.30 72.20L39.30 71.70L38.31 71.16L37.36 70.58L36.44 69.95L35.54 69.27L34.68 68.56L33.85 67.81L33.06 67.03L32.31 66.21L31.60 65.35L30.93 64.47L30.30 63.55L29.72 62.61L29.18 61.65L28.68 60.66L28.24 59.65L27.84 58.62L27.49 57.57L27.18 56.52L26.93 55.44L26.73 54.37L26.58 53.28L26.48 52.19L26.43 51.09L26.43 50.00L26.48 48.91L26.58 47.82L26.74 46.74L26.94 45.67L27.19 44.62L27.49 43.57L27.83 42.54L28.23 41.53L28.67 40.54L29.15 39.58L29.68 38.64L30.25 37.72L30.86 36.83L31.52 35.98L32.21 35.15L32.93 34.36L33.69 33.60L34.49 32.89L35.32 32.21L36.17 31.57L37.06 30.97L37.97 30.41L38.90 29.90L39.85 29.43L40.83 29.00L41.82 28.62L42.83 28.29L43.85 28.01L44.88 27.77L45.92 27.59L46.97 27.45L48.02 27.36A4.77 4.77 0 0 0 47.19 17.85L45.70 18.04L44.23 18.30L42.78 18.63L41.34 19.02L39.92 19.48L38.52 20.01L37.16 20.60L35.82 21.25L34.52 21.96L33.25 22.73L32.02 23.55L30.82 24.44L29.68 25.37L28.58 26.36L27.52 27.40L26.52 28.48L25.57 29.61L24.67 30.78L23.83 31.99L23.04 33.24L22.32 34.52L21.65 35.83L21.05 37.17L20.51 38.53L20.04 39.92L19.63 41.33L19.28 42.75L19.01 44.19L18.80 45.63L18.65 47.09L18.58 48.54L18.57 50.00L18.63 51.46L18.76 52.91L18.95 54.35L19.21 55.78L19.54 57.19L19.93 58.59L20.38 59.96L20.90 61.32L21.48 62.64L22.12 63.94L22.82 65.20L23.58 66.43L24.39 67.62L25.25 68.77L26.17 69.88L27.14 70.95L28.15 71.97L29.21 72.94L30.31 73.86L31.45 74.72L32.64 75.53L33.85 76.29L35.10 76.99L36.38 77.62L37.68 78.20L39.01 78.72L40.36 79.17L41.73 79.56L43.12 79.89L44.51 80.15L45.92 80.34L47.33 80.47L48.75 80.54L50.17 80.54L51.58 80.47L52.99 80.34L54.39 80.14L55.77 79.88L57.15 79.55L58.50 79.17L59.84 78.72L61.15 78.21L62.43 77.63L63.69 77.01L64.91 76.32L66.10 75.58L67.25 74.78L68.37 73.94L69.44 73.04L70.47 72.09L71.45 71.10L72.39 70.07L73.27 68.99L74.11 67.88L74.89 66.73L75.61 65.54L76.28 64.33L76.89 63.08L77.45 61.81L77.94 60.52L78.37 59.20L78.74 57.87L79.05 56.52L79.30 55.17A2.25 2.25 0 0 0 74.87 54.38Z" fill="var(--lm)"/><path d="M41.75 59.83L41.32 59.42L40.91 59.00L40.51 58.55L40.14 58.09L39.79 57.61L39.46 57.12L39.16 56.62L38.88 56.10L38.63 55.57L38.40 55.03L38.20 54.48L38.02 53.92L37.87 53.36L37.75 52.79L37.65 52.21L37.58 51.64L37.53 51.06L37.52 50.48L37.53 49.90L37.56 49.32L37.63 48.75L37.72 48.18L37.83 47.61L37.98 47.06L38.14 46.51L38.34 45.97L38.55 45.44L38.79 44.92L39.06 44.42L39.34 43.93L39.65 43.45L39.98 42.99L40.33 42.54L40.70 42.11L41.09 41.70L41.50 41.31L41.92 40.94L42.37 40.59L42.82 40.26L43.29 39.96L43.77 39.67L44.27 39.41L44.77 39.18L45.29 38.96L45.81 38.77L46.34 38.61L46.88 38.47L47.42 38.36L47.96 38.27L48.51 38.20L49.06 38.17L49.61 38.15L50.16 38.17L50.71 38.21L51.25 38.27L51.79 38.36L52.33 38.47L52.85 38.61L53.37 38.77L53.88 38.96L54.38 39.17L54.87 39.40L55.35 39.66L55.81 39.93L56.26 40.23L56.70 40.54L57.12 40.88L57.52 41.23L57.91 41.60L58.27 41.99L58.62 42.40L58.95 42.82L59.26 43.25L59.55 43.70L59.81 44.16L60.05 44.63L60.28 45.11L60.47 45.59L60.65 46.09L60.80 46.59L60.93 47.10L61.03 47.62L61.11 48.13L61.17 48.65L61.20 49.17L61.21 49.69L61.19 50.21L61.15 50.73L61.09 51.24L61.00 51.75L60.89 52.26L60.75 52.76L60.60 53.25L60.42 53.73L60.21 54.20L59.99 54.66A3.98 3.98 0 0 0 67.20 58.02L67.53 57.21L67.83 56.38L68.09 55.54L68.31 54.69L68.49 53.83L68.63 52.97L68.73 52.10L68.78 51.23L68.80 50.36L68.78 49.49L68.72 48.62L68.61 47.76L68.47 46.90L68.29 46.05L68.07 45.21L67.81 44.38L67.51 43.57L67.18 42.77L66.81 41.99L66.40 41.23L65.96 40.49L65.49 39.77L64.98 39.08L64.45 38.41L63.88 37.76L63.28 37.14L62.66 36.56L62.01 36.00L61.34 35.47L60.64 34.98L59.92 34.52L59.19 34.09L58.43 33.70L57.66 33.34L56.87 33.02L56.07 32.74L55.26 32.49L54.44 32.29L53.61 32.12L52.77 31.99L51.93 31.90L51.09 31.85L50.25 31.84L49.41 31.86L48.57 31.93L47.73 32.03L46.91 32.18L46.09 32.36L45.28 32.57L44.48 32.83L43.70 33.12L42.93 33.45L42.18 33.81L41.45 34.21L40.73 34.64L40.04 35.10L39.37 35.59L38.73 36.11L38.11 36.66L37.52 37.24L36.95 37.85L36.42 38.48L35.92 39.13L35.44 39.81L35.00 40.50L34.59 41.22L34.22 41.95L33.88 42.70L33.58 43.46L33.31 44.23L33.08 45.02L32.88 45.81L32.73 46.61L32.61 47.42L32.52 48.23L32.48 49.04L32.47 49.86L32.50 50.67L32.57 51.48L32.68 52.28L32.82 53.08L33.00 53.87L33.22 54.64L33.47 55.41L33.75 56.17L34.07 56.90L34.43 57.63L34.81 58.33L35.23 59.02L35.68 59.68L36.16 60.32L36.67 60.94L37.20 61.53L37.77 62.10L38.35 62.64L38.96 63.15A2.17 2.17 0 0 0 41.75 59.83Z" fill="var(--li)"/><circle cx="50" cy="50" r="7.17" fill="var(--lc)"/></svg>Nebula</a>
-<a href="#screens">Screens</a>
-<a href="#layouts">Layouts</a>
-<a href="#install">Install</a>
-<a href="#guides">Guides</a>
-<a href="https://github.com/iamSt3el/Nebula">GitHub</a>
-</nav>
-
-<div class="top">
-<div>
-<h1>Nebula</h1>
-<p>A desktop shell for Hyprland, written in Quickshell. It takes its colours from your wallpaper, and most of it can be moved, restyled or turned off.</p>
-</div>
-<div class="cmd" id="install-cmd">
-<div class="row"><code id="line">bash &lt;(curl -fsSL https://raw.githubusercontent.com/iamSt3el/Nebula/master/install.sh)</code><button class="copy" id="copy" type="button">Copy</button></div>
-<small>Arch Linux, Hyprland 0.56 or newer with a Lua config.</small>
-</div>
-</div>
-
-<div id="screens">
-<div class="screen"><img id="shot" src="img/desktop.jpg" width="1920" height="1080" alt=""></div>
-<div class="tabs" role="tablist" aria-label="Screens" id="tabs"></div>
-<p id="cap"></p>
-</div>
-</div>
-
-<section>
-<div class="wrap">
-<h2>What's in it</h2>
-<div class="list">
-<div><b>Colours from your wallpaper</b><span>A Material You palette for the shell, and for kitty, Neovim, tmux and your other apps if you want it.</span></div>
-<div><b>A bar you edit in place</b><span>Put it on any edge, drag items around, change their shape, undo.</span></div>
-<div><b>Dashboard and desktop widgets</b><span>Clocks, weather, music, system load and more, laid out on grids you build yourself.</span></div>
-<div><b>A launcher that does more than apps</b><span>Maths with <code>=</code>, shell commands with <code>&gt;</code>, emoji with <code>:</code> and open windows with <code>w</code>.</span></div>
-<div><b>Lock screen</b><span>Seven animated layouts, and an optional greetd greeter that matches them.</span></div>
-<div><b>The everyday bits</b><span>Notifications, clipboard history, screenshots and recording, Wallhaven search, and your phone over KDE Connect.</span></div>
-</div>
-</div>
-</section>
-
-<section class="band" id="layouts">
-<div class="wrap">
-<h2>Layouts</h2>
-<p class="intro">Save the whole setup as a layout: where the bar sits and what is in it, the desktop widgets, the panel styles and the lock screen. Switch between them in Settings &rsaquo; Layouts, or with Super + Alt + [ and ].</p>
-<div class="lay" id="lay"></div>
-</div>
-</section>
-
-<section id="install">
-<div class="wrap setup">
-<div>
-<h2>One command, then a window</h2>
-<p>The script sets up Quickshell and the fonts, then opens the setup window. Choose what you want there: keep your own Hyprland config or start from ours, the terminal theme, the look, and which features are on. Press Install and it runs while you watch.</p>
-<p><b>Your config stays yours.</b> If you already have a <code>hyprland.lua</code>, Nebula puts its files in <code>~/.config/hypr/nebula/</code> and adds one require line for each. Nothing else is touched.</p>
-<p>Open the same window later with <code>nebula setup</code>.</p>
-<p><b>Updates come to you.</b> When a new version is out you get a notification. Press Update and the same window shows what changed, rebuilds only what needs it and restarts the shell. Your settings, layouts and wallpapers stay as they are.</p>
-</div>
-<img src="img/setup.jpg" width="1120" height="720" alt="The Nebula setup window with cards for system, look, Hyprland, terminal and features, and the install plan on the right">
-</div>
-</section>
-
-<section class="band">
-<div class="wrap cli">
-<div>
-<h2>From the terminal</h2>
-<p>The shell does its background work through one command, and you can use it too.</p>
-</div>
-<pre><code>nebula update               <i># get the latest version</i>
-nebula start                <i># or stop, restart</i>
-nebula wallpaper set ~/wallpaper/forest.png
-nebula scheme set --mode light
-nebula apps                 <i># which apps follow the palette</i>
-nebula doctor               <i># anything missing?</i>
-nebula uninstall</code></pre>
-</div>
-</section>
-
-<section id="guides">
-<div class="wrap">
-<h2>Guides</h2>
-<div class="guides">
-<a href="install.html"><b>Install</b><span>One command, then the setup window.</span></a>
-<a href="updating.html"><b>Updating</b><span>The update notification and <code>nebula update</code>.</span></a>
-<a href="hyprland.html"><b>Hyprland setup</b><span>What Nebula adds to your Hyprland config.</span></a>
-<a href="keybindings.html"><b>Keybindings</b><span>The shortcuts and how to bind your own.</span></a>
-<a href="settings.html"><b>Settings</b><span>What the settings panel covers and where it saves.</span></a>
-<a href="widgets.html"><b>Desktop widgets</b><span>The catalogue and how to place them.</span></a>
-<a href="launcher.html"><b>Launcher</b><span>Five modes, picked by the prefix you type.</span></a>
-<a href="theming.html"><b>Theming other apps</b><span>Your palette in kitty, GTK, Qt, tmux and more.</span></a>
-<a href="filedrop.html"><b>Phone</b><span>Files, links and clipboard over KDE Connect.</span></a>
-<a href="showcase.html"><b>Showcase</b><span>More screenshots of the shell.</span></a>
-<a href="dependencies.html"><b>Dependencies</b><span>The packages and the Python environment.</span></a>
-<a href="troubleshooting.html"><b>Troubleshooting</b><span>Known problems and how to fix them.</span></a>
-</div>
-</div>
-</section>
-
+<main>
+  <h1 class="word" aria-label="Nebula"><span aria-hidden="true">N</span><span aria-hidden="true">e</span><span aria-hidden="true">b</span><span aria-hidden="true">u</span><span aria-hidden="true">l</span><span aria-hidden="true">a</span></h1>
+  <div class="player">
+    <video id="tour" src="tour.mp4" poster="poster.webp" muted loop playsinline preload="auto" aria-label="Tour of the Nebula desktop: switching layouts, the settings app, lock screens and wallpapers"></video>
+    <div class="bar">
+      <button id="play" aria-label="Play" aria-pressed="false"><span class="sym" aria-hidden="true">play_arrow</span></button>
+      <div class="seek"><svg aria-hidden="true"><path class="rest"/><path class="done"/><path class="stem"/></svg><input type="range" min="0" max="97.2" step="0.1" value="0" aria-label="Position in the tour"></div>
+      <span class="time">0:00 / 1:37</span>
+      <button id="full" aria-label="Full screen"><span class="sym" aria-hidden="true">fullscreen</span></button>
+    </div>
+  </div>
+</main>
 <footer>
-<div class="wrap">
-<span>Nebula is free software under the GPL v3.</span>
-<a href="https://github.com/iamSt3el/Nebula">Source on GitHub</a>
-<a href="https://youtu.be/bYuwrP-WTCs">Watch the tour</a>
-<a href="https://quickshell.outfoxxed.me">Built with Quickshell</a>
-</div>
+  <p>Nebula is free software under the GPL v3.</p>
+  <a href="https://github.com/iamSt3el/Nebula" target="_blank" rel="noopener">Source on GitHub</a>
+  <a href="https://github.com/iamSt3el/Nebula/issues" target="_blank" rel="noopener">Report a problem</a>
+  <a href="https://quickshell.outfoxxed.me" target="_blank" rel="noopener">Built with Quickshell</a>
 </footer>
-
 <script>
 {
-const lays=[
-["bottom-bar","Bottom bar","Everything along the bottom edge in separate pills, the dock in the middle, a big clock on the desktop."],
-];
-document.getElementById('lay').innerHTML=lays.map(l=>`<figure><img src="img/layout-${l[0]}.jpg" width="1600" height="900" loading="lazy" alt="The ${l[1]} layout: ${l[2]}"><figcaption><b>${l[1]}</b>${l[2]}</figcaption></figure>`).join('');
-const shots=[
-["Desktop","desktop","The bar, dock and a few desktop widgets. Every colour here came from the wallpaper."],
-["Launcher","launcher","The launcher in its Palette style."],
-["Dashboard","dash-poster","The dashboard in its Poster layout."],
-["Music","music","The music panel."],
-["Settings","settings-theme","Settings, on the Appearance page."],
-["Edit mode","edit","Edit mode: pick an edge for the bar, then drag things where you want them."]
-];
-const tabs=document.getElementById('tabs'),img=document.getElementById('shot'),cap=document.getElementById('cap');
-tabs.innerHTML=shots.map((s,i)=>`<button type="button" role="tab" id="t-${s[1]}" aria-selected="${i===0}" tabindex="${i===0?0:-1}">${s[0]}</button>`).join('');
-const btns=[...tabs.children];
-let cur=0;
-function show(i,focus){
-  i=(i+shots.length)%shots.length;
-  btns.forEach((b,j)=>{b.setAttribute('aria-selected',j===i);b.tabIndex=j===i?0:-1});
-  if(focus)btns[i].focus();
-  cap.textContent=shots[i][2];
-  img.alt=shots[i][2];
-  if(i===cur&&img.src.includes(shots[i][1]))return;
-  cur=i;
-  img.classList.add('out');
-  const n=new Image();n.src='img/'+shots[i][1]+'.jpg';
-  n.onload=()=>{img.src=n.src;img.classList.remove('out')};
-}
-btns.forEach((b,i)=>b.addEventListener('click',()=>show(i)));
-tabs.addEventListener('keydown',e=>{
-  if(e.key==='ArrowRight'){e.preventDefault();show(cur+1,true)}
-  if(e.key==='ArrowLeft'){e.preventDefault();show(cur-1,true)}
-});
-show(0);
-setTimeout(()=>shots.slice(1).forEach(s=>{new Image().src='img/'+s[1]+'.jpg'}),1200);
-const copy=document.getElementById('copy');
-copy.addEventListener('click',async()=>{
-  try{await navigator.clipboard.writeText(document.getElementById('line').textContent);copy.textContent='Copied'}
-  catch(e){copy.textContent='Select it'}
-  setTimeout(()=>copy.textContent='Copy',1600);
-});
+  const $ = s => document.querySelector(s);
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const word = $(".word"), letters = [...word.children];
+  const base = [150, 92, 136, 112, 60, 142], stops = [25, 60, 100, 125, 151];
+  let advances = [], widths = base.map(() => 60), vel = base.map(() => 0), goal = widths.slice(), frame = 0, boost = -1;
+  const setW = (el, w) => el.style.setProperty("--wd", Math.min(151, Math.max(25, w)).toFixed(1));
+  const measure = () => {
+    advances = letters.map(el => stops.map(w => { setW(el, w); return el.getBoundingClientRect().width; }));
+    letters.forEach((el, i) => setW(el, widths[i]));
+  };
+  const adv = (i, w) => {
+    let k = 1;
+    while (k < stops.length - 1 && w > stops[k]) k++;
+    return advances[i][k - 1] + (advances[i][k] - advances[i][k - 1]) * (w - stops[k - 1]) / (stops[k] - stops[k - 1]);
+  };
+  const fit = want => {
+    const at = d => want.map((w, i) => Math.min(151, Math.max(25, i === boost ? w : w + d)));
+    let lo = -130, hi = 130;
+    for (let n = 0; n < 24; n++) {
+      const mid = (lo + hi) / 2;
+      at(mid).reduce((s, w, i) => s + adv(i, w), 0) > word.clientWidth ? hi = mid : lo = mid;
+    }
+    return at(lo);
+  };
+  const spring = () => {
+    frame = 0;
+    let busy = false;
+    widths = widths.map((w, i) => {
+      vel[i] = (vel[i] + (goal[i] - w) * .085) * .8;
+      if (Math.abs(vel[i]) > .04 || Math.abs(goal[i] - w) > .1) busy = true;
+      return w + vel[i];
+    });
+    if (!busy) widths = goal.slice();
+    letters.forEach((el, i) => setW(el, widths[i]));
+    if (busy) frame = requestAnimationFrame(spring);
+  };
+  const stretch = now => {
+    if (!advances.length) return;
+    goal = fit(base.map((w, i) => i === boost ? 151 : w));
+    if (now || calm.matches) { widths = goal.slice(); vel = vel.map(() => 0); letters.forEach((el, i) => setW(el, widths[i])); }
+    else if (!frame) frame = requestAnimationFrame(spring);
+  };
+  letters.forEach((el, i) => el.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") { boost = i; stretch(); } }));
+  word.addEventListener("pointerleave", () => { boost = -1; stretch(); });
+  document.fonts.load('900 100px "Google Sans Flex"', "Nebula").catch(() => {}).then(() => { measure(); stretch(); });
+
+  const video = $("#tour"), play = $("#play"), seek = $(".seek input"), box = $(".seek"), time = $(".time");
+  const [rest, done, stem] = $(".seek svg").children;
+  let height = 0, phase = 0, before = 0, ticking = 0;
+  const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  const length = () => video.duration || 97.2;
+  const draw = () => {
+    const W = box.clientWidth - 6, x = 3 + W * video.currentTime / length(), y = 24;
+    let d = `M3 ${(y + Math.sin(phase) * height).toFixed(2)}`;
+    for (let p = 5; p < x - 9; p += 2) d += `L${p} ${(y + Math.sin((p - 3) / 6.4 + phase) * height * Math.min(1, (x - 9 - p) / 14)).toFixed(2)}`;
+    done.setAttribute("d", x > 14 ? d : "");
+    rest.setAttribute("d", x < W - 9 ? `M${x + 9} ${y}H${W + 3}` : "");
+    stem.setAttribute("d", `M${x} 10V38`);
+    const label = `${clock(video.currentTime)} / ${clock(length())}`;
+    if (time.textContent !== label) time.textContent = label;
+    if (document.activeElement !== seek || !video.paused) seek.value = video.currentTime;
+    seek.setAttribute("aria-valuetext", label.replace("/", "of"));
+  };
+  const tick = now => {
+    const dt = Math.min(50, now - before);
+    before = now;
+    const want = video.paused || calm.matches ? 0 : 4;
+    height += (want - height) * Math.min(1, dt / 110);
+    if (!calm.matches) phase -= dt * .0045;
+    draw();
+    ticking = !video.paused || height > .05 ? requestAnimationFrame(tick) : 0;
+  };
+  const wake = () => { if (!ticking) { before = performance.now(); ticking = requestAnimationFrame(tick); } };
+  const show = () => {
+    const on = !video.paused;
+    play.setAttribute("aria-pressed", on);
+    play.setAttribute("aria-label", on ? "Pause" : "Play");
+    play.firstElementChild.textContent = on ? "pause" : "play_arrow";
+    wake();
+  };
+  const flip = () => video.paused ? video.play().catch(() => {}) : video.pause();
+  play.addEventListener("click", flip);
+  video.addEventListener("click", flip);
+  for (const e of ["play", "pause"]) video.addEventListener(e, show);
+  for (const e of ["seeked", "loadedmetadata"]) video.addEventListener(e, () => { seek.max = length(); wake(); });
+  let whole = null;
+  const jump = async to => {
+    const range = video.seekable;
+    if (!whole && video.readyState && (!range.length || range.end(range.length - 1) < 1)) {
+      whole = fetch(video.currentSrc, { cache: "no-store" }).then(r => r.arrayBuffer()).then(b => new Promise(ok => {
+        const on = !video.paused;
+        video.addEventListener("loadedmetadata", () => { if (on) flip(); ok(); }, { once: true });
+        video.src = URL.createObjectURL(new Blob([b], { type: "video/mp4" }));
+      })).catch(() => {});
+    }
+    await whole;
+    video.currentTime = to;
+    wake();
+  };
+  seek.addEventListener("input", () => jump(+seek.value));
+  $("#full").addEventListener("click", () => {
+    const go = video.requestFullscreen || video.webkitEnterFullscreen;
+    if (go) Promise.resolve(go.call(video)).catch(() => {});
+  });
+  document.addEventListener("fullscreenchange", () => { video.controls = document.fullscreenElement === video; });
+  new ResizeObserver(() => { draw(); if (advances.length) { measure(); stretch(true); } }).observe(box);
+  draw();
+  if (!calm.matches) video.play().catch(() => {});
 }
 </script>
 </body>
