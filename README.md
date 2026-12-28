@@ -14,11 +14,9 @@ A Material You desktop shell for Hyprland, built with [Quickshell](https://quick
 [![Tour](https://img.shields.io/badge/watch-the%20tour-9ed49d?style=flat-square&logo=youtube&logoColor=white&labelColor=1a1c19)](https://youtu.be/aURS79IFEs8)
 [![Website](https://img.shields.io/badge/website-iamst3el.github.io%2FNebula-9ed49d?style=flat-square&labelColor=1a1c19)](https://iamst3el.github.io/Nebula/)
 
-**[Website](https://iamst3el.github.io/Nebula/)** · [Install](#install) · [Command line](#command-line) · [Theming apps](#theming-other-apps)
+**[Website](https://iamst3el.github.io/Nebula/)** · [Install](#install) · [Guides](#guides) · [Command line](#command-line) · [Theming apps](#theming-other-apps)
 
 <br>
-
-<img src="assets/showcase/desktop.jpg" alt="Nebula on Hyprland: the bar and dock along the bottom edge, a big clock on the left and widgets for the calendar, music, disk, CPU, weather and word of the day, over a mountain lake at sunset" width="100%">
 
 <img src="assets/showcase/desktop-blossom.jpg" alt="Nebula in a light theme: the bar along the bottom edge with workspaces, the dock and status items, a now-playing pill at the top, a big two-tone clock on the left and widgets for the calendar, music, disk, CPU and weather, over a pink blossom tree under a blue sky" width="100%">
 
@@ -27,11 +25,14 @@ A Material You desktop shell for Hyprland, built with [Quickshell](https://quick
 ## What's inside
 
 - **Colours from your wallpaper.** A Material You palette for the shell, and for your other apps if you want it.
-- **A bar and dock you edit in place.** Any screen edge, drag items around, undo.
-- **Dashboard and desktop widgets** laid out on grids you build yourself.
+- **Zero-G, the edit mode.** Press `Super + Shift + E` and drag the bar, dock and widgets around on the screen itself. Any edge works, and you can undo.
+- **Dashboard and desktop widgets** for time, weather, music and your machine, on grids you build yourself.
 - **Launcher** for apps, maths (`=`), shell commands (`>`), emoji (`:`) and open windows (`w`).
-- **Lock screen** with seven animated layouts, and an optional greetd greeter.
-- **Everyday tools:** notifications, clipboard history, screenshots and recording, a wallpaper browser with Wallhaven search, and your phone over KDE Connect: a Phone panel for files, links and clipboard, plus bar items for its battery, notifications and calls.
+- **Lock screen** with five animated layouts, and an optional greetd greeter.
+- **Screen capture** of an area, a window or the whole screen, as a picture or a recording. There is a colour picker, and you can copy text straight off the screen.
+- **Wallpaper gallery** for your own pictures and videos, with Wallhaven search and downloads.
+- **Your phone over KDE Connect:** files, links and clipboard in a panel, and its battery, notifications and calls in the bar.
+- **Notifications and clipboard history.**
 
 ## Install
 
@@ -98,6 +99,12 @@ You can also update yourself:
 Your settings, layouts, wallpapers and your own `hyprland.lua` stay as they are. If you
 have edited files inside the Nebula folder, the update stops and tells you to commit or
 stash them first.
+
+## Guides
+
+- **Start here:** [Install](https://iamst3el.github.io/Nebula/install.html), [Hyprland setup](https://iamst3el.github.io/Nebula/hyprland.html), [Keybindings](https://iamst3el.github.io/Nebula/keybindings.html), [Settings](https://iamst3el.github.io/Nebula/settings.html)
+- **Make it yours:** [Desktop widgets](https://iamst3el.github.io/Nebula/widgets.html), [Launcher](https://iamst3el.github.io/Nebula/launcher.html), [Theming other apps](https://iamst3el.github.io/Nebula/theming.html), [Phone](https://iamst3el.github.io/Nebula/filedrop.html)
+- **Keep it running:** [Updating](https://iamst3el.github.io/Nebula/updating.html), [Dependencies](https://iamst3el.github.io/Nebula/dependencies.html), [Troubleshooting](https://iamst3el.github.io/Nebula/troubleshooting.html)
 
 ## Command line
 
