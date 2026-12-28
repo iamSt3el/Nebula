@@ -22,9 +22,19 @@ TMUX_HOOK = (
     'done'
 )
 
-GTK3_HOOK = ('gsettings set org.gnome.desktop.interface gtk-theme "" && '
+GTK3_THEMES = ["adw-gtk3", "adw-gtk3-dark"]
+GTK3_SYSTEM = [Path("/usr/share/themes"), Path("/usr/local/share/themes")]
+GTK3_USER = HOME / ".local" / "share" / "themes"
+GTK3_CSS = HOME / ".config" / "gtk-3.0" / "gtk.css"
+GTK3_IMPORT = '@import url("nebula-colors.css");'
+
+GTK3_HOOK = ('gsettings set org.gnome.desktop.interface color-scheme "prefer-${NEBULA_MODE:-dark}"; '
+             'gsettings set org.gnome.desktop.interface gtk-theme "" && '
              'gsettings set org.gnome.desktop.interface gtk-theme '
              '"adw-gtk3$([ "${NEBULA_MODE:-dark}" = dark ] && echo -dark)"')
+
+QT_HOOK = ('for d in qt6ct qt5ct; do D="$HOME/.config/$d"; '
+           '[ -d "$D" ] && touch "$D/.nebula-reload" && rm -f "$D/.nebula-reload"; done')
 
 HYPR_HOOK = (
     'F="$HOME/.config/hypr/lua/colors.lua"; '
@@ -58,13 +68,14 @@ APPS = [
      "files": [{"input": "hyprland-colors.conf", "output": ".config/hypr/colors.conf"},
                {"input": "hyprland-colors.lua", "output": ".config/hypr/lua/colors.lua", "needs": ".config/hypr/lua"}],
      "hook": HYPR_HOOK},
-    {"id": "gtk3", "name": "GTK 3", "group": "desktop", "libs": ["libgtk-3.so.0"], "whole": True,
+    {"id": "gtk3", "name": "GTK 3", "group": "desktop", "libs": ["libgtk-3.so.0"], "whole": True, "gtk3": True,
      "files": [{"input": "gtk-colors.css", "output": ".config/gtk-3.0/gtk.css"}], "hook": GTK3_HOOK},
     {"id": "gtk4", "name": "GTK 4", "group": "desktop", "libs": ["libgtk-4.so.1"], "whole": True,
      "files": [{"input": "gtk4-colors.css", "output": ".config/gtk-4.0/gtk.css"}]},
     {"id": "qt", "name": "Qt5ct and Qt6ct", "group": "desktop", "bins": ["qt6ct", "qt5ct"],
      "files": [{"input": "qt-colors.conf", "output": ".config/qt6ct/colors/matugen.conf", "bins": ["qt6ct"]},
-               {"input": "qt-colors.conf", "output": ".config/qt5ct/colors/matugen.conf", "bins": ["qt5ct"]}]},
+               {"input": "qt-colors.conf", "output": ".config/qt5ct/colors/matugen.conf", "bins": ["qt5ct"]}],
+     "hook": QT_HOOK},
     {"id": "papirus", "name": "Papirus folders", "group": "desktop", "bins": ["papirus-folders"],
      "papirus": True, "note": "folder colour nearest to primary"},
     {"id": "firefox", "name": "Firefox and Zen", "group": "apps", "bins": ["pywalfox"],
@@ -118,7 +129,63 @@ def obsidian_vaults():
     return out
 
 
+def gtk3_system_theme():
+    for d in GTK3_SYSTEM:
+        if all((d / n / "gtk-3.0" / "gtk.css").is_file() for n in GTK3_THEMES):
+            return d
+    return None
+
+
+def gtk3_live() -> bool:
+    if not gtk3_system_theme():
+        return False
+    for n in GTK3_THEMES:
+        if not (GTK3_USER / n).exists():
+            continue
+        try:
+            if GTK3_IMPORT not in (GTK3_USER / n / "gtk-3.0" / "gtk.css").read_text():
+                return False
+        except OSError:
+            return False
+    return True
+
+
+def gtk3_old_css(manifest: dict) -> str:
+    if not GTK3_CSS.is_file():
+        return ""
+    if not is_user_file(GTK3_CSS, manifest):
+        return "nebula"
+    try:
+        return "user" if "@define-color" in GTK3_CSS.read_text() else ""
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def gtk3_prepare(manifest: dict) -> int:
+    base = gtk3_system_theme()
+    for n in GTK3_THEMES:
+        src = base / n / "gtk-3.0"
+        out = GTK3_USER / n / "gtk-3.0"
+        out.mkdir(parents=True, exist_ok=True)
+        for name in ("gtk.css", "gtk-dark.css"):
+            ref = src / name if (src / name).is_file() else src / "gtk.css"
+            text = f'@import url("{ref}");\n{GTK3_IMPORT}\n'
+            path = out / name
+            if not path.is_file() or path.read_text() != text:
+                path.write_text(text)
+    old = gtk3_old_css(manifest)
+    if old == "user":
+        shutil.copy2(GTK3_CSS, _free_backup(GTK3_CSS), follow_symlinks=True)
+    if old:
+        GTK3_CSS.unlink()
+        manifest.pop(str(GTK3_CSS), None)
+    return int(old == "user")
+
+
 def targets(app):
+    if app.get("gtk3") and gtk3_live():
+        return [(TEMPLATES / f["input"], GTK3_USER / n / "gtk-3.0" / "nebula-colors.css")
+                for f in app["files"] for n in GTK3_THEMES]
     out = []
     for f in app.get("files", []):
         if f.get("bins") and not which(f["bins"]):
@@ -227,7 +294,8 @@ def detect_one(app, manifest):
         installed = False
         hint = "No Obsidian vault found"
     paths = [t[1] for t in tg]
-    note = app.get("note") or (pretty(paths[0]) if len(paths) == 1 else
+    live = bool(app.get("gtk3")) and installed and gtk3_live()
+    note = app.get("note") or (pretty(GTK3_USER / GTK3_THEMES[0]) if live else pretty(paths[0]) if len(paths) == 1 else
                                f"{len(paths)} vaults" if app.get("vaults") and paths else
                                ", ".join(pretty(p) for p in paths))
     return {
@@ -239,7 +307,8 @@ def detect_one(app, manifest):
         "hint": hint,
         "note": note,
         "targets": [pretty(p) for p in paths],
-        "replacesFile": bool(app.get("whole")) and any(is_user_file(p, manifest) for p in paths),
+        "replacesFile": gtk3_old_css(manifest) == "user" if live else
+                        bool(app.get("whole")) and any(is_user_file(p, manifest) for p in paths),
     }
 
 

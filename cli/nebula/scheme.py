@@ -557,6 +557,12 @@ def _apply_app_templates(our_colors: dict, wallpaper: str, enabled=None) -> None
             continue
 
         written, backups, errors, current = 0, 0, [], 0
+        if app.get("gtk3") and theme_apps.gtk3_live():
+            try:
+                backups += theme_apps.gtk3_prepare(manifest)
+            except Exception as e:
+                print(f"[gen_colors] ERROR {name}: {e}", file=sys.stderr)
+                errors.append(str(e))
         for input_path, output_path in theme_apps.targets(app):
             if not input_path.exists():
                 print(f"[gen_colors] skip {name}: template not found ({input_path})", flush=True)
@@ -1059,6 +1065,40 @@ def _write_alt(image_path: str, raw_variant: str, variant: str, is_dark: bool,
         print(f"[gen_colors] alt palette skipped: {e}", file=sys.stderr)
 
 
+def _gtk4_vars(rendered: str) -> str:
+    out = []
+    for name, value in re.findall(r"^@define-color\s+(\w+)\s+(.+?);", rendered, re.M):
+        value = re.sub(r"^@(\w+)$", lambda m: f"var(--{m.group(1).replace('_', '-')})", value.strip())
+        out.append(f"    --{name.replace('_', '-')}: {value};")
+    return "\n".join(out)
+
+
+def _sync_gtk4_modes(our_colors: dict, enabled=None) -> None:
+    app = theme_apps.BY_ID["gtk4"]
+    if (enabled is not None and "gtk4" not in enabled) or not theme_apps.is_installed(app):
+        return
+    try:
+        alt = json.loads(ALT_PATH.read_text())
+        if alt.get("altFor", {}).get("source") != our_colors.get("sourceWallpaper") or _is_dark(alt) == _is_dark(our_colors):
+            return
+        manifest = theme_apps.load_manifest()
+        for input_path, output_path in theme_apps.targets(app):
+            if not input_path.exists() or theme_apps.is_user_file(output_path, manifest):
+                continue
+            template = input_path.read_text()
+            text = _render_template(template, _build_matugen_dict(our_colors), "")
+            for colors in (our_colors, alt):
+                mode = "dark" if _is_dark(colors) else "light"
+                rendered = _render_template(template, _build_matugen_dict(colors), "").strip()
+                text += (f"\n@media (prefers-color-scheme: {mode}) {{\n{rendered}\n"
+                         f"  :root {{\n{_gtk4_vars(rendered)}\n  }}\n}}\n")
+            _atomic_write(output_path, text)
+            theme_apps.record(output_path, text, manifest)
+        theme_apps.save_manifest(manifest)
+    except Exception as e:
+        print(f"[gen_colors] gtk4 light and dark skipped: {e}", file=sys.stderr)
+
+
 def _flag(name: str, default: str) -> str:
     if name in sys.argv[4:]:
         idx = sys.argv.index(name)
@@ -1088,6 +1128,7 @@ def _apps_only() -> None:
         enabled = theme_apps.enabled_ids()
     mode = sys.argv[sys.argv.index("--mode") + 1] if "--mode" in sys.argv[:-1] else "dark"
     _apply_app_templates(our_colors, our_colors.get("wallpaper", ""), enabled)
+    _sync_gtk4_modes(our_colors, enabled)
     _sync_papirus_colors(our_colors.get("primary", ""), mode, "--keep-icon-theme" in sys.argv, enabled)
     print("[theme-app] done", flush=True)
 
@@ -1132,6 +1173,7 @@ def main() -> None:
         _sync_papirus_colors(our_colors["primary"], mode,
                              keep_icons or _kindle_setting("kindleGreyIcons", True), enabled)
         _write_alt(image_path, raw_variant, variant, is_dark, {}, display_path, source_path)
+        _sync_gtk4_modes(our_colors, enabled)
         return
 
     try:
@@ -1151,6 +1193,7 @@ def main() -> None:
         preset_mode = "dark" if our_colors.get("presetIsDark", is_dark) else "light"
         _sync_papirus_colors(our_colors["primary"], preset_mode, keep_icons, enabled)
         _write_alt(image_path, raw_variant, variant, is_dark, theme_section, display_path, source_path)
+        _sync_gtk4_modes(our_colors, enabled)
         return
 
     if image_missing:
@@ -1176,6 +1219,7 @@ def main() -> None:
         _apply_fonts(enabled)
         _sync_papirus_colors(our_colors.get("primary", ""), mode, keep_icons, enabled)
         _write_alt(image_path, raw_variant, variant, is_dark, theme_section, display_path, source_path, img_hash)
+        _sync_gtk4_modes(our_colors, enabled)
         return
 
     # ── Medium path: primary HCT cached ───────────────────────────────────
@@ -1220,6 +1264,7 @@ def main() -> None:
     _apply_fonts(enabled)
     _sync_papirus_colors(our_colors.get("primary", ""), mode, keep_icons, enabled)
     _write_alt(image_path, raw_variant, variant, is_dark, theme_section, display_path, source_path, img_hash)
+    _sync_gtk4_modes(our_colors, enabled)
 
 
 if __name__ == "__main__":
