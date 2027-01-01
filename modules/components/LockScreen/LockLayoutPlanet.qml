@@ -473,6 +473,7 @@ Item {
         opacity: root.sideIn
         u: root.u
         box: 64
+        cfg: root.cfg
         greeter: root.greeter
         preview: root.preview
     }

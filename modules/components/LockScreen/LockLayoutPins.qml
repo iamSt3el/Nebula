@@ -160,7 +160,11 @@ Item {
     onExitingChanged: if (root.exiting)
         root.poking = false
 
-    Component.onCompleted: if (!root.preview) root.stir()
+    Component.onCompleted: {
+        root._built = true
+        if (!root.preview)
+            root.stir()
+    }
 
     Connections {
         target: root.context
@@ -191,6 +195,15 @@ Item {
         exiting: root.exiting
         inMs: 1900
         outMs: 920
+    }
+
+    property bool _built: false
+    property bool _linked: false
+
+    Connections {
+        target: root.Window.window
+        enabled: root._built && !root._linked
+        function onFrameSwapped() { root._linked = true }
     }
 
     ClockParts { id: clock }
@@ -329,9 +342,9 @@ Item {
         layer.textureSize: Qt.size(root.cols, root.rows)
         layer.format: ShaderEffectSource.RGBA16F
 
-        property var depth: depthMap
-        property var tone: toneMap
-        property var marks: markMap
+        property var depth: root._linked ? depthMap : null
+        property var tone: root._linked ? toneMap : null
+        property var marks: root._linked ? markMap : null
         property size grid: Qt.size(root.cols, root.rows)
         property point poke: Qt.point(root.pokeX, root.pokeY)
         property real press: root.press
@@ -353,12 +366,12 @@ Item {
     ShaderEffect {
         id: board
         anchors.fill: parent
-        visible: opacity > 0 && toneImage.status === Image.Ready
+        visible: opacity > 0 && root._linked && toneImage.status === Image.Ready
         opacity: root.mix
         blending: root.mix < 1
 
-        property var pins: heights
-        property var tone: toneMap
+        property var pins: root._linked ? heights : null
+        property var tone: root._linked ? toneMap : null
         property size span: Qt.size(root.width / root.cell, root.height / root.cell)
         property size grid: Qt.size(root.cols, root.rows)
         property point lean: Qt.point(root.leanX, root.leanY)
@@ -430,6 +443,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             u: root.u
             box: 60
+            cfg: root.cfg
             greeter: root.greeter
             preview: root.preview
         }

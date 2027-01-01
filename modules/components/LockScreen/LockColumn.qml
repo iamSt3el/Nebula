@@ -74,6 +74,7 @@ Column {
 
         LockWho {
             u: root.u
+            cfg: root.cfg
             greeter: root.greeter
             preview: root.preview
         }

@@ -370,7 +370,7 @@ Item {
                 fillMode: Image.PreserveAspectCrop
                 sourceSize.width: root.preview ? 960 : 1920
                 sourceSize.height: root.preview ? 540 : 1080
-                asynchronous: false
+                asynchronous: root.preview
                 cache: true
                 smooth: true
             }

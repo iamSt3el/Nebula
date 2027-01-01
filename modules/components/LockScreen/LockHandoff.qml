@@ -89,7 +89,7 @@ QtObject {
         }))
         if (parts.length === 0)
             return null
-        return { parts: parts, box: box, fade: kind === "music", wall: root.wallFor(mon, scr.width) }
+        return { parts: parts, tuck: kind === "music" ? null : host.sink?.cutInfo() ?? null, box: box, fade: kind === "music", wall: root.wallFor(mon, scr.width) }
     }
 
     function capture(kinds) {
@@ -100,6 +100,7 @@ QtObject {
         }
         root.source = {
             parts: found.reduce((all, f) => all.concat(f.parts), []),
+            tuck: found.find(f => f.tuck !== null)?.tuck ?? null,
             boxes: found.filter(f => f.box !== null).map(f => ({ rect: f.box, fade: f.fade })),
             wall: found[0].wall
         }

@@ -80,8 +80,15 @@ Scope {
 
             onSelectedWsIdChanged: win.pickIndex = -1
 
-            function grabBar() {
+            function dropBar() {
+                const shot = win.barShot
                 win.barShot = null
+                if (shot)
+                    shot.destroy()
+            }
+
+            function grabBar() {
+                win.dropBar()
                 win.barPending = false
                 const bar = ServiceGaps.barItem
                 if (!bar || !bar.visible || bar.width <= 0 || (bar.QsWindow.window?.screen?.name ?? "") !== (win.screen?.name ?? ""))
@@ -433,7 +440,7 @@ Scope {
             }
 
             function finishClose() {
-                win.barShot = null
+                win.dropBar()
                 win.barPending = false
                 if (GlobalStates.overviewOpen)
                     GlobalStates.overviewOpen = false
@@ -1172,7 +1179,7 @@ Scope {
                 property var toplevel: null
                 property int targetWsId: -1
 
-                readonly property string appId: ghost.toplevel?.wayland?.appId ?? ""
+                readonly property string appId: ServiceApps.toplevelAppId(ghost.toplevel?.wayland)
                 readonly property string title: ghost.toplevel?.title ?? ""
                 readonly property int sourceWsId: ghost.toplevel?.workspace?.id ?? -1
 

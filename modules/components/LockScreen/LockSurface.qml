@@ -26,7 +26,7 @@ Item {
     readonly property Item layoutItem: layoutLoader.item
     readonly property bool _desk: deskImage.status === Image.Ready
     readonly property var _entry: LockCatalog.entry(root.variantStyle)
-    readonly property bool _clearing: !root.greeter && root._desk && (root._entry.clear === true || (root._entry.clearHand === true && root.handing))
+    readonly property bool _clearing: !root.greeter && root._desk && root._entry.clear === true
     readonly property bool _bare: root._clearing && root._entry.bareWall === true
     readonly property bool _deskBlur: root._entry.deskBlur !== false && !root._clearing
     readonly property int _deskFade: root._entry.deskFade ?? 460
@@ -41,7 +41,6 @@ Item {
     property bool _flying: false
     property bool _faces: false
     property real flyPos: 0
-    property real _artTurn: 0
     property bool _leaving: false
     property real clear: 0
     property real barOut: 0
@@ -57,7 +56,7 @@ Item {
     readonly property real _zoom: {
         const s = root._src.hours
         const d = root._dst.hours
-        return s && d ? Math.max(1, Math.min(4, d.height / Math.max(1, s.height))) : 3.5
+        return s && d ? Math.max(1, Math.min(4, d.height / Math.max(1, s.height))) : root._flightStyle === "sink" ? 1 : 3.5
     }
     readonly property var _copyRoles: !(root.handing && root._faces && root._targets) ? []
         : (root._targets.restyle === true ? ["hours", "colon", "minutes", "date"].filter(r => root._targets[r] && (r !== "date" || root._hasDate)) : [])
@@ -274,6 +273,10 @@ Item {
         return Qt.rect(x, y, item.width, item.height)
     }
 
+    readonly property var _clockRoles: ["hours", "minutes", "colon", "date"]
+    readonly property var _tuck: handoff.source ? (handoff.source.tuck ?? null) : null
+    readonly property real _tuckK: root._tuck ? root._tuck.keep * (1 - root.ramp(0, 0.16, root.flyPos)) : 0
+
     LockHandoff {
         id: handoff
         shellScreen: root.shellScreen
@@ -296,7 +299,6 @@ Item {
         handEnter.stop()
         handGuard.stop()
         root._leaving = true
-        root._artTurn = root._artPart && layoutLoader.item ? (layoutLoader.item.artTurn ?? 0) : 0
         exitAnim.start()
         if (root.handing)
             handExit.start()
@@ -651,10 +653,47 @@ Item {
             }
         }
 
-        Repeater {
-            model: root._faces ? handoff.source.parts : []
+        Item {
+            id: tuckFaces
+            anchors.fill: parent
+            layer.enabled: root._tuckK > 0.001
+            layer.effect: ShaderEffect {
+                property vector4d rect: Qt.vector4d(0, 0, 1, 1)
+                property vector4d view: root._tuck ? root._tuck.view : Qt.vector4d(0, 0, 1, 1)
+                property vector4d pick: root._tuck ? root._tuck.pick : Qt.vector4d(0, 0, 0, 0)
+                property vector2d aim: Qt.vector2d(0.5, 0.5)
+                property vector2d shift: Qt.vector2d(0, 0)
+                property real zoom: 1
+                property real depthMix: 0
+                property real keep: root._tuckK
+                property var mask: tuckMask
+                property var depthTex: tuckMask
+                fragmentShader: Qt.resolvedUrl(Quickshell.shellPath("shaders/qsb/wallgap.frag.qsb"))
+            }
 
-            delegate: Loader {
+            Repeater {
+                model: root._faces ? handoff.source.parts.filter(p => root._clockRoles.indexOf(p.role) >= 0) : []
+                delegate: faceDelegate
+            }
+        }
+
+        Image {
+            id: tuckMask
+            visible: false
+            source: root._tuck ? root._tuck.mask : ""
+            asynchronous: false
+            cache: true
+        }
+
+        Repeater {
+            model: root._faces ? handoff.source.parts.filter(p => root._clockRoles.indexOf(p.role) < 0) : []
+            delegate: faceDelegate
+        }
+
+        Component {
+            id: faceDelegate
+
+            Loader {
                 id: face
                 required property var modelData
                 readonly property string role: face.modelData.role
@@ -699,7 +738,6 @@ Item {
             }
 
             sourceComponent: LockShapeImage {
-                rotation: root._artTurn * root.ramp(0.3, 1, root.flyPos)
                 source: root._artPart ? root._artPart.url : ""
                 sourceSize: 1024
                 shapeName: artFly.st && artFly.st.shape > 0.45 ? (root._targets ? (root._targets.artShape ?? "cookie12") : "cookie12")

@@ -93,9 +93,14 @@ function arc(pos, leaving, S, D) {
     const L = leaving
     const out = { reveal: ramp(0.94, 0.995, pos) }
     if (S.hours && D.hours && S.minutes && D.minutes) {
-        const hx = phase(pos, 0.08, 0.94, standard, L)
-        const H = arcRect(S.hours, D.hours, hx, hx, phase(pos, 0.08, 1, soft, L))
-        const M = arcRect(S.minutes, D.minutes, phase(pos, 0, 0.84, decel, L), phase(pos, 0, 0.86, late, L), phase(pos, 0.02, 0.9, soft, L))
+        const lead = !!S.colon && D.hours.x < S.hours.x
+        const first = (s, d) => arcRect(s, d, phase(pos, 0, 0.84, decel, L), phase(pos, 0, 0.86, late, L), phase(pos, 0.02, 0.9, soft, L))
+        const second = (s, d) => {
+            const x = phase(pos, 0.08, 0.94, standard, L)
+            return arcRect(s, d, x, x, phase(pos, 0.08, 1, soft, L))
+        }
+        const H = (lead ? first : second)(S.hours, D.hours)
+        const M = (lead ? second : first)(S.minutes, D.minutes)
         out.hours = { rect: H, face: 1 - ramp(0.24, 0.38, pos), copy: ramp(0.22, 0.36, pos) }
         out.minutes = { rect: M, face: 1 - ramp(0.18, 0.32, pos), copy: ramp(0.16, 0.3, pos) }
         if (D.colon) {
@@ -115,7 +120,29 @@ function arc(pos, leaving, S, D) {
     return out
 }
 
-function music(pos, leaving, S, D) {
+function sink(pos, leaving, S, D) {
+    const L = leaving
+    const out = { reveal: ramp(0.93, 0.995, pos) }
+    const u = clamp(pos / 0.52)
+    const fall = (i) => {
+        const v = clamp((u - 0.1 * i) / 0.9)
+        return L ? 1 - bez(1 - v, decel) : bez(v, [0.5, 0.0, 0.85, 0.5])
+    }
+    for (const [role, i] of [["hours", 0], ["minutes", 1]]) {
+        const s = S[role]
+        if (!s)
+            continue
+        const g = fall(i)
+        out[role] = { rect: box(s.x, s.y + g * (260 + s.height * 0.6), s.width, s.height), face: 1 - ramp(0.45, 1, g), copy: 0 }
+    }
+    if (S.date && D.date)
+        out.date = { rect: leftRect(S.date, D.date, phase(pos, 0.12, 0.96, standard, L)), face: 1 - ramp(0.4, 0.62, pos), copy: ramp(0.42, 0.64, pos) }
+    else if (S.date)
+        out.date = staticDate(S.date, pos, L)
+    return out
+}
+
+function music(pos, leaving, S, D, lag) {
     const L = leaving
     const out = { reveal: ramp(0.93, 0.995, pos) }
     const face = 1 - ramp(0.95, 1, pos)
@@ -135,16 +162,16 @@ function music(pos, leaving, S, D) {
         }
     }
     line("title", 0.06, 0.9)
-    line("artist", 0.12, 0.96)
+    line("artist", 0.06 + lag, 0.9 + lag)
     return out
 }
 
 function plan(style, pos, leaving, S, D) {
-    if (style === "music")
-        return music(pos, leaving, S, D)
-    const out = style === "arc" ? arc(pos, leaving, S, D) : glide(pos, leaving, S, D)
+    const out = style === "arc" ? arc(pos, leaving, S, D) : style === "sink" ? sink(pos, leaving, S, D) : glide(pos, leaving, S, D)
+    if (S.colon && !(out.colon && out.colon.copy > 0))
+        out.colon = { rect: S.colon, face: 1 - phase(pos, 0, 0.22, standard, leaving), copy: 0 }
     if (S.art || S.title || S.artist) {
-        const m = music(pos, leaving, S, D)
+        const m = music(pos, leaving, S, D, style === "sink" ? 0 : 0.06)
         for (const role of ["art", "title", "artist"])
             if (m[role])
                 out[role] = m[role]

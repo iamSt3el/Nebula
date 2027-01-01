@@ -11,18 +11,33 @@ Scope {
     id: root
 
     property bool screenLocked: false
+    readonly property bool wordsReady: LockCatalog.normalize(SettingsConfig.lockscreen?.layout) === "words" && ServiceLockWords.scene !== null
     property bool startAnimation: false
     property bool capturing: false
     property var deskShots: ({})
-    property var barShot: null
+    property url barShot: ""
     property bool barPending: false
+    property int inFlight: 0
+    property var _held: []
     onScreenLockedChanged: GlobalStates.sessionLocked = root.screenLocked
+
+    function adopt(result) {
+        const url = result.url
+        root._held = root._held.concat([url])
+        result.destroy()
+        return url
+    }
+
+    function dropShots() {
+        root.deskShots = ({})
+        root.barShot = ""
+        root._held = []
+    }
 
     function requestLock() {
         if (root.screenLocked || root.capturing)
             return
-        root.deskShots = ({})
-        root.barShot = null
+        root.dropShots()
         Hyprland.refreshToplevels()
         root.capturing = true
         root.grabBar()
@@ -32,7 +47,10 @@ Scope {
     function grabBar() {
         const bar = ServiceGaps.barItem
         root.barPending = !!bar && bar.visible && bar.width > 0 && bar.grabToImage(result => {
-            root.barShot = result
+            if (root.capturing || root.screenLocked)
+                root.barShot = root.adopt(result)
+            else
+                result.destroy()
             root.barPending = false
             root.tryEngage()
         })
@@ -44,10 +62,12 @@ Scope {
     }
 
     function deskTaken(name, result) {
-        if (!root.capturing)
+        if (!root.capturing) {
+            result.destroy()
             return
+        }
         const shots = Object.assign({}, root.deskShots)
-        shots[name] = result
+        shots[name] = root.adopt(result)
         root.deskShots = shots
         root.tryEngage()
     }
@@ -70,8 +90,7 @@ Scope {
     }
 
     function deskUrl(name) {
-        const shot = root.deskShots[name]
-        return shot ? shot.url : ""
+        return root.deskShots[name] ?? ""
     }
 
     Timer {
@@ -80,8 +99,25 @@ Scope {
         onTriggered: root.engage()
     }
 
+    Timer {
+        id: grabGrace
+        interval: 2500
+        onTriggered: root.inFlight = 0
+    }
+
     Variants {
-        model: root.capturing ? Quickshell.screens : []
+        model: root._held
+
+        Image {
+            required property url modelData
+            source: modelData
+            asynchronous: false
+            visible: false
+        }
+    }
+
+    Variants {
+        model: root.capturing || root.inFlight > 0 ? Quickshell.screens : []
 
         PanelWindow {
             id: grabWin
@@ -113,9 +149,18 @@ Scope {
                 id: grabTimer
                 interval: 16
                 onTriggered: {
+                    if (!root.capturing)
+                        return
                     const size = grabView.sourceSize.width > 0 ? grabView.sourceSize : Qt.size(grabView.width, grabView.height)
                     const name = grabWin.modelData.name
-                    grabView.grabToImage(result => root.deskTaken(name, result), size)
+                    const asked = grabView.grabToImage(result => {
+                        root.deskTaken(name, result)
+                        root.inFlight = Math.max(0, root.inFlight - 1)
+                    }, size)
+                    if (asked) {
+                        root.inFlight += 1
+                        grabGrace.restart()
+                    }
                 }
             }
         }
@@ -137,8 +182,8 @@ Scope {
         onTriggered: {
             root.screenLocked = false
             root.startAnimation = false
-            root.deskShots = ({})
-            root.barShot = null
+            root.inFlight = 0
+            root.dropShots()
         }
     }
 
@@ -173,7 +218,7 @@ Scope {
                         context: lockContext
                         exiting: root.startAnimation
                         desk: root.deskUrl(lockSurface.screen.name)
-                        bar: root.barShot && root.isPrimary(lockSurface.screen) ? root.barShot.url : ""
+                        bar: root.isPrimary(lockSurface.screen) ? root.barShot : ""
                         primary: root.isPrimary(lockSurface.screen)
                         shellScreen: lockSurface.screen
                     }

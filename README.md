@@ -28,7 +28,7 @@ A Material You desktop shell for Hyprland, built with [Quickshell](https://quick
 - **Zero-G, the edit mode.** Press `Super + Shift + E` and drag the bar, dock and widgets around on the screen itself. Any edge works, and you can undo.
 - **Dashboard and desktop widgets** for time, weather, music and your machine, on grids you build yourself.
 - **Launcher** for apps, maths (`=`), shell commands (`>`), emoji (`:`) and open windows (`w`).
-- **Lock screen** with five animated layouts, and an optional greetd greeter.
+- **Lock screen** with six animated layouts, and an optional greetd greeter.
 - **Screen capture** of an area, a window or the whole screen, as a picture or a recording. There is a colour picker, and you can copy text straight off the screen.
 - **Wallpaper gallery** for your own pictures and videos, with Wallhaven search and downloads.
 - **Your phone over KDE Connect:** files, links and clipboard in a panel, and its battery, notifications and calls in the bar.

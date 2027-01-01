@@ -9,6 +9,7 @@ Row {
     property real u: 1
     property bool greeter: false
     property bool preview: false
+    property var cfg: LockSession.cfg
     property real box: 78
 
     spacing: 18 * root.u
@@ -17,7 +18,7 @@ Row {
         anchors.verticalCenter: parent.verticalCenter
         width: root.box * root.u
         height: root.box * root.u
-        visible: LockSession.cfg.showAvatar !== false
+        visible: root.cfg.showAvatar !== false
         source: SettingsConfig.general.profile ?? ""
         shapeName: "cookie12"
         fallbackColor: Colors.tertiaryContainer
