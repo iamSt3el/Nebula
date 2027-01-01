@@ -86,6 +86,18 @@ Singleton {
         const s = (SettingsConfig.general ?? {}).genieStyle
         return ["shape", "handoff", "beam"].includes(s) ? s : "genie"
     }
+    readonly property string workspaceStyle: {
+        const s = (SettingsConfig.general ?? {}).genieWorkspaceStyle
+        return ["glide", "carousel", "reshape", "curtain"].includes(s) ? s : "dot"
+    }
+    readonly property string moveStyle: {
+        const s = (SettingsConfig.general ?? {}).genieMoveStyle
+        return ["slinky", "shape", "elastic", "around"].includes(s) ? s : root.style === "shape" ? "shape" : "slinky"
+    }
+    readonly property string dragStyle: {
+        const s = (SettingsConfig.general ?? {}).genieDragStyle
+        return ["sway", "jelly"].includes(s) ? s : "none"
+    }
     readonly property bool iconReacts: root.loaded && ((SettingsConfig.general ?? {}).genieIconReact ?? true)
     readonly property int closeMs: Math.round((SettingsConfig.general ?? {}).genieCloseMs ?? 360)
     readonly property bool overviewOn: root.loaded && ((SettingsConfig.general ?? {}).genieOverview ?? false)
@@ -220,7 +232,7 @@ Singleton {
                 "genie set beam " + String(Colors.primary).replace("#", "").slice(-6),
                 "genie set workspace " + ((g.genieWorkspace ?? true) ? 1 : 0),
                 "genie set ws_ms " + Math.round(g.genieWorkspaceMs ?? 500),
-                "genie set ws_style " + (["glide", "carousel"].includes(g.genieWorkspaceStyle) ? g.genieWorkspaceStyle : "dot"),
+                "genie set ws_style " + root.workspaceStyle,
                 "genie set glide_lean " + ((g.genieGlideLean ?? true) ? 1 : 0),
                 "genie set carousel_zoom " + ((g.genieCarouselZoom ?? 27) / 100).toFixed(2),
                 "genie set carousel_cards " + ((g.genieCarouselCards ?? true) ? 1 : 0),
@@ -228,6 +240,8 @@ Singleton {
                 "genie set label " + String(Colors.surfaceText).replace("#", "").slice(-6),
                 "genie set move " + ((g.genieMove ?? true) ? 1 : 0),
                 "genie set move_ms " + Math.round(g.genieMoveMs ?? 450),
+                "genie set move_style " + root.moveStyle,
+                "genie set drag_style " + root.dragStyle,
                 "genie set container " + String(Colors.surface).replace("#", "").slice(-6),
                 "genie set accent " + String(Colors.surface).replace("#", "").slice(-6),
                 "genie set open_ms " + Math.round(g.genieOpenMs ?? 520),

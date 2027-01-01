@@ -8,6 +8,7 @@
 #include <hyprland/src/render/Renderer.hpp>
 #include <hyprland/src/render/OpenGL.hpp>
 #include <hyprland/src/layout/LayoutManager.hpp>
+#include <hyprland/src/pointer/PointerManager.hpp>
 #include <hyprland/src/helpers/math/Math.hpp>
 #include <hyprland/src/render/Texture.hpp>
 #include <hyprland/src/render/Framebuffer.hpp>
@@ -35,6 +36,7 @@
 #include <unordered_map>
 #include <chrono>
 #include <cmath>
+#include <functional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -58,6 +60,8 @@ namespace {
         float closeMs  = 360.F;
         int   strips   = 0;
         int   style    = 0;
+        int   moveStyle = 0;
+        int   dragStyle = 0;
         CHyprColor container{0.16, 0.16, 0.15, 1.0};
         CHyprColor accent{0.8, 0.75, 0.9, 1.0};
         CHyprColor beam{0.91, 0.78, 0.67, 1.0};
@@ -558,6 +562,7 @@ void main() {
         glAttachShader(P.prog, VS);
         glAttachShader(P.prog, FS);
         glBindAttribLocation(P.prog, 0, "pos");
+        glBindAttribLocation(P.prog, 1, "uv");
         glLinkProgram(P.prog);
         glDetachShader(P.prog, VS);
         glDetachShader(P.prog, FS);
@@ -641,42 +646,40 @@ void main() {
         return drawProgV(P, VERT_SRC, frag, tex, box, alpha, flip, m, std::forward<F>(uniforms));
     }
 
-    const std::string PERSP_VERT = R"(#version 300 es
+    const std::string MESH_VERT = R"(#version 300 es
 uniform mat3 proj;
-uniform vec2 c00;
-uniform vec2 c10;
-uniform vec2 c01;
-uniform vec2 c11;
-uniform vec4 ws;
 uniform vec4 box;
-in vec2 pos;
+in vec3 pos;
+in vec2 uv;
 out vec2 v_uv;
 void main() {
-    vec2  p = mix(mix(c00, c10, pos.x), mix(c01, c11, pos.x), pos.y);
-    float w = mix(mix(ws.x, ws.y, pos.x), mix(ws.z, ws.w, pos.x), pos.y);
-    vec3  n = proj * vec3((p - box.xy) / box.zw, 1.0);
-    gl_Position = vec4(n.xy * w, 0.0, w);
-    v_uv = pos;
+    vec3 n = proj * vec3((pos.xy - box.xy) / box.zw, 1.0);
+    gl_Position = vec4(n.xy * pos.z, 0.0, pos.z);
+    v_uv = uv;
 }
 )";
 
-    const std::string PERSP_SRC = R"(#version 300 es
+    const std::string MESH_SRC = R"(#version 300 es
 precision highp float;
 uniform sampler2D tex;
 uniform vec2 texSize;
 uniform vec2 texOrigin;
-uniform vec4 src;
+uniform vec4 geo;
+uniform vec4 full;
+uniform vec2 crop;
+uniform vec2 size;
+uniform vec2 corner;
+uniform vec4 fill;
 uniform float alpha;
 uniform float dim;
+uniform float outside;
 in vec2 v_uv;
 layout(location = 0) out vec4 fragColor;
 
-void main() {
-    vec2 px   = src.xy + v_uv * src.zw;
-    vec2 foot = clamp(fwidth(px), vec2(1.0), vec2(4.0));
-    vec2 n    = ceil(foot);
-    vec2 st   = foot / n;
-    vec4 acc  = vec4(0.0);
+vec4 taps(vec2 px, vec2 foot) {
+    vec2 n   = max(ceil(foot - 0.05), 1.0);
+    vec2 st  = foot / n;
+    vec4 acc = vec4(0.0);
     for (int i = 0; i < 4; ++i) {
         if (float(i) >= n.x)
             break;
@@ -687,12 +690,246 @@ void main() {
             acc += texture(tex, (px + o - texOrigin) / texSize);
         }
     }
-    vec4 c    = acc / (n.x * n.y);
+    return acc / (n.x * n.y);
+}
+
+void main() {
+    vec2  local = v_uv * size;
+    vec2  inner = geo.xy + clamp(v_uv, 0.0, 1.0) * geo.zw * crop;
+    vec2  foot  = clamp(fwidth(v_uv * geo.zw * crop), vec2(1.0), vec2(4.0));
+    vec2  hs    = size * 0.5;
+    float rad   = min(corner.x, min(hs.x, hs.y));
+    vec2  k     = abs(local - hs) - (hs - rad);
+    vec2  km    = max(k, 0.0);
+    float lp    = km.x + km.y > 0.0 ? pow(pow(km.x, corner.y) + pow(km.y, corner.y), 1.0 / corner.y) : 0.0;
+    float d     = lp + min(max(k.x, k.y), 0.0) - rad;
+    float cov   = clamp(0.5 - d / max(length(vec2(dFdx(d), dFdy(d))), 0.0001), 0.0, 1.0);
+    vec4  col   = fill.a > 0.0 ? fill : (cov > 0.0 ? taps(inner, foot) : vec4(0.0));
+    vec4  rim   = vec4(0.0);
+    if (outside > 0.0 && cov < 1.0) {
+        vec2 a  = geo.xy + min(local, geo.zw * 0.5);
+        vec2 b  = geo.xy + geo.zw - min(size - local, geo.zw * 0.5);
+        vec2 px = mix(a, b, step(size * 0.5, local));
+        vec2 w  = max(fwidth(px), vec2(0.0001));
+        vec2 e  = clamp((px - full.xy) / w + 0.5, 0.0, 1.0) * clamp((full.xy + full.zw - px) / w + 0.5, 0.0, 1.0);
+        rim     = taps(px, clamp(w, vec2(1.0), vec2(4.0))) * (e.x * e.y * outside);
+    }
+    vec4 c    = mix(rim, col, cov);
     fragColor = vec4(c.rgb * dim, c.a) * alpha;
 }
 )";
 
-    SGLProg g_perspProg;
+    SGLProg g_meshProg;
+    GLuint  g_meshVao = 0, g_meshVbo = 0;
+
+    struct SVert {
+        float x, y, w, u, v;
+    };
+
+    struct SPoint {
+        double x = 0.0, y = 0.0, w = 1.0;
+    };
+
+    struct SLook {
+        CBox       geo;
+        CBox       full;
+        Vector2D   crop{1.0, 1.0};
+        Vector2D   size;
+        SCorner    corner;
+        double     alpha   = 1.0;
+        double     dim     = 1.0;
+        double     outside = 1.0;
+        CHyprColor fill{0.0, 0.0, 0.0, 0.0};
+    };
+
+    template <typename F>
+    bool drawMesh(SP<Render::ITexture> tex, const SLook& L, int cells, const PHLMONITOR& m, F&& place) {
+        if (!g_ctx || !tex || !Render::GL::g_pHyprOpenGL || L.size.x < 1 || L.size.y < 1 || L.geo.w < 1 || L.geo.h < 1 || L.alpha <= 0.0)
+            return false;
+        if (!ensureProg(g_meshProg, MESH_SRC, MESH_VERT))
+            return false;
+
+        const double U0 = -(std::max(0.0, L.geo.x - L.full.x) + 2.0) / L.size.x, U1 = 1.0 + (std::max(0.0, L.full.x + L.full.w - L.geo.x - L.geo.w) + 2.0) / L.size.x;
+        const double V0 = -(std::max(0.0, L.geo.y - L.full.y) + 2.0) / L.size.y, V1 = 1.0 + (std::max(0.0, L.full.y + L.full.h - L.geo.y - L.geo.h) + 2.0) / L.size.y;
+        const int    N = std::max(1, cells);
+
+        std::vector<SVert> grid(sc<size_t>(N + 1) * (N + 1));
+        for (int j = 0; j <= N; ++j) {
+            for (int i = 0; i <= N; ++i) {
+                const double U = lerp(U0, U1, sc<double>(i) / N), V = lerp(V0, V1, sc<double>(j) / N);
+                const SPoint P = place(U, V);
+                grid[j * (N + 1) + i] = {sc<float>(P.x), sc<float>(P.y), sc<float>(P.w), sc<float>(U), sc<float>(V)};
+            }
+        }
+        std::vector<SVert> verts;
+        verts.reserve(sc<size_t>(N) * N * 6);
+        for (int j = 0; j < N; ++j) {
+            for (int i = 0; i < N; ++i) {
+                const auto &A = grid[j * (N + 1) + i], &B = grid[j * (N + 1) + i + 1], &C = grid[(j + 1) * (N + 1) + i], &D = grid[(j + 1) * (N + 1) + i + 1];
+                verts.insert(verts.end(), {A, B, C, C, B, D});
+            }
+        }
+
+        const CBox BOX{0.0, 0.0, m->m_transformedSize.x, m->m_transformedSize.y};
+        CBox       projBox = BOX;
+        g_ctx->m_data.renderModif.applyToBox(projBox);
+        const auto MAT = g_pHyprRenderer->projectBoxToTarget(*g_ctx, projBox, tex->m_transform);
+
+        GLint prev = 0;
+        glGetIntegerv(GL_CURRENT_PROGRAM, &prev);
+        Render::GL::g_pHyprOpenGL->blend(true);
+        Render::GL::g_pHyprOpenGL->scissor(*g_ctx, sc<const pixman_box32*>(nullptr));
+
+        auto& P = g_meshProg;
+        glUseProgram(P.prog);
+        glUniformMatrix3fv(P.u("proj"), 1, GL_TRUE, MAT.getMatrix().data());
+        glUniform1i(P.u("tex"), 0);
+        glUniform2f(P.u("texSize"), tex->m_size.x, tex->m_size.y);
+        glUniform2f(P.u("texOrigin"), g_texOrigin.x, g_texOrigin.y);
+        glUniform4f(P.u("box"), BOX.x, BOX.y, BOX.w, BOX.h);
+        glUniform4f(P.u("geo"), L.geo.x, L.geo.y, L.geo.w, L.geo.h);
+        glUniform4f(P.u("full"), L.full.x, L.full.y, L.full.w, L.full.h);
+        glUniform2f(P.u("crop"), L.crop.x, L.crop.y);
+        glUniform2f(P.u("size"), L.size.x, L.size.y);
+        glUniform2f(P.u("corner"), L.corner.radius, L.corner.power);
+        glUniform4f(P.u("fill"), L.fill.r * L.fill.a, L.fill.g * L.fill.a, L.fill.b * L.fill.a, L.fill.a);
+        glUniform1f(P.u("alpha"), L.alpha);
+        glUniform1f(P.u("dim"), L.dim);
+        glUniform1f(P.u("outside"), L.outside);
+
+        glActiveTexture(GL_TEXTURE0);
+        tex->bind();
+        tex->setTexParameter(GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        tex->setTexParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        tex->setTexParameter(GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        tex->setTexParameter(GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+        if (!g_meshVao)
+            glGenVertexArrays(1, &g_meshVao);
+        if (!g_meshVbo)
+            glGenBuffers(1, &g_meshVbo);
+        glBindVertexArray(g_meshVao);
+        glBindBuffer(GL_ARRAY_BUFFER, g_meshVbo);
+        glBufferData(GL_ARRAY_BUFFER, sc<GLsizeiptr>(verts.size() * sizeof(SVert)), verts.data(), GL_STREAM_DRAW);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(SVert), nullptr);
+        glEnableVertexAttribArray(1);
+        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(SVert), rc<const void*>(sizeof(float) * 3));
+        glDrawArrays(GL_TRIANGLES, 0, sc<GLsizei>(verts.size()));
+        glBindVertexArray(0);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        tex->unbind();
+        glUseProgram(prev);
+        return true;
+    }
+
+    struct SState {
+        double x = 0.0, v = 0.0;
+    };
+
+    struct SKey {
+        double t = 0.0, g = 0.0, z = 1.0, w = 0.01;
+    };
+
+    SState springStep(double y, double v, double t, double z, double w) {
+        z              = std::min(z, 0.9995);
+        const double D = w * std::sqrt(1.0 - z * z), E = std::exp(-z * w * t), C = std::cos(D * t), S = std::sin(D * t);
+        return {E * (y * C + (v + z * w * y) / D * S), E * (v * C - (z * w * v + w * w * y) / D * S)};
+    }
+
+    struct STrack {
+        double            x0 = 0.0, v0 = 0.0;
+        std::vector<SKey> keys;
+
+        void              to(double t, double g, double z, double w) {
+            while (!keys.empty() && keys.back().t >= t)
+                keys.pop_back();
+            keys.push_back({t, g, z, w});
+        }
+
+        void restart(const SState& s) {
+            x0 = s.x;
+            v0 = s.v;
+            keys.clear();
+        }
+
+        double goal() const {
+            return keys.empty() ? x0 : keys.back().g;
+        }
+
+        SState at(double t) const {
+            SState      s{x0, v0};
+            const SKey* cur = nullptr;
+            for (auto const& k : keys) {
+                if (k.t > t)
+                    break;
+                if (cur) {
+                    const auto R = springStep(s.x - cur->g, s.v, k.t - cur->t, cur->z, cur->w);
+                    s            = {cur->g + R.x, R.v};
+                }
+                cur = &k;
+            }
+            if (!cur)
+                return {x0, 0.0};
+            const auto R = springStep(s.x - cur->g, s.v, t - cur->t, cur->z, cur->w);
+            return {cur->g + R.x, R.v};
+        }
+    };
+
+    double smooth01(double v) {
+        v = clamp01(v);
+        return v * v * (3.0 - 2.0 * v);
+    }
+
+    double clampAbs(double v, double lim) {
+        return std::clamp(v, -lim, lim);
+    }
+
+    Vector2D coverOf(const CBox& box, const CBox& goal) {
+        const double S = std::max({box.w / std::max(1.0, goal.w), box.h / std::max(1.0, goal.h), 0.0001});
+        return {std::min(1.0, box.w / S / std::max(1.0, goal.w)), std::min(1.0, box.h / S / std::max(1.0, goal.h))};
+    }
+
+    CBox scaledAbout(const CBox& b, double s, double dx = 0.0, double dy = 0.0) {
+        return CBox{b.x + b.w * (1.0 - s) / 2.0 + dx, b.y + b.h * (1.0 - s) / 2.0 + dy, b.w * s, b.h * s};
+    }
+
+    double msSince(const Clock::time_point& start) {
+        return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+    }
+
+    std::array<double, 4> bezierWeights(double u) {
+        const double K = 1.0 - u;
+        return {K * K * K, 3.0 * u * K * K, 3.0 * u * u * K, u * u * u};
+    }
+
+    std::array<double, 4> bezierThrough(const std::array<double, 4>& p) {
+        return {p[0], (-5.0 * p[0] + 18.0 * p[1] - 9.0 * p[2] + 2.0 * p[3]) / 6.0, (2.0 * p[0] - 9.0 * p[1] + 18.0 * p[2] - 5.0 * p[3]) / 6.0, p[3]};
+    }
+
+    using Patch = std::array<std::array<double, 4>, 4>;
+
+    Patch patchThrough(const Patch& p) {
+        Patch rows, out;
+        for (size_t j = 0; j < 4; ++j)
+            rows[j] = bezierThrough(p[j]);
+        for (size_t i = 0; i < 4; ++i) {
+            const auto C = bezierThrough({rows[0][i], rows[1][i], rows[2][i], rows[3][i]});
+            for (size_t j = 0; j < 4; ++j)
+                out[j][i] = C[j];
+        }
+        return out;
+    }
+
+    double patchAt(const Patch& p, double u, double v) {
+        const auto A = bezierWeights(u), B = bezierWeights(v);
+        double     s = 0.0;
+        for (size_t j = 0; j < 4; ++j) {
+            for (size_t i = 0; i < 4; ++i)
+                s += p[j][i] * A[i] * B[j];
+        }
+        return s;
+    }
 
     bool drawGenieShader(SP<Render::ITexture> tex, const CBox& win, const CBox& icon, double c, const PHLMONITOR& m, bool flip, bool vertical, bool leadEnd, double alpha) {
         const double WA0 = vertical ? win.y : win.x, WA1 = vertical ? win.y + win.h : win.x + win.w;
@@ -901,7 +1138,7 @@ void main() {
             const auto M = W ? W->m_monitor.lock() : nullptr;
             if (!M || !live())
                 return currentBox;
-            return monitorLogical(M);
+            return CBox{Vector2D{}, M->m_size};
         }
 
         virtual void preWindowRender(Render::CRenderContext& ctx, CSurfacePassElement::SRenderData* rd) override {
@@ -1602,6 +1839,16 @@ void main() {
 
     bool busyElsewhere(const PHLWINDOW& w);
 
+    enum eMoveStyle : uint8_t {
+        MOVE_SLINKY = 0,
+        MOVE_SHAPE,
+        MOVE_ELASTIC,
+        MOVE_AROUND,
+    };
+
+    struct SMove;
+    void takeBend(const PHLWINDOW& w, SMove& mv);
+
     struct SMove {
         PHLWINDOWREF                window;
         PHLMONITORREF               monitor;
@@ -1611,6 +1858,12 @@ void main() {
         float                       durMs = 450.F;
         int                         style = 0;
         double                      u     = 0.0;
+        double                      t     = 0.0;
+        double                      last  = 0.0;
+        std::array<STrack, 4>       edge;
+        STrack                      front;
+        Patch                       bendX{}, bendY{};
+        bool                        bent = false;
         Render::IWindowTransformer* transformer = nullptr;
         CBox                        lastDamage;
         bool                        done = false;
@@ -1621,6 +1874,7 @@ void main() {
         PHLWINDOWREF    window;
         CBox            goal;
         PHLWORKSPACEREF workspace;
+        CBox            drawn;
     };
     std::unordered_map<uintptr_t, SGoal> g_goals;
 
@@ -1632,28 +1886,99 @@ void main() {
         return nullptr;
     }
 
+    struct SMovePose {
+        CBox   box;
+        double vx = 0.0, vy = 0.0;
+        double front = 1.0;
+    };
+
+    SMovePose movePoseAt(const SMove& mv, double t) {
+        const auto L = mv.edge[0].at(t), T = mv.edge[1].at(t), R = mv.edge[2].at(t), B = mv.edge[3].at(t);
+        return {.box   = CBox{L.x, T.x, std::max(20.0, R.x - L.x), std::max(20.0, B.x - T.x)},
+                .vx    = (L.v + R.v) / 2.0,
+                .vy    = (T.v + B.v) / 2.0,
+                .front = clamp01(mv.front.at(t).x)};
+    }
+
     CBox moveGeoAt(const SMove& mv, const CBox& toGeo) {
-        if (mv.style == 1)
+        if (mv.style == MOVE_SHAPE)
             return lerpBox(mv.fromGeo, toGeo, springAt(mv.u, 0.75, 70.0));
-        return lerpBox(mv.fromGeo, toGeo, INOUT(mv.u));
+        return movePoseAt(mv, mv.t).box;
+    }
+
+    double moveOmega(int style, float durMs) {
+        return (style == MOVE_AROUND ? 8.8 : 9.4) / std::max(1.F, durMs);
+    }
+
+    void drawSpringMove(SP<Render::ITexture> tex, const SMove& mv, const PHLWINDOW& w, const PHLMONITOR& m) {
+        const CBox   FULL  = windowPixelBox(w, m);
+        const CBox   GOAL  = windowGeoPx(w, m);
+        const double SC    = m->m_scale;
+        const auto   POSE  = movePoseAt(mv, mv.t);
+        const CBox   BOX   = POSE.box.copy().translate(-m->m_position).scale(SC);
+        const double REF   = moveOmega(mv.style, mv.durMs) * 0.42 * 760.0;
+        const double NX    = clampAbs(POSE.vx / REF, 1.0), NY = clampAbs(POSE.vy / REF, 1.0);
+        const double N     = std::min(1.0, std::hypot(NX, NY));
+        const double FRONT = POSE.front, REAR = 1.0 - FRONT;
+
+        SLook        look;
+        look.geo    = GOAL;
+        look.full   = FULL;
+        look.crop   = coverOf(BOX, GOAL);
+        look.size   = {BOX.w, BOX.h};
+        look.corner = cornerOf(w, m);
+
+        const double KEEP = mv.bent ? springStep(1.0, 0.0, mv.t, 0.55, 14.0 / std::max(1.F, mv.durMs)).x * SC : 0.0;
+        const bool   BENT = std::abs(KEEP) > 0.002;
+        const auto   BEND = [&](SPoint p, double u, double v) {
+            if (!BENT)
+                return p;
+            p.x += patchAt(mv.bendX, clamp01(u), clamp01(v)) * KEEP;
+            p.y += patchAt(mv.bendY, clamp01(u), clamp01(v)) * KEEP;
+            return p;
+        };
+        const int CELLS = BENT ? 16 : 1;
+
+        bool      drew = false;
+        if (mv.style == MOVE_ELASTIC) {
+            const double G   = std::max(std::abs(BOX.w - GOAL.w) / m->m_transformedSize.x, std::abs(BOX.h - GOAL.h) / m->m_transformedSize.y);
+            const CBox   B   = scaledAbout(BOX, 1.0 - 0.1 * REAR * clamp01(G * 2.4));
+            look.dim         = 1.0 - 0.4 * REAR * clamp01(G * 1.6);
+            drew             = drawMesh(tex, look, CELLS, m, [&](double u, double v) { return BEND({B.x + u * B.w, B.y + v * B.h}, u, v); });
+        } else if (mv.style == MOVE_AROUND) {
+            const double REACH = (90.0 * FRONT + 100.0 * REAR) * SC;
+            const CBox   B     = scaledAbout(BOX, 1.0 + 0.02 * FRONT * N - 0.22 * REAR * N, -NY * REACH, NX * REACH);
+            const double A     = clampAbs(NX + NY, 1.0) * (FRONT - REAR) * 3.2 * M_PI / 180.0, CA = std::cos(A), SA = std::sin(A);
+            const auto   MID   = B.middle();
+            look.dim           = 1.0 - 0.45 * REAR * N;
+            drew               = drawMesh(tex, look, CELLS, m, [&](double u, double v) {
+                const double X = B.x + u * B.w - MID.x, Y = B.y + v * B.h - MID.y;
+                return BEND({MID.x + X * CA - Y * SA, MID.y + X * SA + Y * CA}, u, v);
+            });
+        } else {
+            const double LAG = 0.16 * FRONT + 0.128 * REAR, PINCH = 0.13 * FRONT + 0.195 * REAR;
+            const auto   HEAD = [](double a, double n) { return n >= 0.0 ? a : 1.0 - a; };
+            look.dim          = 1.0 - 0.3 * REAR * N;
+            drew              = drawMesh(tex, look, 16, m, [&](double u, double v) {
+                const double HX = HEAD(u, NX), HY = HEAD(v, NY);
+                const double TX = std::max(0.0, 1.0 - HX), TY = std::max(0.0, 1.0 - HY);
+                const double KY = 1.0 - PINCH * std::abs(NX) * smooth01(HX), KX = 1.0 - PINCH * std::abs(NY) * smooth01(HY);
+                return BEND({BOX.x + (0.5 + (u - 0.5) * KX) * BOX.w - LAG * NX * BOX.w * TX * TX, BOX.y + (0.5 + (v - 0.5) * KY) * BOX.h - LAG * NY * BOX.h * TY * TY}, u, v);
+            });
+        }
+        if (!drew)
+            drawSub(tex, FULL, mapFull(GOAL, FULL, BOX), 1.F, false, m);
     }
 
     void drawMove(SP<Render::ITexture> tex, const SMove& mv, const PHLWINDOW& w, const PHLMONITOR& m, bool matte) {
-        const CBox TOFULL   = windowPixelBox(w, m);
-        const CBox TOGEO    = windowGeoPx(w, m);
-        const CBox FROMFULL = toMonitorPixels(mv.fromFull, m);
-        const CBox FROMGEO  = toMonitorPixels(mv.fromGeo, m);
-
-        if (mv.style != 1) {
-            const auto   C = TOFULL.middle(), I = FROMFULL.middle();
-            const double DX = std::abs(I.x - C.x) - TOFULL.w / 2.0, DY = std::abs(I.y - C.y) - TOFULL.h / 2.0;
-            const bool   VERT = DY >= DX;
-            const bool   LEAD = VERT ? I.y > C.y : I.x > C.x;
-            if (drawGenieShader(tex, TOFULL, FROMFULL, 1.0 - mv.u, m, false, VERT, LEAD, 1.0))
-                return;
-            drawSub(tex, TOFULL, lerpBox(FROMFULL, TOFULL, INOUT(mv.u)), 1.F, false, m);
+        if (mv.style != MOVE_SHAPE) {
+            drawSpringMove(tex, mv, w, m);
             return;
         }
+
+        const CBox TOFULL   = windowPixelBox(w, m);
+        const CBox TOGEO    = windowGeoPx(w, m);
+        const CBox FROMGEO  = toMonitorPixels(mv.fromGeo, m);
 
         const double P    = springAt(mv.u, 0.75, 70.0);
         const double BUMP = std::sin(M_PI * clamp01(P));
@@ -1717,33 +2042,97 @@ void main() {
         return g_layoutManager && g_layoutManager->dragController() && g_layoutManager->dragController()->mode() != MBIND_INVALID;
     }
 
-    void startMove(const PHLWINDOW& w, const PHLMONITOR& m, const CBox& prevGoal) {
+    struct SShift {
+        PHLWINDOW window;
+        CBox      drawn;
+        double    dist = 0.0;
+        bool      jump = false;
+    };
+
+    void aimMove(SMove& mv, const CBox& goal, bool front, double t) {
+        const auto   POSE = movePoseAt(mv, t);
+        const double DUR  = std::max(1.F, mv.durMs);
+        const double REAR = front ? 0.0 : 1.0;
+        const std::array<double, 4> G{goal.x, goal.y, goal.x + goal.w, goal.y + goal.h};
+        const std::array<double, 4> X{POSE.box.x, POSE.box.y, POSE.box.x + POSE.box.w, POSE.box.y + POSE.box.h};
+
+        for (size_t i = 0; i < 4; ++i) {
+            if (std::abs(mv.edge[i].goal() - G[i]) < 0.5 && std::abs(X[i] - G[i]) < 0.5)
+                continue;
+            if (mv.style != MOVE_ELASTIC) {
+                mv.edge[i].to(t + REAR * (mv.style == MOVE_AROUND ? 0.02 : 0.03) * DUR, G[i], 0.86, moveOmega(mv.style, mv.durMs));
+                continue;
+            }
+            const bool   HOR   = i % 2 == 0;
+            const double DELTA = HOR ? goal.middle().x - POSE.box.middle().x : goal.middle().y - POSE.box.middle().y;
+            const bool   LEAD  = (DELTA >= 0.0) == (i >= 2);
+            mv.edge[i].to(t + (REAR * 0.05 + (LEAD ? 0.0 : 0.1)) * DUR, G[i], LEAD ? 0.88 : 0.84, (LEAD ? 13.5 : 8.2) / DUR);
+        }
+        mv.front.to(t, front ? 1.0 : 0.0, 0.9995, 14.0 / DUR);
+        mv.last = t;
+    }
+
+    void startMove(const PHLWINDOW& w, const PHLMONITOR& m, const CBox& drawn, bool front) {
         const CBox CURGEO  = windowGeoLogical(w);
         const CBox CURFULL = windowFullLogical(w);
-        const auto OFF     = windowOffset(w);
-        CBox       fromGeo = w->positionAnimation()->isBeingAnimated() ? CURGEO : prevGoal.copy().translate(OFF);
-        CBox       fromFull = mapFull(CURGEO, CURFULL, fromGeo);
-        if (const auto OLD = moveFor(w)) {
-            const CBox TOGEO = windowGeoLogical(w);
-            fromGeo          = moveGeoAt(*OLD, TOGEO);
-            fromFull         = mapFull(windowGeoLogical(w), windowFullLogical(w), fromGeo);
+        CBox       fromGeo = drawn;
+        const auto OLD     = moveFor(w);
+        const int  STYLE   = g_cfg.moveStyle;
+
+        if (OLD && OLD->style == STYLE && STYLE != MOVE_SHAPE) {
+            OLD->t = msSince(OLD->start);
+            w->positionAnimation()->warp();
+            w->sizeAnimation()->warp();
+            aimMove(*OLD, windowGeoLogical(w), front, OLD->t);
+            g_pHyprRenderer->damageMonitor(m);
+            return;
+        }
+
+        if (OLD) {
+            fromGeo = moveGeoAt(*OLD, windowGeoLogical(w));
             endMove(*OLD);
         }
+        const CBox FROMFULL = mapFull(CURGEO, CURFULL, fromGeo);
+        auto mv      = makeShared<SMove>();
+        mv->fromGeo  = fromGeo;
+        takeBend(w, *mv);
         w->positionAnimation()->warp();
         w->sizeAnimation()->warp();
 
-        auto mv      = makeShared<SMove>();
         mv->window   = w;
         mv->monitor  = m;
-        mv->fromGeo  = fromGeo;
-        mv->fromFull = fromFull;
+        mv->fromFull = FROMFULL;
         mv->start    = Clock::now();
         mv->durMs    = g_cfg.moveMs;
-        mv->style    = g_cfg.style;
+        mv->style    = STYLE;
+        if (STYLE != MOVE_SHAPE) {
+            mv->edge[0].x0 = fromGeo.x;
+            mv->edge[1].x0 = fromGeo.y;
+            mv->edge[2].x0 = fromGeo.x + fromGeo.w;
+            mv->edge[3].x0 = fromGeo.y + fromGeo.h;
+            mv->front.x0   = front ? 1.0 : 0.0;
+            aimMove(*mv, windowGeoLogical(w), front, 0.0);
+        }
 
         mv->transformer = attach<CMoveTransformer>(w, mv, w);
         g_moves.push_back(mv);
         g_pHyprRenderer->damageMonitor(m);
+    }
+
+    void raiseFront(const PHLWINDOW& front, const std::vector<SShift>& movers) {
+        if (!front || front->isFloating())
+            return;
+        bool found = false;
+        for (auto const& w : Desktop::windowState()->windows()) {
+            if (w == front) {
+                found = true;
+                continue;
+            }
+            if (found && std::ranges::any_of(movers, [&](const SShift& s) { return s.window == w; })) {
+                Desktop::windowState()->raise(front);
+                return;
+            }
+        }
     }
 
     void scanMoves(const PHLMONITOR& m) {
@@ -1752,35 +2141,69 @@ void main() {
                 g_goals.clear();
             return;
         }
-        const bool DRAG = dragging();
+        const bool          DRAG   = dragging();
+        const bool          SPRING = g_cfg.moveStyle != MOVE_SHAPE;
+        std::vector<SShift> shifts;
         for (auto const& w : Desktop::windowState()->windows()) {
             if (!w->mapped() || w->isHidden() || !w->m_workspace || w->m_monitor.lock() != m)
                 continue;
-            const CBox GOAL = w->geometricBox(Desktop::View::IGeometric::GEOMETRIC_GOAL);
-            const auto KEY  = rc<uintptr_t>(w.get());
-            auto       it   = g_goals.find(KEY);
+            const CBox GOAL  = w->geometricBox(Desktop::View::IGeometric::GEOMETRIC_GOAL);
+            const CBox DRAWN = windowGeoLogical(w);
+            const auto KEY   = rc<uintptr_t>(w.get());
+            auto       it    = g_goals.find(KEY);
             if (it == g_goals.end() || it->second.window.lock() != w) {
-                g_goals[KEY] = {w, GOAL, w->m_workspace};
+                g_goals[KEY] = {w, GOAL, w->m_workspace, DRAWN};
                 continue;
             }
             auto&      g      = it->second;
             const CBox PREV   = g.goal;
+            const CBox WAS    = g.drawn;
             const bool SAMEWS = g.workspace.lock() == w->m_workspace;
             g.goal            = GOAL;
             g.workspace       = w->m_workspace;
+            g.drawn           = DRAWN;
             if (!SAMEWS)
                 continue;
-            const double D = std::hypot(GOAL.x - PREV.x, GOAL.y - PREV.y);
-            if (D < 24.0)
+            const double D    = std::hypot(GOAL.x - PREV.x, GOAL.y - PREV.y);
+            const bool   JUMP = D >= 24.0;
+            if (!JUMP && !(SPRING && std::max({D, std::abs(GOAL.w - PREV.w), std::abs(GOAL.h - PREV.h)}) >= 1.0))
                 continue;
             if (DRAG || w->isFloating() || pinned(w) || !w->m_workspace->visible() || w->m_workspace->m_renderOffset->isBeingAnimated() || !animatable(w))
                 continue;
             if (animFor(w, true) || busyElsewhere(w))
                 continue;
-            startMove(w, m, PREV);
+            shifts.push_back({w, WAS, D, JUMP});
         }
         if (g_goals.size() > 256)
             std::erase_if(g_goals, [](const auto& kv) { return !kv.second.window.lock(); });
+        if (shifts.empty())
+            return;
+
+        const bool ANYJUMP = std::ranges::any_of(shifts, [](const SShift& s) { return s.jump; });
+        std::erase_if(shifts, [&](const SShift& s) { return !s.jump && !ANYJUMP && !moveFor(s.window); });
+        if (shifts.empty())
+            return;
+
+        const auto FOCUSED = Desktop::focusState()->window();
+        PHLWINDOW  front;
+        for (auto const& s : shifts) {
+            if (s.window == FOCUSED)
+                front = s.window;
+        }
+        if (!front)
+            front = std::ranges::max_element(shifts, {}, &SShift::dist)->window;
+        if (SPRING)
+            raiseFront(front, shifts);
+        for (auto const& s : shifts)
+            startMove(s.window, m, s.drawn, s.window == front);
+    }
+
+    bool moveSettled(const SMove& mv) {
+        if (mv.t < mv.last + mv.durMs)
+            return false;
+        if (mv.t > mv.last + mv.durMs * 1.7)
+            return true;
+        return std::ranges::all_of(mv.edge, [&](const STrack& e) { return std::abs(e.at(mv.t).x - e.goal()) < 0.1; });
     }
 
     void tickMoves(const PHLMONITOR& m, Clock::time_point now) {
@@ -1788,23 +2211,294 @@ void main() {
             if (mv->done || mv->monitor.lock() != m)
                 continue;
             const auto W = mv->window.lock();
-            if (!W) {
+            if (!W || !W->mapped()) {
+                if (W)
+                    endMove(*mv);
                 mv->done = true;
                 continue;
             }
-            mv->u           = clamp01(std::chrono::duration<double, std::milli>(now - mv->start).count() / std::max(1.F, mv->durMs));
-            const CBox TO   = windowFullLogical(W);
-            const double X0 = std::min(TO.x, mv->fromFull.x), Y0 = std::min(TO.y, mv->fromFull.y);
-            const double X1 = std::max(TO.x + TO.w, mv->fromFull.x + mv->fromFull.w), Y1 = std::max(TO.y + TO.h, mv->fromFull.y + mv->fromFull.h);
-            const CBox   DMG = CBox{X0, Y0, X1 - X0, Y1 - Y0}.expand(0.08 * std::max(X1 - X0, Y1 - Y0));
+            mv->t         = std::chrono::duration<double, std::milli>(now - mv->start).count();
+            mv->u         = clamp01(mv->t / std::max(1.F, mv->durMs));
+            const CBox TO = windowFullLogical(W);
+            CBox       dmg;
+            if (mv->style == MOVE_SHAPE) {
+                const double X0 = std::min(TO.x, mv->fromFull.x), Y0 = std::min(TO.y, mv->fromFull.y);
+                const double X1 = std::max(TO.x + TO.w, mv->fromFull.x + mv->fromFull.w), Y1 = std::max(TO.y + TO.h, mv->fromFull.y + mv->fromFull.h);
+                dmg             = CBox{X0, Y0, X1 - X0, Y1 - Y0}.expand(0.08 * std::max(X1 - X0, Y1 - Y0));
+            } else {
+                const CBox NOW = mapFull(windowGeoLogical(W), TO, movePoseAt(*mv, mv->t).box).expand(8.0);
+                dmg            = NOW.copy().expand(0.2 * std::max(NOW.w, NOW.h) + 110.0);
+            }
             if (!mv->lastDamage.empty())
                 g_pHyprRenderer->damageBox(mv->lastDamage);
-            g_pHyprRenderer->damageBox(DMG);
-            mv->lastDamage = DMG;
-            if (mv->u >= 1.0)
+            g_pHyprRenderer->damageBox(dmg);
+            mv->lastDamage = dmg;
+            if (mv->style == MOVE_SHAPE ? mv->u >= 1.0 : moveSettled(*mv))
                 endMove(*mv);
         }
         std::erase_if(g_moves, [](const SP<SMove>& mv) { return mv->done; });
+    }
+
+    struct SDrag {
+        PHLWINDOWREF                          window;
+        PHLMONITORREF                         monitor;
+        int                                   style = 1;
+        bool                                  held  = true;
+        bool                                  calm  = false;
+        Vector2D                              grab{0.5, 0.1};
+        Vector2D                              pos;
+        Vector2D                              speed;
+        Vector2D                              tilt, tiltV;
+        std::array<std::array<double, 4>, 16> grid{};
+        double                                amount = 1.0;
+        Clock::time_point                     last;
+        Render::IWindowTransformer*           transformer = nullptr;
+        CBox                                  lastDamage;
+        bool                                  done = false;
+    };
+    std::vector<SP<SDrag>> g_drags;
+
+    SP<SDrag> dragFor(const PHLWINDOW& w) {
+        for (auto const& d : g_drags) {
+            if (!d->done && d->window.lock() == w)
+                return d;
+        }
+        return nullptr;
+    }
+
+    std::function<SPoint(double, double)> dragPlace(const SDrag& d, const CBox& GEO, double SC) {
+        if (d.style == 2) {
+            Patch px, py;
+            for (size_t j = 0; j < 4; ++j) {
+                for (size_t i = 0; i < 4; ++i) {
+                    const auto& P = d.grid[j * 4 + i];
+                    px[j][i]      = (P[0] - (d.pos.x + i / 3.0 * GEO.w / SC)) * d.amount * SC;
+                    py[j][i]      = (P[1] - (d.pos.y + j / 3.0 * GEO.h / SC)) * d.amount * SC;
+                }
+            }
+            px              = patchThrough(px);
+            py              = patchThrough(py);
+            const double AX = patchAt(px, d.grab.x, d.grab.y), AY = patchAt(py, d.grab.x, d.grab.y);
+            return [=](double u, double v) {
+                const double U = clamp01(u), V = clamp01(v);
+                return SPoint{GEO.x + u * GEO.w + patchAt(px, U, V) - AX, GEO.y + v * GEO.h + patchAt(py, U, V) - AY};
+            };
+        }
+        const Vector2D GRAB = d.grab;
+        const double   RY = -d.tilt.x * d.amount * 0.42, RX = d.tilt.y * d.amount * 0.36, RZ = -d.tilt.x * d.amount * 0.1 * std::clamp((0.5 - d.grab.y) * -4.0, -1.0, 1.0);
+        const double   F = 1500.0 * SC, GX = GEO.x + d.grab.x * GEO.w, GY = GEO.y + d.grab.y * GEO.h;
+        return [=](double u, double v) {
+            const double X0 = (u - GRAB.x) * GEO.w, Y0 = (v - GRAB.y) * GEO.h;
+            const double X = X0 * std::cos(RZ) - Y0 * std::sin(RZ), Y = X0 * std::sin(RZ) + Y0 * std::cos(RZ);
+            const double Z = -X * std::sin(RY) - Y * std::sin(RX), K = F / std::max(F * 0.2, F + Z);
+            return SPoint{GX + X * std::cos(RY) * K, GY + Y * std::cos(RX) * K, 1.0 / K};
+        };
+    }
+
+    void drawDrag(SP<Render::ITexture> tex, const SDrag& d, const PHLWINDOW& w, const PHLMONITOR& m) {
+        const CBox FULL = windowPixelBox(w, m);
+        const CBox GEO  = windowGeoPx(w, m);
+
+        SLook      look;
+        look.geo    = GEO;
+        look.full   = FULL;
+        look.size   = {GEO.w, GEO.h};
+        look.corner = cornerOf(w, m);
+        if (!drawMesh(tex, look, d.style == 2 ? 16 : 1, m, dragPlace(d, GEO, m->m_scale)))
+            drawSub(tex, FULL, FULL, 1.F, false, m);
+    }
+
+    class CDragTransformer : public CGenieBase {
+      public:
+        CDragTransformer(WP<SDrag> d, PHLWINDOWREF w) : CGenieBase(w), m_drag(d) {}
+        virtual ~CDragTransformer() = default;
+
+        virtual bool live() const override {
+            const auto D = m_drag.lock();
+            return D && !D->done && !D->calm;
+        }
+
+        virtual void paint(SP<Render::ITexture> tex, const PHLWINDOW& w, const PHLMONITOR& m, bool matte) override {
+            drawDrag(tex, *m_drag.lock(), w, m);
+        }
+
+      private:
+        WP<SDrag> m_drag;
+    };
+
+    void endDrag(SDrag& d) {
+        removeTransformer(d.window, d.transformer);
+        d.done = true;
+        if (!d.lastDamage.empty())
+            g_pHyprRenderer->damageBox(d.lastDamage);
+    }
+
+    void takeBend(const PHLWINDOW& w, SMove& mv) {
+        const auto D = dragFor(w);
+        if (!D)
+            return;
+        const CBox GEO{D->pos.x, D->pos.y, mv.fromGeo.w, mv.fromGeo.h};
+        const auto PLACE = dragPlace(*D, GEO, 1.0);
+        for (size_t j = 0; j < 4; ++j) {
+            for (size_t i = 0; i < 4; ++i) {
+                const auto P   = PLACE(i / 3.0, j / 3.0);
+                mv.bendX[j][i] = P.x - (GEO.x + i / 3.0 * GEO.w);
+                mv.bendY[j][i] = P.y - (GEO.y + j / 3.0 * GEO.h);
+            }
+        }
+        mv.bendX = patchThrough(mv.bendX);
+        mv.bendY = patchThrough(mv.bendY);
+        mv.bent  = !D->calm;
+        endDrag(*D);
+    }
+
+    double overhang(const CBox& box, const PHLMONITOR& m) {
+        const auto OWN  = monitorLogical(m);
+        double     most = 0.0;
+        for (auto const& o : State::monitorState()->monitors()) {
+            if (!o || o == m || !o->m_enabled)
+                continue;
+            const auto   B = monitorLogical(o);
+            const double X = std::min(box.x + box.w, B.x + B.w) - std::max(box.x, B.x), Y = std::min(box.y + box.h, B.y + B.h) - std::max(box.y, B.y);
+            if (X > 0.0 && Y > 0.0 && (B.x >= OWN.x + OWN.w || B.x + B.w <= OWN.x || B.y >= OWN.y + OWN.h || B.y + B.h <= OWN.y))
+                most = std::max(most, std::min(X, Y));
+        }
+        return most;
+    }
+
+    void stepDrag(SDrag& d, const CBox& geo, double dt) {
+        const Vector2D FROM = d.pos, TO = geo.pos();
+        const int      N = std::max(1, sc<int>(std::ceil(dt / 0.004)));
+        const double   H = dt / N;
+        const Vector2D V = (TO - FROM) / dt;
+        const double   DIAG = std::max(1.0, std::hypot(geo.w, geo.h));
+
+        for (int q = 1; q <= N; ++q) {
+            const Vector2D P = FROM + (TO - FROM) * (sc<double>(q) / N);
+            d.speed          = d.speed + (V - d.speed) * std::min(1.0, H * 28.0);
+
+            const auto SWING = [&](double& x, double& v, double speed) {
+                v += ((clampAbs(speed / 2600.0, 1.0) - x) * 13.5 * 13.5 - 2.0 * 0.3 * 13.5 * v) * H;
+                x += v * H;
+            };
+            SWING(d.tilt.x, d.tiltV.x, d.speed.x);
+            SWING(d.tilt.y, d.tiltV.y, d.speed.y);
+
+            for (int k = 0; k < 16; ++k) {
+                auto&        g  = d.grid[k];
+                const double U = (k % 4) / 3.0, W = (k / 4) / 3.0;
+                const double FAR = std::hypot((U - d.grab.x) * geo.w, (W - d.grab.y) * geo.h) / DIAG;
+                const double OM = 27.0 - 15.0 * FAR, Z = 0.36;
+                g[2] += ((P.x + U * geo.w - g[0]) * OM * OM - 2.0 * Z * OM * g[2]) * H;
+                g[3] += ((P.y + W * geo.h - g[1]) * OM * OM - 2.0 * Z * OM * g[3]) * H;
+                g[0] += g[2] * H;
+                g[1] += g[3] * H;
+            }
+        }
+        d.pos = TO;
+    }
+
+    bool dragCalm(const SDrag& d, const CBox& geo) {
+        if (d.speed.size() > 4.0)
+            return false;
+        if (d.style != 2)
+            return d.tilt.size() < 0.002 && d.tiltV.size() < 0.02;
+        for (int k = 0; k < 16; ++k) {
+            const auto& g = d.grid[k];
+            if (std::hypot(g[0] - (geo.x + (k % 4) / 3.0 * geo.w), g[1] - (geo.y + (k / 4) / 3.0 * geo.h)) > 0.4 || std::hypot(g[2], g[3]) > 6.0)
+                return false;
+        }
+        return true;
+    }
+
+    void tickDrags(const PHLMONITOR& m, Clock::time_point now) {
+        PHLWINDOW held;
+        if (g_cfg.dragStyle != 0 && dragging() && g_layoutManager->dragController()->mode() == MBIND_MOVE) {
+            const auto T = g_layoutManager->dragController()->target();
+            held         = T ? T->window() : nullptr;
+        }
+
+        if (held && held->mapped() && held->m_monitor.lock() == m && animatable(held) && !animFor(held, true) && !busyElsewhere(held)) {
+            auto d = dragFor(held);
+            if (d && d->style != g_cfg.dragStyle) {
+                endDrag(*d);
+                d = nullptr;
+            }
+            const CBox GEO = windowGeoLogical(held);
+            if (!d && !(held->isFloating() || g_layoutManager->dragController()->dragThresholdReached()))
+                held = nullptr;
+            else {
+                const bool FRESH = !d;
+                if (FRESH) {
+                    if (const auto MV = moveFor(held))
+                        endMove(*MV);
+                    d         = makeShared<SDrag>();
+                    d->window = held;
+                    d->style  = g_cfg.dragStyle;
+                    d->pos    = GEO.pos();
+                    d->last   = now;
+                    for (int k = 0; k < 16; ++k)
+                        d->grid[k] = {GEO.x + (k % 4) / 3.0 * GEO.w, GEO.y + (k / 4) / 3.0 * GEO.h, 0.0, 0.0};
+                    d->transformer = attach<CDragTransformer>(held, d, held);
+                    g_drags.push_back(d);
+                }
+                if (FRESH || !d->held) {
+                    const auto MOUSE = Pointer::mgr()->position();
+                    d->grab          = {clamp01((MOUSE.x - GEO.x) / std::max(1.0, GEO.w)), clamp01((MOUSE.y - GEO.y) / std::max(1.0, GEO.h))};
+                }
+                d->monitor = m;
+                d->held    = true;
+            }
+        }
+
+        for (auto const& d : g_drags) {
+            if (d->done)
+                continue;
+            const auto W = d->window.lock();
+            if (!W || !W->mapped()) {
+                if (W)
+                    endDrag(*d);
+                d->done = true;
+                continue;
+            }
+            if (d->monitor.lock() != m)
+                continue;
+            if (d->held && W != held)
+                d->held = false;
+            if (!d->held && (W->m_monitor.lock() != m || moveFor(W) || animFor(W, true) || busyElsewhere(W))) {
+                endDrag(*d);
+                continue;
+            }
+
+            const CBox   GEO = windowGeoLogical(W);
+            const double GAP = std::chrono::duration<double>(now - d->last).count();
+            if (GAP < 0.0005)
+                continue;
+            d->last = now;
+            if (d->calm && GAP > 0.05) {
+                for (int k = 0; k < 16; ++k)
+                    d->grid[k] = {d->pos.x + (k % 4) / 3.0 * GEO.w, d->pos.y + (k / 4) / 3.0 * GEO.h, 0.0, 0.0};
+                d->speed = {};
+            }
+            stepDrag(*d, GEO, d->calm && GAP > 0.05 ? 1.0 / 60.0 : std::min(GAP, 0.05));
+            d->amount = 1.0 - smooth01(overhang(GEO, m) / 60.0);
+
+            const bool CALM = dragCalm(*d, GEO);
+            const bool WAS  = d->calm;
+            d->calm         = CALM;
+            if (CALM && !d->held) {
+                endDrag(*d);
+                continue;
+            }
+            if (CALM && WAS)
+                continue;
+            const CBox DMG = windowFullLogical(W).expand(40.0 + 0.3 * std::max(GEO.w, GEO.h));
+            if (!d->lastDamage.empty())
+                g_pHyprRenderer->damageBox(d->lastDamage);
+            g_pHyprRenderer->damageBox(DMG);
+            d->lastDamage = DMG;
+        }
+        std::erase_if(g_drags, [](const SP<SDrag>& d) { return d->done; });
     }
 
     struct SFlight {
@@ -2154,8 +2848,10 @@ void main() {
     }
 
 
+    bool inScene(const PHLWINDOW& w);
+
     bool busyElsewhere(const PHLWINDOW& w) {
-        return flightFor(w) || recedeFor(w);
+        return flightFor(w) || recedeFor(w) || inScene(w);
     }
 
     struct SWsBar {
@@ -2186,8 +2882,16 @@ void main() {
 
     bool wsWindow(const PHLWINDOW& w, const PHLWORKSPACE& ws) {
         return w->mapped() && !w->isHidden() && w->m_workspace == ws && !pinned(w) && !w->backend().traits().overrideRedirect && !w->backend().parent() &&
-            !Fullscreen::controller()->isFullscreen(w) && !w->m_ruleApplicator->noAnim().valueOrDefault();
+            !Fullscreen::controller()->isFullscreen(w) && !w->m_ruleApplicator->noAnim().valueOrDefault() && !dragFor(w);
     }
+
+    enum eWsStyle : uint8_t {
+        WS_DOT = 0,
+        WS_GLIDE,
+        WS_CAROUSEL,
+        WS_RESHAPE,
+        WS_CURTAIN,
+    };
 
     struct SWsCfg {
         int        style = 0;
@@ -2198,146 +2902,183 @@ void main() {
         CHyprColor label{0.89, 0.89, 0.87, 1.0};
     } g_wsCfg;
 
-    struct SWsSwitch;
-
-    struct SWsWin {
+    struct SWsTile {
         PHLWINDOWREF                window;
         SP<Render::IFramebuffer>    snapshot;
-        CBox                        src;
-        bool                        old   = false;
-        int                         order = 0;
-        Render::IWindowTransformer* tr    = nullptr;
+        CBox                        full, geo;
+        SCorner                     corner;
+        STrack                      pos;
+        std::array<STrack, 4>       box;
+        double                      born   = -1.0;
+        double                      gone   = 0.0;
+        double                      alpha0 = 1.0;
+        double                      base0  = 0.0;
+        bool                        fresh  = false;
+        Render::IWindowTransformer* tr     = nullptr;
     };
 
-    struct SWsSwitch {
-        PHLMONITORREF       monitor;
-        int                 style = 1;
-        int                 dir   = 1;
-        Clock::time_point   start;
-        float               durMs = 500.F;
-        double              u     = 0.0;
-        std::vector<SWsWin> wins;
-        int                 nOld = 0, nNew = 0;
-        CBox                oldArea, newArea;
-        int64_t             oldId = 0, newId = 0;
-        bool                done  = false;
+    struct SWsPage {
+        PHLWORKSPACEREF          ws;
+        int64_t                  num  = 0;
+        int                      slot = 0;
+        bool                     live = false;
+        CBox                     area;
+        std::vector<SP<SWsTile>> tiles;
     };
-    std::vector<SP<SWsSwitch>>                       g_wsSwitches;
+
+    struct SWsScene {
+        PHLMONITORREF                                    monitor;
+        int                                              style = 1;
+        Clock::time_point                                start;
+        float                                            durMs = 500.F;
+        double                                           t     = 0.0;
+        double                                           last  = 0.0;
+        std::vector<SP<SWsPage>>                         pages;
+        SP<SWsPage>                                      active;
+        std::vector<SP<SWsTile>>                         ghosts;
+        std::vector<std::pair<PHLWORKSPACEREF, int64_t>> order;
+        STrack                                           base, zoom;
+        bool                                             done = false;
+    };
+    std::vector<SP<SWsScene>>                         g_scenes;
     std::unordered_map<int64_t, SP<Render::ITexture>> g_wsLabels;
 
-    struct SQuad {
-        std::array<Vector2D, 4> p;
-        std::array<double, 4>   w{1.0, 1.0, 1.0, 1.0};
-    };
-
-    double smooth01(double v) {
-        v = clamp01(v);
-        return v * v * (3.0 - 2.0 * v);
+    double                                            glideOmega(const SWsScene& sc) {
+        return 9.8 / (0.8 * std::max(1.F, sc.durMs));
     }
 
-    double springN(double u, double z, double w) {
-        if (u <= 0.0)
+    double curtainOmega(const SWsScene& sc) {
+        return 9.8 / std::max(1.F, sc.durMs);
+    }
+
+    int curtainSide(const CBox& geo, const PHLMONITOR& m) {
+        const double X = geo.middle().x / std::max(1.0, m->m_transformedSize.x);
+        return X < 0.42 ? -1 : (X > 0.58 ? 1 : 0);
+    }
+
+    CBox tileBox(const SWsTile& tile, double t) {
+        return CBox{tile.box[0].at(t).x, tile.box[1].at(t).x, std::max(2.0, tile.box[2].at(t).x), std::max(2.0, tile.box[3].at(t).x)};
+    }
+
+    double tileAlpha(const SWsScene& sc, const SWsTile& tile) {
+        if (tile.born < 0.0)
+            return 1.0;
+        const double U = (sc.t - tile.born) / std::max(1.F, sc.durMs);
+        return tile.fresh ? smooth01(U / 0.4) : smooth01(U / 0.3 - 0.35);
+    }
+
+    double tileBase(const SWsScene& sc, const SWsTile& tile) {
+        if (tile.fresh || tile.born < 0.0)
             return 0.0;
-        const double WD = w * std::sqrt(1.0 - z * z);
-        return 1.0 - std::exp(-z * w * u) * (std::cos(WD * u) + z * w / WD * std::sin(WD * u));
-    }
-
-    SQuad flatQuad(const CBox& r) {
-        return SQuad{.p = {Vector2D{r.x, r.y}, Vector2D{r.x + r.w, r.y}, Vector2D{r.x, r.y + r.h}, Vector2D{r.x + r.w, r.y + r.h}}};
-    }
-
-    SQuad tiltQuad(const CBox& r, double s, double ry, double tx, double f) {
-        const Vector2D C  = r.middle();
-        const Vector2D O  = C + Vector2D{tx, 0.0};
-        const double   CS = std::cos(ry), SN = std::sin(ry);
-        const std::array<Vector2D, 4> L = {Vector2D{r.x, r.y}, Vector2D{r.x + r.w, r.y}, Vector2D{r.x, r.y + r.h}, Vector2D{r.x + r.w, r.y + r.h}};
-        SQuad q;
-        for (size_t i = 0; i < 4; ++i) {
-            const double X = (L[i].x - C.x) * s, Y = (L[i].y - C.y) * s;
-            const double X2 = X * CS, Z = -X * SN;
-            const double K  = f / std::max(1.0, f + Z);
-            q.p[i]          = {O.x + X2 * K, O.y + Y * K};
-            q.w[i]          = 1.0 / K;
-        }
-        return q;
+        const double U = (sc.t - tile.born) / std::max(1.F, sc.durMs);
+        return lerp(tile.base0, 1.0, smooth01(U / 0.1)) * (1.0 - smooth01((U - 0.42) / 0.2));
     }
 
     struct SCarousel {
-        double S = 1.0, cam = 0.0, span = 0.0, hump = 0.0;
+        double   S = 1.0, cam = 0.0, span = 0.0, hump = 0.0;
         Vector2D C;
     };
 
-    SCarousel carouselAt(const SWsSwitch& sw, const PHLMONITOR& m) {
+    SCarousel carouselAt(const SWsScene& sc, const PHLMONITOR& m) {
         SCarousel c;
-        const Vector2D SIZE = m->m_transformedSize;
-        c.hump = std::min(smooth01(sw.u / 0.36), smooth01((1.0 - sw.u) / 0.36));
+        c.hump = clamp01(sc.zoom.at(sc.t).x);
         c.S    = 1.0 - g_wsCfg.zoom * c.hump;
-        c.span = SIZE.x * 1.1;
-        c.cam  = sw.dir * c.span * INOUT(clamp01((sw.u - 0.14) / 0.72));
-        c.C    = SIZE / 2.0;
+        c.span = m->m_transformedSize.x * 1.1;
+        c.cam  = sc.base.at(sc.t).x * c.span;
+        c.C    = m->m_transformedSize / 2.0;
         return c;
     }
 
-    CBox carouselPlace(const SCarousel& c, const CBox& r, int k) {
-        return CBox{c.C.x + (r.x + k * c.span - c.C.x - c.cam) * c.S, c.C.y + (r.y - c.C.y) * c.S, r.w * c.S, r.h * c.S};
+    CBox carouselPlace(const SCarousel& c, const CBox& r, int slot) {
+        return CBox{c.C.x + (r.x + slot * c.span - c.C.x - c.cam) * c.S, c.C.y + (r.y - c.C.y) * c.S, r.w * c.S, r.h * c.S};
     }
 
-    SQuad wsQuad(const SWsSwitch& sw, const SWsWin& win, const CBox& r, const PHLMONITOR& m) {
-        if (sw.style == 2)
-            return flatQuad(carouselPlace(carouselAt(sw, m), r, win.old ? 0 : sw.dir));
+    void drawTile(SP<Render::ITexture> tex, const SWsScene& sc, const SWsPage* page, const SWsTile& tile, const CBox& full, const CBox& geo, const SCorner& corner, const PHLMONITOR& m,
+                  double alpha) {
+        const auto SIZE = m->m_transformedSize;
+        SLook      look;
+        look.geo    = geo;
+        look.full   = full;
+        look.size   = {geo.w, geo.h};
+        look.corner = corner;
+        look.alpha  = alpha;
+        CBox flat   = geo;
 
-        const int    N    = std::max(1, win.old ? sw.nOld : sw.nNew);
-        const double D    = N > 1 ? std::min(0.09, 0.3 / (N - 1)) : 0.0;
-        const double LEN  = 1.0 - D * (N - 1);
-        const double P    = springN(clamp01((sw.u - win.order * D) / LEN), 0.84, 10.5);
-        const double BUMP = g_wsCfg.lean ? std::sin(M_PI * clamp01(P)) : 0.0;
-        const double X    = m->m_transformedSize.x + 60.0 * m->m_scale;
-        const double TX   = win.old ? -sw.dir * X * P : sw.dir * X * (1.0 - P);
-        return tiltQuad(r, 1.0 - 0.07 * BUMP, -sw.dir * 7.0 * M_PI / 180.0 * BUMP, TX, m->m_transformedSize.x * 1.5);
+        if (sc.style == WS_GLIDE && page) {
+            const auto   P   = tile.pos.at(sc.t);
+            const double REL = page->slot - P.x;
+            if (std::abs(REL) >= 1.02)
+                return;
+            const double N  = g_wsCfg.lean ? clampAbs(P.v / (glideOmega(sc) * 0.42), 1.0) : 0.0;
+            const double RY = -N * 9.0 * M_PI / 180.0, LIFT = std::abs(N) * 120.0 * m->m_scale, F = SIZE.x * 1.5;
+            const double SHIFT = REL * (SIZE.x + 60.0 * m->m_scale);
+            const auto   MID   = geo.middle();
+            if (drawMesh(tex, look, 1, m, [&](double u, double v) {
+                    const double X = geo.x + u * geo.w - MID.x, Y = geo.y + v * geo.h;
+                    const double K = F / std::max(F * 0.2, F - X * std::sin(RY) + LIFT);
+                    return SPoint{SIZE.x / 2.0 + (MID.x + SHIFT + X * std::cos(RY) - SIZE.x / 2.0) * K, SIZE.y / 2.0 + (Y - SIZE.y / 2.0) * K, 1.0 / K};
+                }))
+                return;
+            flat.x += SHIFT;
+        } else if (sc.style == WS_CAROUSEL && page) {
+            flat = carouselPlace(carouselAt(sc, m), geo, page->slot);
+            if (flat.x > SIZE.x || flat.x + flat.w < 0.0)
+                return;
+        } else if (sc.style == WS_CURTAIN && page) {
+            const double REL = page->slot - tile.pos.at(sc.t).x;
+            if (REL >= 1.0 || REL <= -1.05)
+                return;
+            if (REL > 0.0) {
+                const double S = 1.0 - 0.14 * REL;
+                flat           = CBox{SIZE.x / 2.0 + (geo.x - SIZE.x / 2.0) * S, SIZE.y / 2.0 + (geo.y - SIZE.y / 2.0) * S, geo.w * S, geo.h * S};
+                look.dim       = 1.0 - 0.55 * REL;
+                look.alpha *= clamp01((1.0 - REL) / 0.12);
+            } else {
+                const int    SIDE = curtainSide(geo, m);
+                const double PAD  = 40.0 * m->m_scale;
+                const double GO   = SIDE < 0 ? geo.x + geo.w + PAD : (SIDE > 0 ? SIZE.x - geo.x + PAD : geo.y + geo.h + PAD);
+                flat.x -= SIDE * GO * REL;
+                if (SIDE == 0)
+                    flat.y += GO * REL;
+            }
+        } else if (sc.style == WS_RESHAPE) {
+            flat      = tileBox(tile, sc.t);
+            look.size = {flat.w, flat.h};
+            look.crop = coverOf(flat, geo);
+        }
+
+        if (!drawMesh(tex, look, 1, m, [&](double u, double v) { return SPoint{flat.x + u * flat.w, flat.y + v * flat.h}; }))
+            drawSub(tex, full, mapFull(geo, full, flat), static_cast<float>(look.alpha), false, m);
     }
 
-    bool drawQuad(SP<Render::ITexture> tex, const CBox& src, const SQuad& q, double alpha, double dim, bool flip, const PHLMONITOR& m) {
-        const CBox FULLBOX{0.0, 0.0, m->m_transformedSize.x, m->m_transformedSize.y};
-        return drawProgV(g_perspProg, PERSP_VERT, PERSP_SRC, tex, FULLBOX, sc<float>(alpha), flip, m, [&](SGLProg& P) {
-            glUniform2f(P.u("c00"), q.p[0].x, q.p[0].y);
-            glUniform2f(P.u("c10"), q.p[1].x, q.p[1].y);
-            glUniform2f(P.u("c01"), q.p[2].x, q.p[2].y);
-            glUniform2f(P.u("c11"), q.p[3].x, q.p[3].y);
-            glUniform4f(P.u("ws"), q.w[0], q.w[1], q.w[2], q.w[3]);
-            glUniform4f(P.u("src"), src.x, src.y, src.w, src.h);
-            glUniform1f(P.u("dim"), dim);
-        });
-    }
-
-    void drawWsWin(SP<Render::ITexture> tex, const SWsSwitch& sw, const SWsWin& win, const CBox& r, const PHLMONITOR& m, bool flip) {
-        const SQuad Q = wsQuad(sw, win, r, m);
-        if (drawQuad(tex, r, Q, 1.0, 1.0, flip, m))
-            return;
-        const double X0 = std::min({Q.p[0].x, Q.p[2].x}), X1 = std::max({Q.p[1].x, Q.p[3].x});
-        const double Y0 = std::min({Q.p[0].y, Q.p[1].y}), Y1 = std::max({Q.p[2].y, Q.p[3].y});
-        drawSub(tex, r, CBox{X0, Y0, X1 - X0, Y1 - Y0}, 1.F, flip, m);
+    void drawSnapshot(const SWsScene& sc, const SWsPage* page, const SWsTile& tile, const PHLMONITOR& m, double alpha) {
+        if (tile.snapshot && tile.snapshot->getTexture())
+            drawTile(tile.snapshot->getTexture(), sc, page, tile, tile.full, tile.geo, tile.corner, m, alpha);
     }
 
     class CWsTransformer : public CGenieBase {
       public:
-        CWsTransformer(WP<SWsSwitch> sw, size_t idx, PHLWINDOWREF w) : CGenieBase(w), m_sw(sw), m_idx(idx) {}
+        CWsTransformer(WP<SWsScene> scene, WP<SWsPage> page, WP<SWsTile> tile, PHLWINDOWREF w) : CGenieBase(w), m_scene(scene), m_page(page), m_tile(tile) {}
         virtual ~CWsTransformer() = default;
 
         virtual bool live() const override {
-            const auto SW = m_sw.lock();
-            return SW && !SW->done && m_idx < SW->wins.size();
+            const auto SC = m_scene.lock();
+            return SC && !SC->done && m_page.lock() && m_tile.lock();
         }
 
         virtual void paint(SP<Render::ITexture> tex, const PHLWINDOW& w, const PHLMONITOR& m, bool matte) override {
-            const auto SW = m_sw.lock();
-            if (SW->monitor.lock() != m)
+            const auto SC   = m_scene.lock();
+            const auto PAGE = m_page.lock();
+            const auto TILE = m_tile.lock();
+            if (SC->monitor.lock() != m)
                 return;
-            drawWsWin(tex, *SW, SW->wins[m_idx], windowPixelBox(w, m), m, false);
+            drawTile(tex, *SC, PAGE.get(), *TILE, windowPixelBox(w, m), windowGeoPx(w, m), cornerOf(w, m), m, SC->style == WS_RESHAPE ? tileAlpha(*SC, *TILE) : 1.0);
         }
 
       private:
-        WP<SWsSwitch> m_sw;
-        size_t        m_idx = 0;
+        WP<SWsScene> m_scene;
+        WP<SWsPage>  m_page;
+        WP<SWsTile>  m_tile;
     };
 
     SP<Render::ITexture> wsLabel(int64_t id, const PHLMONITOR& m) {
@@ -2347,30 +3088,42 @@ void main() {
         return t;
     }
 
-    class CWsCardElement : public IPassElement {
+    class CWsSceneElement : public IPassElement {
       public:
-        explicit CWsCardElement(WP<SWsSwitch> sw) : m_sw(sw) {}
-        virtual ~CWsCardElement() = default;
+        CWsSceneElement(WP<SWsScene> scene, bool front) : m_scene(scene), m_front(front) {}
+        virtual ~CWsSceneElement() = default;
 
         virtual std::vector<UP<IPassElement>> draw(Render::CRenderContext& ctx) override {
             SCtxScope  scope(ctx);
-            const auto SW  = m_sw.lock();
+            const auto SC  = m_scene.lock();
             const auto MON = ctx.m_data.pMonitor.lock();
-            if (!SW || SW->done || !MON || SW->monitor.lock() != MON || SW->style != 2 || !g_wsCfg.cards)
+            if (!SC || SC->done || !MON || SC->monitor.lock() != MON)
                 return {};
-            const auto C = carouselAt(*SW, MON);
-            if (C.hump <= 0.001)
+            if (SC->style == WS_RESHAPE) {
+                if (!m_front)
+                    drawGhosts(*SC, MON);
                 return {};
-            const CRegion FULL{0.0, 0.0, MON->m_transformedSize.x, MON->m_transformedSize.y};
-            const double  PAD = 12.0 * MON->m_scale;
-            for (int k = 0; k < 2; ++k) {
-                const CBox AREA = (k == 0 ? SW->oldArea : SW->newArea).copy().expand(PAD);
-                const CBox CARD = carouselPlace(C, AREA, k == 0 ? 0 : SW->dir);
-                auto       col  = g_wsCfg.card;
-                col.a           = 0.82 * C.hump;
-                g_pHyprRenderer->draw(ctx, CRectPassElement::SRectData{.box = CARD, .color = col, .round = sc<int>(std::round(34.0 * C.S * MON->m_scale)), .roundingPower = 2.F},
-                                      FULL);
             }
+            if (SC->style == WS_CAROUSEL && !m_front) {
+                drawCards(*SC, MON);
+                return {};
+            }
+
+            std::vector<SWsPage*> list;
+            for (auto const& p : SC->pages) {
+                if (p->live)
+                    continue;
+                const bool BEHIND = SC->style == WS_CURTAIN && SC->active && p->slot > SC->active->slot;
+                if (BEHIND != m_front)
+                    list.push_back(p.get());
+            }
+            std::ranges::sort(list, [](const SWsPage* a, const SWsPage* b) { return a->slot > b->slot; });
+            for (const auto* p : list) {
+                for (auto const& t : p->tiles)
+                    drawSnapshot(*SC, p, *t, MON, 1.0);
+            }
+            if (SC->style == WS_CAROUSEL)
+                drawLabels(*SC, MON);
             return {};
         }
 
@@ -2381,7 +3134,7 @@ void main() {
             return false;
         }
         virtual const char* passName() override {
-            return "CGenieWsCardElement";
+            return "CGenieWsSceneElement";
         }
         virtual ePassElementType type() override {
             return EK_CUSTOM;
@@ -2391,95 +3144,123 @@ void main() {
         }
 
       private:
-        WP<SWsSwitch> m_sw;
-    };
+        WP<SWsScene> m_scene;
+        bool         m_front = true;
 
-    class CWsOldElement : public IPassElement {
-      public:
-        explicit CWsOldElement(WP<SWsSwitch> sw) : m_sw(sw) {}
-        virtual ~CWsOldElement() = default;
-
-        virtual std::vector<UP<IPassElement>> draw(Render::CRenderContext& ctx) override {
-            SCtxScope  scope(ctx);
-            const auto SW  = m_sw.lock();
-            const auto MON = ctx.m_data.pMonitor.lock();
-            if (!SW || SW->done || !MON || SW->monitor.lock() != MON)
-                return {};
-            for (auto const& w : SW->wins) {
-                if (w.old && w.snapshot && w.snapshot->getTexture())
-                    drawWsWin(w.snapshot->getTexture(), *SW, w, w.src, MON, true);
+        void         drawGhosts(const SWsScene& sc, const PHLMONITOR& mon) {
+            SP<Render::ITexture> any;
+            for (auto const& g : sc.ghosts) {
+                if (g->snapshot && g->snapshot->getTexture())
+                    any = g->snapshot->getTexture();
             }
-            if (SW->style == 2 && g_wsCfg.cards)
-                drawLabels(*SW, MON);
-            return {};
+            if (any && sc.active) {
+                for (auto const& t : sc.active->tiles) {
+                    const double A = tileBase(sc, *t);
+                    if (A <= 0.001)
+                        continue;
+                    const CBox B = tileBox(*t, sc.t);
+                    SLook      look;
+                    look.geo = look.full = B;
+                    look.size            = {B.w, B.h};
+                    look.corner          = t->corner;
+                    look.outside         = 0.0;
+                    look.alpha           = A;
+                    look.fill            = g_cfg.container;
+                    look.fill.a          = 1.0;
+                    drawMesh(any, look, 1, mon, [&](double u, double v) { return SPoint{B.x + u * B.w, B.y + v * B.h}; });
+                }
+            }
+            for (auto const& g : sc.ghosts) {
+                const double A = g->alpha0 * (1.0 - smooth01((sc.t - g->gone) / std::max(1.F, sc.durMs) / 0.24));
+                if (A > 0.001)
+                    drawSnapshot(sc, nullptr, *g, mon, A);
+            }
         }
 
-        virtual bool needsLiveBlur(Render::CRenderContext& ctx) override {
-            return false;
-        }
-        virtual bool needsPrecomputeBlur(Render::CRenderContext& ctx) override {
-            return false;
-        }
-        virtual const char* passName() override {
-            return "CGenieWsOldElement";
-        }
-        virtual ePassElementType type() override {
-            return EK_CUSTOM;
-        }
-        virtual bool disableSimplification(Render::CRenderContext& ctx) override {
-            return true;
-        }
-
-      private:
-        WP<SWsSwitch> m_sw;
-
-        void          drawLabels(const SWsSwitch& sw, const PHLMONITOR& mon) {
-            const auto   C = carouselAt(sw, mon);
-            const double A = smooth01((C.hump - 0.5) / 0.4);
-            if (A <= 0.001)
+        void drawCards(const SWsScene& sc, const PHLMONITOR& mon) {
+            const auto C = carouselAt(sc, mon);
+            if (C.hump <= 0.001 || !g_wsCfg.cards)
                 return;
             const CRegion FULL{0.0, 0.0, mon->m_transformedSize.x, mon->m_transformedSize.y};
-            const double  SC  = mon->m_scale;
-            const double  PAD = 12.0 * SC;
-            for (int k = 0; k < 2; ++k) {
-                const auto TEX = wsLabel(k == 0 ? sw.oldId : sw.newId, mon);
+            for (auto const& p : sc.pages) {
+                const CBox CARD = carouselPlace(C, p->area.copy().expand(12.0 * mon->m_scale), p->slot);
+                if (CARD.x > mon->m_transformedSize.x || CARD.x + CARD.w < 0.0)
+                    continue;
+                auto col = g_wsCfg.card;
+                col.a    = 0.82 * C.hump;
+                g_pHyprRenderer->draw(*g_ctx, CRectPassElement::SRectData{.box = CARD, .color = col, .round = ::sc<int>(std::round(34.0 * C.S * mon->m_scale)), .roundingPower = 2.F},
+                                      FULL);
+            }
+        }
+
+        void drawLabels(const SWsScene& sc, const PHLMONITOR& mon) {
+            const auto   C = carouselAt(sc, mon);
+            const double A = smooth01((C.hump - 0.5) / 0.4);
+            if (A <= 0.001 || !g_wsCfg.cards)
+                return;
+            const CRegion FULL{0.0, 0.0, mon->m_transformedSize.x, mon->m_transformedSize.y};
+            const double  K = mon->m_scale;
+            for (auto const& p : sc.pages) {
+                if (p->num < 1)
+                    continue;
+                const CBox CARD = carouselPlace(C, p->area.copy().expand(12.0 * K), p->slot);
+                if (CARD.x > mon->m_transformedSize.x || CARD.x + CARD.w < 0.0)
+                    continue;
+                const auto TEX = wsLabel(p->num, mon);
                 if (!TEX)
                     continue;
-                const CBox   CARD = carouselPlace(C, (k == 0 ? sw.oldArea : sw.newArea).copy().expand(PAD), k == 0 ? 0 : sw.dir);
-                const double PW = TEX->m_size.x + 40.0 * SC, PH = TEX->m_size.y + 12.0 * SC;
-                const CBox   PILL{CARD.x + 24.0 * SC, CARD.y - PH - 14.0 * SC, PW, PH};
+                const double PW = TEX->m_size.x + 40.0 * K, PH = TEX->m_size.y + 12.0 * K;
+                const CBox   PILL{CARD.x + 24.0 * K, CARD.y - PH - 14.0 * K, PW, PH};
                 if (PILL.y < 0 || PILL.x + PILL.w < 0 || PILL.x > mon->m_transformedSize.x)
                     continue;
                 auto bg = g_cfg.container;
                 bg.a    = A;
-                g_pHyprRenderer->draw(*g_ctx, CRectPassElement::SRectData{.box = PILL, .color = bg, .round = sc<int>(PH / 2.0), .roundingPower = 2.F}, FULL);
-                drawSub(TEX, CBox{0.0, 0.0, TEX->m_size.x, TEX->m_size.y}, CBox{PILL.x + 20.0 * SC, PILL.y + 6.0 * SC, TEX->m_size.x, TEX->m_size.y}, sc<float>(A), true, mon);
+                g_pHyprRenderer->draw(*g_ctx, CRectPassElement::SRectData{.box = PILL, .color = bg, .round = ::sc<int>(PH / 2.0), .roundingPower = 2.F}, FULL);
+                drawSub(TEX, CBox{0.0, 0.0, TEX->m_size.x, TEX->m_size.y}, CBox{PILL.x + 20.0 * K, PILL.y + 6.0 * K, TEX->m_size.x, TEX->m_size.y}, ::sc<float>(A), true, mon);
             }
         }
     };
 
-    void endWs(SWsSwitch& sw) {
-        for (auto& w : sw.wins) {
-            if (w.tr)
-                removeTransformer(w.window, w.tr);
-            w.snapshot.reset();
+    SP<SWsScene> sceneOn(const PHLMONITOR& m) {
+        for (auto const& s : g_scenes) {
+            if (!s->done && s->monitor.lock() == m)
+                return s;
         }
-        sw.done = true;
-        if (const auto M = sw.monitor.lock())
+        return nullptr;
+    }
+
+    bool inScene(const PHLWINDOW& w) {
+        for (auto const& s : g_scenes) {
+            if (s->done || !s->active)
+                continue;
+            for (auto const& t : s->active->tiles) {
+                if (t->tr && t->window.lock() == w)
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    void endScene(SWsScene& sc) {
+        for (auto const& p : sc.pages) {
+            for (auto const& t : p->tiles) {
+                removeTransformer(t->window, t->tr);
+                t->snapshot.reset();
+            }
+        }
+        sc.ghosts.clear();
+        sc.done = true;
+        if (const auto M = sc.monitor.lock())
             g_pHyprRenderer->damageMonitor(M);
     }
 
-    void cancelWs(const PHLMONITOR& m) {
-        for (auto const& sw : g_wsSwitches) {
-            if (!sw->done && sw->monitor.lock() == m)
-                endWs(*sw);
-        }
-        std::erase_if(g_wsSwitches, [](const SP<SWsSwitch>& sw) { return sw->done; });
+    void cancelScene(const PHLMONITOR& m) {
+        if (const auto S = sceneOn(m))
+            endScene(*S);
+        std::erase_if(g_scenes, [](const SP<SWsScene>& s) { return s->done; });
     }
 
-    CBox unionBox(const std::vector<CBox>& boxes, const PHLMONITOR& m) {
-        if (boxes.empty())
-            return CBox{0.0, 0.0, m->m_transformedSize.x, m->m_transformedSize.y}.expand(-24.0 * m->m_scale);
+    CBox unionBox(const std::vector<CBox>& boxes) {
         double X0 = boxes[0].x, Y0 = boxes[0].y, X1 = boxes[0].x + boxes[0].w, Y1 = boxes[0].y + boxes[0].h;
         for (auto const& b : boxes) {
             X0 = std::min(X0, b.x);
@@ -2490,35 +3271,349 @@ void main() {
         return CBox{X0, Y0, X1 - X0, Y1 - Y0};
     }
 
-    void startWsSwitch(const PHLMONITOR& MON, const PHLWORKSPACE& OLD, const PHLWORKSPACE& ws) {
-        std::vector<PHLWINDOW> olds, news;
+    CBox remapBox(const CBox& b, const CBox& from, const CBox& to) {
+        const double SX = to.w / std::max(1.0, from.w), SY = to.h / std::max(1.0, from.h);
+        return CBox{to.x + (b.x - from.x) * SX, to.y + (b.y - from.y) * SY, b.w * SX, b.h * SY};
+    }
+
+    void measurePage(SWsPage& page, const PHLMONITOR& m) {
+        std::vector<CBox> boxes;
+        for (auto const& t : page.tiles)
+            boxes.push_back(t->geo);
+        page.area = boxes.empty() ? CBox{0.0, 0.0, m->m_transformedSize.x, m->m_transformedSize.y}.expand(-24.0 * m->m_scale) : unionBox(boxes);
+    }
+
+    void measureTile(SWsTile& tile, const PHLWINDOW& w, const PHLMONITOR& m) {
+        tile.full   = windowPixelBox(w, m);
+        tile.geo    = windowGeoPx(w, m);
+        tile.corner = cornerOf(w, m);
+    }
+
+    bool freezeTile(SWsTile& tile, const PHLMONITOR& m) {
+        const auto W = tile.window.lock();
+        removeTransformer(tile.window, tile.tr);
+        if (!W || !W->mapped())
+            return false;
+        measureTile(tile, W, m);
+        tile.snapshot = g_pHyprRenderer->makeSnapshotFB(W);
+        return tile.snapshot && tile.snapshot->getTexture();
+    }
+
+    std::vector<PHLWINDOW> windowsOn(const PHLWORKSPACE& ws) {
+        std::vector<PHLWINDOW> out;
         for (auto const& w : Desktop::windowState()->windows()) {
-            if (wsWindow(w, OLD))
-                olds.push_back(w);
-            else if (wsWindow(w, ws) && !animFor(w, true))
-                news.push_back(w);
+            if (wsWindow(w, ws))
+                out.push_back(w);
+        }
+        return out;
+    }
+
+    SP<SWsPage> freezePage(const PHLWORKSPACE& ws, const PHLMONITOR& m, int limit = 64) {
+        auto page = makeShared<SWsPage>();
+        page->ws  = ws;
+        page->num = wsNum(ws);
+        for (auto const& w : windowsOn(ws)) {
+            if (::sc<int>(page->tiles.size()) >= limit)
+                break;
+            if (const auto MV = moveFor(w))
+                endMove(*MV);
+            auto tile    = makeShared<SWsTile>();
+            tile->window = w;
+            if (freezeTile(*tile, m))
+                page->tiles.push_back(tile);
+        }
+        measurePage(*page, m);
+        return page;
+    }
+
+    SP<SWsPage> freezeHidden(const PHLWORKSPACE& ws, const PHLMONITOR& m, int limit) {
+        const auto  OFF   = ws->m_renderOffset->value();
+        const float ALPHA = ws->m_alpha->value();
+        const bool  FORCE = ws->m_forceRendering;
+        ws->m_forceRendering = true;
+        ws->m_renderOffset->setValueAndWarp(Vector2D{});
+        ws->m_alpha->setValueAndWarp(1.F);
+        const auto PAGE      = freezePage(ws, m, limit);
+        ws->m_forceRendering = FORCE;
+        ws->m_renderOffset->setValueAndWarp(OFF);
+        ws->m_alpha->setValueAndWarp(ALPHA);
+        return PAGE;
+    }
+
+    void wakePage(const SP<SWsScene>& sc, const SP<SWsPage>& page, const PHLWORKSPACE& ws, const PHLMONITOR& m, const STrack& lane) {
+        std::vector<SP<SWsTile>> tiles;
+        for (auto const& w : windowsOn(ws)) {
+            if (animFor(w, true))
+                continue;
+            if (const auto MV = moveFor(w))
+                endMove(*MV);
+            SP<SWsTile> tile;
+            for (auto const& t : page->tiles) {
+                if (t->window.lock() == w)
+                    tile = t;
+            }
+            if (!tile) {
+                tile         = makeShared<SWsTile>();
+                tile->window = w;
+                tile->pos    = page->tiles.empty() ? lane : page->tiles.front()->pos;
+            }
+            tile->snapshot.reset();
+            measureTile(*tile, w, m);
+            tiles.push_back(tile);
+        }
+        page->tiles = std::move(tiles);
+        page->live  = true;
+        measurePage(*page, m);
+        for (auto const& t : page->tiles) {
+            const auto W = t->window.lock();
+            t->tr        = attach<CWsTransformer>(W, sc, page, t, W);
+        }
+        sc->active = page;
+    }
+
+    std::vector<int> travelOrder(const SWsPage& page, int dir) {
+        std::vector<int> idx(page.tiles.size());
+        for (size_t i = 0; i < idx.size(); ++i)
+            idx[i] = ::sc<int>(i);
+        std::ranges::sort(idx, [&](int a, int b) {
+            const auto &A = page.tiles[a]->geo, &B = page.tiles[b]->geo;
+            if (std::abs(A.x - B.x) > 1.0)
+                return dir * (A.x - B.x) < 0;
+            return A.y < B.y;
+        });
+        std::vector<int> order(idx.size());
+        for (size_t i = 0; i < idx.size(); ++i)
+            order[idx[i]] = ::sc<int>(i);
+        return order;
+    }
+
+    int orderSlot(SWsScene& sc, const PHLWORKSPACE& ws) {
+        for (size_t i = 0; i < sc.order.size(); ++i) {
+            if (sc.order[i].first.lock() == ws)
+                return ::sc<int>(i);
+        }
+        size_t at = 0;
+        while (at < sc.order.size() && sc.order[at].second < wsNum(ws))
+            ++at;
+        sc.order.insert(sc.order.begin() + ::sc<long>(at), {ws, wsNum(ws)});
+        const int AT = ::sc<int>(at);
+        for (auto const& p : sc.pages) {
+            if (p->slot >= AT)
+                ++p->slot;
+        }
+        if (sc.base.x0 >= AT)
+            sc.base.x0 += 1.0;
+        for (auto& k : sc.base.keys) {
+            if (k.g >= AT)
+                k.g += 1.0;
+        }
+        return AT;
+    }
+
+    void prunePages(SWsScene& sc, const SWsPage* a, const SWsPage* b, double goal) {
+        std::erase_if(sc.pages, [&](const SP<SWsPage>& p) {
+            if (p.get() == a || p.get() == b)
+                return false;
+            if (sc.style == WS_CAROUSEL) {
+                const double CAM = sc.base.at(sc.t).x;
+                return p->slot < std::min(CAM, goal) - 2.0 || p->slot > std::max(CAM, goal) + 2.0;
+            }
+            return std::ranges::all_of(p->tiles, [&](const SP<SWsTile>& t) {
+                const double C = t->pos.at(sc.t).x;
+                return std::abs(p->slot - C) > 1.05 && (p->slot - C) * (p->slot - goal) > 0.0;
+            });
+        });
+    }
+
+    void slidePages(SWsScene& sc, const SP<SWsPage>& from, const SP<SWsPage>& to, int dir, const PHLMONITOR& m) {
+        const double DUR = std::max(1.F, sc.durMs);
+        if (sc.style == WS_CAROUSEL) {
+            const double Q = sc.t + (0.4 + 0.06 * std::min(3, std::abs(to->slot - from->slot))) * DUR;
+            sc.zoom.to(sc.t, 1.0, 0.9995, 13.0 / DUR);
+            sc.zoom.to(Q, 0.0, 0.9995, 13.0 / DUR);
+            sc.base.to(sc.t + 0.05 * DUR, to->slot, 0.93, 8.2 / DUR);
+            return;
         }
 
-        auto sw     = makeShared<SWsSwitch>();
-        sw->monitor = MON;
-        sw->style   = g_wsCfg.style;
-        sw->dir     = wsNum(ws) >= wsNum(OLD) ? 1 : -1;
-        sw->durMs   = g_cfg.wsMs;
-        sw->oldId   = wsNum(OLD);
-        sw->newId   = wsNum(ws);
+        const bool   GLIDE = sc.style == WS_GLIDE;
+        const double OM = GLIDE ? glideOmega(sc) : curtainOmega(sc), Z = GLIDE ? 0.8 : 0.9;
+        const int    NF = ::sc<int>(from->tiles.size()), NT = ::sc<int>(to->tiles.size());
+        const double D = std::min(0.06, 0.2 / std::max(1, NF + NT - 1));
+        for (auto const& p : sc.pages) {
+            const auto ORDER = travelOrder(*p, dir);
+            for (size_t i = 0; i < p->tiles.size(); ++i) {
+                auto&  tile  = *p->tiles[i];
+                double delay = 0.0;
+                if (GLIDE)
+                    delay = p == from ? ORDER[i] * D : (p == to ? (std::max(0, NF - 1) + ORDER[i]) * D : 0.0);
+                else {
+                    const double FAR = std::abs(tile.geo.middle().x - m->m_transformedSize.x / 2.0) / std::max(1.0, m->m_transformedSize.x / 2.0);
+                    const double LAG = curtainSide(tile.geo, m) != 0 ? (1.0 - clamp01(FAR)) * 0.08 : 0.0;
+                    delay            = dir > 0 ? LAG : 0.08 - LAG;
+                }
+                tile.pos.to(sc.t + delay * DUR, to->slot, Z, OM);
+            }
+        }
+        sc.base.to(sc.t, to->slot, Z, OM);
+    }
 
-        std::vector<CBox> oldBoxes, newBoxes;
-        for (auto const& w : olds) {
-            const auto SNAPSHOT = g_pHyprRenderer->makeSnapshotFB(w);
-            if (!SNAPSHOT || !SNAPSHOT->getTexture())
-                continue;
-            SWsWin win;
-            win.window   = w;
-            win.snapshot = SNAPSHOT;
-            win.src      = windowPixelBox(w, MON);
-            win.old      = true;
-            oldBoxes.push_back(win.src);
-            sw->wins.push_back(std::move(win));
+    void reshapePages(SWsScene& sc, const SP<SWsPage>& from, const SP<SWsPage>& to, const std::vector<double>& alphas) {
+        const double Z = 0.86, OM = 9.5 / std::max(1.F, sc.durMs), T = sc.t;
+        const auto   AIM = [&](SWsTile& t, const CBox& goal) {
+            const std::array<double, 4> G{goal.x, goal.y, goal.w, goal.h};
+            for (size_t i = 0; i < 4; ++i)
+                t.box[i].to(T, G[i], Z, OM);
+        };
+        const auto START = [&](SWsTile& t, const CBox& at, const SWsTile* like) {
+            const std::array<double, 4> G{at.x, at.y, at.w, at.h};
+            for (size_t i = 0; i < 4; ++i)
+                t.box[i].restart({G[i], like ? like->box[i].at(T).v : 0.0});
+        };
+
+        double            base = 0.0;
+        std::vector<CBox> was;
+        for (size_t i = 0; i < from->tiles.size(); ++i) {
+            auto& t = *from->tiles[i];
+            base    = std::max(base, tileBase(sc, t));
+            if (t.born < 0.0)
+                START(t, t.geo, nullptr);
+            was.push_back(tileBox(t, T));
+            t.gone   = T;
+            t.alpha0 = i < alphas.size() ? alphas[i] : 1.0;
+        }
+
+        const size_t NO = from->tiles.size(), NN = to->tiles.size();
+        for (auto const& t : to->tiles) {
+            t->born  = T;
+            t->base0 = base;
+            t->fresh = NO == 0;
+        }
+        if (NO == 0) {
+            for (auto const& t : to->tiles) {
+                START(*t, scaledAbout(t->geo, 0.86), nullptr);
+                AIM(*t, t->geo);
+            }
+        } else if (NN == 0) {
+            for (size_t i = 0; i < NO; ++i)
+                AIM(*from->tiles[i], scaledAbout(was[i], 0.86));
+        } else {
+            const bool        SPLIT = NN >= NO;
+            std::vector<CBox> many, few;
+            for (auto const& t : to->tiles)
+                (SPLIT ? many : few).push_back(t->geo);
+            (SPLIT ? few : many) = was;
+
+            const auto DIST = [](const CBox& a, const CBox& b) { return std::hypot(a.middle().x - b.middle().x, a.middle().y - b.middle().y); };
+            std::vector<std::vector<size_t>> groups(few.size());
+            std::vector<bool>                taken(many.size(), false);
+            std::vector<size_t>              bySize(few.size());
+            for (size_t i = 0; i < bySize.size(); ++i)
+                bySize[i] = i;
+            std::ranges::sort(bySize, [&](size_t a, size_t b) { return few[a].w * few[a].h > few[b].w * few[b].h; });
+            for (const size_t f : bySize) {
+                size_t best = many.size();
+                for (size_t i = 0; i < many.size(); ++i) {
+                    if (!taken[i] && (best == many.size() || DIST(many[i], few[f]) < DIST(many[best], few[f])))
+                        best = i;
+                }
+                if (best < many.size()) {
+                    taken[best] = true;
+                    groups[f].push_back(best);
+                }
+            }
+            for (size_t i = 0; i < many.size(); ++i) {
+                if (taken[i])
+                    continue;
+                size_t best = 0;
+                for (size_t f = 1; f < few.size(); ++f) {
+                    if (DIST(many[i], few[f]) < DIST(many[i], few[best]))
+                        best = f;
+                }
+                groups[best].push_back(i);
+            }
+
+            for (size_t f = 0; f < few.size(); ++f) {
+                if (groups[f].empty())
+                    continue;
+                std::vector<CBox> parts;
+                for (const size_t i : groups[f])
+                    parts.push_back(many[i]);
+                const CBox U = unionBox(parts);
+                if (SPLIT) {
+                    auto& old = *from->tiles[f];
+                    for (const size_t i : groups[f]) {
+                        auto& t = *to->tiles[i];
+                        START(t, remapBox(t.geo, U, few[f]), groups[f].size() == 1 ? &old : nullptr);
+                        AIM(t, t.geo);
+                    }
+                    AIM(old, U);
+                } else {
+                    auto& t = *to->tiles[f];
+                    START(t, U, groups[f].size() == 1 ? from->tiles[groups[f][0]].get() : nullptr);
+                    AIM(t, t.geo);
+                    for (const size_t i : groups[f])
+                        AIM(*from->tiles[i], remapBox(was[i], U, few[f]));
+                }
+            }
+        }
+        for (auto const& t : from->tiles)
+            sc.ghosts.push_back(t);
+        std::erase_if(sc.ghosts, [&](const SP<SWsTile>& g) { return sc.t - g->gone > 0.3 * sc.durMs; });
+        std::erase_if(sc.pages, [&](const SP<SWsPage>& p) { return p != to; });
+    }
+
+    void switchScene(const PHLMONITOR& MON, const PHLWORKSPACE& OLD, const PHLWORKSPACE& ws) {
+        auto sc = sceneOn(MON);
+        if (sc && (sc->style != g_wsCfg.style || !sc->active || sc->active->ws.lock() != OLD)) {
+            cancelScene(MON);
+            sc = nullptr;
+        }
+        const bool FRESH = !sc;
+        const int  DIR   = wsNum(ws) >= wsNum(OLD) ? 1 : -1;
+        SP<SWsPage> from, to;
+
+        if (FRESH) {
+            sc          = makeShared<SWsScene>();
+            sc->monitor = MON;
+            sc->style   = g_wsCfg.style;
+            sc->start   = Clock::now();
+            sc->durMs   = g_cfg.wsMs;
+            from        = freezePage(OLD, MON);
+            if (sc->style == WS_CAROUSEL) {
+                for (auto const& w : Desktop::windowState()->windows()) {
+                    const auto X = w->m_workspace;
+                    if (w->mapped() && X && !isSpecial(X) && X->m_monitor.lock() == MON)
+                        orderSlot(*sc, X);
+                }
+                orderSlot(*sc, ws);
+                from->slot   = orderSlot(*sc, OLD);
+                sc->base.x0  = from->slot;
+            }
+            sc->pages.push_back(from);
+            g_scenes.push_back(sc);
+        } else {
+            sc->t = msSince(sc->start);
+            from  = sc->active;
+        }
+
+        std::vector<double> alphas;
+        if (!FRESH) {
+            std::vector<SP<SWsTile>> kept;
+            for (auto const& t : from->tiles) {
+                const double A = sc->style == WS_RESHAPE ? tileAlpha(*sc, *t) : 1.0;
+                if (!freezeTile(*t, MON))
+                    continue;
+                kept.push_back(t);
+                alphas.push_back(A);
+            }
+            from->tiles = kept;
+            from->live  = false;
+            measurePage(*from, MON);
+        }
+
+        for (auto const& p : sc->pages) {
+            if (p->ws.lock() == ws && p != from)
+                to = p;
         }
 
         OLD->m_renderOffset->warp();
@@ -2526,55 +3621,84 @@ void main() {
         ws->m_renderOffset->warp();
         ws->m_alpha->warp();
 
-        for (auto const& w : news) {
-            SWsWin win;
-            win.window = w;
-            win.src    = windowPixelBox(w, MON);
-            newBoxes.push_back(win.src);
-            sw->wins.push_back(std::move(win));
-        }
-
-        if (sw->wins.empty() && sw->style != 2)
-            return;
-
-        for (int pass = 0; pass < 2; ++pass) {
-            std::vector<SWsWin*> group;
-            for (auto& w : sw->wins) {
-                if (w.old == (pass == 0))
-                    group.push_back(&w);
+        if (!to) {
+            to       = makeShared<SWsPage>();
+            to->ws   = ws;
+            to->num  = wsNum(ws);
+            to->slot = from->slot + DIR;
+            if (sc->style == WS_CAROUSEL)
+                to->slot = orderSlot(*sc, ws);
+            else {
+                while (std::ranges::any_of(sc->pages, [&](const SP<SWsPage>& p) { return p->slot == to->slot; }))
+                    to->slot += DIR;
             }
-            std::ranges::sort(group, [&](const SWsWin* a, const SWsWin* b) { return sw->dir * (a->src.x - b->src.x) < 0; });
-            for (size_t i = 0; i < group.size(); ++i)
-                group[i]->order = sc<int>(i);
-            (pass == 0 ? sw->nOld : sw->nNew) = sc<int>(group.size());
+            sc->pages.push_back(to);
         }
 
-        sw->oldArea = unionBox(oldBoxes, MON);
-        sw->newArea = unionBox(newBoxes, MON);
-
-        for (size_t i = 0; i < sw->wins.size(); ++i) {
-            auto& win = sw->wins[i];
-            if (win.old)
-                continue;
-            const auto W = win.window.lock();
-            win.tr       = attach<CWsTransformer>(W, sw, i, W);
+        STrack lane = sc->base;
+        if (sc->style == WS_GLIDE) {
+            for (auto const& t : from->tiles) {
+                if (DIR * (t->pos.at(sc->t).x - lane.at(sc->t).x) < 0.0)
+                    lane = t->pos;
+            }
         }
+        wakePage(sc, to, ws, MON, lane);
+        sc->last = sc->t;
 
-        sw->start = Clock::now();
-        g_wsSwitches.push_back(sw);
+        if (sc->style == WS_RESHAPE)
+            reshapePages(*sc, from, to, alphas);
+        else {
+            if (sc->style == WS_CAROUSEL) {
+                const int LO = std::min(from->slot, to->slot) - 1, HI = std::max(from->slot, to->slot) + 1;
+                int       budget = 20;
+                for (int i = std::max(0, LO); i <= HI && i < ::sc<int>(sc->order.size()); ++i) {
+                    if (std::ranges::any_of(sc->pages, [&](const SP<SWsPage>& p) { return p->slot == i; }))
+                        continue;
+                    const auto X = sc->order[i].first.lock();
+                    if (!X || X == ws || X->m_monitor.lock() != MON)
+                        continue;
+                    const auto PAGE = freezeHidden(X, MON, budget);
+                    budget -= ::sc<int>(PAGE->tiles.size());
+                    PAGE->slot      = i;
+                    sc->pages.push_back(PAGE);
+                }
+            }
+            slidePages(*sc, from, to, DIR, MON);
+            prunePages(*sc, from.get(), to.get(), to->slot);
+        }
         g_pHyprRenderer->damageMonitor(MON);
     }
 
-    void tickWs(const PHLMONITOR& m, Clock::time_point now) {
-        for (auto const& sw : g_wsSwitches) {
-            if (sw->done || sw->monitor.lock() != m)
+    bool sceneSettled(const SWsScene& sc, const PHLMONITOR& m) {
+        if (sc.t < sc.last + sc.durMs)
+            return false;
+        if (sc.t > sc.last + sc.durMs * 1.7 || !sc.active)
+            return true;
+        const double SLIM = 0.1 / std::max(1.0, m->m_transformedSize.x);
+        if (sc.style == WS_CAROUSEL)
+            return std::abs(sc.base.at(sc.t).x - sc.base.goal()) < SLIM && sc.zoom.at(sc.t).x < 0.0003;
+        if (sc.style == WS_RESHAPE)
+            return std::ranges::all_of(sc.active->tiles, [&](const SP<SWsTile>& t) { return std::ranges::all_of(t->box, [&](const STrack& b) { return std::abs(b.at(sc.t).x - b.goal()) < 0.1; }); });
+        return std::ranges::all_of(sc.active->tiles, [&](const SP<SWsTile>& t) { return std::abs(t->pos.at(sc.t).x - t->pos.goal()) < SLIM; });
+    }
+
+    void tickScenes(const PHLMONITOR& m, Clock::time_point now) {
+        for (auto const& sc : g_scenes) {
+            if (sc->done || sc->monitor.lock() != m)
                 continue;
-            sw->u = clamp01(std::chrono::duration<double, std::milli>(now - sw->start).count() / std::max(1.F, sw->durMs));
+            sc->t = std::chrono::duration<double, std::milli>(now - sc->start).count();
+            if (sc->active) {
+                for (auto const& t : sc->active->tiles) {
+                    const auto W = t->window.lock();
+                    if (t->tr && (!W || !W->mapped()))
+                        removeTransformer(t->window, t->tr);
+                }
+            }
             g_pHyprRenderer->damageMonitor(m);
-            if (sw->u >= 1.0)
-                endWs(*sw);
+            if (sceneSettled(*sc, m))
+                endScene(*sc);
         }
-        std::erase_if(g_wsSwitches, [](const SP<SWsSwitch>& sw) { return sw->done; });
+        std::erase_if(g_scenes, [](const SP<SWsScene>& s) { return s->done; });
     }
 
     void onWorkspaceActive(PHLWORKSPACE ws) {
@@ -2586,10 +3710,15 @@ void main() {
         auto&      last = g_lastWs[MON.get()];
         const auto OLD  = last.lock();
         last            = ws;
-        if (!g_cfg.ws || !OLD || OLD == ws || isSpecial(OLD) || OLD->m_monitor.lock() != MON)
+        if (OLD == ws)
             return;
+        if (!g_cfg.ws || !OLD || isSpecial(OLD) || OLD->m_monitor.lock() != MON) {
+            cancelScene(MON);
+            return;
+        }
 
-        cancelWs(MON);
+        if (g_wsCfg.style == WS_DOT)
+            cancelScene(MON);
         for (auto const& a : g_anims) {
             if (a->ws && !a->done && a->monitor.lock() == MON) {
                 detachTransformer(*a);
@@ -2598,8 +3727,8 @@ void main() {
             }
         }
 
-        if (g_wsCfg.style != 0) {
-            startWsSwitch(MON, OLD, ws);
+        if (g_wsCfg.style != WS_DOT) {
+            switchScene(MON, OLD, ws);
             return;
         }
 
@@ -2680,21 +3809,26 @@ void main() {
             if (!r->done && !r->monitor.lock())
                 dropRecede(*r);
         }
-        for (auto const& sw : g_wsSwitches) {
-            if (!sw->done && !sw->monitor.lock())
-                endWs(*sw);
+        for (auto const& sc : g_scenes) {
+            if (!sc->done && !sc->monitor.lock())
+                endScene(*sc);
+        }
+        for (auto const& d : g_drags) {
+            if (!d->done && !d->monitor.lock())
+                endDrag(*d);
         }
     }
 
     void onFrame(PHLMONITOR m) {
         scanMoves(m);
-        if (g_anims.empty() && g_flights.empty() && g_recedes.empty() && g_moves.empty() && g_wsSwitches.empty())
+        tickDrags(m, Clock::now());
+        if (g_anims.empty() && g_flights.empty() && g_recedes.empty() && g_moves.empty() && g_scenes.empty())
             return;
 
         reapOrphans();
 
         const auto NOW = Clock::now();
-        tickWs(m, NOW);
+        tickScenes(m, NOW);
         tickMoves(m, NOW);
         tickFlights(m, NOW);
         tickRecedes(m, NOW);
@@ -2736,7 +3870,7 @@ void main() {
         const auto  stage   = ev.stage;
         if (!MONITOR)
             return;
-        if (stage == RENDER_LAST_MOMENT && !g_fbs.empty() && g_anims.empty() && g_flights.empty() && g_recedes.empty() && g_moves.empty() && g_wsSwitches.empty())
+        if (stage == RENDER_LAST_MOMENT && !g_fbs.empty() && g_anims.empty() && g_flights.empty() && g_recedes.empty() && g_moves.empty() && g_scenes.empty() && g_drags.empty())
             g_fbs.clear();
         if (!ev.context)
             return;
@@ -2751,9 +3885,9 @@ void main() {
         }
 
         if (stage == RENDER_PRE_WINDOWS) {
-            for (auto const& sw : g_wsSwitches) {
-                if (!sw->done && sw->style == 2 && sw->monitor.lock() == MONITOR)
-                    Render::IHyprRenderer::addPassElement(ctx, makeUnique<CWsCardElement>(sw));
+            for (auto const& sc : g_scenes) {
+                if (!sc->done && sc->style != WS_GLIDE && sc->monitor.lock() == MONITOR)
+                    Render::IHyprRenderer::addPassElement(ctx, makeUnique<CWsSceneElement>(sc, false));
             }
             return;
         }
@@ -2761,9 +3895,9 @@ void main() {
         if (stage != RENDER_POST_WINDOWS)
             return;
 
-        for (auto const& sw : g_wsSwitches) {
-            if (!sw->done && sw->monitor.lock() == MONITOR)
-                Render::IHyprRenderer::addPassElement(ctx, makeUnique<CWsOldElement>(sw));
+        for (auto const& sc : g_scenes) {
+            if (!sc->done && sc->style != WS_RESHAPE && sc->monitor.lock() == MONITOR)
+                Render::IHyprRenderer::addPassElement(ctx, makeUnique<CWsSceneElement>(sc, true));
         }
 
         for (auto const& a : g_anims) {
@@ -2795,12 +3929,26 @@ void main() {
         } catch (...) { return std::nullopt; }
     }
 
+    constexpr std::array<const char*, 5> WS_NAMES{"dot", "glide", "carousel", "reshape", "curtain"};
+    constexpr std::array<const char*, 4> MOVE_NAMES{"slinky", "shape", "elastic", "around"};
+    constexpr std::array<const char*, 3> DRAG_NAMES{"none", "sway", "jelly"};
+
+    template <size_t N>
+    int indexOf(const std::array<const char*, N>& names, const std::string& s) {
+        for (size_t i = 0; i < N; ++i) {
+            if (s == names[i])
+                return sc<int>(i);
+        }
+        return 0;
+    }
+
     std::string status() {
         std::ostringstream o;
         o << "open " << g_cfg.open << " (" << g_cfg.openMs << " ms), close " << g_cfg.close << " (" << g_cfg.closeMs << " ms), minimize " << g_cfg.minimize << ", strips "
           << (g_cfg.strips > 0 ? std::to_string(g_cfg.strips) : std::string("auto")) << ", tiled " << g_cfg.tiled << ", workspace " << g_cfg.ws << " (" << g_cfg.wsMs
           << " ms), move " << g_cfg.move << " (" << g_cfg.moveMs << " ms), wsbars " << g_wsBars.size() << ", ws_style "
-          << (g_wsCfg.style == 1 ? "glide" : (g_wsCfg.style == 2 ? "carousel" : "dot")) << "\n";
+          << WS_NAMES[std::clamp(g_wsCfg.style, 0, 4)] << ", move_style " << MOVE_NAMES[std::clamp(g_cfg.moveStyle, 0, 3)] << ", drag_style "
+          << DRAG_NAMES[std::clamp(g_cfg.dragStyle, 0, 2)] << "\n";
         if (!g_glError.empty())
             o << "shader error: " << g_glError << "\n";
         o << "armed " << g_arms.size() << ", running " << g_anims.size() << ", icons " << g_icons.size() << "\n";
@@ -2900,7 +4048,17 @@ void main() {
         }
 
         if (SUB == "set" && A.size() >= 4 && A[2] == "ws_style") {
-            g_wsCfg.style = A[3] == "glide" ? 1 : (A[3] == "carousel" ? 2 : 0);
+            g_wsCfg.style = indexOf(WS_NAMES, A[3]);
+            return "ok";
+        }
+
+        if (SUB == "set" && A.size() >= 4 && A[2] == "move_style") {
+            g_cfg.moveStyle = indexOf(MOVE_NAMES, A[3]);
+            return "ok";
+        }
+
+        if (SUB == "set" && A.size() >= 4 && A[2] == "drag_style") {
+            g_cfg.dragStyle = indexOf(DRAG_NAMES, A[3]);
             return "ok";
         }
 
@@ -3036,9 +4194,12 @@ APICALL EXPORT void PLUGIN_EXIT() {
         endMove(*mv);
     g_moves.clear();
     g_goals.clear();
-    for (auto const& sw : g_wsSwitches)
-        endWs(*sw);
-    g_wsSwitches.clear();
+    for (auto const& sc : g_scenes)
+        endScene(*sc);
+    g_scenes.clear();
+    for (auto const& d : g_drags)
+        endDrag(*d);
+    g_drags.clear();
     g_wsLabels.clear();
     for (auto const& a : g_anims)
         detachTransformer(*a);
@@ -3054,7 +4215,12 @@ APICALL EXPORT void PLUGIN_EXIT() {
         destroyProg(g_genie2Prog);
         destroyProg(g_shapeProg);
         destroyProg(g_beamProg);
-        destroyProg(g_perspProg);
+        destroyProg(g_meshProg);
+        if (g_meshVbo)
+            glDeleteBuffers(1, &g_meshVbo);
+        if (g_meshVao)
+            glDeleteVertexArrays(1, &g_meshVao);
+        g_meshVbo = g_meshVao = 0;
     }
     g_listeners.clear();
     if (g_command)
