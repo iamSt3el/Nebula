@@ -10,6 +10,7 @@ Row {
     property int capSize: 28
     property color capColor: Colors.surfaceContainerHighest
     property color textColor: Colors.surfaceText
+    property color joinColor: Colors.outline
 
     readonly property var parts: ServiceKeybinds.keyParts(caps.keyString)
 
@@ -29,7 +30,7 @@ Row {
                 anchors.verticalCenter: parent.verticalCenter
                 content: "+"
                 size: 11
-                customColor: Colors.outline
+                customColor: caps.joinColor
             }
 
             Rectangle {

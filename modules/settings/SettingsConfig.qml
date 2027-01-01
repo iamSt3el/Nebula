@@ -603,6 +603,8 @@ Singleton {
                 worldClockShapeLock: "",
                 clockUse24: false,
                 clockShowDate: true,
+                clockBehind: true,
+                clockStacked: false,
                 clockStatus: true,
                 clockSpin: true,
                 clockSeconds: true,

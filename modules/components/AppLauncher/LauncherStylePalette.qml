@@ -44,7 +44,7 @@ Item {
           sub: "Silences notification popups", symbol: "do_not_disturb_on", words: "dnd quiet notifications mute",
           run: () => ServiceNotification.setDnd(!ServiceNotification.dnd, 0) },
         { title: "Reading filter", sub: "Warm, sepia or e-ink screen", symbol: "chrome_reader_mode", words: "eye night warm sepia eink",
-          feature: "reading", run: () => ServiceReading.toggle() },
+          run: () => ServiceReading.toggle() },
         { title: "Keep awake", sub: "Stops the screen from sleeping", symbol: "coffee", words: "caffeine idle inhibit",
           run: () => ServiceIdleInhibit.toggle() },
         { title: "Open settings", sub: "Shell settings", symbol: "settings", words: "preferences config",
@@ -109,12 +109,13 @@ Item {
         const out = []
         for (const t of Array.from(ToplevelManager.toplevels.values)) {
             if (!t || (t.appId ?? "").length === 0) continue
-            const entry = DesktopEntries.heuristicLookup(t.appId)
-            const title = (t.title ?? "").length > 0 ? t.title : t.appId
-            if (root.searching && !root.matches(title + " " + t.appId + " " + (entry?.name ?? ""))) continue
-            out.push({ key: "win:" + t.appId + ":" + title, kind: "window", title: title, sub: (entry?.name ?? t.appId) + ", open window", label: "Window",
-                       win: t, iconPath: IconUtil.getDesktopIconPath(entry?.icon ?? t.appId),
-                       rank: root.searching ? Math.min(root.rank(title), root.rank(entry?.name ?? t.appId)) : 0 })
+            const id = ServiceApps.toplevelAppId(t)
+            const entry = DesktopEntries.heuristicLookup(id)
+            const title = (t.title ?? "").length > 0 ? t.title : id
+            if (root.searching && !root.matches(title + " " + id + " " + (entry?.name ?? ""))) continue
+            out.push({ key: "win:" + id + ":" + title, kind: "window", title: title, sub: (entry?.name ?? id) + ", open window", label: "Window",
+                       win: t, iconPath: IconUtil.getDesktopIconPath(entry?.icon ?? id),
+                       rank: root.searching ? Math.min(root.rank(title), root.rank(entry?.name ?? id)) : 0 })
         }
         return out
     }

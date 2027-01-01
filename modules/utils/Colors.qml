@@ -65,7 +65,10 @@ Item{
     readonly property string inverseSurfaceText: currentTheme.inverseSurfaceText
     readonly property string inversePrimary: currentTheme.inversePrimary
 
+    readonly property string primaryFixed: currentTheme.primaryFixed
+    readonly property string primaryFixedText: currentTheme.primaryFixedText
     readonly property string primaryFixedDim: currentTheme.primaryFixedDim
+    readonly property string primaryFixedVariantText: currentTheme.primaryFixedVariantText
     readonly property string tertiaryFixedDim: currentTheme.tertiaryFixedDim
 
     readonly property string surfaceDim: currentTheme.surfaceDim

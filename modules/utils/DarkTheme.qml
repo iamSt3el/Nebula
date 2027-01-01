@@ -41,7 +41,10 @@ Item {
     property string inverseSurfaceText: "#2b322f"
     property string inversePrimary: "#126b56"
 
+    property string primaryFixed: "#a3f2d7"
+    property string primaryFixedText: "#002018"
     property string primaryFixedDim: "#87d6bc"
+    property string primaryFixedVariantText: "#005140"
     property string tertiaryFixedDim: "#a8cbe2"
     
     property string surfaceDim: "#0f1512"

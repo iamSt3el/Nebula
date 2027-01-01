@@ -163,11 +163,20 @@ Singleton{
         return root.list.find(a => (a.id ?? "").toLowerCase() === lower) ?? null
     }
 
+    function windowAppId(id: string, title: string): string {
+        return id === "org.quickshell" && title === "Settings" ? "nebula-settings" : id
+    }
+
     function toplevelAppId(toplevel): string {
-        const id = toplevel?.appId ?? ""
-        if (id === "org.quickshell" && (toplevel.title ?? "") === "Settings")
-            return "nebula-settings"
-        return id
+        return root.windowAppId(toplevel?.appId ?? "", toplevel?.title ?? "")
+    }
+
+    function hyprAppId(toplevel): string {
+        return root.windowAppId(toplevel?.lastIpcObject?.["class"] ?? toplevel?.wayland?.appId ?? "", toplevel?.title ?? "")
+    }
+
+    function appLabel(id: string): string {
+        return id === "nebula-settings" ? "Nebula" : id
     }
 
     function launch(appId: string): bool {

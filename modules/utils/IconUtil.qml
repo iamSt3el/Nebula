@@ -56,12 +56,16 @@ Item {
         }
     }
 
+    function fileUrl(path) {
+        return path.startsWith("/") ? String(Qt.resolvedUrl(path)) : path
+    }
+
     function themeIcon(name, fallback) {
         const file = KindleMode.recolorIcons ? greyIndex[name ?? ""] : colourIndex[name ?? ""]
         if (file)
-            return file
+            return fileUrl(file)
         if (name === "nebula-settings")
-            return SettingsAppIcon.path
+            return fileUrl(SettingsAppIcon.path)
         return fallback === undefined ? Quickshell.iconPath(name) : Quickshell.iconPath(name, fallback)
     }
 

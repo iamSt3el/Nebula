@@ -14,7 +14,18 @@ Item {
         const g = ServiceHyprConfig.value("general.gaps_out", 20)
         return typeof g === "object" ? g : { top: g, right: g, bottom: g, left: g }
     }
-    readonly property string layoutName: ({ dwindle: "Dwindle", master: "Master", scrolling: "Scrolling", monocle: "Monocle" })[root.layout] ?? root.layout
+
+    readonly property bool blurOn: !!ServiceHyprConfig.value("decoration.blur.enabled", true)
+    readonly property bool dimOn: !!ServiceHyprConfig.value("decoration.dim_inactive", false)
+    readonly property var edges: ["top", "right", "bottom", "left"].map(k => ServiceGaps.gapFor(k))
+    readonly property int edgeMax: Math.max(...root.edges)
+    readonly property bool edgesEven: root.edges.every(v => v === root.edges[0])
+    readonly property string edgeText: root.edgesEven ? root.edgeMax + " px at the edges" : "up to " + root.edgeMax + " px at the edges"
+
+    function setEdges(patch) {
+        const g = Object.assign({}, ServiceGaps.windowGaps, patch)
+        SettingsConfig.general = Object.assign({}, SettingsConfig.general, { windowGaps: g })
+    }
 
     StageView {
         StagePage {
@@ -25,66 +36,128 @@ Item {
                 Layout.preferredHeight: 200
             }
 
-            HyprTargetRow { area: "windows" }
+            StageGap { slim: true }
 
-            HyprChoiceRow {
+            StageChoiceRow {
+                icon: "splitscreen_right"
                 title: "Tiling"
                 subtitle: "How new windows share the screen"
-                path: "general.layout"
-                fallback: "dwindle"
-                model: [
-                    { value: "dwindle", label: "Dwindle", icon: "splitscreen_right" },
-                    { value: "master", label: "Master", icon: "view_quilt" },
-                    { value: "scrolling", label: "Scrolling", icon: "view_carousel" },
-                    { value: "monocle", label: "Monocle", icon: "crop_square" }
+                options: [
+                    { value: "dwindle", label: "Dwindle" },
+                    { value: "master", label: "Master" },
+                    { value: "scrolling", label: "Scrolling" },
+                    { value: "monocle", label: "Monocle" }
                 ]
+                current: root.layout
+                target: "layout"
+                onPicked: v => ServiceHyprConfig.set("general.layout", v)
             }
 
-            StageGap {}
-
-            StageNavRow {
+            StageCard {
                 icon: "space_bar"
                 title: "Gaps"
-                subtitle: "Between windows, floating windows and the screen edges"
-                value: ServiceHyprConfig.value("general.gaps_in", 5) + " px"
+                subtitle: ServiceHyprConfig.value("general.gaps_in", 5) + " px between, " + root.edgeText
+                more: 2
                 target: "gaps"
+
+                HyprSliderRow {
+                    title: "Between windows"
+                    path: "general.gaps_in"
+                    from: 0; to: 40; unit: " px"
+                }
+
+                StageLevelRow {
+                    title: "Screen edges"
+                    subtitle: root.edgesEven ? "Bar, dock and screen border" : "Sides differ. Moving this sets all four"
+                    from: 0
+                    to: 40
+                    step: 1
+                    current: root.edgeMax
+                    format: v => Math.round(v) + " px"
+                    onCommitted: v => {
+                        const n = Math.round(v)
+                        root.setEdges({ top: n, right: n, bottom: n, left: n })
+                    }
+                }
             }
 
-            StageNavRow {
-                icon: "view_quilt"
-                title: root.layoutName + " details"
-                subtitle: "Split direction, columns, snapping and resizing"
-                target: "layout"
-            }
-
-            StageNavRow {
+            StageCard {
                 icon: "rounded_corner"
                 title: "Borders and corners"
-                subtitle: "Border " + ServiceHyprConfig.value("general.border_size", 0) + " px · radius " + ServiceHyprConfig.value("decoration.rounding", 0) + " px"
-                target: "look"
+                subtitle: "Border " + ServiceHyprConfig.value("general.border_size", 0) + " px, radius " + ServiceHyprConfig.value("decoration.rounding", 0) + " px"
+
+                HyprSliderRow {
+                    title: "Corner radius"
+                    path: "decoration.rounding"
+                    from: 0; to: 20; unit: " px"
+                }
+
+                HyprSliderRow {
+                    title: "Border width"
+                    path: "general.border_size"
+                    from: 0; to: 10; unit: " px"
+                }
+
+                HyprSliderRow {
+                    title: "Corner shape"
+                    subtitle: "2 is a circle, higher is a softer squircle"
+                    path: "decoration.rounding_power"
+                    from: 2; to: 10; step: 0.5; decimals: 1
+                }
             }
 
-            StageNavRow {
+            StageCard {
                 icon: "blur_on"
                 title: "Effects"
-                subtitle: "Blur, shadows, glow, dimming and animations"
+                subtitle: "Blur, shadows, glow and dimming"
+                more: 5 + (root.blurOn ? 2 : 0) + (root.dimOn ? 1 : 0)
                 target: "effects"
+
+                HyprToggleRow {
+                    title: "Blur see-through windows"
+                    path: "decoration.blur.enabled"
+                }
+
+                HyprSliderRow {
+                    title: "Inactive window opacity"
+                    path: "decoration.inactive_opacity"
+                    from: 0.3; to: 1; step: 0.05; displayScale: 100; unit: "%"
+                }
             }
 
-            StageNavRow {
-                icon: "auto_awesome"
-                title: "Window motion"
-                subtitle: Features.genie ? "Windows open out of what you clicked and close back into the dock" : "Off"
-                value: Features.genie ? "On" : "Off"
+            WindowMotionCard {
+                more: 15 + (workspaceStyle === "carousel" ? 1 : workspaceStyle === "glide" ? 0 : -1)
                 target: "windowMotion"
             }
 
-            StageNavRow {
+            StageGap { slim: true }
+
+            StageChoiceRow {
+                visible: Features.hyprInput
                 icon: "ads_click"
-                title: "Focus"
-                subtitle: Features.hyprInput ? "Follow the mouse, after closing a window, apps taking focus" : "Whether apps can pull focus to themselves"
+                title: "Focus follows the mouse"
+                subtitle: "Click waits for a click, Hover focuses whatever is under the pointer"
+                options: [
+                    { value: 0, label: "Click" },
+                    { value: 1, label: "Hover" },
+                    { value: 2, label: "Detached" },
+                    { value: 3, label: "Separate" }
+                ]
+                current: ServiceHyprConfig.value("input.follow_mouse", 1)
                 target: "focus"
+                onPicked: v => ServiceHyprConfig.set("input.follow_mouse", v)
             }
+
+            StageSwitchRow {
+                visible: !Features.hyprInput
+                icon: "ads_click"
+                title: "Let apps take focus"
+                subtitle: "Focus a window when its app asks for attention"
+                checked: !!ServiceHyprConfig.value("misc.focus_on_activate", false)
+                onToggled: on => ServiceHyprConfig.set("misc.focus_on_activate", on)
+            }
+
+            HyprTargetRow { area: "windows" }
         }
 
         WindowMotionStage {}
@@ -95,12 +168,6 @@ Item {
             StagePage {
                 stageId: "gaps"
                 title: "Gaps"
-
-                HyprSliderRow {
-                    title: "Between windows"
-                    path: "general.gaps_in"
-                    from: 0; to: 40; unit: " px"
-                }
 
                 HyprSliderRow {
                     title: "Floating windows"
@@ -118,13 +185,10 @@ Item {
                         bottom: ServiceGaps.gapFor("bottom"),
                         left: ServiceGaps.gapFor("left")
                     })
-                    onChanged: patch => {
-                        const g = Object.assign({}, ServiceGaps.windowGaps, patch)
-                        SettingsConfig.general = Object.assign({}, SettingsConfig.general, { windowGaps: g })
-                    }
+                    onChanged: patch => root.setEdges(patch)
                 }
 
-                StageNote { content: "Gap between windows and the bar, the dock and the screen border. Sides you haven't changed follow the border thickness." }
+                StageNote { icon: "space_dashboard"; content: "Gap between windows and the bar, the dock and the screen border. Sides you haven't changed follow the border thickness." }
             }
         }
 
@@ -133,7 +197,7 @@ Item {
 
             StagePage {
                 stageId: "layout"
-                title: "Layout details"
+                title: "Tiling"
 
                 HyprToggleRow {
                     visible: root.layout === "dwindle"
@@ -174,56 +238,30 @@ Item {
         }
 
         StageLazy {
-            stageId: "look"
-
-            StagePage {
-                stageId: "look"
-                title: "Borders and corners"
-
-                HyprSliderRow {
-                    title: "Border width"
-                    path: "general.border_size"
-                    from: 0; to: 10; unit: " px"
-                }
-                HyprSliderRow {
-                    title: "Corner radius"
-                    path: "decoration.rounding"
-                    from: 0; to: 20; unit: " px"
-                }
-                HyprSliderRow {
-                    title: "Corner shape"
-                    subtitle: "2 is a circle; higher values give a softer squircle"
-                    path: "decoration.rounding_power"
-                    from: 2; to: 10; step: 0.5; decimals: 1
-                }
-
-            }
-        }
-
-        StageLazy {
             stageId: "effects"
 
             StagePage {
                 stageId: "effects"
                 title: "Effects"
 
-                HyprToggleRow {
-                    title: "Blur behind see-through windows"
-                    path: "decoration.blur.enabled"
-                }
+                StageHeading { visible: root.blurOn; text: "Blur"; Layout.topMargin: 0 }
+
                 HyprSliderRow {
-                    visible: !!ServiceHyprConfig.value("decoration.blur.enabled", true)
+                    visible: root.blurOn
                     title: "Blur strength"
                     path: "decoration.blur.size"
                     from: 1; to: 20
                 }
                 HyprSliderRow {
-                    visible: !!ServiceHyprConfig.value("decoration.blur.enabled", true)
+                    visible: root.blurOn
                     title: "Blur passes"
                     subtitle: "More passes look smoother and cost more GPU time"
                     path: "decoration.blur.passes"
                     from: 1; to: 4
                 }
+
+                StageHeading { text: "Depth"; Layout.topMargin: root.blurOn ? 16 : 0 }
+
                 HyprToggleRow {
                     title: "Shadows"
                     path: "decoration.shadow.enabled"
@@ -234,32 +272,32 @@ Item {
                     path: "decoration.glow.enabled"
                     isNew: true
                 }
+
+                StageHeading { text: "Windows you are not using" }
+
+                HyprToggleRow {
+                    title: "Dim inactive windows"
+                    path: "decoration.dim_inactive"
+                }
+                HyprSliderRow {
+                    visible: root.dimOn
+                    title: "Dim strength"
+                    path: "decoration.dim_strength"
+                    from: 0; to: 1; step: 0.05; displayScale: 100; unit: "%"
+                }
+
+                StageHeading { text: "Movement" }
+
                 HyprToggleRow {
                     title: "Motion blur"
                     subtitle: "Blurs windows while they move or resize"
                     path: "decoration.motion_blur.enabled"
                     isNew: true
                 }
-                HyprSliderRow {
-                    title: "Inactive window opacity"
-                    path: "decoration.inactive_opacity"
-                    from: 0.3; to: 1; step: 0.05; displayScale: 100; unit: "%"
-                }
-                HyprToggleRow {
-                    title: "Dim inactive windows"
-                    path: "decoration.dim_inactive"
-                }
-                HyprSliderRow {
-                    visible: !!ServiceHyprConfig.value("decoration.dim_inactive", false)
-                    title: "Dim strength"
-                    path: "decoration.dim_strength"
-                    from: 0; to: 1; step: 0.05; displayScale: 100; unit: "%"
-                }
                 HyprToggleRow {
                     title: "Animations"
                     path: "animations.enabled"
                 }
-
             }
         }
 
@@ -269,19 +307,6 @@ Item {
             StagePage {
                 stageId: "focus"
                 title: "Focus"
-
-                HyprChoiceRow {
-                    visible: Features.hyprInput
-                    title: "Focus follows the mouse"
-                    subtitle: "Hover focuses whatever is under the pointer; Click waits for a click"
-                    path: "input.follow_mouse"
-                    model: [
-                        { value: 0, label: "Click" },
-                        { value: 1, label: "Hover" },
-                        { value: 2, label: "Detached" },
-                        { value: 3, label: "Separate" }
-                    ]
-                }
 
                 HyprChoiceRow {
                     visible: Features.hyprInput

@@ -130,7 +130,7 @@ ClippingRectangle {
 
             readonly property var geo: tile.modelData?.lastIpcObject ?? null
             readonly property bool placed: !!tile.geo && !!tile.geo.size && tile.geo.size[0] > 0 && tile.geo.size[1] > 0
-            readonly property string appId: tile.modelData?.wayland?.appId ?? ""
+            readonly property string appId: ServiceApps.toplevelAppId(tile.modelData?.wayland)
             readonly property bool isActive: tile.modelData?.activated ?? false
             readonly property bool dragging: root.draggingToplevel === tile.modelData
             readonly property bool ready: capture.hasContent

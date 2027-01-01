@@ -29,6 +29,17 @@ Item {
         SettingsConfig.recording = Object.assign({}, SettingsConfig.recording, p)
     }
 
+    readonly property var general: SettingsConfig.general ?? ({})
+    readonly property var dashParts: ["dashProfile", "dashToggles", "dashSliders", "dashMedia", "dashStats"]
+    readonly property int dashShown: root.dashParts.filter(k => root.general[k] ?? true).length
+    readonly property bool launcherCentred: ServiceLauncher.position === "center"
+    readonly property bool launcherMatched: (root.general.launcherRadius ?? -1) < 0
+    readonly property bool readingOn: Features.reading && ServiceReading.active
+
+    function patchGeneral(p) {
+        SettingsConfig.general = Object.assign({}, SettingsConfig.general, p)
+    }
+
     function patchShot(p) {
         SettingsConfig.screenshot = Object.assign({}, SettingsConfig.screenshot, p)
     }
@@ -107,6 +118,23 @@ Item {
             return "Couldn't reach this link"
         }
     }
+
+    readonly property bool feedsLive: Features.events && GlobalStates.settingsOpen
+    property bool feedsHeld: false
+
+    function holdFeeds(on) {
+        if (on === root.feedsHeld)
+            return
+        root.feedsHeld = on
+        if (on)
+            ServiceEvents.retain()
+        else
+            ServiceEvents.release()
+    }
+
+    onFeedsLiveChanged: root.holdFeeds(root.feedsLive)
+    Component.onCompleted: root.holdFeeds(root.feedsLive)
+    Component.onDestruction: root.holdFeeds(false)
 
     StageView {
         id: stages
@@ -356,178 +384,51 @@ Item {
                 }
             }
 
-            StageHeading { visible: Features.weather; text: "Weather" }
-
-            StageNavRow {
-                visible: Features.weather
-                icon: "location_on"
-                title: "Location"
-                subtitle: root.weather.locationMode === "file" ? "Coordinates from a file" : "City name or coordinates"
-                value: root.weather.locationMode === "file" ? "From file" : (root.weather.location ?? "")
-                target: "location"
-            }
-
-            StageDropdownRow {
-                visible: Features.weather
-                icon: "thermostat"
-                title: "Units"
-                subtitle: "Temperature, wind and distance"
-                options: ["Metric (°C)", "Imperial (°F)"]
-                current: root.metric ? "Metric (°C)" : "Imperial (°F)"
-                dropdownWidth: 160
-                onPicked: name => root.patch({ useMetric: name === "Metric (°C)" })
-            }
-
-            StageDropdownRow {
-                visible: Features.weather
-                icon: "update"
-                title: "Update every"
-                subtitle: Features.weather && ServiceWeather.lastUpdated ? "Last updated " + Qt.formatTime(ServiceWeather.lastUpdated, "h:mm AP") : "At least 5 minutes"
-                options: [5, 15, 30, 60].map(m => m + " min")
-                current: root.refresh + " min"
-                dropdownWidth: 160
-                onPicked: name => root.patch({ refreshInterval: parseInt(name) })
-            }
-
-            StageSwitchRow {
-                visible: Features.weather
+            StageCard {
                 icon: "partly_cloudy_day"
-                title: "Weather panel"
-                subtitle: "Clicking the temperature in the bar opens the weather panel"
-                checked: SettingsConfig.general.barWeatherPanel ?? true
-                onToggled: on => SettingsConfig.general = Object.assign({}, SettingsConfig.general, { barWeatherPanel: on })
+                title: "Weather"
+                switchable: true
+                checked: Features.weather
+                onToggled: on => Features.set("weather", on)
+                subtitle: Features.weather && ServiceWeather.lastUpdated ? "Last updated " + Qt.formatTime(ServiceWeather.lastUpdated, "h:mm AP") : "For the bar, widgets and panels"
+                more: 2
+                target: Features.weather ? "weather" : ""
+
+                StageNavRow {
+                    title: "Location"
+                    subtitle: root.weather.locationMode === "file" ? "Coordinates from a file" : "City name or coordinates"
+                    value: root.weather.locationMode === "file" ? "From file" : (root.weather.location ?? "")
+                    target: "location"
+                }
+
+                StageDropdownRow {
+                    title: "Units"
+                    subtitle: "Temperature, wind and distance"
+                    options: ["Metric (°C)", "Imperial (°F)"]
+                    current: root.metric ? "Metric (°C)" : "Imperial (°F)"
+                    dropdownWidth: 160
+                    onPicked: name => root.patch({ useMetric: name === "Metric (°C)" })
+                }
             }
 
-            StageHeading { visible: Features.events; text: "Calendar" }
-
-            StageNavRow {
-                visible: Features.events
+            StageCard {
                 icon: "event"
                 title: "Online calendars"
-                subtitle: "Google, Outlook, iCloud or any iCal link"
-                value: root.feeds.length === 0 ? "None"
-                    : root.feeds.length === 1 ? "1 calendar" : root.feeds.length + " calendars"
-                target: "calendars"
-            }
+                switchable: true
+                checked: Features.events
+                onToggled: on => Features.set("events", on)
+                subtitle: root.feeds.length === 0 ? "Google, Outlook, iCloud or any iCal link" : root.feedsOn + " of " + root.feeds.length + " shown"
 
-            StageHeading { text: "Screenshots" }
-
-            StageNavRow {
-                icon: "folder"
-                title: "Save to"
-                subtitle: "Area, window and full screen"
-                value: root.shot.outputPath ?? ""
-                onClicked: root.pick(shotFolderPicker)
-            }
-
-            StageSwitchRow {
-                icon: "pause_presentation"
-                title: "Freeze the screen while selecting"
-                subtitle: "Area, window and text work on a still frame"
-                checked: root.shot.freeze === true
-                onToggled: on => root.patchShot({ freeze: on })
-            }
-
-            StageSwitchRow {
-                icon: "crop"
-                title: "Adjust the area before capturing"
-                subtitle: "Off captures as soon as you let go of the mouse"
-                checked: root.shot.adjust === true
-                onToggled: on => root.patchShot({ adjust: on })
-            }
-
-            StageRow {
-                icon: "photo_camera"
-                title: "Shutter sound"
-                subtitle: root.shutterName !== "" ? root.shutterName : "No sound file set"
-                target: "screenshots"
-
-                CustomToogle {
-                    isToggleOn: root.shot.soundEnabled ?? false
-                    onToggled: state => root.patchShot({ soundEnabled: state })
-                }
-            }
-
-            StageHeading { text: "Recording" }
-
-            StageNavRow {
-                icon: "folder"
-                title: "Save to"
-                subtitle: "Screen recordings"
-                value: root.rec.outputPath ?? ""
-                onClicked: root.pick(recFolderPicker)
-            }
-
-            StageNavRow {
-                icon: "movie"
-                title: "Video"
-                subtitle: [root.rec.codec, (root.rec.muxer ?? "").toUpperCase(), (root.rec.framerate ?? "") + " fps", root.rec.pixelFormat].join(" · ")
-                target: "video"
-            }
-
-            StageRow {
-                icon: "mic"
-                title: "Record audio"
-                subtitle: root.audioOn ? [root.rec.audioSource, root.rec.audioCodec, root.rec.audioBitrate].join(" · ") : "Video only"
-                target: "audio"
-
-                CustomToogle {
-                    isToggleOn: root.audioOn
-                    onToggled: state => root.patchRec({ audioEnabled: state })
-                }
-            }
-        }
-
-        StageLazy {
-            stageId: "calendars"
-
-            StagePage {
-                stageId: "calendars"
-                title: "Online calendars"
-
-                Component.onCompleted: if (Features.events) ServiceEvents.retain()
-                Component.onDestruction: if (Features.events) ServiceEvents.release()
-
-                StageFieldRow {
-                    id: addField
-
-                    function add() {
-                        const err = ServiceEvents.addFeed(addField.typed)
-                        root.addError = err
-                        if (err === "")
-                            addField.clear()
-                    }
-
-                    icon: "add_link"
-                    title: "Add a calendar"
-                    subtitle: root.addError !== "" ? root.addError : "Paste its iCal or webcal:// link"
-                    fieldIcon: "link"
-                    fieldWidth: 240
-                    placeholder: "https://…/basic.ics"
-                    onTypedChanged: root.addError = ""
-                    onAccepted: addField.add()
-
-                    M3Button {
-                        label: "Add"
-                        enabled: addField.typed.trim() !== ""
-                        onClicked: addField.add()
-                    }
-                }
-
-                StageHeading {
-                    text: "Your calendars"
-                    aside: root.feeds.length === 0 ? "" : root.feedsOn + " of " + root.feeds.length + " shown"
-
-                    M3IconButton {
-                        visible: root.feeds.length > 0
-                        Layout.preferredWidth: 32
-                        Layout.preferredHeight: 32
-                        icon: "refresh"
-                        iconSize: 18
-                        tip: ServiceEvents.loading ? "Refreshing" : "Refresh now"
-                        enabled: !ServiceEvents.loading
-                        onClicked: ServiceEvents.refresh()
-                    }
+                controls: M3IconButton {
+                    visible: root.feeds.length > 0
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 32
+                    icon: "refresh"
+                    iconSize: 18
+                    iconColor: Colors.outline
+                    tip: Features.events && ServiceEvents.loading ? "Refreshing" : "Refresh now"
+                    enabledButton: Features.events && !ServiceEvents.loading
+                    onClicked: ServiceEvents.refresh()
                 }
 
                 Repeater {
@@ -551,21 +452,502 @@ Item {
                     }
                 }
 
-                StageRow {
-                    visible: root.feeds.length === 0
-                    icon: "calendar_month"
-                    title: "No calendars yet"
-                    subtitle: "Add one above and its events show in the calendar panel and dashboard"
+                StageNavRow {
+                    icon: "add"
+                    title: "Add a calendar"
+                    subtitle: "Paste a link, with help on where to find it"
+                    target: "calendars"
+                }
+            }
+
+            StageCard {
+                icon: "screenshot_region"
+                title: "Screenshots"
+                subtitle: "Area, window and full screen"
+                more: 3
+                target: "screenshots"
+
+                StageNavRow {
+                    title: "Save to"
+                    value: root.shot.outputPath ?? ""
+                    onClicked: root.pick(shotFolderPicker)
                 }
 
-                StageHeading { text: "Getting the link" }
+                StageSwitchRow {
+                    title: "Shutter sound"
+                    subtitle: root.shutterName !== "" ? root.shutterName : "No sound file set"
+                    checked: root.shot.soundEnabled ?? false
+                    onToggled: on => root.patchShot({ soundEnabled: on })
+                }
+            }
+
+            StageCard {
+                icon: "videocam"
+                title: "Recording"
+                subtitle: [root.rec.codec, (root.rec.muxer ?? "").toUpperCase(), (root.rec.framerate ?? "") + " fps"].filter(v => !!v).join(" · ")
+                more: 8
+                target: "recording"
+
+                StageNavRow {
+                    title: "Save to"
+                    value: root.rec.outputPath ?? ""
+                    onClicked: root.pick(recFolderPicker)
+                }
+
+                StageSwitchRow {
+                    title: "Record audio"
+                    subtitle: root.audioOn ? [root.rec.audioSource, root.rec.audioCodec, root.rec.audioBitrate].join(" · ") : "Video only"
+                    checked: root.audioOn
+                    onToggled: on => root.patchRec({ audioEnabled: on })
+                }
+            }
+
+            StageCard {
+                icon: "apps"
+                title: "App launcher"
+                subtitle: "Finds apps, and does sums, commands and emoji"
+                more: root.launcherCentred ? 6 : 4
+                target: "launcher"
+
+                StageChoiceRow {
+                    title: "Opens"
+                    subtitle: "Where the launcher shows up"
+                    options: [{ value: "item", label: "From item" }, { value: "block", label: "From widget" }, { value: "center", label: "Centre" }]
+                    current: ServiceLauncher.position
+                    onPicked: v => root.patchGeneral({ launcherPosition: v })
+                }
+
+                StageChoiceRow {
+                    title: "Sort apps"
+                    options: [{ value: "az", label: "A to Z" }, { value: "used", label: "Most used" }]
+                    current: ServiceLauncher.sortMode
+                    onPicked: v => root.patchGeneral({ launcherSort: v })
+                }
+            }
+
+            StageCard {
+                icon: "content_paste"
+                title: "Clipboard"
+                subtitle: Features.missingTool("clipboard") ? Features.needs("clipboard") : "What you copied, ready to paste again"
+                switchable: true
+                checked: Features.clipboard
+                onToggled: on => Features.set("clipboard", on)
+
+                StageChoiceRow {
+                    title: "Panel style"
+                    options: [{ value: "list", label: "List + preview" }, { value: "fan", label: "Card fan" }, { value: "board", label: "Board" }]
+                    current: root.general.clipboardStyle ?? "list"
+                    onPicked: v => root.patchGeneral({ clipboardStyle: v })
+                }
+
+                StageChoiceRow {
+                    title: "Clipboard opens"
+                    subtitle: "Where the panel shows up"
+                    options: [{ value: "dock", label: "From the item" }, { value: "center", label: "Centre panel" }]
+                    current: root.general.clipboardPanelMode ?? "dock"
+                    onPicked: v => root.patchGeneral({ clipboardPanelMode: v })
+                }
+            }
+
+            StageGap { slim: true }
+
+            StageNavRow {
+                icon: "space_dashboard"
+                title: "Dashboard"
+                subtitle: root.dashShown === root.dashParts.length ? "Every section shown" : root.dashShown + " of " + root.dashParts.length + " sections shown"
+                target: "dashboard"
+            }
+
+            StageRow {
+                icon: "eyeglasses"
+                title: "Reading filter"
+                subtitle: root.readingOn ? ServiceReading.filterName + " on every app" : "Warm, sepia or e-ink colours for long reading"
+                target: "readingFilter"
+
+                CustomToogle {
+                    isToggleOn: root.readingOn
+                    onToggled: state => Features.set("reading", state)
+                }
+            }
+
+            StageNavRow {
+                icon: "timer"
+                title: "Focus timer"
+                subtitle: ServiceFocus.focusMin + " min focus, " + ServiceFocus.shortMin + " min break"
+                target: "focusTimer"
+            }
+
+            StageRow {
+                icon: "lightbulb"
+                title: "Smart light"
+                subtitle: "A WiZ bulb that can follow your colours and music"
+                target: Features.wiz ? "smartLight" : ""
+                clickable: true
+                onClicked: if (!Features.wiz) Features.set("wiz", true)
+
+                CustomToogle {
+                    isToggleOn: Features.wiz
+                    onToggled: state => Features.set("wiz", state)
+                }
+            }
+        }
+
+        StageLazy {
+            stageId: "launcher"
+
+            StagePage {
+                stageId: "launcher"
+                title: "App launcher"
+
+                StageHeading { text: "Search modes"; Layout.topMargin: 0 }
+
+                StageSwitchRow {
+                    title: "Calculator"
+                    subtitle: "Start with =, like =1920*0.15"
+                    checked: root.general.launcherCalc ?? true
+                    onToggled: on => root.patchGeneral({ launcherCalc: on })
+                }
+
+                StageSwitchRow {
+                    title: "Run commands"
+                    subtitle: "Start with >"
+                    checked: root.general.launcherRun ?? true
+                    onToggled: on => root.patchGeneral({ launcherRun: on })
+                }
+
+                StageSwitchRow {
+                    title: "Emoji"
+                    subtitle: "Start with :, like :rocket"
+                    checked: root.general.launcherEmoji ?? true
+                    onToggled: on => root.patchGeneral({ launcherEmoji: on })
+                }
+
+                StageSwitchRow {
+                    title: "Open windows"
+                    subtitle: "Start with w and a space"
+                    checked: root.general.launcherWindows ?? true
+                    onToggled: on => root.patchGeneral({ launcherWindows: on })
+                }
+
+                StageHeading {
+                    visible: root.launcherCentred
+                    text: "Centre window"
+                }
+
+                StageSwitchRow {
+                    visible: root.launcherCentred
+                    title: "Match the bar's corners"
+                    checked: root.launcherMatched
+                    onToggled: on => root.patchGeneral({ launcherRadius: on ? -1 : Math.min(40, Math.round(ServiceLauncher.radius)) })
+                }
+
+                StageLevelRow {
+                    visible: root.launcherCentred
+                    locked: root.launcherMatched
+                    title: "Corner radius"
+                    from: 0
+                    to: 40
+                    step: 2
+                    current: Math.min(40, ServiceLauncher.radius)
+                    format: v => Math.round(v) + " px"
+                    onCommitted: v => root.patchGeneral({ launcherRadius: Math.round(v) })
+                }
+            }
+        }
+
+        StageLazy {
+            stageId: "dashboard"
+
+            StagePage {
+                stageId: "dashboard"
+                title: "Dashboard"
+
+                StageSwitchRow {
+                    icon: "wallpaper"
+                    title: "Wallpaper window"
+                    subtitle: "Your wallpaper fills the panel, with the clock placed to suit it"
+                    checked: root.general.dashWindow ?? true
+                    onToggled: on => root.patchGeneral({ dashWindow: on })
+                }
+
+                StageDropdownRow {
+                    visible: root.general.dashWindow ?? true
+                    icon: "schedule"
+                    title: "Clock in the picture"
+                    subtitle: "Automatic picks the spot for each wallpaper"
+                    readonly property var spots: ({ auto: "Automatic", line: "One line", left: "Stacked left", center: "Stacked centre", right: "Stacked right" })
+                    options: Object.values(spots)
+                    current: spots[root.general.dashClock ?? "auto"] ?? spots.auto
+                    dropdownWidth: 160
+                    onPicked: name => root.patchGeneral({ dashClock: Object.keys(spots).find(k => spots[k] === name) ?? "auto" })
+                }
+
+                StageSwitchRow {
+                    icon: "account_circle"
+                    title: "Profile and date"
+                    checked: root.general.dashProfile ?? true
+                    onToggled: on => root.patchGeneral({ dashProfile: on })
+                }
+
+                StageSwitchRow {
+                    icon: "toggle_on"
+                    title: "Quick toggles"
+                    subtitle: "Wi-Fi, Bluetooth, silence, stay awake and more"
+                    checked: root.general.dashToggles ?? true
+                    onToggled: on => root.patchGeneral({ dashToggles: on })
+                }
+
+                StageSwitchRow {
+                    icon: "tune"
+                    title: "Volume and brightness"
+                    checked: root.general.dashSliders ?? true
+                    onToggled: on => root.patchGeneral({ dashSliders: on })
+                }
+
+                StageSwitchRow {
+                    icon: "music_note"
+                    title: "Media"
+                    subtitle: "What is playing, with its controls"
+                    checked: root.general.dashMedia ?? true
+                    onToggled: on => root.patchGeneral({ dashMedia: on })
+                }
+
+                StageSwitchRow {
+                    icon: "monitoring"
+                    title: "System stats"
+                    subtitle: "CPU, memory, GPU and disk"
+                    checked: root.general.dashStats ?? true
+                    onToggled: on => root.patchGeneral({ dashStats: on })
+                }
+            }
+        }
+
+        StageLazy {
+            stageId: "readingFilter"
+
+            StagePage {
+                stageId: "readingFilter"
+                title: "Reading filter"
+
+                StageCard {
+                    first: true
+                    icon: "eyeglasses"
+                    title: "Reading filter"
+                    subtitle: root.readingOn ? ServiceReading.filterName + " on every app" : "Warm, sepia or e-ink colours for long reading"
+                    switchable: true
+                    checked: root.readingOn
+                    onToggled: on => Features.set("reading", on)
+                }
+
+                StageGap { slim: true }
+
+                StageChoiceRow {
+                    title: "Filter"
+                    subtitle: (ServiceReading.filters.find(f => f.id === ServiceReading.filter)?.blurb ?? "") + (root.readingOn ? "" : ". Picking one turns it on")
+                    options: ServiceReading.filters.map(f => ({ value: f.id, label: f.name }))
+                    current: ServiceReading.filter
+                    onPicked: v => ServiceReading.choose(v)
+                }
+
+                Repeater {
+                    model: ServiceReading.filters.find(f => f.id === ServiceReading.filter)?.params ?? []
+
+                    StageLevelRow {
+                        id: knobRow
+                        required property var modelData
+                        locked: !root.readingOn
+                        title: knobRow.modelData.label
+                        from: knobRow.modelData.min
+                        to: knobRow.modelData.max
+                        step: knobRow.modelData.step
+                        current: ServiceReading.value(knobRow.modelData.key)
+                        format: v => ServiceReading.format(knobRow.modelData.key, v)
+                        onMoved: v => ServiceReading.setParam(knobRow.modelData.key, v)
+                    }
+                }
+            }
+        }
+
+        StageLazy {
+            stageId: "focusTimer"
+
+            StagePage {
+                stageId: "focusTimer"
+                title: "Focus timer"
+
+                StageSpinRow {
+                    title: "Focus"
+                    from: 5
+                    to: 90
+                    step: 5
+                    suffix: " min"
+                    current: ServiceFocus.focusMin
+                    onStepped: v => root.patchGeneral({ focusMinutes: v })
+                }
+
+                StageSpinRow {
+                    title: "Short break"
+                    from: 1
+                    to: 30
+                    suffix: " min"
+                    current: ServiceFocus.shortMin
+                    onStepped: v => root.patchGeneral({ focusShortBreak: v })
+                }
+
+                StageSpinRow {
+                    title: "Long break"
+                    from: 5
+                    to: 45
+                    step: 5
+                    suffix: " min"
+                    current: ServiceFocus.longMin
+                    onStepped: v => root.patchGeneral({ focusLongBreak: v })
+                }
+
+                StageSpinRow {
+                    title: "Long break after"
+                    subtitle: "Focus sessions in a round"
+                    from: 2
+                    to: 8
+                    current: ServiceFocus.rounds
+                    onStepped: v => root.patchGeneral({ focusRounds: v })
+                }
 
                 StageNote {
-                    content: "Google: Settings → your calendar → Integrate calendar → Secret address in iCal format.\n"
-                        + "Outlook: Settings → Calendar → Shared calendars → Publish a calendar → ICS.\n"
-                        + "iCloud: share the calendar as a Public Calendar and copy its webcal:// link.\n\n"
-                        + "Keep the link private, anyone who has it can read the calendar. Events refresh every 15 minutes "
-                        + "and show in the Day sheet, Weeks and Shapes calendar panels and on the dashboard."
+                    icon: "timer"
+                    content: "New lengths apply from the next session or break."
+                }
+            }
+        }
+
+        StageLazy {
+            stageId: "smartLight"
+
+            StagePage {
+                stageId: "smartLight"
+                title: "Smart light"
+
+                StageHeading { text: "In Theme mode"; Layout.topMargin: 0 }
+
+                StageChoiceRow {
+                    title: "Colour to follow"
+                    subtitle: "Cycle moves through all three"
+                    options: [{ value: "primary", label: "Primary" }, { value: "secondary", label: "Secondary" },
+                              { value: "tertiary", label: "Tertiary" }, { value: "cycle", label: "Cycle" }]
+                    current: ServiceWiz.themeRole
+                    onPicked: v => {
+                        if (ServiceWiz.mode === "theme" && ServiceWiz.on)
+                            ServiceWiz.setThemeRole(v)
+                        else
+                            ServiceWiz.saveWiz({ themeRole: v })
+                    }
+                }
+
+                StageSwitchRow {
+                    title: "Boost colour"
+                    subtitle: "Theme colours are soft and look almost white on a bulb"
+                    checked: ServiceWiz.boost
+                    onToggled: on => ServiceWiz.saveWiz({ boost: on })
+                }
+
+                StageSwitchRow {
+                    title: "Change with the wallpaper"
+                    subtitle: "Sends the new colour when the palette changes"
+                    checked: ServiceWiz.follow
+                    onToggled: on => ServiceWiz.saveWiz({ follow: on })
+                }
+
+                StageHeading { text: "In Music mode" }
+
+                StageChoiceRow {
+                    title: "Style"
+                    options: [{ value: "pulse", label: "Pulse" }, { value: "spectrum", label: "Spectrum" }, { value: "theme", label: "Theme beat" }]
+                    current: ServiceWiz.musicStyle
+                    onPicked: v => ServiceWiz.saveWiz({ musicStyle: v })
+                }
+
+                StageLevelRow {
+                    title: "Sensitivity"
+                    current: ServiceWiz.sensitivity
+                    format: v => Math.round(v * 100) + "%"
+                    onCommitted: v => ServiceWiz.saveWiz({ sensitivity: v })
+                }
+            }
+        }
+
+        StageLazy {
+            stageId: "weather"
+
+            StagePage {
+                stageId: "weather"
+                title: "Weather"
+
+                StageDropdownRow {
+                    title: "Update every"
+                    subtitle: Features.weather && ServiceWeather.lastUpdated ? "Last updated " + Qt.formatTime(ServiceWeather.lastUpdated, "h:mm AP") : "At least 5 minutes"
+                    options: [5, 15, 30, 60].map(m => m + " min")
+                    current: root.refresh + " min"
+                    dropdownWidth: 160
+                    onPicked: name => root.patch({ refreshInterval: parseInt(name) })
+                }
+
+                StageSwitchRow {
+                    title: "Weather panel"
+                    subtitle: "Clicking the temperature in the bar opens the weather panel"
+                    checked: SettingsConfig.general.barWeatherPanel ?? true
+                    onToggled: on => SettingsConfig.general = Object.assign({}, SettingsConfig.general, { barWeatherPanel: on })
+                }
+            }
+        }
+
+        StageLazy {
+            stageId: "calendars"
+
+            StagePage {
+                stageId: "calendars"
+                title: "Add a calendar"
+
+                StageFieldRow {
+                    id: addField
+
+                    function add() {
+                        const err = ServiceEvents.addFeed(addField.typed)
+                        root.addError = err
+                        if (err !== "")
+                            return
+                        addField.clear()
+                        stages.back()
+                    }
+
+                    title: "Calendar link"
+                    subtitle: root.addError !== "" ? root.addError : "Paste its iCal or webcal:// link"
+                    fieldIcon: "link"
+                    fieldWidth: 240
+                    placeholder: "https://…/basic.ics"
+                    onTypedChanged: root.addError = ""
+                    onAccepted: addField.add()
+
+                    M3Button {
+                        label: "Add"
+                        enabled: addField.typed.trim() !== ""
+                        onClicked: addField.add()
+                    }
+                }
+
+                StageNote {
+                    icon: "link"
+                    title: "Where to find the link"
+                    points: [
+                        { lead: "Google", text: "Settings → your calendar → Integrate calendar → Secret address in iCal format." },
+                        { lead: "Outlook", text: "Settings → Calendar → Shared calendars → Publish a calendar → ICS." },
+                        { lead: "iCloud", text: "Share the calendar as a Public Calendar and copy its webcal:// link." },
+                        { lead: "Keep the link private", text: "Anyone who has it can read the calendar." }
+                    ]
+                }
+
+                StageNote {
+                    icon: "event_repeat"
+                    content: "Events refresh every 15 minutes and show in the Day sheet, Weeks and Shapes calendar panels and on the dashboard."
                 }
             }
         }
@@ -578,7 +960,6 @@ Item {
                 title: root.editFeed ? ServiceEvents.nameOf(root.editFeed) : "Calendar"
 
                 StageFieldRow {
-                    icon: "edit"
                     title: "Name"
                     subtitle: "Leave empty to use the calendar's own name"
                     text: root.editFeed?.name ?? ""
@@ -588,7 +969,6 @@ Item {
                 }
 
                 StageSwitchRow {
-                    icon: "visibility"
                     title: "Show events"
                     subtitle: "In the calendar panel and on the dashboard"
                     checked: root.editFeed?.on ?? false
@@ -638,7 +1018,6 @@ Item {
                 title: "Location"
 
                 StageDropdownRow {
-                    icon: "my_location"
                     title: "Find my location by"
                     subtitle: root.weather.locationMode === "file"
                         ? "Reads coordinates another app keeps up to date"
@@ -651,7 +1030,6 @@ Item {
 
                 StageFieldRow {
                     visible: root.weather.locationMode !== "file"
-                    icon: "search"
                     title: "City"
                     subtitle: "A name, a name with its state or country (Springfield, Illinois), or coordinates (51.5, -0.1)"
                     fieldIcon: "location_on"
@@ -662,7 +1040,6 @@ Item {
 
                 StageFieldRow {
                     visible: root.weather.locationMode === "file"
-                    icon: "description"
                     title: "Coordinates file"
                     subtitle: "Holds \"latitude longitude\", optionally followed by a place name, or JSON with lat and lon"
                     fieldIcon: "folder"
@@ -673,6 +1050,7 @@ Item {
                 }
 
                 StageNote {
+                    icon: root.weather.locationMode === "file" ? "sync" : "schedule"
                     content: root.weather.locationMode === "file"
                         ? "Weather refreshes as soon as the file changes. If it is missing or unreadable, your timezone city is used."
                         : "A new location shows on the next refresh."
@@ -685,20 +1063,26 @@ Item {
 
             StagePage {
                 stageId: "screenshots"
-                title: "Shutter sound"
+                title: "Screenshots"
 
                 StageSwitchRow {
-                    title: "Play a sound"
-                    subtitle: "When a screenshot is taken"
-                    checked: root.shot.soundEnabled ?? false
-                    onToggled: on => root.patchShot({ soundEnabled: on })
+                    title: "Adjust the area before capturing"
+                    subtitle: "Off captures as soon as you let go of the mouse"
+                    checked: root.shot.adjust === true
+                    onToggled: on => root.patchShot({ adjust: on })
+                }
+
+                StageSwitchRow {
+                    title: "Freeze the screen while selecting"
+                    subtitle: "Area, window and text work on a still frame"
+                    checked: root.shot.freeze === true
+                    onToggled: on => root.patchShot({ freeze: on })
                 }
 
                 StageNavRow {
-                    enabled: root.shot.soundEnabled ?? false
-                    icon: "audio_file"
+                    locked: !(root.shot.soundEnabled ?? false)
                     title: "Sound file"
-                    subtitle: "WAV only (uncompressed PCM)"
+                    subtitle: root.shot.soundEnabled ?? false ? "WAV only (uncompressed PCM)" : "Shutter sound is off"
                     value: root.shutterName !== "" ? root.shutterName : "Not set"
                     onClicked: root.pick(soundFilePicker)
                 }
@@ -706,11 +1090,13 @@ Item {
         }
 
         StageLazy {
-            stageId: "video"
+            stageId: "recording"
 
             StagePage {
-                stageId: "video"
-                title: "Video"
+                stageId: "recording"
+                title: "Recording"
+
+                StageHeading { text: "Video"; Layout.topMargin: 0 }
 
                 StageDropdownRow {
                     title: "Codec"
@@ -746,25 +1132,11 @@ Item {
                     current: root.rec.pixelFormat ?? ""
                     onPicked: v => root.patchRec({ pixelFormat: v })
                 }
-            }
-        }
 
-        StageLazy {
-            stageId: "audio"
-
-            StagePage {
-                stageId: "audio"
-                title: "Audio"
-
-                StageSwitchRow {
-                    title: "Record audio"
-                    subtitle: "Capture sound alongside the video"
-                    checked: root.audioOn
-                    onToggled: on => root.patchRec({ audioEnabled: on })
-                }
+                StageHeading { text: "Audio" }
 
                 StageChoiceRow {
-                    enabled: root.audioOn
+                    locked: !root.audioOn
                     title: "Source"
                     subtitle: "What audio to capture"
                     options: [{ value: "mic", label: "Mic", icon: "mic" }, { value: "system", label: "System", icon: "speaker" }, { value: "both", label: "Both", icon: "merge" }]
@@ -772,10 +1144,8 @@ Item {
                     onPicked: v => root.patchRec({ audioSource: v })
                 }
 
-                StageGap {}
-
                 StageDropdownRow {
-                    enabled: root.audioOn
+                    locked: !root.audioOn
                     title: "Codec"
                     subtitle: "Audio encoding format"
                     options: ["aac", "opus", "libmp3lame", "flac"]
@@ -784,7 +1154,7 @@ Item {
                 }
 
                 StageDropdownRow {
-                    enabled: root.audioOn
+                    locked: !root.audioOn
                     title: "Bitrate"
                     subtitle: "Quality against file size"
                     options: ["64k", "96k", "128k", "192k", "256k"]
@@ -793,7 +1163,7 @@ Item {
                 }
 
                 StageChoiceRow {
-                    enabled: root.audioOn
+                    locked: !root.audioOn
                     title: "Sample rate"
                     subtitle: "Audio samples per second"
                     options: ["44100", "48000", "96000"].map(v => ({ value: v, label: (Number(v) / 1000) + " kHz" }))

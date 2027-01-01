@@ -81,67 +81,6 @@ Item {
     readonly property int keyCount: root.entries.filter(e => !e.unset && !root.isMouse(e)).length
     readonly property int topGroupCount: Math.max(0, ...root.groupNames.map(g => root.keyCountIn(g)))
 
-    component DeviceCard: CustomCard {
-        id: dev
-        property string icon: ""
-        property string title: ""
-        property string subtitle: ""
-        property string target: ""
-        property bool lead: false
-        autoRadius: false; topRadius: 28; bottomRadius: 28
-        color: Colors.surfaceContainer
-        contentSpacing: 3
-
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.bottomMargin: 11
-            spacing: 14
-
-            Rectangle {
-                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                Layout.preferredWidth: 48
-                Layout.preferredHeight: 48
-                radius: 16
-                color: dev.lead ? Colors.primary : Colors.surfaceContainerHighest
-
-                MaterialIconSymbol {
-                    anchors.centerIn: parent
-                    content: dev.icon
-                    iconSize: 24
-                    fill: 1
-                    customColor: dev.lead ? Colors.primaryText : Colors.primary
-                }
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 2
-
-                CustomText {
-                    Layout.fillWidth: true
-                    content: dev.title
-                    size: 16
-                    weight: 600
-                    elide: Text.ElideRight
-                }
-
-                CustomText {
-                    Layout.fillWidth: true
-                    content: dev.subtitle
-                    size: 12
-                    elide: Text.ElideRight
-                    customColor: Colors.outline
-                }
-            }
-
-            M3Button {
-                variant: "text"
-                label: "More"
-                onClicked: stages.push(dev.target, dev)
-            }
-        }
-    }
-
     onVisibleChanged: if (!visible) editor.stopListening()
     Component.onDestruction: editor.stopListening()
 
@@ -309,134 +248,41 @@ Item {
         StagePage {
             stageId: "front"
 
-            HyprTargetRow { area: "input"; visible: root.inputOn }
-
-
-            DeviceCard {
+            StageCard {
                 visible: root.inputOn
-                Layout.topMargin: 10
+                first: true
                 icon: "keyboard"
-                lead: true
                 title: "Keyboard"
                 subtitle: (ServiceHyprConfig.keyboardName !== "" ? ServiceHyprConfig.keyboardName + " · " : "") + root.layoutCodes.map(c => root.layoutName(c)).join(", ")
+                more: 4
                 target: "keyboard"
 
-                Flow {
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    Repeater {
-                        model: root.layoutCodes
-
-                        Rectangle {
-                            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                            id: layoutChip
-                            required property string modelData
-                            required property int index
-                            width: layoutChipRow.implicitWidth + 24
-                            height: 36
-                            radius: 18
-                            color: Colors.secondaryContainer
-
-                            RowLayout {
-                                id: layoutChipRow
-                                anchors.centerIn: parent
-                                spacing: 6
-                                MaterialIconSymbol { content: "language"; iconSize: 16; customColor: Colors.secondaryContainerText }
-                                CustomText { content: root.layoutName(layoutChip.modelData); size: 13; customColor: Colors.secondaryContainerText }
-                                Rectangle {
-                                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                                    visible: layoutChip.index === 0
-                                    implicitWidth: defaultText.implicitWidth + 12
-                                    implicitHeight: 18
-                                    radius: 6
-                                    color: Colors.primary
-                                    CustomText { id: defaultText; anchors.centerIn: parent; content: "Default"; size: 10; weight: 600; customColor: Colors.primaryText }
-                                }
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        width: addRow.implicitWidth + 24
-                        height: 36
-                        radius: 18
-                        color: "transparent"
-                        border.width: 1
-                        border.color: Colors.outlineVariant
-
-                        RowLayout {
-                            id: addRow
-                            anchors.centerIn: parent
-                            spacing: 6
-                            MaterialIconSymbol { content: "add"; iconSize: 16; customColor: Colors.primary }
-                            CustomText { content: "Layout"; size: 13 }
-                        }
-
-                        RippleEffect {
-                            anchors.fill: parent
-                            radius: 18
-                            onClicked: stages.push("keyboard")
-                        }
-                    }
+                StageNavRow {
+                    title: "Layouts"
+                    subtitle: "The first one is used at login"
+                    value: root.layoutCodes.join(", ")
+                    target: "keyboard"
                 }
 
-                RowLayout {
-                    visible: root.inputOn && root.layoutCodes.length > 1
-                    Layout.fillWidth: true
-                    Layout.topMargin: 9
-                    spacing: 12
-
-                    CustomText {
-                        Layout.fillWidth: true
-                        content: "Switch layouts with"
-                        size: 13
-                        customColor: Colors.outline
-                    }
-
-                    CustomListNew {
-                        readonly property var choices: [
-                            { value: "grp:alt_shift_toggle", name: "Alt + Shift" },
-                            { value: "grp:win_space_toggle", name: "Super + Space" },
-                            { value: "grp:caps_toggle", name: "Caps Lock" }
-                        ]
-                        Layout.preferredWidth: 170
-                        Layout.preferredHeight: 32
-                        color: Colors.surfaceContainerHighest
-                        currentVal: choices.find(c => c.value === root.switchGroup)?.name ?? ""
-                        list: choices
-                        onListChildClicked: child => {
-                            if (child && child.value !== root.switchGroup)
-                                root.setSwitch(child.value)
-                        }
-                    }
-                }
-
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.topMargin: 12
-                    spacing: 8
-
-                    CustomText {
-                        Layout.fillWidth: true
-                        content: "Key repeat: wait " + ServiceHyprConfig.value("input.repeat_delay", 600) + " ms, then " + ServiceHyprConfig.value("input.repeat_rate", 25) + " a second"
-                            + (ServiceHyprConfig.value("input.numlock_by_default", false) ? " · Num Lock on at login" : "")
-                        size: 12
-                        wrapMode: Text.WordWrap
-                        customColor: Colors.outline
-                    }
-
-
+                StageChoiceRow {
+                    visible: root.layoutCodes.length > 1
+                    title: "Switch layouts with"
+                    options: [
+                        { value: "grp:alt_shift_toggle", label: "Alt + Shift" },
+                        { value: "grp:win_space_toggle", label: "Super + Space" },
+                        { value: "grp:caps_toggle", label: "Caps Lock" }
+                    ]
+                    current: root.switchGroup
+                    onPicked: v => root.setSwitch(v)
                 }
             }
 
-            DeviceCard {
+            StageCard {
                 visible: root.inputOn
-                Layout.topMargin: 10
                 icon: "mouse"
                 title: "Mouse"
                 subtitle: ServiceHyprConfig.mouseName !== "" ? ServiceHyprConfig.mouseName : "Speed, acceleration and scrolling"
+                more: Features.hyprWindows ? 2 : 4
                 target: "mouse"
 
                 HyprSliderRow {
@@ -444,31 +290,35 @@ Item {
                     path: "input.sensitivity"
                     from: -1; to: 1; step: 0.05; decimals: 2
                 }
+
+                HyprSliderRow {
+                    title: "Scroll speed"
+                    path: "input.scroll_factor"
+                    from: 0.2; to: 2; step: 0.1; decimals: 1; unit: "×"
+                }
             }
 
-            DeviceCard {
+            StageCard {
                 visible: root.inputOn && ServiceHyprConfig.hasTouchpad
-                Layout.topMargin: 10
                 icon: "touchpad_mouse"
                 title: "Touchpad"
                 subtitle: ServiceHyprConfig.touchpadName !== "" ? ServiceHyprConfig.touchpadName : "Taps, fingers and swipes"
+                more: 6
                 target: "touchpad"
 
                 HyprToggleRow {
                     title: "Tap to click"
                     path: "input.touchpad.tap_to_click"
                 }
+
+                HyprToggleRow {
+                    title: "Natural scrolling"
+                    subtitle: "Content moves with your fingers"
+                    path: "input.touchpad.natural_scroll"
+                }
             }
 
-            StageGap {}
-
-            StageNavRow {
-                visible: root.inputOn
-                icon: "arrow_selector_tool"
-                title: "Cursor"
-                subtitle: ServiceHyprConfig.cursorTheme + " · " + ServiceHyprConfig.cursorSize + " px"
-                target: "cursor"
-            }
+            StageGap { visible: root.inputOn; slim: true }
 
             StageNavRow {
                 visible: root.bindsOn
@@ -479,6 +329,15 @@ Item {
                 target: "shortcuts"
             }
 
+            StageNavRow {
+                visible: root.inputOn
+                icon: "arrow_selector_tool"
+                title: "Cursor"
+                subtitle: ServiceHyprConfig.cursorTheme + " · " + ServiceHyprConfig.cursorSize + " px"
+                target: "cursor"
+            }
+
+            HyprTargetRow { area: "input"; visible: root.inputOn }
         }
 
         StageLazy {
@@ -612,7 +471,7 @@ Item {
                     aside: String(root.mouseBinds.length)
                 }
 
-                StageNote {
+                StageEmpty {
                     visible: root.bindsOn && root.mouseBinds.length === 0
                     content: "No mouse shortcuts yet."
                 }
@@ -627,7 +486,9 @@ Item {
 
                 StageNote {
                     visible: root.bindsOn
-                    content: "Shortcut changes go into " + ServiceHyprConfig.prettyPath(ServiceHyprConfig.fileOf("binds"))
+                    icon: "verified_user"
+                    title: "Your own keybinds are safe"
+                    content: "Changes go into " + ServiceHyprConfig.prettyPath(ServiceHyprConfig.fileOf("binds"))
                         + ". Your own keybind lines are never rewritten; a changed shortcut is unbound and bound again there."
                 }
             }
@@ -703,18 +564,6 @@ Item {
                     }
                 }
 
-                StageChoiceRow {
-                    visible: root.layoutCodes.length > 1
-                    title: "Switch layouts with"
-                    options: [
-                        { value: "grp:alt_shift_toggle", label: "Alt + Shift" },
-                        { value: "grp:win_space_toggle", label: "Super + Space" },
-                        { value: "grp:caps_toggle", label: "Caps Lock" }
-                    ]
-                    current: root.switchGroup
-                    onPicked: v => root.setSwitch(v)
-                }
-
                 StageGap {}
 
                 HyprSliderRow {
@@ -754,26 +603,12 @@ Item {
                 stageId: "mouse"
                 title: "Mouse"
 
-                HyprSliderRow {
-                    title: "Pointer speed"
-                    path: "input.sensitivity"
-                    from: -1; to: 1; step: 0.05; decimals: 2
-                }
-
                 HyprChoiceRow {
                     title: "Acceleration"
                     subtitle: "Flat moves the same distance at any speed"
                     path: "input.accel_profile"
                     emptyValue: "adaptive"
                     model: [{ value: "adaptive", label: "Adaptive" }, { value: "flat", label: "Flat" }]
-                }
-
-                StageGap {}
-
-                HyprSliderRow {
-                    title: "Scroll speed"
-                    path: "input.scroll_factor"
-                    from: 0.2; to: 2; step: 0.1; decimals: 1; unit: "×"
                 }
 
                 HyprToggleRow {
@@ -819,21 +654,9 @@ Item {
                 title: "Touchpad"
 
                 HyprToggleRow {
-                    title: "Tap to click"
-                    path: "input.touchpad.tap_to_click"
-                }
-
-                HyprToggleRow {
-                    title: "Natural scrolling"
-                    path: "input.touchpad.natural_scroll"
-                }
-
-                HyprToggleRow {
                     title: "Ignore while typing"
                     path: "input.touchpad.disable_while_typing"
                 }
-
-                StageGap {}
 
                 HyprToggleRow {
                     title: "Click with fingers"
@@ -857,7 +680,7 @@ Item {
                 StageHeading { text: "Workspace swipe" }
 
                 HyprToggleRow {
-                    title: "Invert workspace swipe"
+                    title: "Invert the direction"
                     path: "gestures.workspace_swipe_invert"
                 }
 

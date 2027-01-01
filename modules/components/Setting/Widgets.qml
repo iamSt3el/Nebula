@@ -14,6 +14,10 @@ Item {
     readonly property var general: SettingsConfig.general ?? ({})
     readonly property bool panelOn: root.widgets.showWidgets ?? true
     readonly property bool visOn: root.general.musicVisOn ?? false
+    readonly property string visStyle: (root.general.musicVisStyle ?? "Wave") === "Mirror" ? "Wave" : (root.general.musicVisStyle ?? "Wave")
+    readonly property string visEdge: root.general.musicVisEdge ?? "bottom"
+    readonly property string visLine: (root.visStyle === "Neon" ? "Neon line" : root.visStyle === "LED" ? "LED blocks" : root.visStyle)
+        + (root.visEdge === "all" ? " on all sides" : " along the " + root.visEdge) + " · " + (root.general.musicVisColor ?? "Primary") + " · " + (root.general.musicVisFps ?? "30 fps")
     readonly property var opacitySteps: [
         { value: 0.30, label: "Clear" }, { value: 0.45, label: "Frosted" }, { value: 0.60, label: "Hazy" },
         { value: 0.75, label: "Light" }, { value: 0.90, label: "Solid" }
@@ -59,7 +63,6 @@ Item {
     readonly property int offset: root.general.notesOffset ?? 200
     readonly property int gap: root.general.notesGap ?? 12
     readonly property var notes: (Features.notes ? ServiceNotes.notes : []).slice().sort((a, b) => a.y - b.y)
-    readonly property string sideName: root.side === "R" ? "right" : "left"
 
     function set(key, value) {
         const o = {}
@@ -84,303 +87,131 @@ Item {
         StagePage {
             stageId: "front"
 
-            CustomCard {
-                autoRadius: false; topRadius: 28; bottomRadius: 28
+            StageCard {
+                first: true
+                icon: "widgets"
+                title: "Desktop widgets"
+                subtitle: root.panelOn ? root.placedCount + (root.placedCount === 1 ? " widget on the desktop" : " widgets on the desktop") : "Widgets hidden"
+                switchable: true
+                checked: root.panelOn
+                onToggled: on => root.patchWidgets({ showWidgets: on })
+
+                StageDropdownRow {
+                    title: "Widget cards"
+                    subtitle: "Frost lets the wallpaper through"
+                    options: ["Solid", "Frost"]
+                    current: WidgetSizes.cardStyle === "flat" ? "Solid" : "Frost"
+                    dropdownWidth: 160
+                    onPicked: name => root.patchWidgets({ cardStyle: name === "Solid" ? "flat" : "frosted" })
+                }
+
+                StageDropdownRow {
+                    visible: WidgetSizes.cardStyle !== "flat"
+                    title: "How clear"
+                    subtitle: "How much wallpaper shows through widget cards"
+                    options: root.opacitySteps.map(o => o.label)
+                    current: root.opacitySteps.find(o => o.value === root.cardOpacity)?.label ?? ""
+                    dropdownWidth: 160
+                    onPicked: name => root.patchWidgets({ cardOpacity: root.opacitySteps.find(o => o.label === name).value })
+                }
+
+                StageDropdownRow {
+                    title: "Network speed updates"
+                    subtitle: "How often widgets re-read upload and download"
+                    options: ["1 s", "2 s", "5 s", "10 s", "30 s"]
+                    current: root.widgets.networkGraphInterval ?? "2 s"
+                    dropdownWidth: 160
+                    onPicked: name => root.patchWidgets({ networkGraphInterval: name })
+                }
 
                 RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 10
-
-                    CustomToogle {
-                        isToggleOn: root.panelOn
-                        onToggled: state => root.patchWidgets({ showWidgets: state })
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 2
-
-                        CustomText {
-                            Layout.fillWidth: true
-                            content: "Desktop widgets"
-                            size: 14
-                            elide: Text.ElideRight
-                        }
-
-                        CustomText {
-                            Layout.fillWidth: true
-                            content: (root.panelOn ? root.placedCount + (root.placedCount === 1 ? " widget" : " widgets") : "Widgets hidden")
-                                + (Features.notes ? " · " + root.notes.length + (root.notes.length === 1 ? " note" : " notes") : "")
-                            size: 12
-                            elide: Text.ElideRight
-                            customColor: Colors.outline
-                        }
-                    }
+                    Layout.topMargin: 6
+                    spacing: 8
 
                     M3Button {
-                        visible: root.panelOn
                         icon: "open_with"
                         label: "Arrange"
                         onClicked: root.openStudio(false)
                     }
 
                     M3Button {
-                        visible: root.panelOn
                         variant: "tonal"
                         icon: "add_circle"
                         label: "Widget"
                         onClicked: root.openStudio(true)
                     }
-
-                    M3Button {
-                        visible: Features.notes
-                        variant: "tonal"
-                        icon: "sticky_note_2"
-                        label: "Note"
-                        onClicked: root.openNote(ServiceNotes.add())
-                    }
                 }
             }
 
-            StageHeading { text: "Card look" }
-
-            StageDropdownRow {
-                icon: "blur_on"
-                title: "Widget cards"
-                subtitle: "Frost lets the wallpaper through"
-                options: ["Solid", "Frost"]
-                current: WidgetSizes.cardStyle === "flat" ? "Solid" : "Frost"
-                dropdownWidth: 160
-                onPicked: name => root.patchWidgets({ cardStyle: name === "Solid" ? "flat" : "frosted" })
-            }
-
-            StageDropdownRow {
-                visible: WidgetSizes.cardStyle !== "flat"
-                icon: "opacity"
-                title: "How clear"
-                subtitle: "How much wallpaper shows through widget cards"
-                options: root.opacitySteps.map(o => o.label)
-                current: root.opacitySteps.find(o => o.value === root.cardOpacity)?.label ?? ""
-                dropdownWidth: 160
-                onPicked: name => root.patchWidgets({ cardOpacity: root.opacitySteps.find(o => o.label === name).value })
-            }
-
-            StageHeading { text: "Also on the desktop" }
-
-            StageRow {
+            StageCard {
                 icon: "graphic_eq"
                 title: "Music visualiser"
-                subtitle: (root.general.musicVisStyle ?? "Wave") + " · " + (root.general.musicVisColor ?? "Primary") + " · " + (root.general.musicVisFps ?? "30 fps") + " · " + (root.general.musicVisBars ?? 60) + " bars · " + (root.general.musicVisEdge ?? "bottom")
+                subtitle: root.visOn ? root.visLine : "Moves with whatever is playing"
+                switchable: true
+                checked: root.visOn
+                more: root.visStyle === "String" ? 10 : 9
                 target: "visualizer"
-
-                CustomToogle {
-                    isToggleOn: root.visOn
-                    onToggled: state => Features.set("visualiser", state)
-                }
-            }
-
-            StageNavRow {
-                visible: Features.notes
-                icon: root.side === "R" ? "align_horizontal_right" : "align_horizontal_left"
-                title: "Desk notes"
-                subtitle: root.cardWidth + " px wide · " + (root.side === "R" ? "right" : "left") + " edge · " + (root.stacked ? "stacked from the " + root.anchorAt + " · " + root.gap + " px apart" : "placed freely")
-                target: "notesPlacement"
-            }
-
-            StageDropdownRow {
-                icon: "network_check"
-                title: "Network speed updates"
-                subtitle: "How often widgets re-read upload and download"
-                options: ["1 s", "2 s", "5 s", "10 s", "30 s"]
-                current: root.widgets.networkGraphInterval ?? "2 s"
-                dropdownWidth: 160
-                onPicked: name => root.patchWidgets({ networkGraphInterval: name })
-            }
-        }
-
-        StageLazy {
-            stageId: "visualizer"
-
-            StagePage {
-                stageId: "visualizer"
-                title: "Music visualiser"
-
-                StageSwitchRow {
-                    icon: "graphic_eq"
-                    title: "Show the visualiser"
-                    subtitle: "Audio bars along the bottom of the desktop"
-                    checked: root.visOn
-                    onToggled: on => Features.set("visualiser", on)
-                }
-
-                StageGap {}
+                onToggled: on => Features.set("visualiser", on)
 
                 StageChoiceRow {
-                    enabled: root.visOn
                     title: "Style"
-                    subtitle: "Smooth wave, glowing line, LED blocks, bar chart or a vibrating string"
                     options: [
-                        { value: "Wave", label: "Wave", icon: "waves" },
-                        { value: "Neon", label: "Neon line", icon: "show_chart" },
-                        { value: "LED", label: "LED blocks", icon: "grid_view" },
-                        { value: "Chart", label: "Chart", icon: "bar_chart" },
-                        { value: "String", label: "String", icon: "airwave" }
+                        { value: "Wave", label: "Wave" },
+                        { value: "Neon", label: "Neon line" },
+                        { value: "LED", label: "LED blocks" },
+                        { value: "Chart", label: "Chart" },
+                        { value: "String", label: "String" }
                     ]
-                    current: (root.general.musicVisStyle ?? "Wave") === "Mirror" ? "Wave" : (root.general.musicVisStyle ?? "Wave")
+                    current: root.visStyle
                     onPicked: v => root.patchGeneral({ musicVisStyle: v })
                 }
 
                 StageChoiceRow {
-                    enabled: root.visOn
                     title: "Edge"
-                    subtitle: "All sides runs one wave round the whole screen, bass at the bottom, treble at the top"
+                    subtitle: root.visEdge === "all" ? "One wave round the whole screen, bass at the bottom, treble at the top" : ""
                     options: [
-                        { value: "bottom", label: "Bottom", icon: "align_vertical_bottom" },
-                        { value: "top", label: "Top", icon: "align_vertical_top" },
-                        { value: "left", label: "Left", icon: "align_horizontal_left" },
-                        { value: "right", label: "Right", icon: "align_horizontal_right" },
-                        { value: "all", label: "All sides", icon: "crop_free" }
+                        { value: "bottom", label: "Bottom" },
+                        { value: "top", label: "Top" },
+                        { value: "left", label: "Left" },
+                        { value: "right", label: "Right" },
+                        { value: "all", label: "All sides" }
                     ]
-                    current: root.general.musicVisEdge ?? "bottom"
+                    current: root.visEdge
                     onPicked: v => root.patchGeneral({ musicVisEdge: v })
                 }
 
-                StageChoiceRow {
-                    enabled: root.visOn
-                    title: "Layer"
-                    subtitle: "Draw it behind your desktop widgets or in front of them"
-                    options: [
-                        { value: "behind", label: "Behind widgets", icon: "flip_to_back" },
-                        { value: "front", label: "In front", icon: "flip_to_front" }
-                    ]
-                    current: root.general.musicVisLayer ?? "behind"
-                    onPicked: v => root.patchGeneral({ musicVisLayer: v })
-                }
-
-                StageSliderRow {
-                    enabled: root.visOn
+                StageLevelRow {
                     title: "Height"
-                    subtitle: "How far it reaches in from the edge, in pixels"
+                    subtitle: "How far it reaches in from the edge"
                     from: 60
                     to: 500
                     step: 10
                     current: root.general.musicVisHeight ?? 200
+                    format: v => Math.round(v) + " px"
                     onCommitted: v => root.patchGeneral({ musicVisHeight: Math.round(v) })
                 }
-
-                StageSliderRow {
-                    enabled: root.visOn && (root.general.musicVisStyle ?? "Wave") === "String"
-                    title: "String spacing"
-                    subtitle: "Distance between the zig-zag strokes of the String style, in pixels"
-                    from: 4
-                    to: 60
-                    step: 1
-                    current: root.general.musicVisStringGap ?? 12
-                    onCommitted: v => root.patchGeneral({ musicVisStringGap: Math.round(v) })
-                }
-
-                StageSliderRow {
-                    enabled: root.visOn
-                    title: "Brightness"
-                    subtitle: "How strongly it shows over the wallpaper, in percent"
-                    from: 15
-                    to: 100
-                    step: 5
-                    current: root.general.musicVisBrightness ?? 75
-                    onCommitted: v => root.patchGeneral({ musicVisBrightness: Math.round(v) })
-                }
-
-                StageDropdownRow {
-                    enabled: root.visOn
-                    title: "Colour"
-                    subtitle: "Theme role for the bars and their ghost cap"
-                    options: ["Primary", "Secondary", "Tertiary", "Two-tone", "Deep", "Warm"]
-                    current: root.general.musicVisColor ?? "Primary"
-                    onPicked: name => root.patchGeneral({ musicVisColor: name })
-                }
-
-                StageDropdownRow {
-                    enabled: root.visOn
-                    title: "Frame rate"
-                    subtitle: "Higher is smoother and costs more CPU"
-                    options: ["15 fps", "30 fps", "60 fps", "90 fps", "120 fps"]
-                    current: root.general.musicVisFps ?? "30 fps"
-                    onPicked: name => root.patchGeneral({ musicVisFps: name })
-                }
-
-                StageSliderRow {
-                    enabled: root.visOn
-                    title: "Bars"
-                    subtitle: "Number of frequency bands to render"
-                    from: 10
-                    to: 256
-                    step: 2
-                    current: root.general.musicVisBars ?? 60
-                    onCommitted: v => root.patchGeneral({ musicVisBars: Math.round(v) })
-                }
-
-                StageGap {}
-
-                StageSwitchRow {
-                    enabled: root.visOn && (root.general.musicVisEdge ?? "bottom") !== "all"
-                    icon: "flip"
-                    title: "Mirror"
-                    subtitle: (root.general.musicVisEdge ?? "bottom") === "all"
-                        ? "All sides is already mirrored: bass at the bottom, treble at the top"
-                        : "Bass in the centre, treble out to both ends"
-                    checked: root.general.musicVisMirror === true || root.general.musicVisStyle === "Mirror"
-                    onToggled: on => root.patchGeneral(root.general.musicVisStyle === "Mirror"
-                        ? { musicVisMirror: on, musicVisStyle: "Wave" } : { musicVisMirror: on })
-                }
-
-                StageSwitchRow {
-                    enabled: root.visOn
-                    icon: "bolt"
-                    title: "Beat pulse"
-                    subtitle: "Flashes brighter and jumps a little on each bass hit"
-                    checked: root.general.musicVisBeat ?? true
-                    onToggled: on => root.patchGeneral({ musicVisBeat: on })
-                }
-
-                StageSwitchRow {
-                    enabled: root.visOn
-                    icon: "gradient"
-                    title: "Colour by frequency"
-                    subtitle: "Bass in your colour, fading to a second accent towards the treble"
-                    checked: root.general.musicVisFreqColors ?? true
-                    onToggled: on => root.patchGeneral({ musicVisFreqColors: on })
-                }
-
-                StageSwitchRow {
-                    enabled: root.visOn
-                    icon: "volume_off"
-                    title: "Fade when quiet"
-                    subtitle: "Sinks away after two seconds of silence and rises when sound comes back"
-                    checked: root.general.musicVisFade ?? true
-                    onToggled: on => root.patchGeneral({ musicVisFade: on })
-                }
             }
-        }
 
-        StageLazy {
-            stageId: "notesPlacement"
-
-            StagePage {
-                stageId: "notesPlacement"
+            StageCard {
+                icon: "sticky_note_2"
                 title: "Desk notes"
+                switchable: true
+                checked: Features.notes
+                onToggled: on => Features.set("notes", on)
+                subtitle: !Features.notes ? "Notes that tuck into the screen edge" : root.notes.length + (root.notes.length === 1 ? " note" : " notes") + " · " + root.cardWidth + " px wide · "
+                    + (root.stacked ? "stacked from the " + root.anchorAt : "placed freely")
+                more: 1 + (root.stacked ? (root.anchorAt === "middle" ? 2 : 3) : 0)
+                target: Features.notes ? "notesPlacement" : ""
 
-                StageDropdownRow {
-                    icon: "width"
-                    title: "Note width"
-                    subtitle: root.cardWidth + " px"
-                    options: root.noteWidths.map(o => o.label)
-                    current: root.noteWidths.find(o => o.value === root.cardWidth)?.label ?? ""
-                    dropdownWidth: 160
-                    onPicked: name => root.set("notesCardWidth", root.noteWidths.find(o => o.label === name).value)
+                controls: M3Button {
+                    visible: Features.notes
+                    variant: "tonal"
+                    icon: "add"
+                    label: "Note"
+                    onClicked: root.openNote(ServiceNotes.add())
                 }
 
                 StageDropdownRow {
-                    icon: root.side === "R" ? "align_horizontal_right" : "align_horizontal_left"
                     title: "Screen edge"
                     options: ["Left", "Right"]
                     current: root.side === "R" ? "Right" : "Left"
@@ -393,17 +224,157 @@ Item {
                 }
 
                 StageDropdownRow {
-                    icon: root.stacked ? "view_agenda" : "open_with"
                     title: "Arrangement"
                     options: ["Stacked", "Free"]
                     current: root.stacked ? "Stacked" : "Free"
                     dropdownWidth: 160
                     onPicked: name => root.set("notesLayout", name === "Stacked" ? "stack" : "free")
                 }
+            }
+        }
+
+        StageLazy {
+            stageId: "visualizer"
+
+            StagePage {
+                stageId: "visualizer"
+                title: "Music visualiser"
+
+                StageCard {
+                    first: true
+                    icon: "graphic_eq"
+                    title: "Music visualiser"
+                    subtitle: "Moves with whatever is playing"
+                    switchable: true
+                    checked: root.visOn
+                    onToggled: on => Features.set("visualiser", on)
+                }
+
+                StageHeading { text: "Look" }
+
+                StageDropdownRow {
+                    locked: !root.visOn
+                    title: "Colour"
+                    subtitle: "Theme role for the bars and their ghost cap"
+                    options: ["Primary", "Secondary", "Tertiary", "Two-tone", "Deep", "Warm"]
+                    current: root.general.musicVisColor ?? "Primary"
+                    onPicked: name => root.patchGeneral({ musicVisColor: name })
+                }
+
+                StageLevelRow {
+                    locked: !root.visOn
+                    title: "Brightness"
+                    subtitle: "How strongly it shows over the wallpaper"
+                    from: 15
+                    to: 100
+                    step: 5
+                    current: root.general.musicVisBrightness ?? 75
+                    format: v => Math.round(v) + "%"
+                    onCommitted: v => root.patchGeneral({ musicVisBrightness: Math.round(v) })
+                }
+
+                StageLevelRow {
+                    locked: !root.visOn
+                    title: "Bars"
+                    subtitle: "Number of frequency bands to render"
+                    from: 10
+                    to: 256
+                    step: 2
+                    current: root.general.musicVisBars ?? 60
+                    onCommitted: v => root.patchGeneral({ musicVisBars: Math.round(v) })
+                }
+
+                StageLevelRow {
+                    visible: root.visStyle === "String"
+                    locked: !root.visOn
+                    title: "String spacing"
+                    subtitle: "Distance between the zig-zag strokes"
+                    from: 4
+                    to: 60
+                    step: 1
+                    current: root.general.musicVisStringGap ?? 12
+                    format: v => Math.round(v) + " px"
+                    onCommitted: v => root.patchGeneral({ musicVisStringGap: Math.round(v) })
+                }
+
+                StageSwitchRow {
+                    locked: !root.visOn || root.visEdge === "all"
+                    title: "Mirror"
+                    subtitle: root.visEdge === "all"
+                        ? "All sides is already mirrored: bass at the bottom, treble at the top"
+                        : "Bass in the centre, treble out to both ends"
+                    checked: root.general.musicVisMirror === true || root.general.musicVisStyle === "Mirror"
+                    onToggled: on => root.patchGeneral(root.general.musicVisStyle === "Mirror"
+                        ? { musicVisMirror: on, musicVisStyle: "Wave" } : { musicVisMirror: on })
+                }
+
+                StageSwitchRow {
+                    locked: !root.visOn
+                    title: "Colour by frequency"
+                    subtitle: "Bass in your colour, fading to a second accent towards the treble"
+                    checked: root.general.musicVisFreqColors ?? true
+                    onToggled: on => root.patchGeneral({ musicVisFreqColors: on })
+                }
+
+                StageHeading { text: "Behaviour" }
+
+                StageChoiceRow {
+                    locked: !root.visOn
+                    title: "Layer"
+                    subtitle: "Draw it behind your desktop widgets or in front of them"
+                    options: [
+                        { value: "behind", label: "Behind widgets", icon: "flip_to_back" },
+                        { value: "front", label: "In front", icon: "flip_to_front" }
+                    ]
+                    current: root.general.musicVisLayer ?? "behind"
+                    onPicked: v => root.patchGeneral({ musicVisLayer: v })
+                }
+
+                StageSwitchRow {
+                    locked: !root.visOn
+                    title: "Beat pulse"
+                    subtitle: "Flashes brighter and jumps a little on each bass hit"
+                    checked: root.general.musicVisBeat ?? true
+                    onToggled: on => root.patchGeneral({ musicVisBeat: on })
+                }
+
+                StageSwitchRow {
+                    locked: !root.visOn
+                    title: "Fade when quiet"
+                    subtitle: "Sinks away after two seconds of silence and rises when sound comes back"
+                    checked: root.general.musicVisFade ?? true
+                    onToggled: on => root.patchGeneral({ musicVisFade: on })
+                }
+
+                StageDropdownRow {
+                    locked: !root.visOn
+                    title: "Frame rate"
+                    subtitle: "Higher is smoother and costs more CPU"
+                    options: ["15 fps", "30 fps", "60 fps", "90 fps", "120 fps"]
+                    current: root.general.musicVisFps ?? "30 fps"
+                    onPicked: name => root.patchGeneral({ musicVisFps: name })
+                }
+            }
+        }
+
+        StageLazy {
+            stageId: "notesPlacement"
+
+            StagePage {
+                stageId: "notesPlacement"
+                title: "Desk notes"
+
+                StageDropdownRow {
+                    title: "Note width"
+                    subtitle: root.cardWidth + " px"
+                    options: root.noteWidths.map(o => o.label)
+                    current: root.noteWidths.find(o => o.value === root.cardWidth)?.label ?? ""
+                    dropdownWidth: 160
+                    onPicked: name => root.set("notesCardWidth", root.noteWidths.find(o => o.label === name).value)
+                }
 
                 StageDropdownRow {
                     visible: root.stacked
-                    icon: root.anchorAt === "bottom" ? "vertical_align_bottom" : root.anchorAt === "middle" ? "vertical_align_center" : "vertical_align_top"
                     title: "Position"
                     options: ["Top", "Middle", "Bottom"]
                     current: root.anchorAt.charAt(0).toUpperCase() + root.anchorAt.slice(1)
@@ -413,7 +384,6 @@ Item {
 
                 StageSpinRow {
                     visible: root.stacked && root.anchorAt !== "middle"
-                    icon: "height"
                     title: "Distance from the " + root.anchorAt
                     subtitle: "From the screen " + root.anchorAt
                     from: 0
@@ -426,7 +396,6 @@ Item {
 
                 StageSpinRow {
                     visible: root.stacked
-                    icon: "density_medium"
                     title: "Gap between notes"
                     subtitle: "Space between stacked notes"
                     from: 0

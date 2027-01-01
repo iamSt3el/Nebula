@@ -6,6 +6,8 @@ import qs.modules.customComponents
 CustomCard {
     id: row
 
+    padV: !row.dense ? 14 : belowCol.children.length > 0 ? 12 : 8
+
     property string icon: ""
     property string title: ""
     property string subtitle: ""
@@ -14,6 +16,7 @@ CustomCard {
     property bool tonal: false
     property bool clickable: row.target !== ""
     property bool danger: false
+    property bool quiet: false
     property bool locked: false
     property string badge: ""
     property string tag: ""
@@ -21,6 +24,7 @@ CustomCard {
     property color tagColor: Colors.secondaryContainer
     property color tagInk: Colors.secondaryContainerText
     property real tagWidth: 0
+    property bool chevron: row.target !== ""
     default property alias trailing: trail.data
     property alias below: belowCol.data
 
@@ -70,18 +74,19 @@ CustomCard {
             Rectangle {
                 Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 visible: row.icon !== ""
-                Layout.preferredWidth: 40
+                Layout.preferredWidth: row.nested ? 24 : 40
                 Layout.preferredHeight: 40
                 radius: 14
-                color: row.tonal ? Colors.primary : Colors.surfaceContainerHighest
+                color: row.nested ? Qt.alpha(Colors.surfaceContainerHighest, 0)
+                    : row.tonal ? Colors.primary : Colors.surfaceContainerHighest
 
                 MaterialIconSymbol {
                     anchors.centerIn: parent
                     content: row.icon
-                    iconSize: 21
-                    fill: 1
-                    customColor: row.tonal ? Colors.primaryText
-                        : row.danger ? Colors.error : Colors.primary
+                    iconSize: row.nested ? 20 : 21
+                    fill: row.quiet ? 0 : 1
+                    customColor: row.tonal ? (row.nested ? Colors.primaryContainerText : Colors.primaryText)
+                        : row.danger ? Colors.error : row.quiet ? Colors.outline : Colors.primary
                 }
 
                 Rectangle {
@@ -175,6 +180,24 @@ CustomCard {
                 id: trail
                 spacing: 8
                 visible: trail.children.length > 0
+            }
+
+            RowLayout {
+                visible: row.chevron
+                spacing: 8
+
+                Rectangle {
+                    visible: trail.visible
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 32
+                    color: Colors.outlineVariant
+                }
+
+                MaterialIconSymbol {
+                    content: "chevron_right"
+                    iconSize: 22
+                    customColor: row.tonal ? Colors.primaryContainerText : Colors.outline
+                }
             }
         }
 

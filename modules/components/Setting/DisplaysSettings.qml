@@ -12,13 +12,40 @@ Item {
     readonly property var mons: ServiceHyprConfig.monitors
     property string selected: ""
     readonly property var sel: root.mons.find(m => m.name === root.selected) ?? root.mons[0] ?? null
-    readonly property var others: root.mons.filter(m => m.name !== (root.sel?.name ?? ""))
     readonly property int enabledCount: root.mons.filter(m => !m.disabled).length
     readonly property var selModes: root.modesOf(root.sel)
+    readonly property var selLight: root.lightOf(root.sel?.name ?? "")
     readonly property string selRes: root.sel ? root.sel.width + "x" + root.sel.height : ""
     readonly property string selHz: root.sel ? Number(root.sel.refreshRate).toFixed(2) : ""
-    readonly property string useMode: root.sel?.disabled ? "off"
-        : (root.sel?.mirrorOf && root.sel.mirrorOf !== "none") ? "mirror" : "extend"
+
+    function lightOf(name) {
+        return ServiceBrightness.monitors.find(b => b.screen?.name === name) ?? null
+    }
+
+    function useOptionsOf(m) {
+        const out = [{ value: "extend", name: "Extend" }]
+        const other = root.mons.find(o => o.name !== (m?.name ?? ""))
+        if (other)
+            out.push({ value: "mirror", name: "Mirror " + other.name })
+        if (root.enabledCount > 1 || m?.disabled)
+            out.push({ value: "off", name: "Off" })
+        return out
+    }
+
+    function useModeOf(m) {
+        return m?.disabled ? "off" : m?.mirrorOf && m.mirrorOf !== "none" ? "mirror" : "extend"
+    }
+
+    function setUse(m, v) {
+        if (!m)
+            return
+        if (v === "extend")
+            ServiceHyprConfig.setMonitor(m.name, { disabled: false, mirror: "" })
+        else if (v === "mirror")
+            ServiceHyprConfig.setMonitor(m.name, { disabled: false, mirror: root.mons.find(o => o.name !== m.name)?.name ?? "" })
+        else
+            ServiceHyprConfig.setMonitor(m.name, { disabled: true })
+    }
 
     function logical(m) {
         const rot = (m.transform % 2) === 1
@@ -97,8 +124,6 @@ Item {
 
         StagePage {
             stageId: "front"
-
-            HyprTargetRow { area: "displays" }
 
             Rectangle {
                 Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
@@ -199,35 +224,85 @@ Item {
                 }
             }
 
-            StageNote { content: "Drag a display to move it; edges snap together. Click one for its settings." }
+            StageNote { icon: "drag_pan"; content: "Drag a display to move it; edges snap together. Click one for its settings." }
 
             Repeater {
-                model: root.mons
+                model: root.mons.length
 
-                StageNavRow {
-                    id: monRow
-                    required property var modelData
-                    icon: /^eDP|^LVDS|^DSI/.test(modelData.name) ? "laptop_chromebook" : "desktop_windows"
-                    tonal: modelData.name === (SettingsConfig.general.primaryMonitor ?? "")
-                    title: root.nameOf(modelData)
-                    subtitle: root.summaryOf(modelData)
-                    value: tonal ? "Main" : ""
-                    onClicked: root.open(modelData, monRow)
+                StageCard {
+                    id: monCard
+                    required property int index
+                    readonly property var mon: root.mons[monCard.index] ?? null
+                    readonly property string monName: monCard.mon?.name ?? ""
+                    readonly property string res: monCard.mon ? monCard.mon.width + "x" + monCard.mon.height : ""
+                    readonly property string hz: monCard.mon ? Number(monCard.mon.refreshRate).toFixed(2) : ""
+                    readonly property var useOptions: root.useOptionsOf(monCard.mon)
+                    readonly property var light: root.lightOf(monCard.monName)
+
+                    icon: /^eDP|^LVDS|^DSI/.test(monCard.monName) ? "laptop_chromebook" : "desktop_windows"
+                    tonal: monCard.monName !== "" && monCard.monName === (SettingsConfig.general.primaryMonitor ?? "")
+                    title: root.nameOf(monCard.mon)
+                    subtitle: monCard.mon ? (monCard.tonal ? "Main · " : "") + root.summaryOf(monCard.mon) : ""
+                    open: !(monCard.mon?.disabled ?? false)
+                    more: 4 + (monCard.light?.hasContrast ? 1 : 0) + ((monCard.light?.colorPresets.length ?? 0) > 0 ? 1 : 0)
+                    target: "display"
+                    onOpening: root.selected = monCard.monName
+
+                    controls: CustomListNew {
+                        visible: monCard.useOptions.length > 1
+                        Layout.preferredWidth: 150
+                        Layout.preferredHeight: 32
+                        color: Colors.surfaceContainerHighest
+                        currentVal: monCard.useOptions.find(o => o.value === root.useModeOf(monCard.mon))?.name ?? ""
+                        list: monCard.useOptions
+                        onListChildClicked: child => {
+                            if (child && child.value !== root.useModeOf(monCard.mon))
+                                root.setUse(monCard.mon, child.value)
+                        }
+                    }
+
+                    StageLevelRow {
+                        visible: monCard.light?.ready ?? false
+                        title: "Brightness"
+                        from: 1
+                        to: 100
+                        step: 1
+                        current: Math.round((monCard.light?.brightness ?? 0) * 100)
+                        format: v => Math.round(v) + "%"
+                        onMoved: v => monCard.light?.setBrightness(v / 100)
+                    }
+
+                    StageChoiceRow {
+                        title: "Scale"
+                        subtitle: monCard.mon ? "Apps get " + Math.round(monCard.mon.width / monCard.mon.scale) + " × " + Math.round(monCard.mon.height / monCard.mon.scale) + " of room" : ""
+                        options: [1, 1.25, 1.5, 1.75, 2].map(v => ({ value: v, label: Math.round(v * 100) + "%" }))
+                        current: [1, 1.25, 1.5, 1.75, 2].find(v => Math.abs((monCard.mon?.scale ?? 1) - v) < 0.01)
+                        onPicked: v => ServiceHyprConfig.setMonitor(monCard.monName, { scale: v })
+                    }
+
+                    StageChoiceRow {
+                        title: "Refresh rate"
+                        options: (root.modesOf(monCard.mon)[monCard.res] ?? [monCard.hz]).map(hz => ({ value: hz, label: Number(hz) + " Hz" }))
+                        current: monCard.hz
+                        onPicked: v => ServiceHyprConfig.setMonitor(monCard.monName, { mode: monCard.res + "@" + v })
+                    }
                 }
             }
 
-            StageGap {}
+            StageGap { slim: true }
 
-            HyprChoiceRow {
+            StageChoiceRow {
+                icon: "autoplay"
                 title: "Variable refresh rate"
                 subtitle: "For every display that supports it; each display can also turn it off for itself"
-                path: "misc.vrr"
-                model: [
+                options: [
                     { value: 0, label: "Off" },
                     { value: 1, label: "Always" },
                     { value: 2, label: "Fullscreen" },
                     { value: 3, label: "Games" }
                 ]
+                current: ServiceHyprConfig.value("misc.vrr", 0)
+                onPicked: v => ServiceHyprConfig.set("misc.vrr", v)
             }
 
             StageNavRow {
@@ -236,6 +311,8 @@ Item {
                 subtitle: "Look again for screens that were plugged in"
                 onClicked: ServiceHyprConfig.refresh()
             }
+
+            HyprTargetRow { area: "displays" }
         }
 
         StageLazy {
@@ -246,31 +323,8 @@ Item {
                 title: root.nameOf(root.sel)
                 aside: root.sel?.name ?? ""
 
-                StageChoiceRow {
-                    title: "Use this display"
-                    options: {
-                        const m = [{ value: "extend", label: "Extend" }]
-                        if (root.others.length)
-                            m.push({ value: "mirror", label: "Mirror " + root.others[0].name })
-                        if (root.enabledCount > 1 || root.sel?.disabled)
-                            m.push({ value: "off", label: "Off" })
-                        return m
-                    }
-                    current: root.useMode
-                    onPicked: v => {
-                        if (v === "extend")
-                            ServiceHyprConfig.setMonitor(root.sel.name, { disabled: false, mirror: "" })
-                        else if (v === "mirror")
-                            ServiceHyprConfig.setMonitor(root.sel.name, { disabled: false, mirror: root.others[0].name })
-                        else
-                            ServiceHyprConfig.setMonitor(root.sel.name, { disabled: true })
-                    }
-                }
-
-                StageGap {}
-
                 StageDropdownRow {
-                    enabled: !root.sel?.disabled
+                    locked: !!root.sel?.disabled
                     title: "Resolution"
                     options: Object.keys(root.selModes).map(r => root.niceRes(r))
                     current: root.niceRes(root.selRes)
@@ -282,24 +336,7 @@ Item {
                 }
 
                 StageChoiceRow {
-                    enabled: !root.sel?.disabled
-                    title: "Refresh rate"
-                    options: (root.selModes[root.selRes] ?? [root.selHz]).map(hz => ({ value: hz, label: Number(hz) + " Hz" }))
-                    current: root.selHz
-                    onPicked: v => ServiceHyprConfig.setMonitor(root.sel.name, { mode: root.selRes + "@" + v })
-                }
-
-                StageChoiceRow {
-                    enabled: !root.sel?.disabled
-                    title: "Scale"
-                    subtitle: root.sel ? "Apps get " + Math.round(root.sel.width / root.sel.scale) + " × " + Math.round(root.sel.height / root.sel.scale) + " of room" : ""
-                    options: [1, 1.25, 1.5, 1.75, 2].map(v => ({ value: v, label: Math.round(v * 100) + "%" }))
-                    current: [1, 1.25, 1.5, 1.75, 2].find(v => Math.abs((root.sel?.scale ?? 1) - v) < 0.01)
-                    onPicked: v => ServiceHyprConfig.setMonitor(root.sel.name, { scale: v })
-                }
-
-                StageChoiceRow {
-                    enabled: !root.sel?.disabled
+                    locked: !!root.sel?.disabled
                     title: "Orientation"
                     options: [
                         { value: 0, label: "Landscape", icon: "crop_landscape" },
@@ -312,16 +349,36 @@ Item {
                 }
 
                 StageSwitchRow {
-                    enabled: !root.sel?.disabled
+                    locked: !!root.sel?.disabled
                     title: "Variable refresh rate"
                     subtitle: "Follows the all-displays setting: " + (({ 0: "off", 1: "always", 2: "fullscreen only", 3: "games only" })[Number(ServiceHyprConfig.value("misc.vrr", 0))] ?? "off") + ". Some panels flicker with it"
                     checked: !!root.sel?.vrr
                     onToggled: on => ServiceHyprConfig.setMonitor(root.sel.name, { vrr: on ? 1 : 0 })
                 }
 
-                StageHeading { text: "Workspaces that open here" }
+                StageLevelRow {
+                    visible: root.selLight?.hasContrast ?? false
+                    title: "Contrast"
+                    subtitle: "Set in the monitor itself"
+                    from: 0
+                    to: 100
+                    step: 1
+                    current: Math.round((root.selLight?.contrast ?? 0) * 100)
+                    format: v => Math.round(v) + "%"
+                    onMoved: v => root.selLight?.setContrast(v / 100)
+                }
+
+                StageChoiceRow {
+                    visible: (root.selLight?.colorPresets.length ?? 0) > 0
+                    title: "Colour preset"
+                    subtitle: "The monitor's own colour modes"
+                    options: (root.selLight?.colorPresets ?? []).map(v => ({ value: v, label: ServiceBrightness.presetLabel(v) }))
+                    current: root.selLight?.colorPreset ?? -1
+                    onPicked: v => root.selLight?.setColorPreset(v)
+                }
 
                 StageRow {
+                    title: "Workspaces that open here"
                     subtitle: "Click a number to pin it to this display; click again to let it open anywhere"
 
                     below: RowLayout {

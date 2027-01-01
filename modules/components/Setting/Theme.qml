@@ -18,6 +18,7 @@ Item {
     readonly property var theme: SettingsConfig.theme ?? ({})
     readonly property string scheme: root.theme.matugenScheme ?? "scheme-content"
     readonly property string schemeLabel: root.prettyScheme(root.scheme)
+    readonly property var schemes: Settings.matugen.map(m => m.name).filter(n => n !== "scheme-kindle")
     readonly property bool presetOn: root.theme.colorSource === "preset"
     readonly property string presetName: ({ catppuccin: "Catppuccin", dracula: "Dracula", nord: "Nord", gruvbox: "Gruvbox",
         tokyonight: "Tokyo Night", rosepine: "Rosé Pine", everforest: "Everforest", kanagawa: "Kanagawa", onedark: "One",
@@ -29,11 +30,6 @@ Item {
         gtk3: "GTK 3", gtk4: "GTK 4", qt: "Qt", papirus: "Papirus folders", firefox: "Firefox and Zen",
         obsidian: "Obsidian", waybar: "Waybar", nwgdock: "nwg-dock"
     })
-    readonly property var followers: {
-        const ids = root.theme.themeApps
-        return Array.isArray(ids) ? ids.map(id => root.appNames[id] ?? id) : ["Every installed app"]
-    }
-
     property var themeApps: []
     readonly property var appGroups: [
         { id: "terminal", title: "Terminal and shell" },
@@ -139,115 +135,6 @@ Item {
     }
 
 
-    component SchemeChip: Rectangle {
-        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-        id: chip
-        required property var modelData
-        readonly property string value: chip.modelData.name
-        readonly property bool active: root.scheme === chip.value
-        readonly property bool kindle: chip.value === "scheme-kindle"
-        readonly property var dots: chip.kindle ? ["#000000", "#eeeeee", "#ffffff"]
-            : chip.active ? [Colors.primary, Colors.secondaryContainer, Colors.tertiary] : []
-        Layout.fillWidth: true
-        implicitHeight: 44
-        radius: 14
-        color: chip.active ? Colors.primary : chipArea.containsMouse ? Colors.surfaceContainerHighest : Colors.surfaceContainer
-
-        Row {
-            anchors.centerIn: parent
-            spacing: 10
-            Row {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: chip.dots.length > 0
-                spacing: -5
-                Repeater {
-                    model: chip.dots
-                    Rectangle {
-                        required property var modelData
-                        width: 16
-                        height: 16
-                        radius: 8
-                        color: modelData
-                        border.width: 1.5
-                        border.color: Colors.outlineVariant
-                    }
-                }
-            }
-            CustomText {
-                anchors.verticalCenter: parent.verticalCenter
-                content: root.prettyScheme(chip.value)
-                size: 13
-                customColor: chip.active ? Colors.primaryText : Colors.surfaceText
-            }
-        }
-
-        MouseArea {
-            id: chipArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                if (chip.active)
-                    return
-                const t = SettingsConfig.theme
-                root.patchTheme(chip.kindle ? { matugenScheme: chip.value, kindlePrevScheme: t.matugenScheme }
-                                            : { matugenScheme: chip.value })
-                ServiceWallpaper.reapply()
-            }
-        }
-    }
-
-    component Pin: Rectangle {
-        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-        id: pin
-        property string number: ""
-        property string label: ""
-        property string target: ""
-        implicitWidth: pinRow.implicitWidth + 16
-        implicitHeight: 30
-        radius: 15
-        color: pinArea.containsMouse ? Qt.alpha(Colors.surfaceContainerHighest, 0.95) : Qt.alpha(Colors.surface, 0.86)
-
-        Row {
-            id: pinRow
-            x: 4
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 7
-
-            Rectangle {
-                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                anchors.verticalCenter: parent.verticalCenter
-                width: 22
-                height: 22
-                radius: 11
-                color: Colors.primary
-
-                CustomText {
-                    anchors.centerIn: parent
-                    content: pin.number
-                    size: 11
-                    weight: 600
-                    customColor: Colors.primaryText
-                }
-            }
-
-            CustomText {
-                anchors.verticalCenter: parent.verticalCenter
-                content: pin.label
-                size: 12
-                weight: 500
-            }
-        }
-
-        MouseArea {
-            id: pinArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: stages.push(pin.target, pin)
-        }
-    }
-
     SystemClock {
         id: clock
         precision: SystemClock.Minutes
@@ -295,9 +182,10 @@ Item {
         StagePage {
             stageId: "front"
 
-            CustomCard {
+            Item {
                 id: preview
-                autoRadius: false; topRadius: 28; bottomRadius: 28
+                Layout.fillWidth: true
+                implicitHeight: 200
 
                 readonly property string wpPath: Colors.wallpaper ?? ""
                 readonly property bool hasWallpaper: wpPath.length > 0
@@ -308,9 +196,8 @@ Item {
                 ClippingRectangle {
                     Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: desk
-                    Layout.fillWidth: true
-                    implicitHeight: 340
-                    radius: 20
+                    anchors.fill: parent
+                    radius: 28
                     color: Colors.surfaceContainerHighest
 
                     Image {
@@ -321,7 +208,7 @@ Item {
                             : preview.wpPath
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
-                        sourceSize: Qt.size(1280, 680)
+                        sourceSize: Qt.size(1360, 400)
                     }
 
                     MaterialIconSymbol {
@@ -384,17 +271,17 @@ Item {
                     Rectangle {
                         Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         id: deskPanel
-                        x: 22
-                        y: parent.height - height - 22
+                        x: 14
+                        y: parent.height - height - 14
                         width: 236
-                        height: deskPanelCol.implicitHeight + 28
+                        height: deskPanelCol.implicitHeight + 24
                         radius: 20
                         color: Qt.alpha(Colors.surfaceContainer, 0.93)
 
                         ColumnLayout {
                             id: deskPanelCol
                             x: 16
-                            y: 14
+                            y: 12
                             width: parent.width - 32
                             spacing: 6
 
@@ -417,125 +304,176 @@ Item {
                         }
                     }
 
-                    Pin { x: Math.round(parent.width * 0.55); y: 150; number: "1"; label: "Wallpaper"; target: "wallpaper" }
-                    Pin { x: parent.width - width - 22; y: 50; number: "2"; label: "Bar"; target: "barws" }
-                    Pin { x: 40; y: 50; number: "3"; label: "Workspaces"; target: "barws" }
-                    Pin { x: deskPanel.x + deskPanel.width - 30; y: deskPanel.y - height / 2; number: "4"; label: "Fonts"; target: "fonts" }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.topMargin: 2
-                    spacing: 14
-
                     Row {
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.margins: 16
                         spacing: -8
+
                         Repeater {
-                            model: KindleMode.active ? ["#000000", "#555555", "#999999", "#dddddd", "#ffffff"]
-                                : [Colors.primary, Colors.secondary, Colors.tertiaryContainer, Colors.primaryContainer, Colors.surfaceContainerHighest]
+                            model: 5
+
                             Rectangle {
-                                required property var modelData
+                                required property int index
                                 width: 30
                                 height: 30
                                 radius: 15
-                                color: modelData
+                                color: KindleMode.active ? ["#000000", "#555555", "#999999", "#dddddd", "#ffffff"][index]
+                                    : [Colors.primary, Colors.secondary, Colors.tertiaryContainer, Colors.primaryContainer, Colors.surfaceContainerHighest][index]
                                 border.width: 3
-                                border.color: Colors.surfaceContainerHigh
+                                border.color: Colors.surface
                             }
                         }
-                    }
-
-                    Rectangle {
-                        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                        Layout.preferredWidth: 22
-                        Layout.preferredHeight: 22
-                        radius: 11
-                        color: Colors.primary
-
-                        CustomText {
-                            anchors.centerIn: parent
-                            content: "5"
-                            size: 11
-                            weight: 600
-                            customColor: Colors.primaryText
-                        }
-                    }
-
-                    Item {
-                        Layout.fillWidth: true
-                        implicitHeight: schemeCol.implicitHeight
-
-                        ColumnLayout {
-                            id: schemeCol
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 2
-
-                            CustomText {
-                                Layout.fillWidth: true
-                                content: KindleMode.active ? "Kindle greys" : root.schemeLabel + " colours"
-                                size: 14
-                                elide: Text.ElideRight
-                            }
-
-                            CustomText {
-                                Layout.fillWidth: true
-                                content: preview.hasWallpaper ? "Picked from the wallpaper" : Settings.activeTheme + " theme"
-                                size: 12
-                                elide: Text.ElideRight
-                                customColor: Colors.outline
-                            }
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: stages.push("colours")
-                        }
-                    }
-
-                    M3ButtonGroup {
-                        Layout.preferredHeight: 36
-                        height: 36
-                        textSize: 13
-                        iconSize: 16
-                        model: [{ value: "light", label: "Light", icon: "light_mode" }, { value: "dark", label: "Dark", icon: "dark_mode" }]
-                        activeCheck: v => (root.theme.matugenTheme ?? "dark") === v
-                        onSegmentClicked: v => ServiceWallpaper.flipMode(v)
-                    }
-
-                    M3Button {
-                        variant: "tonal"
-                        icon: "edit"
-                        label: "Edit the bar"
-                        onClicked: root.editBar()
                     }
                 }
             }
 
-            StageHeading { text: "Picture" }
+            StageCard {
+                icon: "palette"
+                title: "Colours"
+                subtitle: KindleMode.active ? "Kindle greys" : root.presetOn ? root.presetName + " theme" : "From your wallpaper"
+                more: (KindleMode.active ? 0 : root.presetOn ? 2 : 1) + (root.themeApps.length || Object.keys(root.appNames).length)
+                target: "colours"
 
-            StageNavRow {
-                icon: "wallpaper"
-                badge: "1"
-                title: "Wallpaper"
-                subtitle: preview.wpName + " · " + (ServiceVideoWall.wanted ? "video" : root.fill) + " · " + Settings.transitionOrDefault(root.theme.transitionType)
-                target: "wallpaper"
+                controls: CustomListNew {
+                    Layout.preferredWidth: 110
+                    Layout.preferredHeight: 32
+                    color: Colors.surfaceContainerHighest
+                    currentVal: (root.theme.matugenTheme ?? "dark") === "light" ? "Light" : "Dark"
+                    list: [{ name: "Light", icon: "light_mode" }, { name: "Dark", icon: "dark_mode" }]
+                    onListChildClicked: child => {
+                        if (child)
+                            ServiceWallpaper.flipMode(child.name.toLowerCase())
+                    }
+                }
+
+                StageDropdownRow {
+                    locked: KindleMode.active
+                    title: "Theme"
+                    subtitle: KindleMode.active ? "Kindle mode is on, so its greys win until you turn it off" : "Wallpaper colours, or a fixed palette"
+                    options: presets.names
+                    current: presets.currentName
+                    onPicked: name => presets.pickName(name)
+                }
+
+                StageDropdownRow {
+                    visible: !root.presetOn && !KindleMode.active
+                    title: "Colour scheme"
+                    subtitle: "How strongly the wallpaper colours show"
+                    options: root.schemes.map(v => root.prettyScheme(v))
+                    current: root.schemeLabel
+                    onPicked: name => {
+                        root.patchTheme({ matugenScheme: root.schemes.find(v => root.prettyScheme(v) === name) })
+                        ServiceWallpaper.reapply()
+                    }
+                }
+
+                ThemePresets {
+                    id: presets
+                    visible: false
+                }
             }
 
+            StageCard {
+                icon: "wallpaper"
+                title: "Wallpaper"
+                subtitle: preview.wpName + (ServiceVideoWall.wanted ? " · video" : "")
+                more: 5
+                target: "wallpaper"
 
-            StageHeading { text: "Colour" }
+                StageDropdownRow {
+                    title: "Transition"
+                    subtitle: "Animation when the wallpaper changes"
+                    options: Settings.transitionTypes
+                    current: Settings.transitionOrDefault(root.theme.transitionType)
+                    onPicked: name => root.patchTheme({ transitionType: name })
+                }
+
+                StageSwitchRow {
+                    title: "Workspace glide"
+                    subtitle: root.fill === "full" && !ServiceVideoWall.wanted ? "Off while the whole wallpaper is shown"
+                        : "The wallpaper slides a little when you switch workspace"
+                    checked: SettingsConfig.general.wallpaperGlide ?? true
+                    onToggled: on => root.patchGeneral({ wallpaperGlide: on })
+                }
+            }
+
+            StageCard {
+                icon: "toolbar"
+                title: "Bar and workspaces"
+                subtitle: root.primary === "" ? "Full bar on every screen" : "Full bar on " + root.primary
+
+                controls: M3Button {
+                    variant: "tonal"
+                    icon: "edit"
+                    label: "Edit the bar"
+                    onClicked: root.editBar()
+                }
+
+                StageChoiceRow {
+                    title: "Main screen"
+                    subtitle: root.primary === "" ? "Every screen shows the full bar" : "The others show a minimal one"
+                    options: [{ value: "", label: "All" }].concat(ServiceDisplay.monitorList.map(m => ({ value: m.name, label: m.name })))
+                        .concat(root.primary !== "" && !ServiceDisplay.monitorList.some(m => m.name === root.primary) ? [{ value: root.primary, label: root.primary }] : [])
+                    current: root.primary
+                    onPicked: v => root.patch({ primaryMonitor: v })
+                }
+
+                StageLevelRow {
+                    title: "Workspace count"
+                    subtitle: "How many the bar shows"
+                    from: 1
+                    to: 20
+                    step: 1
+                    current: root.general.workspaceCount ?? 10
+                    onCommitted: v => root.patch({ workspaceCount: Math.round(v) })
+                }
+
+                StageSwitchRow {
+                    title: "Show workspace numbers"
+                    subtitle: "In the Pill style and on the small bar of other screens"
+                    checked: root.general.showWorkspaceNumbers ?? false
+                    onToggled: on => root.patch({ showWorkspaceNumbers: on })
+                }
+
+                StageSwitchRow {
+                    title: "Each screen has its own"
+                    subtitle: "A monitor shows only its own workspaces"
+                    checked: root.general.perMonitorWorkspaces ?? false
+                    onToggled: on => root.patch({ perMonitorWorkspaces: on })
+                }
+            }
+
+            StageGap { slim: true }
+
+            StageChoiceRow {
+                icon: "animation"
+                title: "Animation speed"
+                subtitle: (root.general.motionSpeed ?? "normal") === "off" ? "Everything jumps straight to its end state"
+                    : (root.general.motionScheme ?? "expressive") === "standard" ? "Standard style" : "Expressive style"
+                options: [
+                    { value: "relaxed", label: "Relaxed" },
+                    { value: "normal", label: "Normal" },
+                    { value: "quick", label: "Quick" },
+                    { value: "off", label: "Off" }
+                ]
+                current: root.general.motionSpeed ?? "normal"
+                target: "motion"
+                onPicked: v => root.patch({ motionSpeed: v })
+            }
 
             StageNavRow {
-                icon: "palette"
-                badge: "5"
-                title: "Colours"
-                value: KindleMode.active ? "Kindle" : root.presetOn ? root.presetName : "From wallpaper"
-                subtitle: KindleMode.active ? "Kindle greys"
-                    : root.presetOn ? root.presetName + " theme · " + (Array.isArray(root.theme.themeApps) ? root.followers.length + " apps follow it" : "every app follows it")
-                    : root.schemeLabel + " scheme · " + (Array.isArray(root.theme.themeApps) ? root.followers.length + " apps follow it" : "every app follows it")
-                target: "colours"
+                icon: "text_fields"
+                title: "Fonts"
+                subtitle: (root.general.defaultFont ?? "Rubik") + " and " + (root.general.displayFont ?? "Titan One")
+                target: "fonts"
+            }
+
+            StageNavRow {
+                icon: "movie"
+                title: "Video wallpaper"
+                subtitle: ServiceVideoWall.sourceIsVideo ? root.videoStatus : "Pick a video in the wallpaper panel to play it"
+                target: "videowall"
             }
 
             StageRow {
@@ -549,37 +487,6 @@ Item {
                     onToggled: state => root.setKindle(state)
                 }
             }
-
-            StageHeading { text: "Text and bar" }
-
-            StageNavRow {
-                icon: "text_fields"
-                badge: "4"
-                title: "Fonts"
-                subtitle: (root.general.defaultFont ?? "Rubik") + " · " + (root.general.displayFont ?? "Titan One")
-                target: "fonts"
-            }
-
-            StageNavRow {
-                icon: "toolbar"
-                badge: "2"
-                title: "Bar and workspaces"
-                subtitle: (root.primary === "" ? "Full bar on every screen" : "Full bar on " + root.primary)
-                    + " · " + (root.general.workspaceCount ?? 10) + " workspaces"
-                    + ((root.general.perMonitorWorkspaces ?? false) ? ", each screen has its own" : "")
-                target: "barws"
-            }
-
-            StageHeading { text: "Motion" }
-
-            StageNavRow {
-                icon: "animation"
-                title: "Animations"
-                subtitle: ((root.general.motionScheme ?? "expressive") === "standard" ? "Standard" : "Expressive")
-                    + " · " + ({ relaxed: "relaxed", normal: "normal speed", quick: "quick", off: "off" })[root.general.motionSpeed ?? "normal"]
-                    + " · panels " + ((root.general.panelMorph ?? "default") === "shared" ? "morph" : "grow")
-                target: "motion"
-            }
         }
 
         StageLazy {
@@ -590,7 +497,6 @@ Item {
                 title: "Wallpaper"
 
                 StageNavRow {
-                    icon: "folder"
                     title: "Folder"
                     subtitle: "New wallpapers are picked at random from here"
                     value: root.wallpaperDir
@@ -599,17 +505,6 @@ Item {
                         folderPicker.open()
                     }
                 }
-
-                StageDropdownRow {
-                    icon: "animation"
-                    title: "Transition"
-                    subtitle: "Animation when the wallpaper changes"
-                    options: Settings.transitionTypes
-                    current: Settings.transitionOrDefault(root.theme.transitionType)
-                    onPicked: name => root.patchTheme({ transitionType: name })
-                }
-
-                StageGap {}
 
                 StageChoiceRow {
                     title: "Fit"
@@ -624,14 +519,6 @@ Item {
                 }
 
                 StageSwitchRow {
-                    title: "Workspace glide"
-                    subtitle: root.fill === "full" && !ServiceVideoWall.wanted ? "Off while the whole wallpaper is shown"
-                        : "The wallpaper slides a little when you switch workspace"
-                    checked: SettingsConfig.general.wallpaperGlide ?? true
-                    onToggled: on => root.patchGeneral({ wallpaperGlide: on })
-                }
-
-                StageSwitchRow {
                     title: "Depth camera"
                     locked: ServiceVideoWall.wanted
                     subtitle: ServiceVideoWall.wanted ? "Not used while a video plays"
@@ -640,19 +527,15 @@ Item {
                     onToggled: on => root.patchGeneral({ wallpaperCamera: on })
                 }
 
-                StageGap {}
-
-                StageNavRow {
-                    icon: "movie"
-                    title: "Video wallpaper"
-                    subtitle: ServiceVideoWall.sourceIsVideo ? root.videoStatus : "Pick a video in the wallpaper panel to play it"
-                    target: "videowall"
+                StageChoiceRow {
+                    title: "Wallpaper panel opens"
+                    subtitle: "Where the picker shows up"
+                    options: [{ value: "dock", label: "From the item" }, { value: "center", label: "Centre panel" }]
+                    current: SettingsConfig.general.wallpaperPanelMode ?? "dock"
+                    onPicked: v => root.patchGeneral({ wallpaperPanelMode: v })
                 }
 
-                StageGap {}
-
                 StageFieldRow {
-                    icon: "travel_explore"
                     title: "Wallhaven key"
                     subtitle: "Optional. Lets the online wallpaper search show adult content and search faster"
                     fieldIcon: "key"
@@ -787,90 +670,33 @@ Item {
                 stageId: "colours"
                 title: "Colours"
 
-                StageHeading { text: "Theme" }
-
-                ThemePresets {}
-
-                StageHeading { text: "From the wallpaper" }
-
-                CustomCard {
-                    autoRadius: false; topRadius: 20; bottomRadius: 5
-                    visible: !KindleMode.active
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 2
-                            CustomText { content: "Wallpaper colours"; size: 14 }
-                            CustomText {
-                                Layout.fillWidth: true
-                                wrapMode: Text.WordWrap
-                                content: themeSeeds.seeds.length > 1
-                                    ? "Other themes hiding in this wallpaper; the first is picked automatically"
-                                    : "This wallpaper has one clear colour"
-                                size: 12; customColor: Colors.outline
-                            }
-                        }
-                        SeedSwatches {
-                            id: themeSeeds
-                            path: ServiceWallpaper.currentSource
-                            disc: 28
-                        }
-                    }
-                }
-
-                CustomCard {
-                    autoRadius: false
-                    topRadius: !KindleMode.active ? 5 : 20
-                    bottomRadius: 20
-
-                    ColumnLayout {
-                        spacing: 2
-                        CustomText { content: "Colour scheme"; size: 14 }
-                        CustomText {
-                            content: KindleMode.active ? "Kindle ignores the wallpaper and uses fixed greys" : "How colours are pulled from your wallpaper"
-                            size: 12; customColor: Colors.outline
-                        }
-                    }
-
-                    GridLayout {
-                        Layout.fillWidth: true
-                        Layout.topMargin: 6
-                        columns: 3
-                        columnSpacing: 6
-                        rowSpacing: 6
-                        Repeater {
-                            model: Settings.matugen
-                            SchemeChip {}
-                        }
-                    }
-                }
-
-                StageGap {}
-
-                StageNavRow {
-                    icon: "apps"
-                    title: "Apps that follow your colours"
-                    subtitle: Array.isArray(root.theme.themeApps)
-                        ? (root.followers.length > 0 ? root.followers.join(", ") : "None, only the shell changes")
-                        : "Every installed app"
-                    target: "themeapps"
-                }
-            }
-        }
-
-        StageLazy {
-            stageId: "themeapps"
-
-            StagePage {
-                stageId: "themeapps"
-                title: "App theming"
-
                 Component.onCompleted: appsListProc.running = true
 
+                ThemePresets {
+                    visible: root.presetOn && !KindleMode.active
+                    details: true
+                }
+
+                StageRow {
+                    visible: !root.presetOn && !KindleMode.active
+                    title: "Main colour"
+                    subtitle: themeSeeds.seeds.length > 1
+                        ? "Other colours found in this wallpaper; the first is picked automatically"
+                        : "This wallpaper has one clear colour"
+
+                    SeedSwatches {
+                        id: themeSeeds
+                        path: ServiceWallpaper.currentSource
+                        disc: 28
+                    }
+                }
+
+                StageHeading { text: "Apps that follow your colours" }
+
                 StageNote {
-                    text: "Picked apps get your colours whenever the theme changes. Turning one off leaves its current colours in place."
+                    Layout.topMargin: 2
+                    icon: "palette"
+                    content: "Picked apps get your colours whenever the theme changes. Turning one off leaves its current colours in place."
                 }
 
                 Repeater {
@@ -879,11 +705,20 @@ Item {
                     ColumnLayout {
                         id: appGroup
                         required property var modelData
+                        required property int index
+                        readonly property bool stageDense: true
                         readonly property var apps: root.themeApps.filter(a => a.group === appGroup.modelData.id)
                         Layout.fillWidth: true
-                        spacing: 0
+                        Layout.topMargin: appGroup.index > 0 ? 9 : 0
+                        spacing: 3
 
-                        StageHeading { text: appGroup.modelData.title }
+                        CustomText {
+                            Layout.leftMargin: 6
+                            Layout.bottomMargin: 2
+                            content: appGroup.modelData.title
+                            size: 12
+                            customColor: Colors.outline
+                        }
 
                         Repeater {
                             model: appGroup.apps
@@ -911,18 +746,20 @@ Item {
                 stageId: "kindle"
                 title: "Kindle mode"
 
-                StageSwitchRow {
+                StageCard {
+                    first: true
                     icon: "menu_book"
                     title: "Kindle mode"
                     subtitle: "Fixed e-ink greys for the shell and your apps"
+                    switchable: true
                     checked: KindleMode.active
                     onToggled: on => root.setKindle(on)
                 }
 
-                StageGap {}
+                StageGap { slim: true }
 
                 StageSwitchRow {
-                    enabled: KindleMode.active
+                    locked: !KindleMode.active
                     title: "Outlines instead of shadows"
                     subtitle: "The bar, dock and panels get a 2 px edge and panel shadows switch off"
                     checked: root.theme.kindleOutlines ?? true
@@ -930,7 +767,7 @@ Item {
                 }
 
                 StageChoiceRow {
-                    enabled: KindleMode.active
+                    locked: !KindleMode.active
                     title: "Wallpaper"
                     subtitle: {
                         const w = root.theme.kindleWallpaper ?? "blank"
@@ -953,7 +790,7 @@ Item {
                 }
 
                 StageSwitchRow {
-                    enabled: KindleMode.active
+                    locked: !KindleMode.active
                     title: "Grey app icons"
                     subtitle: "Dock, launcher, tray, window title and notification icons lose their colour"
                     checked: root.theme.kindleGreyIcons ?? true
@@ -961,7 +798,7 @@ Item {
                 }
 
                 StageSwitchRow {
-                    enabled: KindleMode.active
+                    locked: !KindleMode.active
                     title: "Grey terminal colours"
                     subtitle: (root.theme.kindleGreyAnsi ?? false) ? "Terminal colours become grey tones" : "Terminals keep their normal colours"
                     checked: root.theme.kindleGreyAnsi ?? false
@@ -971,34 +808,6 @@ Item {
                     }
                 }
 
-                StageHeading { text: "Apps that follow" }
-
-                CustomCard {
-                    autoRadius: false; topRadius: 20; bottomRadius: 20
-
-                    Flow {
-                        Layout.fillWidth: true
-                        spacing: 6
-                        Repeater {
-                            model: root.followers
-                            Rectangle {
-                                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                                required property var modelData
-                                width: appRow.implicitWidth + 24
-                                height: 30
-                                radius: 15
-                                color: Colors.surfaceContainer
-                                Row {
-                                    id: appRow
-                                    anchors.centerIn: parent
-                                    spacing: 5
-                                    MaterialIconSymbol { anchors.verticalCenter: parent.verticalCenter; content: "check"; iconSize: 15 }
-                                    CustomText { anchors.verticalCenter: parent.verticalCenter; content: modelData; size: 12 }
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
 
@@ -1010,7 +819,6 @@ Item {
                 title: "Fonts"
 
                 StageDropdownRow {
-                    icon: "text_fields"
                     title: "Body font"
                     subtitle: "Applied to all UI text"
                     options: Settings.fonts
@@ -1019,15 +827,12 @@ Item {
                 }
 
                 StageDropdownRow {
-                    icon: "format_size"
                     title: "Display font"
                     subtitle: "Clocks, dates and headings"
                     options: Settings.displayFonts
                     current: root.general.displayFont ?? "Titan One"
                     onPicked: name => root.patch({ displayFont: name })
                 }
-
-                StageGap {}
 
                 StageChoiceRow {
                     title: "Font size"
@@ -1067,25 +872,9 @@ Item {
                     onPicked: v => root.patch({ motionScheme: v })
                 }
 
-                StageChoiceRow {
-                    title: "Speed"
-                    subtitle: (root.general.motionSpeed ?? "normal") === "off"
-                        ? "Everything jumps straight to its end state"
-                        : "Applies to every animation in the shell"
-                    options: [
-                        { value: "relaxed", label: "Relaxed", icon: "slow_motion_video" },
-                        { value: "normal", label: "Normal", icon: "speed" },
-                        { value: "quick", label: "Quick", icon: "bolt" },
-                        { value: "off", label: "Off", icon: "motion_photos_off" }
-                    ]
-                    current: root.general.motionSpeed ?? "normal"
-                    onPicked: v => root.patch({ motionSpeed: v })
-                }
-
                 StageHeading { text: "Startup and shutdown" }
 
                 StageSwitchRow {
-                    icon: "center_focus_strong"
                     title: "Opening animation"
                     subtitle: (root.general.startupAnimation ?? true)
                         ? "The wallpaper comes into focus, blocks spring in from the edge and widgets sharpen"
@@ -1108,7 +897,6 @@ Item {
                 }
 
                 StageSwitchRow {
-                    icon: "power_settings_new"
                     title: "Shutdown animation"
                     subtitle: (root.general.shutdownAnimation ?? true)
                         ? "The bar folds into a small pill before the screen goes dark"
@@ -1133,7 +921,6 @@ Item {
                 }
 
                 StageSwitchRow {
-                    icon: "swap_horiz"
                     title: "Slide between panels"
                     subtitle: Settings.panelSwapSlide
                         ? "Moving from one panel to the next slides the content toward the new item"
@@ -1143,7 +930,6 @@ Item {
                 }
 
                 StageSwitchRow {
-                    icon: "swipe_right_alt"
                     title: "Gliding hover"
                     subtitle: Settings.hoverGlide ? "One highlight slides from item to item in the bar, dock, launcher, menus and lists"
                         : "Each item lights up on its own"
@@ -1154,51 +940,12 @@ Item {
                 StageHeading { text: "Windows" }
 
                 StageSwitchRow {
-                    icon: "zoom_in_map"
                     title: "Zoom in when opening"
                     subtitle: Settings.panelZoom
                         ? "Settings, centre panels and Tools grow in slightly as they fade in"
                         : "They only fade in, which keeps text sharp the whole way"
                     checked: Settings.panelZoom
                     onToggled: on => root.patch({ panelZoom: on })
-                }
-            }
-        }
-
-        StageLazy {
-            stageId: "barws"
-
-            StagePage {
-                stageId: "barws"
-                title: "Bar and workspaces"
-
-                StageHeading { text: "Bar" }
-
-                StageChoiceRow {
-                    title: "Main screen"
-                    subtitle: root.primary === "" ? "Every screen shows the full bar" : root.primary + " shows the full bar; the others show a minimal one"
-                    options: [{ value: "", label: "All", icon: "devices" }].concat(ServiceDisplay.monitorList.map(m => ({ value: m.name, label: m.name })))
-                    current: root.primary
-                    onPicked: v => root.patch({ primaryMonitor: v })
-                }
-
-                StageHeading { text: "Workspaces" }
-
-                StageSliderRow {
-                    title: "Workspace count"
-                    subtitle: "How many the bar shows"
-                    from: 1
-                    to: 20
-                    step: 1
-                    current: root.general.workspaceCount ?? 10
-                    onCommitted: v => root.patch({ workspaceCount: Math.round(v) })
-                }
-
-                StageSwitchRow {
-                    title: "Each screen has its own"
-                    subtitle: "A monitor shows only its own workspaces"
-                    checked: root.general.perMonitorWorkspaces ?? false
-                    onToggled: on => root.patch({ perMonitorWorkspaces: on })
                 }
             }
         }

@@ -16,6 +16,7 @@ CustomCard {
 
     RowLayout {
         Layout.fillWidth: true
+        Layout.minimumHeight: 40
         spacing: 14
 
         ColumnLayout {
@@ -27,6 +28,7 @@ CustomCard {
                 spacing: 8
                 CustomText { content: row.title; size: 14 }
                 HyprNewBadge { visible: row.isNew }
+                Item { Layout.fillWidth: true }
             }
 
             CustomText {
@@ -38,8 +40,6 @@ CustomCard {
                 customColor: Colors.outline
             }
         }
-
-        Item { Layout.fillWidth: true }
 
         CustomToogle {
             isToggleOn: row.on

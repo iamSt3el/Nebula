@@ -42,56 +42,24 @@ Item {
                 icon: "do_not_disturb_on"
                 title: "Do not disturb"
                 subtitle: "Hold back popups; they still reach the notification center"
-                checked: root.notif.doNotDisturb ?? false
-                onToggled: on => root.patch({ doNotDisturb: on })
+                checked: ServiceNotification.dnd
+                onToggled: on => ServiceNotification.setDnd(on, 0)
             }
 
-            StageGap {}
-
-            StageNavRow {
+            StageCard {
                 icon: "chat_bubble"
                 title: "Popups"
-                subtitle: root.popupsOn ? root.popupWhere + " · " + (root.notif.popupTimeout ?? 5) + " s" : "Off"
-                target: "popups"
-            }
-
-            StageNavRow {
-                icon: "music_note"
-                title: "Sound"
-                subtitle: root.soundOn && root.soundName !== "" ? root.soundName : "No sound when something arrives"
-                value: root.soundOn ? "On" : "Off"
-                target: "sound"
-            }
-
-            StageSwitchRow {
-                icon: "inbox"
-                title: "Notification center"
-                subtitle: "Keep every notification there; open it from the bell in the bar"
-                checked: root.notif.showInCenter ?? true
-                onToggled: on => root.patch({ showInCenter: on })
-            }
-        }
-
-        StageLazy {
-            stageId: "popups"
-
-            StagePage {
-                stageId: "popups"
-                title: "Popups"
-
-                StageSwitchRow {
-                    title: "Show popups"
-                    subtitle: "New notifications pop up; they always land in the center too"
-                    checked: root.popupsOn
-                    onToggled: on => root.patch({ showBanners: on })
-                }
+                subtitle: root.popupsOn ? root.popupWhere + " · " + (root.notif.popupTimeout ?? 5) + " s" : "New notifications go straight to the notification center"
+                switchable: true
+                checked: root.popupsOn
+                onToggled: on => root.patch({ showBanners: on })
 
                 StageRow {
-                    enabled: root.popupsOn
-                    title: "Popups open from"
+                    title: "Open from"
                     subtitle: root.popupWhere
 
                     M3Button {
+                        variant: "tonal"
                         icon: "edit"
                         label: root.popupItemPlaced ? "Move it" : "Place it"
                         onClicked: {
@@ -101,9 +69,8 @@ Item {
                     }
                 }
 
-                StageSliderRow {
-                    enabled: root.popupsOn
-                    title: "Seconds on screen"
+                StageLevelRow {
+                    title: "Time on screen"
                     subtitle: "Hovering pauses it"
                     from: 1
                     to: 30
@@ -113,35 +80,24 @@ Item {
                     onCommitted: v => root.patch({ popupTimeout: Math.round(v) })
                 }
 
-                StageGap {}
-
                 StageSwitchRow {
-                    enabled: root.popupsOn
                     title: "Keep urgent ones until dismissed"
                     subtitle: "Like low battery"
                     checked: root.notif.urgentSticky ?? true
                     onToggled: on => root.patch({ urgentSticky: on })
                 }
             }
-        }
 
-        StageLazy {
-            stageId: "sound"
-
-            StagePage {
-                stageId: "sound"
+            StageCard {
+                icon: "music_note"
                 title: "Sound"
-
-                StageSwitchRow {
-                    title: "Play a sound"
-                    subtitle: "When a notification arrives"
-                    checked: root.soundOn
-                    onToggled: on => root.patch({ playSound: on })
-                }
+                subtitle: !root.soundOn ? "No sound when something arrives"
+                    : root.soundName !== "" ? root.soundName : "Pick a sound file to hear something"
+                switchable: true
+                checked: root.soundOn
+                onToggled: on => root.patch({ playSound: on })
 
                 StageNavRow {
-                    enabled: root.soundOn
-                    icon: "audio_file"
                     title: "Sound file"
                     subtitle: "WAV only (uncompressed PCM)"
                     value: root.soundName !== "" ? root.soundName : "Not set"
@@ -151,7 +107,16 @@ Item {
                     }
                 }
             }
-        }
 
+            StageGap { slim: true }
+
+            StageSwitchRow {
+                icon: "inbox"
+                title: "Notification center"
+                subtitle: "Keep every notification there; open it from the bell in the bar"
+                checked: root.notif.showInCenter ?? true
+                onToggled: on => root.patch({ showInCenter: on })
+            }
+        }
     }
 }

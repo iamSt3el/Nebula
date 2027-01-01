@@ -23,6 +23,8 @@ Item {
     property string joinError: ""
     property string savedQuery: ""
     property string forgetArmed: ""
+    property bool showAll: false
+    readonly property int nearbyLimit: 6
 
     property var savedAll: []
     property var vpns: []
@@ -341,96 +343,98 @@ Item {
         StagePage {
             stageId: "front"
 
-            StageSwitchRow {
+            StageCard {
+                first: true
                 icon: root.wifiOn ? "wifi" : "wifi_off"
                 title: "Wi-Fi"
                 subtitle: !root.hardwareOn ? "Blocked by the hardware switch"
-                    : root.wifiOn ? (root.current ? "On · " + root.current.name : "On · not joined") : "Off"
+                    : !root.wifiOn ? "Off"
+                    : root.current ? root.current.name + (root.wiredUp && !root.wifiFirst ? ", ready as backup" : ", in use")
+                    : root.scanning ? "Looking for networks" : "Not connected, pick a network below"
+                switchable: true
+                switchEnabled: root.hardwareOn
                 checked: root.wifiOn
+                more: (root.wiredUp && root.current !== null ? 1 : 0) + 1 + root.savedAll.length
+                target: "wifiMore"
                 onToggled: on => {
                     if (root.hardwareOn)
                         Networking.wifiEnabled = on
                 }
+
+                controls: M3IconButton {
+                    visible: root.wifiOn
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 32
+                    icon: "refresh"
+                    iconSize: 18
+                    iconColor: Colors.outline
+                    tip: root.scanning ? "Looking for networks" : "Look again"
+                    enabledButton: !root.scanning
+                    onClicked: root.startScan()
+                }
+
+                StageNavRow {
+                    visible: root.current !== null
+                    icon: ServiceNetwork.signalIcon(root.current)
+                    title: root.current?.name ?? ""
+                    subtitle: ["Connected", root.wiredUp && !root.wifiFirst ? "backup" : "in use", ServiceNetwork.band(parseInt(wifiLink.freq) || 0)].filter(s => s !== "").join(" · ")
+                    target: "wifi"
+                }
+
+                Repeater {
+                    model: root.showAll ? root.nearby : root.nearby.slice(0, root.nearbyLimit)
+
+                    StageRow {
+                        id: net
+
+                        required property var modelData
+                        readonly property bool busy: net.modelData?.state === ConnectionState.Connecting
+
+                        clickable: true
+                        icon: ServiceNetwork.signalIcon(net.modelData)
+                        title: net.modelData?.name ?? ""
+                        subtitle: root.networkLine(net.modelData)
+                        onClicked: root.activate(net.modelData)
+
+                        M3Button {
+                            variant: "tonal"
+                            label: net.busy ? "Connecting…" : net.modelData?.known ? "Connect" : "Join"
+                            enabledButton: !net.busy
+                            onClicked: root.activate(net.modelData)
+                        }
+                    }
+                }
+
+                StageRow {
+                    visible: root.nearby.length > root.nearbyLimit
+                    clickable: true
+                    icon: root.showAll ? "expand_less" : "expand_more"
+                    title: root.showAll ? "Show fewer networks" : "Show " + (root.nearby.length - root.nearbyLimit) + " more networks"
+                    onClicked: root.showAll = !root.showAll
+                }
             }
 
-            StageGap {}
+            StageGap { slim: true }
 
             StageNavRow {
                 visible: root.wiredUp
-                tonal: !root.wifiFirst
                 icon: "lan"
                 title: "Ethernet"
                 subtitle: ["Connected", ethLink.speed, root.wifiFirst ? "backup" : "in use"].filter(s => s !== "").join(" · ")
                 target: "eth"
             }
 
-            StageNavRow {
-                visible: root.current !== null
-                tonal: root.wifiFirst
-                icon: ServiceNetwork.signalIcon(root.current)
-                title: root.current?.name ?? ""
-                subtitle: ["Connected", root.wiredUp && !root.wifiFirst ? "backup" : "in use", ServiceNetwork.band(parseInt(wifiLink.freq) || 0)].filter(s => s !== "").join(" · ")
-                target: "wifi"
-            }
-
             StageRow {
-                visible: !root.wiredUp && root.current === null
-                icon: "signal_disconnected"
-                title: "Not connected"
-                subtitle: root.wifiOn ? "Pick a network below" : "Turn on Wi-Fi or plug in a cable"
-            }
+                icon: "wifi_tethering"
+                title: "Hotspot"
+                subtitle: root.hotspotOn ? "Sharing as " + root.hotspotName : "Share this connection with nearby devices"
+                target: "hotspot"
 
-
-            StageHeading {
-                visible: root.wifiOn
-                text: "Networks nearby"
-                aside: root.scanning ? "Looking…" : root.nearby.length + " found"
-
-                M3IconButton {
-                    implicitWidth: 28
-                    implicitHeight: 28
-                    icon: "refresh"
-                    iconSize: 18
-                    iconColor: Colors.outline
-                    enabledButton: !root.scanning
-                    onClicked: root.startScan()
+                CustomToogle {
+                    enabled: root.hardwareOn && wifiLink.iface !== ""
+                    isToggleOn: root.hotspotOn
+                    onToggled: state => root.toggleHotspot(state)
                 }
-            }
-
-            Repeater {
-                model: root.nearby
-
-                StageRow {
-                    id: net
-
-                    required property var modelData
-                    readonly property bool busy: net.modelData?.state === ConnectionState.Connecting
-
-                    clickable: true
-                    icon: ServiceNetwork.signalIcon(net.modelData)
-                    title: net.modelData?.name ?? ""
-                    subtitle: root.networkLine(net.modelData)
-                    value: net.busy ? "Connecting…" : net.modelData?.known ? "Connect" : "Join"
-                    onClicked: root.activate(net.modelData)
-                }
-            }
-
-            StageRow {
-                visible: root.wifiOn
-                clickable: true
-                icon: "add"
-                title: "Add a hidden network"
-                onClicked: root.openJoin(null)
-            }
-
-            StageHeading { text: "More" }
-
-            StageNavRow {
-                icon: "bookmark"
-                title: "Saved networks"
-                subtitle: "Forget old ones, see when each was used"
-                value: String(root.savedAll.length)
-                target: "saved"
             }
 
             StageNavRow {
@@ -438,13 +442,6 @@ Item {
                 title: "VPN"
                 subtitle: root.vpns.length === 0 ? "None set up" : root.vpns.filter(v => v.active).map(v => v.name).join(", ") || root.vpns.length + " set up, off"
                 target: "vpn"
-            }
-
-            StageNavRow {
-                icon: "wifi_tethering"
-                title: "Hotspot"
-                subtitle: root.hotspotOn ? "Sharing as " + root.hotspotName : "Share this connection with nearby devices"
-                target: "hotspot"
             }
         }
 
@@ -551,29 +548,7 @@ Item {
                     }
                 }
 
-                StageSwitchRow {
-                    visible: root.wiredUp
-                    icon: "swap_vert"
-                    title: "Use this first"
-                    subtitle: "Send traffic over Wi-Fi even with a cable plugged in"
-                    checked: root.wifiFirst
-                    onToggled: on => root.setWifiFirst(on)
-                }
-
-                StageHeading { text: "Radio" }
-                StageInfoRow { title: "Signal"; value: Math.round((root.current?.signalStrength ?? 0) * 100) + "%, " + ServiceNetwork.strengthLabel(root.current?.signalStrength).toLowerCase() }
-                StageInfoRow { title: "Band and channel"; value: [ServiceNetwork.band(parseInt(wifiLink.freq) || 0), wifiLink.channel, wifiLink.freq].filter(s => s !== "").join(" · ") }
-                StageInfoRow { title: "Link rate"; value: wifiLink.rate || "Unknown" }
-                StageInfoRow { title: "Security"; value: ServiceNetwork.securityLabel(root.current?.security) || wifiLink.security }
-                StageInfoRow { visible: wifiLink.bssid !== ""; title: "Router"; value: wifiLink.bssid }
-
-                StageHeading { text: "Addresses" }
-                StageInfoRow { title: "IPv4"; value: wifiLink.ipv4 || "None" }
-                StageInfoRow { visible: wifiLink.ipv6 !== ""; title: "IPv6"; value: wifiLink.ipv6 }
-                StageInfoRow { title: "Gateway and DNS"; value: [wifiLink.gateway, wifiLink.dns].filter(s => s !== "").join(" · ") }
-                StageInfoRow { title: "MAC"; value: wifiLink.mac }
-
-                StageHeading { text: "Options" }
+                StageGap { slim: true }
 
                 StageSwitchRow {
                     title: "Connect automatically"
@@ -588,6 +563,19 @@ Item {
                     checked: wifiLink.metered === "yes"
                     onToggled: on => root.setMetered(root.current?.name ?? "", on)
                 }
+
+                StageHeading { text: "Radio" }
+                StageInfoRow { title: "Signal"; value: Math.round((root.current?.signalStrength ?? 0) * 100) + "%, " + ServiceNetwork.strengthLabel(root.current?.signalStrength).toLowerCase() }
+                StageInfoRow { title: "Band and channel"; value: [ServiceNetwork.band(parseInt(wifiLink.freq) || 0), wifiLink.channel, wifiLink.freq].filter(s => s !== "").join(" · ") }
+                StageInfoRow { title: "Link rate"; value: wifiLink.rate || "Unknown" }
+                StageInfoRow { title: "Security"; value: ServiceNetwork.securityLabel(root.current?.security) || wifiLink.security }
+                StageInfoRow { visible: wifiLink.bssid !== ""; title: "Router"; value: wifiLink.bssid }
+
+                StageHeading { text: "Addresses" }
+                StageInfoRow { title: "IPv4"; value: wifiLink.ipv4 || "None" }
+                StageInfoRow { visible: wifiLink.ipv6 !== ""; title: "IPv6"; value: wifiLink.ipv6 }
+                StageInfoRow { title: "Gateway and DNS"; value: [wifiLink.gateway, wifiLink.dns].filter(s => s !== "").join(" · ") }
+                StageInfoRow { title: "MAC"; value: wifiLink.mac }
 
                 StageRow {
                     clickable: true
@@ -632,8 +620,8 @@ Item {
 
             StageNote {
                 visible: root.joinError !== ""
+                alert: true
                 content: root.joinError
-                customColor: Colors.error
             }
 
             RowLayout {
@@ -657,9 +645,49 @@ Item {
         }
 
         StagePage {
-            stageId: "saved"
-            title: "Saved networks"
-            aside: String(root.savedAll.length)
+            stageId: "wifiMore"
+            title: "Wi-Fi"
+
+            StageCard {
+                first: true
+                icon: root.wifiOn ? "wifi" : "wifi_off"
+                title: "Wi-Fi"
+                subtitle: !root.hardwareOn ? "Blocked by the hardware switch"
+                    : !root.wifiOn ? "Off" : root.current ? "Connected to " + root.current.name : "Not connected"
+                switchable: true
+                switchEnabled: root.hardwareOn
+                checked: root.wifiOn
+                onToggled: on => {
+                    if (root.hardwareOn)
+                        Networking.wifiEnabled = on
+                }
+            }
+
+            StageGap { slim: true }
+
+            StageSwitchRow {
+                visible: root.wiredUp && root.current !== null
+                title: "Use Wi-Fi first"
+                subtitle: "Send traffic over Wi-Fi even with a cable plugged in"
+                checked: root.wifiFirst
+                onToggled: on => root.setWifiFirst(on)
+            }
+
+            StageRow {
+                locked: !root.wifiOn
+                clickable: true
+                title: "Hidden network"
+                subtitle: "Join one that doesn't show its name"
+                onClicked: root.openJoin(null)
+
+                M3Button {
+                    variant: "tonal"
+                    label: "Join"
+                    onClicked: root.openJoin(null)
+                }
+            }
+
+            StageHeading { text: "Saved networks"; aside: String(root.savedAll.length) }
 
             StageFieldRow {
                 title: "Find"
@@ -704,6 +732,7 @@ Item {
 
             StageNote {
                 visible: root.savedNever.length > 0
+                Layout.topMargin: 2
                 content: "These were saved but never used. They are safe to forget."
             }
 
@@ -778,21 +807,18 @@ Item {
             stageId: "hotspot"
             title: "Hotspot"
 
-            StageHero {
-                tone: root.hotspotOn ? "primary" : "plain"
+            StageCard {
+                first: true
                 icon: "wifi_tethering"
-                title: root.hotspotOn ? "Sharing" : "Hotspot is off"
+                title: "Hotspot"
                 subtitle: root.hotspotOn ? "Devices can join " + root.hotspotName : "Nearby devices join your connection over Wi-Fi"
-
-                M3Button {
-                    icon: root.hotspotOn ? "stop" : "play_arrow"
-                    label: root.hotspotOn ? "Turn off" : "Turn on"
-                    enabledButton: root.hardwareOn && wifiLink.iface !== ""
-                    onClicked: root.toggleHotspot(!root.hotspotOn)
-                }
+                switchable: true
+                switchEnabled: root.hardwareOn && wifiLink.iface !== ""
+                checked: root.hotspotOn
+                onToggled: on => root.toggleHotspot(on)
             }
 
-            StageHeading { text: "Network" }
+            StageGap { slim: true }
 
             StageFieldRow {
                 id: hotName
@@ -811,6 +837,7 @@ Item {
             }
 
             StageNote {
+                icon: root.wiredUp ? "lan" : "wifi_off"
                 content: root.wiredUp ? "The hotspot shares your Ethernet connection. While it is on, Wi-Fi can't also join a network."
                     : "Without a cable the hotspot takes over the Wi-Fi radio, so this computer goes offline while it runs."
             }

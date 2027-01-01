@@ -15,6 +15,7 @@ Item {
     property bool morphing: false
     property string holdId: ""
     property bool jumping: false
+    property int returnTo: -1
 
     property real clock: 0
     property bool running: false
@@ -29,6 +30,8 @@ Item {
     function push(stageId, originItem) {
         if (!stageId || stageId === view.current)
             return
+        if (view.stack.length === 1)
+            view.returnTo = -1
         const carry = view.carryPoint()
         view.finish()
         const o = view.captureOrigin(originItem ?? null)
@@ -49,11 +52,18 @@ Item {
     }
 
     function back() {
+        if (view.stack.length === 2 && view.returnTo >= 0) {
+            const to = view.returnTo
+            view.returnTo = -1
+            GlobalStates.showSettings(to)
+            return
+        }
         if (view.stack.length > 1)
             view.leave(view.stack.slice(0, -1))
     }
 
     function home() {
+        view.returnTo = -1
         if (view.stack.length > 1)
             view.leave(["front"])
     }
@@ -129,12 +139,21 @@ Item {
         const want = GlobalStates.settingsStage
         if (want === "" || !view.hasStage(want))
             return
+        const from = GlobalStates.settingsFrom
+        GlobalStates.settingsFrom = -1
         GlobalStates.settingsStage = ""
+        view.show(want)
+        view.returnTo = view.stack.length === 2 ? from : -1
+    }
+
+    function show(want) {
+        if (want === view.current || !(want === "front" || view.hasStage(want)))
+            return
         view.finish()
         view.lastOp = "push"
         view.lastFrom = "front"
         view.jumping = true
-        view.stack = ["front", want]
+        view.stack = want === "front" ? ["front"] : ["front", want]
         view.jumping = false
     }
 

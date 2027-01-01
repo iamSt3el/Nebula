@@ -26,6 +26,9 @@ Singleton {
     property var levels: root.saved.levels ?? ({ rain: 55, fire: 30 })
     property bool duckWithMusic: root.saved.duck ?? true
 
+    readonly property bool allowed: Features.soundscape
+    onAllowedChanged: if (!root.allowed) root.playing = false
+
     property real fade: 0
     readonly property real fadeTarget: root.playing ? 1 : 0
     readonly property real duckGain: root.duckWithMusic && ServiceMusic.isPlaying ? 0.35 : 1

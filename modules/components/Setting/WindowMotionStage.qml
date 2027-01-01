@@ -8,13 +8,15 @@ import qs.modules.customComponents
 StageLazy {
     id: wm
 
+    property bool full: false
+
     readonly property var general: SettingsConfig.general ?? ({})
     readonly property bool genieOpenOn: wm.general.genieOpen ?? true
     readonly property bool genieCloseOn: wm.general.genieClose ?? true
     readonly property int genieOpenMs: wm.general.genieOpenMs ?? 520
     readonly property int genieCloseMs: wm.general.genieCloseMs ?? 360
     readonly property bool genieWsOn: wm.general.genieWorkspace ?? true
-    readonly property string genieWsStyle: ["glide", "carousel"].includes(wm.general.genieWorkspaceStyle) ? wm.general.genieWorkspaceStyle : "dot"
+    readonly property string genieWsStyle: ServiceGenie.workspaceStyle
     readonly property bool geniePluginMissing: Features.genie && ServiceGenie.missing
 
     function patchGeneral(p) {
@@ -27,54 +29,30 @@ StageLazy {
         stageId: wm.stageId
         title: "Window motion"
 
-        StageHero {
-            tone: Features.genie ? "primary" : "plain"
-            icon: "auto_awesome"
-            title: Features.genie ? "Window motion is on" : "Window motion is off"
-            subtitle: "Windows open out of what you clicked and close back into the dock"
-
-            M3Button {
-                icon: Features.genie ? "stop" : "play_arrow"
-                label: Features.genie ? "Turn off" : "Turn on"
-                onClicked: Features.set("genie", !Features.genie)
-            }
+        WindowMotionCard {
+            first: true
+            compact: !wm.full
         }
 
         StageNote {
             visible: wm.geniePluginMissing
-            content: "The Hyprland plugin is not installed. Build it with plugins/HyprGenie/build.sh, then turn Window motion off and on again."
+            alert: true
+            title: "Hyprland plugin not installed"
+            content: "Build it with plugins/HyprGenie/build.sh, then turn Window motion off and on again."
         }
 
-        StageChoiceRow {
-            enabled: Features.genie
-            title: "Style"
-            options: [{ value: "genie", label: "Genie", icon: "water_drop" }, { value: "shape", label: "Shape morph", icon: "interests" }, { value: "handoff", label: "Handoff", icon: "open_in_full" }, { value: "beam", label: "Beam", icon: "flashlight_on" }]
-            current: ServiceGenie.style
-            onPicked: v => wm.patchGeneral({ genieStyle: v })
-        }
-
-        StageNote {
-            visible: Features.genie
-            content: ServiceGenie.style === "shape" ? "A scalloped shape leaves the icon, travels to the middle of the window's place and squares out into the window."
-                : ServiceGenie.style === "handoff" ? "What you clicked grows into the window. From the launcher the whole panel becomes the app."
-                : ServiceGenie.style === "beam" ? "The icon projects the window: a cone of light sweeps across and the window prints in behind the scan line."
-                : "The window pours through a funnel out of the icon and back into it."
-        }
+        StageHeading { text: "Opening" }
 
         StageSwitchRow {
-            enabled: Features.genie
-            icon: "touch_app"
+            locked: !Features.genie
             title: "Dock icon reacts"
             subtitle: "The icon dips and hops when it launches an app and bounces when a window lands back in it"
             checked: wm.general.genieIconReact ?? true
             onToggled: on => wm.patchGeneral({ genieIconReact: on })
         }
 
-        StageHeading { text: "Opening" }
-
         StageSwitchRow {
-            enabled: Features.genie
-            icon: "open_in_new"
+            locked: !Features.genie
             title: "Open from the dock"
             subtitle: "Apps you start from the dock come out of their icon"
             checked: wm.genieOpenOn
@@ -82,16 +60,15 @@ StageLazy {
         }
 
         StageSwitchRow {
-            enabled: Features.genie && wm.genieOpenOn
-            icon: "dashboard"
+            locked: !(Features.genie && wm.genieOpenOn)
             title: "Tiled windows rise from the dock"
             subtitle: "New tiled windows opened any other way come out of their dock icon"
             checked: wm.general.genieTiled ?? true
             onToggled: on => wm.patchGeneral({ genieTiled: on })
         }
 
-        StageSliderRow {
-            enabled: Features.genie && wm.genieOpenOn
+        StageLevelRow {
+            locked: !(Features.genie && wm.genieOpenOn)
             title: "Opening time"
             subtitle: "How long a window takes to open"
             from: 200
@@ -105,40 +82,16 @@ StageLazy {
         StageHeading { text: "Workspaces and moves" }
 
         StageSwitchRow {
-            enabled: Features.genie
-            icon: "view_carousel"
+            locked: !Features.genie
             title: "Workspace switch"
-            subtitle: "Animate changing workspace in the style below"
+            subtitle: "Animate changing workspace in the workspace style"
             checked: wm.genieWsOn
             onToggled: on => wm.patchGeneral({ genieWorkspace: on })
         }
 
-        StageChoiceRow {
-            enabled: Features.genie && wm.genieWsOn
-            title: "Workspace style"
-            options: [{ value: "dot", label: "Into the bar", icon: "trip_origin" }, { value: "glide", label: "Glide", icon: "swipe" }, { value: "carousel", label: "Carousel hop", icon: "view_carousel" }]
-            current: wm.genieWsStyle
-            onPicked: v => wm.patchGeneral({ genieWorkspaceStyle: v })
-        }
-
-        StageNote {
-            visible: wm.genieWsStyle === "dot"
-            content: "Windows go into the old workspace dot and come out of the new one in your style. This needs a workspaces item in the bar."
-        }
-
-        StageNote {
-            visible: wm.genieWsStyle === "glide"
-            content: "Each window slides on its own spring, the leading window first, then settles."
-        }
-
-        StageNote {
-            visible: wm.genieWsStyle === "carousel"
-            content: "The desktop zooms out to show workspaces side by side, glides to the next one and zooms back in."
-        }
-
-        StageSliderRow {
-            enabled: Features.genie && wm.genieWsOn
-            title: "Workspace switch time"
+        StageLevelRow {
+            locked: !(Features.genie && wm.genieWsOn)
+            title: "Switch time"
             subtitle: wm.genieWsStyle === "dot" ? "How long each window takes; new windows start a third of the way in" : "How long the whole switch takes"
             from: 200
             to: 1500
@@ -150,17 +103,16 @@ StageLazy {
 
         StageSwitchRow {
             visible: wm.genieWsStyle === "glide"
-            enabled: Features.genie && wm.genieWsOn
-            icon: "rotate_right"
+            locked: !(Features.genie && wm.genieWsOn)
             title: "Lean in flight"
             subtitle: "Windows tilt away and shrink a little while they travel"
             checked: wm.general.genieGlideLean ?? true
             onToggled: on => wm.patchGeneral({ genieGlideLean: on })
         }
 
-        StageSliderRow {
+        StageLevelRow {
             visible: wm.genieWsStyle === "carousel"
-            enabled: Features.genie && wm.genieWsOn
+            locked: !(Features.genie && wm.genieWsOn)
             title: "Zoom out"
             subtitle: "How far the desktop pulls back mid-switch"
             from: 10
@@ -173,8 +125,7 @@ StageLazy {
 
         StageSwitchRow {
             visible: wm.genieWsStyle === "carousel"
-            enabled: Features.genie && wm.genieWsOn
-            icon: "label"
+            locked: !(Features.genie && wm.genieWsOn)
             title: "Workspace cards"
             subtitle: "Show a card and the workspace name behind each workspace while zoomed out"
             checked: wm.general.genieCarouselCards ?? true
@@ -182,16 +133,15 @@ StageLazy {
         }
 
         StageSwitchRow {
-            enabled: Features.genie
-            icon: "swap_horiz"
+            locked: !Features.genie
             title: "Window moves"
-            subtitle: "Tiled windows that swap or move travel in your style"
+            subtitle: "Animate tiled windows that swap or move in the move style"
             checked: wm.general.genieMove ?? true
             onToggled: on => wm.patchGeneral({ genieMove: on })
         }
 
-        StageSliderRow {
-            enabled: Features.genie && (wm.general.genieMove ?? true)
+        StageLevelRow {
+            locked: !(Features.genie && (wm.general.genieMove ?? true))
             title: "Move time"
             subtitle: "How long a window takes to reach its new tile"
             from: 150
@@ -205,8 +155,7 @@ StageLazy {
         StageHeading { text: "Minimize" }
 
         StageSwitchRow {
-            enabled: Features.genie
-            icon: "minimize"
+            locked: !Features.genie
             title: "Minimize into the dock"
             subtitle: "Minimized windows go into their dock icon and come back out when you click it"
             checked: wm.general.genieMinimize ?? true
@@ -214,8 +163,7 @@ StageLazy {
         }
 
         StageSwitchRow {
-            enabled: Features.genie
-            icon: "ads_click"
+            locked: !Features.genie
             title: "Click a focused app to minimize it"
             subtitle: "Clicking the dock icon of the window you're using hides it, like a taskbar"
             checked: wm.general.genieClickMinimize ?? true
@@ -223,14 +171,15 @@ StageLazy {
         }
 
         StageNote {
-            content: "For a shortcut, bind a key to quickshell:minimize, for example hl.bind(\"SUPER + M\", hl.dsp.global(\"quickshell:minimize\"))."
+            icon: "keyboard"
+            title: "Minimize with a shortcut"
+            content: "Bind a key to quickshell:minimize, for example hl.bind(\"SUPER + M\", hl.dsp.global(\"quickshell:minimize\"))."
         }
 
         StageHeading { text: "Overview and Zero-G" }
 
         StageSwitchRow {
-            enabled: Features.genie
-            icon: "overview"
+            locked: !Features.genie
             title: "Fly windows into the overview"
             subtitle: "Your windows shrink into the overview's preview when it opens and fly back out when it closes"
             checked: wm.general.genieOverview ?? false
@@ -238,8 +187,7 @@ StageLazy {
         }
 
         StageSwitchRow {
-            enabled: Features.genie
-            icon: "edit"
+            locked: !Features.genie
             title: "Step windows back in Zero-G"
             subtitle: "Windows shrink toward the middle and dim while you edit the bar, dock and widgets"
             checked: wm.general.genieRecede ?? true
@@ -249,16 +197,15 @@ StageLazy {
         StageHeading { text: "Closing" }
 
         StageSwitchRow {
-            enabled: Features.genie
-            icon: "move_to_inbox"
+            locked: !Features.genie
             title: "Close into the dock"
             subtitle: "Closing an app's window sends it back into its dock icon"
             checked: wm.genieCloseOn
             onToggled: on => wm.patchGeneral({ genieClose: on })
         }
 
-        StageSliderRow {
-            enabled: Features.genie && wm.genieCloseOn
+        StageLevelRow {
+            locked: !(Features.genie && wm.genieCloseOn)
             title: "Closing time"
             subtitle: "How long a window takes to close"
             from: 200

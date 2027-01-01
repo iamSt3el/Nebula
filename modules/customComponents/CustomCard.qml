@@ -9,8 +9,11 @@ Rectangle {
     // Marker so adjacent siblings can detect this as a card
     property bool isCustomCard: true
     onIsCustomCardChanged: Qt.callLater(root._regroup)
+    readonly property bool dense: !!root.parent && root.parent.stageDense === true
+    readonly property bool nested: !!root.parent && root.parent.stageCardBody === true
+    readonly property int outerRadius: root.nested ? 18 : 20
     property real padH: 14
-    property real padV: 14
+    property real padV: root.dense ? 8 : 14
 
     property int topRadius: 20
     property int bottomRadius: 20
@@ -36,7 +39,7 @@ Rectangle {
     // - If the item directly below is also a CustomCard → flatten the bottom (radius 5)
     // This means cards with ANY non-card element between them stay fully rounded,
     // while truly consecutive CustomCards form a grouped stack automatically.
-    Component.onCompleted: { if (autoRadius) Qt.callLater(_updateRadius) }
+    Component.onCompleted: { if (autoRadius) Qt.callLater(root.dense ? root._regroup : root._updateRadius) }
     onVisibleChanged: Qt.callLater(root._regroup)
 
     function _neighbour(dir) {
@@ -48,7 +51,7 @@ Rectangle {
         }
         if (i < 0) return null
         for (i += dir; i >= 0 && i < ch.length; i += dir) {
-            if (ch[i].visible)
+            if (ch[i].visible && !(root.dense && ch[i] instanceof Repeater))
                 return ch[i]
         }
         return null
@@ -68,7 +71,7 @@ Rectangle {
                 const n = ch[i]
                 if (n.isCustomCard === true && n.autoRadius)
                     n._updateRadius()
-                if (n.visible)
+                if (n.visible && !(root.dense && n instanceof Repeater))
                     break
             }
         }
@@ -78,14 +81,14 @@ Rectangle {
         if (!parent) return
         const prev = root._neighbour(-1)
         const next = root._neighbour(1)
-        root.topRadius    = prev && prev.isCustomCard === true ? 5 : 20
-        root.bottomRadius = next && next.isCustomCard === true ? 5 : 20
+        root.topRadius    = prev && prev.isCustomCard === true ? 5 : root.outerRadius
+        root.bottomRadius = next && next.isCustomCard === true ? 5 : root.outerRadius
     }
 
     ColumnLayout {
         id: _layout
         anchors.fill: parent
-        anchors.leftMargin: root.padH
+        anchors.leftMargin: root.padH + (root.dense ? 2 : 0)
         anchors.rightMargin: root.padH
         anchors.topMargin: root.padV
         anchors.bottomMargin: root.padV

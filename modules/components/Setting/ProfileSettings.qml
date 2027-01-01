@@ -354,7 +354,7 @@ Item {
                         : root.profileWidgets === 1 ? "1 profile widget on your desktop"
                         : root.profileWidgets + " profile widgets on your desktop"
                     value: root.profileWidgets === 0 ? "Add" : "Manage"
-                    onClicked: GlobalStates.settingsPage = 3
+                    onClicked: GlobalStates.showSettings(3)
                 }
             }
         }

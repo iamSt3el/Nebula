@@ -13,6 +13,7 @@ Item {
     property string aside: ""
     property real maxWidth: 680
     readonly property Item stageGlide: pageGlide
+    readonly property Flickable flickable: flick
     default property alias content: column.data
 
     readonly property bool lazy: !!(page.parent && page.parent.isStageLazy)
@@ -375,6 +376,7 @@ Item {
 
         ColumnLayout {
             id: column
+            readonly property bool stageDense: !page.isFront
             onChildrenChanged: if (page.fxOn) Qt.callLater(page.adoptLate)
             x: Math.round((flick.width - width) / 2)
             y: 6

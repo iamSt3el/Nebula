@@ -17,10 +17,40 @@ ColumnLayout {
     readonly property var status: ServiceHyprConfig.statusOf(row.area)
     readonly property bool unloaded: !!row.status && row.status.exists && !row.status.required
 
+    readonly property bool isCustomCard: true
+    readonly property bool autoRadius: true
+    readonly property bool stageDense: !!row.parent && row.parent.stageDense === true
+    property bool joinTop: false
+    property bool joinBottom: false
+
+    function _updateRadius() {
+        if (!row.parent)
+            return
+        const ch = row.parent.children
+        let at = -1
+        for (let i = 0; i < ch.length; i++)
+            if (ch[i] === row)
+                at = i
+        const near = dir => {
+            for (let i = at + dir; i >= 0 && i < ch.length; i += dir)
+                if (ch[i].visible)
+                    return ch[i].isCustomCard === true
+            return false
+        }
+        row.joinTop = near(-1)
+        row.joinBottom = near(1)
+    }
+
+    Component.onCompleted: Qt.callLater(row._updateRadius)
+    onVisibleChanged: Qt.callLater(row._updateRadius)
+
     Layout.fillWidth: true
     spacing: 3
 
     StageRow {
+        autoRadius: false
+        topRadius: row.joinTop ? 5 : 20
+        bottomRadius: row.unloaded || row.joinBottom ? 5 : 20
         icon: row.own ? "description" : "folder_special"
         tonal: false
         title: "Saved in " + ServiceHyprConfig.prettyPath(row.file)
@@ -56,6 +86,9 @@ ColumnLayout {
 
     StageRow {
         visible: row.unloaded
+        autoRadius: false
+        topRadius: 5
+        bottomRadius: row.joinBottom ? 5 : 20
         icon: "warning"
         danger: true
         title: "Hyprland doesn't load this file"

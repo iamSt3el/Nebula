@@ -11,6 +11,7 @@ Item {
     property bool interactive: true
     property string glyph: ""
     property real wheelStep: 0.05
+    property bool endDot: true
 
     property color accent: Colors.primary
     property color onAccent: Colors.primaryText
@@ -85,7 +86,7 @@ Item {
     }
 
     Rectangle {
-        visible: root.inactiveLen > root.trackH
+        visible: root.endDot && root.inactiveLen > root.trackH
         width: 5
         height: 5
         radius: 2.5

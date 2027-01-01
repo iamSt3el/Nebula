@@ -9,7 +9,13 @@ Item {
     id: root
     anchors.fill: parent
 
-    readonly property int onCount: Features.list.filter(f => Features.on(f.id)).length
+    readonly property var groupIcons: ({
+        "Connect": "devices_other",
+        "Information": "partly_cloudy_day",
+        "Reading and sound": "auto_stories",
+        "Hyprland": "grid_view",
+        "Desktop": "desktop_windows"
+    })
     readonly property var general: SettingsConfig.general ?? ({})
     readonly property var genieInfo: Features.byId.genie
     readonly property bool genieOpenOn: root.general.genieOpen ?? true
@@ -19,7 +25,7 @@ Item {
 
     readonly property string genieSummary: {
         if (!Features.genie)
-            return root.genieInfo.description
+            return root.genieInfo.brief
         const parts = []
         if (root.genieOpenOn)
             parts.push("Opens in " + root.genieOpenMs + " ms")
@@ -33,17 +39,21 @@ Item {
 
     function subtitleOf(f) {
         if (Features.missingTool(f.id))
-            return "Needs " + f.pkg + " — install it to use this"
-        return f.description
+            return Features.needs(f.id)
+        return f.id === "genie" ? root.genieSummary : f.brief ?? f.description
     }
 
     readonly property var game: SettingsConfig.gameMode ?? ({})
     readonly property var links: ({
-        weather: { page: 6, stage: "" },
-        events: { page: 6, stage: "" },
+        clipboard: { page: 6, stage: "", label: "Clipboard" },
+        wiz: { page: 6, stage: "smartLight", label: "Smart light", gated: true },
+        reading: { page: 6, stage: "readingFilter" },
+        soundscape: { page: 1, stage: "", label: "Soundscape" },
+        weather: { page: 6, stage: "", label: "Weather" },
+        events: { page: 6, stage: "", label: "Online calendars" },
         visualiser: { page: 3, stage: "visualizer" },
         soundFx: { page: 1, stage: "soundEffects" },
-        notes: { page: 3, stage: "notesPlacement" },
+        notes: { page: 3, stage: "notesPlacement", label: "Desk notes", gated: true },
         hyprDisplays: { page: 15, stage: "" },
         hyprWindows: { page: 16, stage: "" },
         hyprInput: { page: 17, stage: "" },
@@ -55,21 +65,20 @@ Item {
     }
 
     function canOpen(id) {
-        return root.links[id] !== undefined && Features.on(id)
+        return root.links[id] !== undefined && (Features.on(id) || !Features.byId[id].hypr)
     }
 
     function openLink(id) {
         const l = root.links[id]
         if (!l)
             return
-        GlobalStates.settingsStage = l.stage
-        GlobalStates.settingsPage = l.page
+        const deep = l.stage !== "" && (Features.on(id) || !l.gated)
+        GlobalStates.showSettings(l.page, deep ? l.stage : "", deep ? "" : l.label ?? "", deep ? 20 : -1)
     }
 
     function openWindowMotion(from) {
         if (Features.hyprWindows) {
-            GlobalStates.settingsStage = "windowMotion"
-            GlobalStates.settingsPage = 16
+            GlobalStates.showSettings(16, "windowMotion", "", 20)
         } else {
             view.push("windowMotion", from)
         }
@@ -94,64 +103,53 @@ Item {
                 }
             }
 
-            StageNote {
-                content: root.onCount + " of " + Features.list.length + " features on. A feature that is off never starts: "
-                    + "no background work, and its bar items, widgets and panels are hidden but keep their place. "
-                    + "Turning one off reloads the shell once you close settings. Tap a feature that is on to open its settings."
-            }
-
             Repeater {
                 model: Features.groups
 
-                ColumnLayout {
+                StageCard {
                     id: group
                     required property string modelData
-                    Layout.fillWidth: true
-                    spacing: 3
-
-                    StageHeading { text: group.modelData }
+                    readonly property var members: Features.list.filter(f => f.group === group.modelData)
+                    icon: root.groupIcons[group.modelData] ?? "category"
+                    title: group.modelData
+                    subtitle: group.members.filter(f => Features.on(f.id)).length + " of " + group.members.length + " on"
 
                     Repeater {
-                        model: Features.list.filter(f => f.group === group.modelData && f.id !== "genie")
+                        model: group.members
 
                         StageRow {
                             id: featRow
                             required property var modelData
+                            readonly property string fid: featRow.modelData.id
+                            readonly property bool on: Features.on(featRow.fid)
                             icon: featRow.modelData.icon
+                            quiet: !featRow.on
                             title: featRow.modelData.name
                             subtitle: root.subtitleOf(featRow.modelData)
-                            tonal: Features.on(featRow.modelData.id)
                             clickable: true
+                            chevron: featRow.fid === "genie" || root.canOpen(featRow.fid)
                             onClicked: {
-                                if (root.canOpen(featRow.modelData.id))
-                                    root.openLink(featRow.modelData.id)
+                                if (featRow.fid === "genie")
+                                    root.openWindowMotion(featRow)
+                                else if (root.canOpen(featRow.fid))
+                                    root.openLink(featRow.fid)
                                 else
-                                    Features.set(featRow.modelData.id, !Features.on(featRow.modelData.id))
+                                    Features.set(featRow.fid, !featRow.on)
                             }
 
                             CustomToogle {
-                                isToggleOn: Features.on(featRow.modelData.id)
-                                onToggled: state => Features.set(featRow.modelData.id, state)
+                                isToggleOn: featRow.on
+                                onToggled: state => Features.set(featRow.fid, state)
                             }
                         }
                     }
-
-                    StageRow {
-                        id: genieRow
-                        visible: group.modelData === root.genieInfo.group
-                        icon: root.genieInfo.icon
-                        title: root.genieInfo.name
-                        subtitle: root.genieSummary
-                        tonal: Features.genie
-                        clickable: true
-                        onClicked: root.openWindowMotion(genieRow)
-
-                        CustomToogle {
-                            isToggleOn: Features.genie
-                            onToggled: state => Features.set("genie", state)
-                        }
-                    }
                 }
+            }
+
+            StageNote {
+                title: "What off does"
+                content: "An off feature never starts, and its bar items, widgets and panels hide but keep their place. "
+                    + "Turning most of them off reloads the shell after you close settings. An arrow opens a feature's own settings."
             }
         }
 
@@ -162,17 +160,14 @@ Item {
                 stageId: "gameMode"
                 title: "Game mode"
 
-                StageHero {
-                    tone: ServiceGameMode.active ? "primary" : "plain"
+                StageCard {
+                    first: true
                     icon: "sports_esports"
-                    title: ServiceGameMode.active ? "Game mode is on" : "Game mode is off"
+                    title: "Game mode"
                     subtitle: "Turn it off again with your settings shortcut"
-
-                    M3Button {
-                        icon: ServiceGameMode.active ? "stop" : "play_arrow"
-                        label: ServiceGameMode.active ? "Turn off" : "Turn on"
-                        onClicked: ServiceGameMode.active = !ServiceGameMode.active
-                    }
+                    switchable: true
+                    checked: ServiceGameMode.active
+                    onToggled: on => ServiceGameMode.active = on
                 }
 
                 StageHeading { text: "While it is on" }
@@ -208,6 +203,7 @@ Item {
         }
 
         WindowMotionStage {
+            full: true
             stageId: Features.hyprWindows ? "" : "windowMotion"
         }
     }

@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Io
-import Quickshell.Widgets
 import qs.modules.utils
 import qs.modules.settings
 import qs.modules.customComponents
@@ -18,31 +17,48 @@ Item {
     readonly property var greeterCfg: SettingsConfig.greeter ?? ({})
     readonly property string activeLayout: L.LockCatalog.normalize(root.cfg.layout)
     readonly property string activeGreeter: L.LockCatalog.normalize(root.greeterCfg.layout)
-    property bool greeterInstalled: false
+    property bool greeterInstalled: greeterFile.text().indexOf("greeter.qml") >= 0
     readonly property var clockFaces: [
-        { value: "off", label: "Off", icon: "block" },
-        { value: "display", label: "Display", icon: "content_cut" },
-        { value: "stencil", label: "Stencil", icon: "texture" },
-        { value: "matrix", label: "Matrix", icon: "grid_on" }
+        { value: "off", label: "Off" },
+        { value: "display", label: "Display" },
+        { value: "stencil", label: "Stencil" },
+        { value: "matrix", label: "Matrix" }
     ]
     readonly property string clockScreen: root.cfg.clockScreen ?? "display"
     readonly property var fieldStyles: [
-        { value: "split", label: "Split", icon: "splitscreen_right" },
-        { value: "classic", label: "Classic", icon: "password" }
+        { value: "split", label: "Split" },
+        { value: "classic", label: "Classic" }
     ]
-    readonly property var toggles: [
+    readonly property var parts: [
         { key: "showDate", icon: "calendar_today", label: "Date", blurb: "Day and full date under the clock" },
         { key: "showStatus", icon: "battery_full", label: "Status", blurb: "Weather, battery, network, notifications" },
         { key: "showMusic", icon: "music_note", label: "Music", blurb: "Now playing and transport controls" },
-        { key: "showPower", icon: "power_settings_new", label: "Power", blurb: "Sleep, restart and shut down" }
+        { key: "showPower", icon: "power_settings_new", label: "Power", blurb: "Sleep, restart and shut down" },
+        { key: "greeterAvatar", icon: "person", label: "Your picture", blurb: "Your profile picture next to your name" }
     ]
-    readonly property int shownCount: root.toggles.filter(t => root.cfg[t.key] ?? true).length
+    readonly property var lockParts: ["showDate", "showStatus", "showMusic", "showPower"]
+    readonly property var loginParts: ["showDate", "showPower", "greeterAvatar"]
 
     function patch(o) {
         const base = Object.assign({}, SettingsConfig.lockscreen)
         delete base.clockStyle
+        delete base.placement
         base.layout = L.LockCatalog.normalize(base.layout)
         SettingsConfig.lockscreen = Object.assign(base, o)
+    }
+
+    function pick(side, style) {
+        if (side === "lock")
+            root.patch({ layout: style })
+        else
+            SettingsConfig.greeter = Object.assign({}, SettingsConfig.greeter, { layout: style })
+    }
+
+    FileView {
+        id: greeterFile
+        path: "/etc/greetd/nebula-greeter.sh"
+        blockLoading: true
+        printErrors: false
     }
 
     Process {
@@ -53,63 +69,6 @@ Item {
             + "&& echo yes || echo no"]
         stdout: StdioCollector {
             onStreamFinished: root.greeterInstalled = text.trim() === "yes"
-        }
-    }
-
-    component PreviewCard: Rectangle {
-        Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-        id: card
-
-        property string layoutStyle: ""
-        property bool greeter: false
-        default property alias actions: actionRow.data
-        readonly property var entry: L.LockCatalog.entry(card.layoutStyle)
-
-        Layout.fillWidth: true
-        implicitHeight: cardCol.implicitHeight + 16
-        radius: 28
-        color: Colors.surfaceContainer
-
-        ColumnLayout {
-            id: cardCol
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.margins: 8
-            spacing: 10
-
-            ClippingRectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: width * 0.5625
-                radius: 20
-                color: "black"
-
-                L.LockPreview {
-                    anchors.fill: parent
-                    layoutStyle: card.layoutStyle
-                    greeter: card.greeter
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.leftMargin: 10
-                Layout.rightMargin: 4
-                Layout.bottomMargin: 4
-                spacing: 10
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-                    CustomText { content: card.entry.label; size: 16; weight: 700; customColor: Colors.primary }
-                    CustomText { Layout.fillWidth: true; content: card.entry.blurb; size: 12; elide: Text.ElideRight; customColor: Colors.outline }
-                }
-
-                RowLayout {
-                    id: actionRow
-                    spacing: 8
-                }
-            }
         }
     }
 
@@ -165,58 +124,76 @@ Item {
 
     readonly property var shortNames: ({ dim: "Dim", lock: "Lock", screenOff: "Screen off", suspend: "Suspend" })
 
-    component LockLine: Item {
-        id: line
-        property string icon: ""
-        property string title: ""
-        property string value: ""
-        property string target: ""
-        signal activated()
-        Layout.fillWidth: true
-        implicitHeight: 42
-
-        RippleEffect {
-            anchors.fill: parent
-            radius: 14
-            onClicked: {
-                if (line.target !== "")
-                    stageView.push(line.target)
-                line.activated()
-            }
-        }
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 8
-            anchors.rightMargin: 4
-            spacing: 12
-
-            MaterialIconSymbol { content: line.icon; iconSize: 20; fill: 1; customColor: Colors.primary }
-
-            CustomText {
-                Layout.fillWidth: true
-                content: line.title
-                size: 14
-                elide: Text.ElideRight
-            }
-
-            CustomText {
-                Layout.maximumWidth: 170
-                content: line.value
-                size: 13
-                elide: Text.ElideRight
-                customColor: Colors.outline
-            }
-
-            MaterialIconSymbol { content: "chevron_right"; iconSize: 20; customColor: Colors.outline }
-        }
-    }
-
     StageView {
         id: stageView
 
         StagePage {
+            id: front
             stageId: "front"
+
+            LockPickerCard {
+                id: picker
+                title: "Lock screen"
+                lockStyle: root.activeLayout
+                loginStyle: root.activeGreeter
+                login: root.greeterInstalled
+                flick: front.flickable
+                onPicked: (side, style) => root.pick(side, style)
+
+                LockShownRow {
+                    icon: "visibility"
+                    title: "Shown on it"
+                    parts: root.parts
+                    present: picker.side === "lock" ? root.lockParts : root.loginParts
+                    checked: key => root.cfg[key] ?? true
+                    onToggled: (key, on) => {
+                        const o = {}
+                        o[key] = on
+                        root.patch(o)
+                    }
+                }
+
+                Item {
+                    id: clockFold
+                    readonly property bool isCustomCard: true
+                    readonly property bool autoRadius: false
+                    readonly property bool stageDense: true
+                    readonly property bool stageCardBody: true
+                    property real fold: picker.side === "lock" ? 1 : 0
+                    Behavior on fold { SpatialAnim {} }
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.max(0, Math.round(clockRow.implicitHeight * clockFold.fold))
+                    visible: clockFold.fold > 0.01
+                    opacity: Math.max(0, Math.min(1, clockFold.fold))
+                    enabled: picker.side === "lock"
+                    clip: clockFold.fold < 0.999
+
+                    StageChoiceRow {
+                        id: clockRow
+                        width: parent.width
+                        autoRadius: false
+                        topRadius: 5
+                        bottomRadius: 5
+                        icon: "schedule"
+                        title: "Clock screen"
+                        subtitle: root.clockScreen === "off" ? "The lock screen shows straight away" : "A large clock first; any key brings up the lock screen"
+                        options: root.clockFaces
+                        current: root.clockScreen
+                        onPicked: v => root.patch({ clockScreen: v })
+                    }
+                }
+
+                StageChoiceRow {
+                    icon: "password"
+                    title: "Password field"
+                    subtitle: root.greeterInstalled ? "Used on both screens" : "How the password box looks while you type"
+                    options: root.fieldStyles
+                    current: root.cfg.field ?? "split"
+                    onPicked: v => root.patch({ field: v })
+                }
+            }
+
+            StageGap { slim: true }
 
             CustomCard {
                 autoRadius: false; topRadius: 28; bottomRadius: 28
@@ -230,13 +207,6 @@ Item {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 4
-
-                        CustomText {
-                            content: "WHEN YOU STEP AWAY"
-                            size: 11
-                            weight: 500
-                            customColor: Colors.outline
-                        }
 
                         CustomText {
                             Layout.fillWidth: true
@@ -477,258 +447,52 @@ Item {
                     }
                 }
 
-                Rectangle {
-                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                    id: lockCard
-                    Layout.fillWidth: true
-                    Layout.topMargin: 8
-                    implicitHeight: lockRow.implicitHeight + 24
-                    radius: 22
-                    color: Colors.surfaceContainer
-
-                    Rectangle {
-                        visible: root.on("lock")
-                        x: Math.max(18, Math.min(lockCard.width - 32, 10 + timeline.pos(root.minutes("lock")) - 7))
-                        y: -7
-                        width: 14
-                        height: 14
-                        radius: 3
-                        rotation: 45
-                        color: lockCard.color
-                    }
-
-                    RowLayout {
-                        id: lockRow
-                        x: 12
-                        y: 12
-                        width: parent.width - 24
-                        spacing: 14
-
-                        ClippingRectangle {
-                            Layout.preferredWidth: 236
-                            Layout.preferredHeight: 133
-                            radius: 16
-                            color: "black"
-
-                            Loader {
-                                id: previewLoader
-                                anchors.fill: parent
-                                active: false
-                                sourceComponent: L.LockPreview {
-                                    layoutStyle: root.activeLayout
-                                }
-
-                                Timer {
-                                    interval: 520
-                                    running: root.visible && !previewLoader.active
-                                    onTriggered: previewLoader.active = true
-                                }
-
-                                opacity: previewLoader.status === Loader.Ready ? 1 : 0
-                                Behavior on opacity { EffectsAnim { speed: "fast" } }
-                            }
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            Layout.alignment: Qt.AlignVCenter
-                            spacing: 0
-
-                            CustomText {
-                                Layout.leftMargin: 8
-                                Layout.bottomMargin: 4
-                                content: "THE LOCK SCREEN"
-                                size: 11
-                                weight: 500
-                                customColor: Colors.outline
-                            }
-
-                            LockLine {
-                                icon: "style"
-                                title: "Style"
-                                value: L.LockCatalog.entry(root.activeLayout).label
-                                onActivated: GlobalStates.lockSelectorOpen = true
-                            }
-
-                            LockLine {
-                                icon: "schedule"
-                                title: "Clock screen first"
-                                value: root.clockFaces.find(f => f.value === root.clockScreen)?.label ?? ""
-                                target: "clock"
-                            }
-
-                            LockLine {
-                                icon: "checklist"
-                                title: "Shows"
-                                value: (root.toggles.filter(t => root.cfg[t.key] ?? true).map(t => t.label).join(", ") || "Just the clock")
-                                    + " · " + ((root.fieldStyles.find(f => f.value === (root.cfg.field ?? "split"))?.label ?? "") + " password").trim()
-                                target: "elements"
-                            }
-                        }
-                    }
-                }
             }
 
-            StageHeading { text: "Each step" }
-
-            Repeater {
-                model: root.stages
-
-                StageRow {
-                    id: stepRow
-                    required property var modelData
-                    readonly property string key: stepRow.modelData.key
-                    icon: stepRow.modelData.icon
-                    tonal: stepRow.key === "lock" && root.on("lock")
-                    title: stepRow.modelData.title
-                    subtitle: !root.on(stepRow.key) ? stepRow.modelData.subtitle
-                        : "After " + root.minutes(stepRow.key) + " min"
-                            + (stepRow.key === "dim" ? " · down to " + (root.sleep.dimLevel ?? 10) + "% · any input restores it"
-                            : stepRow.key === "suspend" ? " · locks first" : "")
-                    target: stepRow.key
-
-                    CustomToogle {
-                        isToggleOn: root.on(stepRow.key)
-                        onToggled: state => root.patchSleep(stepRow.key + "Enabled", state)
-                    }
-                }
-            }
-
-            StageHeading { visible: root.greeterInstalled; text: "More" }
-
-            StageNavRow {
-                visible: root.greeterInstalled
-                icon: "login"
-                title: "Login screen"
-                subtitle: "Shown by greetd before you sign in"
-                value: L.LockCatalog.entry(root.activeGreeter).label
-                target: "login"
-            }
-        }
-
-        StageLazy {
-            stageId: "clock"
-
-            StagePage {
-                stageId: "clock"
-                title: "Clock screen"
-
-                StageNote {
-                    content: "A full-screen clock shows first. Any key, click or mouse movement brings up the lock screen; Esc on an empty password or 20 seconds idle goes back."
-                }
-
-                StageChoiceRow {
-                    title: "Clock"
-                    options: root.clockFaces
-                    current: root.clockScreen
-                    onPicked: v => root.patch({ clockScreen: v })
-                }
-            }
-        }
-
-        StageLazy {
-            stageId: "elements"
-
-            StagePage {
-                stageId: "elements"
-                title: "On the lock screen"
-
-                Repeater {
-                    model: root.toggles
-
-                    StageSwitchRow {
-                        required property var modelData
-                        icon: modelData.icon
-                        title: modelData.label
-                        subtitle: modelData.blurb
-                        checked: root.cfg[modelData.key] ?? true
-                        onToggled: on => {
-                            const o = {}
-                            o[modelData.key] = on
-                            root.patch(o)
-                        }
-                    }
-                }
-
-                StageChoiceRow {
-                    title: "Password field"
-                    options: root.fieldStyles
-                    current: root.cfg.field ?? "split"
-                    onPicked: v => root.patch({ field: v })
-                }
-            }
-        }
-
-        StageLazy {
-            stageId: "login"
-
-            StagePage {
-                stageId: "login"
-                title: "Login screen"
-
-                StageNote {
-                    content: "Shown by greetd before you sign in. It is a login screen only, so it has no music, weather, battery or network."
-                }
-
-                Loader {
-                    Layout.fillWidth: true
-                    active: root.greeterInstalled
-                    visible: active
-                    sourceComponent: PreviewCard {
-                        layoutStyle: root.activeGreeter
-                        greeter: true
-
-                        M3Button {
-                            icon: "style"
-                            label: "Choose style"
-                            onClicked: GlobalStates.lockSelectorOpen = true
-                        }
-                    }
-                }
-            }
-        }
-
-        Repeater {
-            model: root.stages
-
-            StagePage {
-                id: stagePage
-                required property var modelData
-                stageId: modelData.key
-                title: modelData.title
+            StageCard {
+                icon: "schedule"
+                title: "When you step away"
+                subtitle: "Minutes without any input"
 
                 StageSwitchRow {
-                    icon: stagePage.modelData.icon
-                    title: stagePage.modelData.title
-                    subtitle: stagePage.modelData.subtitle
-                    checked: root.on(stagePage.modelData.key)
-                    onToggled: on => root.patchSleep(stagePage.modelData.key + "Enabled", on)
+                    icon: "coffee"
+                    title: "Stay awake"
+                    subtitle: "Pauses all of these until you turn it off"
+                    checked: ServiceIdleInhibit.active
+                    onToggled: on => ServiceIdleInhibit.active = on
                 }
 
-                StageSliderRow {
-                    enabled: root.on(stagePage.modelData.key)
-                    opacity: enabled ? 1 : 0.5
-                    title: "After"
-                    subtitle: "Minutes without any input"
-                    from: 1
-                    to: 120
-                    step: 1
-                    current: root.minutes(stagePage.modelData.key)
-                    format: v => Math.round(v) + " min"
-                    onCommitted: v => root.patchSleep(stagePage.modelData.key + "Minutes", Math.round(v))
-                }
+                LockStepRow { stage: root.stages[0]; on: root.on(key); minutes: root.minutes(key); onChanged: (field, v) => root.patchSleep(key + field, v) }
 
-                StageSliderRow {
-                    visible: stagePage.modelData.key === "dim"
+                StageLevelRow {
+                    icon: "brightness_medium"
+                    dimmed: !root.on("dim")
                     title: "Dimmed brightness"
-                    subtitle: "Backlight while dimmed; avoid 0 on OLED screens"
+                    subtitle: "Avoid 0 on OLED screens"
                     from: 5
                     to: 100
                     step: 5
                     current: root.sleep.dimLevel ?? 10
                     format: v => Math.round(v) + "%"
                     onCommitted: v => root.patchSleep("dimLevel", Math.round(v))
+
+                    Item { Layout.preferredWidth: 52 }
                 }
+
+                LockStepRow { stage: root.stages[1]; on: root.on(key); minutes: root.minutes(key); onChanged: (field, v) => root.patchSleep(key + field, v) }
+                LockStepRow { stage: root.stages[2]; on: root.on(key); minutes: root.minutes(key); onChanged: (field, v) => root.patchSleep(key + field, v) }
+                LockStepRow { stage: root.stages[3]; on: root.on(key); minutes: root.minutes(key); onChanged: (field, v) => root.patchSleep(key + field, v) }
+            }
+
+            StageGap { slim: true }
+
+            StageChoiceRow {
+                icon: "energy_savings_leaf"
+                title: "Power mode"
+                subtitle: "Battery life against speed"
+                options: ServiceUPower.availableProfiles.map(p => ({ value: p.id, label: p.name }))
+                current: ServiceUPower.powerProfile
+                onPicked: v => ServiceUPower.setPowerProfile(v)
             }
         }
     }

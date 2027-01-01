@@ -242,14 +242,6 @@ ColumnLayout {
                     onClicked: root.set(stepper.side, stepper.value + 1)
                 }
             }
-
-            WheelHandler {
-                onWheel: event => {
-                    const d = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x
-                    if (d !== 0)
-                        root.set(stepper.side, stepper.value + (d > 0 ? 1 : -1))
-                }
-            }
         }
     }
 }

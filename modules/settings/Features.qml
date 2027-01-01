@@ -44,17 +44,18 @@ Singleton {
           description: "Find, download and read books in a reader panel",
           bar: [], widgets: [] },
         { id: "wordLens", name: "Word lens", icon: "dictionary", group: "Reading and sound", fresh: false,
+          brief: "Super + D gives the meaning of selected text",
           description: "Select text and press Super + D for its meaning, a better word, or an essay check",
           bar: [], widgets: ["showWordOfDay"] },
         { id: "reading", name: "Reading filter", icon: "eyeglasses", group: "Reading and sound", fresh: false,
           description: "Warm, sepia and e-ink screen filters for long reading",
-          bar: [], widgets: [] },
+          key: ["reading", "enabled"], instant: true, bar: [], widgets: [] },
         { id: "visualiser", name: "Music visualiser", icon: "graphic_eq", group: "Reading and sound", fresh: true,
           description: "Bars along the screen edge that move with your music",
           tool: "cava", pkg: "cava", key: ["general", "musicVisOn"], bar: [], widgets: [] },
         { id: "soundFx", name: "Sound effects", icon: "equalizer", group: "Reading and sound", fresh: false,
           description: "Equaliser and audio presets through EasyEffects",
-          tool: "easyeffects", pkg: "easyeffects", bar: [], widgets: [] },
+          tool: "easyeffects", pkg: "easyeffects", key: ["general", "soundFxOn"], instant: true, bar: [], widgets: [] },
         { id: "soundscape", name: "Soundscape", icon: "forest", group: "Reading and sound", fresh: false,
           description: "Background loops like rain and a café to mix while you work",
           tool: "mpv", pkg: "mpv", bar: ["soundscape"], widgets: [] },
@@ -76,6 +77,7 @@ Singleton {
           description: "Notes that tuck into the screen edge and slide out when you need them",
           bar: [], widgets: [] },
         { id: "genie", name: "Window motion", icon: "auto_awesome", group: "Desktop", fresh: false, optIn: true,
+          brief: "Windows open out of what you clicked. Loads a Hyprland plugin",
           description: "Windows open out of the dock icon or launcher result you clicked and close back into the dock, with matching workspace switches and window moves. Loads a Hyprland plugin",
           bar: [], widgets: [] }
     ]
@@ -122,7 +124,7 @@ Singleton {
                 const t = (SettingsConfig.hypr ?? {}).targets
                 out[f.id] = t === undefined || ((t[f.hypr] ?? {}).mode ?? "off") !== "off"
             } else if (f.key)
-                out[f.id] = (SettingsConfig[f.key[0]] ?? {})[f.key[1]] ?? true
+                out[f.id] = (SettingsConfig[f.key[0]] ?? {})[f.key[1]] ?? !f.instant
             else
                 out[f.id] = saved[f.id] ?? !f.optIn
         }
@@ -227,22 +229,29 @@ Singleton {
         for (const id in root.states)
             if (prev[id] && !root.states[id])
                 root._turnedOff(id)
+            else if (!prev[id] && root.states[id])
+                root._turnedOn(id)
+    }
+
+    readonly property var _clipWatch: ["wl-paste", "--watch", "cliphist", "store"]
+
+    function _turnedOn(id) {
+        if (id === "clipboard" && root.manageReload && !SettingsConfig.greeterMode)
+            Quickshell.execDetached(["sh", "-c", "pgrep -xf \"$*\" >/dev/null || exec \"$@\"", "sh"].concat(root._clipWatch))
     }
 
     function _turnedOff(id) {
-        if (!root.manageReload || root.byId[id]?.hypr)
+        if (!root.manageReload || root.byId[id]?.hypr || root.byId[id]?.instant)
             return
-        if (id === "reading" && (SettingsConfig.reading ?? {}).enabled)
-            SettingsConfig.reading = Object.assign({}, SettingsConfig.reading, { enabled: false })
-        if (id === "soundFx" && (SettingsConfig.general ?? {}).soundFxOn)
-            SettingsConfig.general = Object.assign({}, SettingsConfig.general, { soundFxOn: false })
+        if (id === "clipboard")
+            Quickshell.execDetached(["pkill", "-xf", root._clipWatch.join(" ")])
         if (id === "genie")
             Quickshell.execDetached([Quickshell.shellDir + "/plugins/HyprGenie/genie-ctl.sh", "unload"])
         root.reloadPending = true
         root._maybeReload()
     }
 
-    readonly property bool _settingsOpen: GlobalStates.settingsOpen
+    readonly property bool _settingsOpen: GlobalStates.settingsOpen || GlobalStates.quickSettingsPage >= 0
     on_SettingsOpenChanged: root._maybeReload()
 
     function _maybeReload() {
@@ -267,6 +276,10 @@ Singleton {
     function missingTool(id) {
         const f = root.byId[id]
         return !!(f && f.tool && root.toolsChecked && !root.installed[f.tool])
+    }
+
+    function needs(id) {
+        return root.missingTool(id) ? "Needs " + root.byId[id].pkg + " — install it to use this" : ""
     }
 
     Process {

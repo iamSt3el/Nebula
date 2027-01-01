@@ -17,6 +17,7 @@ Item {
     property bool showPeak: false
     property int  stepCount: 0
     property bool interactive: true
+    property bool wheelable: true
     property bool vertical: false
     property string icon: ""
     property bool iconAtEnd: false
@@ -296,7 +297,7 @@ Item {
 
         onWheel: wheel => {
             const d = wheel.angleDelta.y
-            if (d === 0) {
+            if (d === 0 || !root.wheelable) {
                 wheel.accepted = false
                 return
             }

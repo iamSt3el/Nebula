@@ -18,14 +18,16 @@ Item {
     readonly property var ready: root.layouts.filter(l => !!l.builtin)
     property string dir: ""
     property bool canUndo: false
-    property bool loaded: false
     property var pick: ["bar", "widgets", "panels", "lockscreen"]
     property string toast: ""
     property string busyId: ""
+    property string wantedId: ""
     property string armedDelete: ""
     property string selectedId: ""
     readonly property var current: root.layouts.find(l => !!l.current) ?? null
     readonly property var selected: root.layouts.find(l => l.id === root.selectedId) ?? null
+    readonly property bool edited: root.wantedId === "" && !!root.current && !root.current.builtin && !!root.current.modified
+    readonly property string prettyDir: root.dir.startsWith(Paths.home + "/") ? "~" + root.dir.slice(Paths.home.length) : root.dir
     readonly property string typedName: nameField.typed.trim()
     readonly property var clash: root.typedName === "" ? null : (root.saved.find(l => l.id === root.slug(root.typedName)) ?? null)
     readonly property var sectionMeta: [
@@ -77,13 +79,47 @@ Item {
                 page.refresh()
             } catch (x) {}
         })
-        if (!ok)
+        if (!ok) {
             root.busyId = ""
+            root.wantedId = ""
+        }
+    }
+
+    function inUse(l) {
+        return !!l && (root.wantedId !== "" ? root.wantedId === l.id : !!l.current)
+    }
+
+    function brief(l) {
+        if (!l)
+            return ""
+        if (l.builtin && l.about)
+            return l.about.split(":")[0]
+        const bits = []
+        const edges = (l.barSide ?? "").split(" + ").filter(e => e !== "")
+        if (edges.length > 0)
+            bits.push("Bar along the " + (edges.length > 1 ? edges.slice(0, -1).join(", ") + " and " : "") + edges[edges.length - 1])
+        if (l.widgets !== undefined)
+            bits.push(l.widgets === 0 ? "no widgets" : l.widgets === 1 ? "1 widget" : l.widgets + " widgets")
+        const line = bits.join(", ")
+        return line === "" ? root.status(l) : line.charAt(0).toUpperCase() + line.slice(1)
+    }
+
+    function openLayout(l, from) {
+        if (!l)
+            return
+        root.selectedId = l.id
+        stages.push("layout", from)
+    }
+
+    function pickFile() {
+        GlobalStates.fileDialogOpen = true
+        importPicker.open()
     }
 
     function apply(l) {
         const modified = !!l.current && !!l.modified
         root.busyId = l.id
+        root.wantedId = l.id
         root.runLayout(["load", l.id], (modified ? "Reverted to “" : "Applied “") + l.name + "”")
     }
 
@@ -155,7 +191,7 @@ Item {
                 } catch (e) {
                     root.layouts = []
                 }
-                root.loaded = true
+                root.wantedId = ""
             }
         }
     }
@@ -232,109 +268,98 @@ Item {
         StagePage {
             stageId: "front"
 
-            Toast {}
-
-            StageHero {
-                tone: root.current ? "primary" : "plain"
+            StageCard {
+                first: true
                 icon: "dashboard_customize"
-                title: root.current ? root.current.name : "No saved layout in use"
-                subtitle: root.current ? root.status(root.current) : "Save what you have now to come back to it any time"
+                title: "Saved layouts"
+                subtitle: root.toast !== "" ? root.toast
+                    : root.edited ? root.current.name + " is in use, edited since you saved it"
+                    : root.current && !root.current.builtin ? root.current.name + " is in use"
+                    : root.saved.length > 0 ? "None of these is in use" : "None yet"
 
-                M3Button {
-                    visible: !!root.current && !!root.current.modified
-                    icon: "save"
-                    label: "Update"
-                    onClicked: root.update(root.current)
+                controls: [
+                    M3Button {
+                        visible: root.edited
+                        variant: "tonal"
+                        icon: "undo"
+                        label: "Revert"
+                        onClicked: root.apply(root.current)
+                    },
+                    M3Button {
+                        visible: root.edited
+                        icon: "save"
+                        label: "Update"
+                        onClicked: root.update(root.current)
+                    }
+                ]
+
+                Repeater {
+                    model: root.saved.length
+
+                    LayoutRow {
+                        id: savedRow
+                        required property int index
+                        entry: root.saved[savedRow.index] ?? null
+                        subtitle: root.brief(savedRow.entry)
+                        on: root.inUse(savedRow.entry)
+                        onPicked: root.apply(savedRow.entry)
+                        onClicked: root.openLayout(savedRow.entry, savedRow)
+                    }
                 }
 
-                M3Button {
-                    visible: !!root.current && !!root.current.modified
-                    variant: "tonal"
-                    icon: "undo"
-                    label: "Revert"
-                    onClicked: root.apply(root.current)
-                }
+                StageRow {
+                    id: saveRow
+                    title: "Save what I have now"
+                    subtitle: "Name it, then experiment freely"
+                    target: "save"
+                    chevron: false
 
-                M3Button {
-                    visible: !root.current
-                    icon: "add"
-                    label: "Save as new"
-                    onClicked: stages.push("save")
+                    M3Button {
+                        variant: "tonal"
+                        icon: "add"
+                        label: "Save"
+                        onClicked: saveRow.activate()
+                    }
                 }
             }
 
+            StageCard {
+                visible: root.ready.length > 0
+                icon: "auto_awesome_mosaic"
+                title: "Ready-made"
+                subtitle: root.current && root.current.builtin ? root.current.name + " is in use"
+                    : root.ready.length === 1 ? "1 that comes with Nebula" : root.ready.length + " that come with Nebula"
+
+                Repeater {
+                    model: root.ready.length
+
+                    LayoutRow {
+                        id: readyRow
+                        required property int index
+                        entry: root.ready[readyRow.index] ?? null
+                        subtitle: root.brief(readyRow.entry)
+                        on: root.inUse(readyRow.entry)
+                        onPicked: root.apply(readyRow.entry)
+                        onClicked: root.openLayout(readyRow.entry, readyRow)
+                    }
+                }
+            }
+
+            StageGap { slim: true }
+
             StageRow {
                 visible: root.canUndo
-                Layout.topMargin: 8
-                tonal: true
                 icon: "history"
                 title: "Your previous layout was kept"
                 subtitle: "Go back to how things were before you loaded one"
 
                 M3Button {
+                    variant: "tonal"
                     icon: "undo"
                     label: "Undo"
                     onClicked: root.runLayout(["undo"], "Previous layout restored")
                 }
             }
-
-            StageHeading {
-                text: "Saved layouts"
-                aside: root.saved.length > 0 ? String(root.saved.length) : ""
-            }
-
-            StageNote {
-                visible: root.loaded && root.saved.length === 0
-                content: "No layouts yet. Save the one you have now, then experiment freely."
-            }
-
-            Repeater {
-                model: root.saved
-
-                StageNavRow {
-                    required property var modelData
-                    icon: "dashboard_customize"
-                    tonal: !!modelData.current
-                    title: modelData.name
-                    subtitle: root.status(modelData)
-                    onClicked: {
-                        root.selectedId = modelData.id
-                        stages.push("layout")
-                    }
-                }
-            }
-
-            StageHeading {
-                visible: root.ready.length > 0
-                text: "Ready-made"
-            }
-
-            Repeater {
-                model: root.ready
-
-                StageNavRow {
-                    required property var modelData
-                    icon: "auto_awesome_mosaic"
-                    tonal: !!modelData.current
-                    title: modelData.name
-                    subtitle: root.status(modelData)
-                    onClicked: {
-                        root.selectedId = modelData.id
-                        stages.push("layout")
-                    }
-                }
-            }
-
-            StageGap {}
-
-            StageNavRow {
-                icon: "add"
-                title: "Save what I have now"
-                subtitle: "Name it, then experiment freely"
-                target: "save"
-            }
-
-            StageHeading { text: "Switching" }
 
             StageSwitchRow {
                 icon: "animation"
@@ -344,27 +369,31 @@ Item {
                 onToggled: on => root.setMotion(on)
             }
 
-            StageNote {
-                content: "Super + Alt + ] and Super + Alt + [ step through your layouts."
-            }
-
-            StageHeading { text: "Files" }
-
-            StageNavRow {
+            StageRow {
                 icon: "upload_file"
-                title: "Import a Nebula layout"
+                title: "Import a layout"
                 subtitle: "A .json file someone shared"
-                onClicked: {
-                    GlobalStates.fileDialogOpen = true
-                    importPicker.open()
+                clickable: true
+                onClicked: root.pickFile()
+
+                M3Button {
+                    variant: "tonal"
+                    icon: "upload_file"
+                    label: "Choose file"
+                    onClicked: root.pickFile()
                 }
             }
 
             StageNavRow {
                 icon: "folder_open"
                 title: "Open the layouts folder"
-                subtitle: root.dir
+                subtitle: root.prettyDir
                 onClicked: Quickshell.execDetached(["xdg-open", root.dir])
+            }
+
+            StageNote {
+                icon: "keyboard"
+                keys: [{ keys: "SUPER + ALT + ]", text: "next layout" }, { keys: "SUPER + ALT + [", text: "previous" }]
             }
         }
 
@@ -401,6 +430,7 @@ Item {
 
                 StageNote {
                     visible: !!root.selected && !root.selected.current
+                    icon: "undo"
                     content: "Switching keeps what you have now as the undo point, so you can come back in one click."
                 }
 

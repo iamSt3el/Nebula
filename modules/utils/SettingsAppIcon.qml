@@ -11,10 +11,11 @@ Singleton {
 
     readonly property string template: Quickshell.shellDir + "/assets/applications/nebula-settings.svg"
     readonly property string installed: Paths.home + "/.local/share/icons/hicolor/scalable/apps/nebula-settings.svg"
-    readonly property string fill: String(Colors.primary).toLowerCase()
-    readonly property string core: String(Colors.tertiary).toLowerCase()
-    readonly property string key: (root.fill + root.core).replace(/#/g, "")
-    readonly property bool usable: /^[0-9a-f]{12}$/.test(root.key)
+    readonly property string plate: String(Colors.primaryFixedVariantText).toLowerCase()
+    readonly property string gear: String(Colors.primaryFixedDim).toLowerCase()
+    readonly property string moon: String(Colors.tertiaryFixedDim).toLowerCase()
+    readonly property string key: (root.plate + root.gear + root.moon).replace(/#/g, "")
+    readonly property bool usable: /^[0-9a-f]{18}$/.test(root.key)
 
     property string path: root.template
     property string pending: ""
@@ -27,7 +28,8 @@ Singleton {
         const t = tpl.text()
         if (t.indexOf("<svg") < 0)
             return ""
-        return t.replace(/#e8f5da/gi, root.fill).replace(/#ddf5fa/gi, root.core)
+        const tones = { "#205026": root.plate, "#9ed49d": root.gear, "#a1ced5": root.moon }
+        return t.replace(/#205026|#9ed49d|#a1ced5/gi, m => tones[m.toLowerCase()])
     }
 
     function write() {

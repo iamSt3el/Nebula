@@ -39,7 +39,8 @@ CustomCard {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 14
+        Layout.minimumHeight: 40
+        spacing: 12
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -50,6 +51,7 @@ CustomCard {
                 spacing: 8
                 CustomText { content: row.title; size: 14 }
                 HyprNewBadge { visible: row.isNew }
+                Item { Layout.fillWidth: true }
             }
 
             CustomText {
@@ -62,11 +64,10 @@ CustomCard {
             }
         }
 
-        Item { Layout.fillWidth: true }
-
         M3Slider {
             id: slider
-            Layout.preferredWidth: 210
+            wheelable: false
+            Layout.preferredWidth: 200
             Layout.preferredHeight: 30
             from: row.from
             to: row.to
@@ -79,19 +80,12 @@ CustomCard {
             onCommitted: v => ServiceHyprConfig.set(row.path, row.snap(v))
         }
 
-        Rectangle {
-            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-            Layout.preferredWidth: 64
-            Layout.preferredHeight: 34
-            radius: 10
-            color: Colors.surfaceContainerHighest
-
-            CustomText {
-                anchors.centerIn: parent
-                content: row.label(row.shown)
-                size: 13
-                weight: 600
-            }
+        CustomText {
+            Layout.preferredWidth: Math.max(54, implicitWidth)
+            content: row.label(row.shown)
+            size: 13
+            weight: 600
+            horizontalAlignment: Text.AlignRight
         }
     }
 }

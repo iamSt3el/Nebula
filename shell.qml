@@ -37,7 +37,6 @@ ShellRoot{
 
     DockServices{}
 
-    LockSelector{}
 
     Variants{
         model: Quickshell.screens

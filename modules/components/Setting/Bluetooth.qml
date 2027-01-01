@@ -176,7 +176,7 @@ Item {
         clickable: true
         value: root.batteryText(devRow.modelData)
         icon: ServiceBluetooth.deviceIcon(devRow.modelData?.icon)
-        tonal: devRow.modelData?.state === BluetoothDeviceState.Connected
+        chevron: true
         title: ServiceBluetooth.nameOf(devRow.modelData)
         subtitle: ServiceBluetooth.stateText(devRow.modelData)
         onClicked: root.open(devRow.modelData)
@@ -188,83 +188,69 @@ Item {
         StagePage {
             stageId: "front"
 
-            StageSwitchRow {
+            StageCard {
+                first: true
                 icon: root.powered ? "bluetooth" : "bluetooth_disabled"
                 title: "Bluetooth"
                 subtitle: !root.adapter ? "No adapter found"
-                    : root.powered ? "On · seen as " + root.computerName : "Off"
+                    : !root.powered ? "Off"
+                    : root.connected.length > 0 ? root.connected.map(d => ServiceBluetooth.nameOf(d)).join(", ") + " connected" : "On, nothing connected"
+                switchable: true
+                switchEnabled: root.adapter !== null
                 checked: root.powered
                 onToggled: on => {
                     if (root.adapter)
                         root.adapter.enabled = on
                 }
-            }
 
-            StageNavRow {
-                visible: root.powered
-                tonal: true
-                icon: "add"
-                title: "Pair new device"
-                subtitle: root.fresh.length > 0 ? root.fresh.length + " nearby right now" : "Headphones, keyboards, phones and more"
-                target: "pair"
-            }
+                Repeater {
+                    model: root.connected
+                    DeviceRow {}
+                }
 
-            StageHeading {
-                visible: root.connected.length > 0
-                text: "Connected"
-                aside: String(root.connected.length)
-            }
+                Repeater {
+                    model: root.paired
 
-            Repeater {
-                model: root.connected
-                DeviceRow {}
-            }
+                    DeviceRow {
+                        id: pairedRow
 
-            StageHeading {
-                visible: root.paired.length > 0
-                text: "Paired"
-                aside: String(root.paired.length)
-            }
-
-            Repeater {
-                model: root.paired
-
-                DeviceRow {
-                    id: pairedRow
-
-                    M3Button {
-                        variant: "text"
-                        label: ServiceBluetooth.busy(pairedRow.modelData) ? "…" : "Connect"
-                        onClicked: root.toggle(pairedRow.modelData)
+                        M3Button {
+                            variant: "tonal"
+                            label: ServiceBluetooth.busy(pairedRow.modelData) ? "…" : "Connect"
+                            onClicked: root.toggle(pairedRow.modelData)
+                        }
                     }
+                }
+
+                StageNavRow {
+                    icon: "add"
+                    title: "Pair new device"
+                    subtitle: root.fresh.length > 0 ? root.fresh.length + " nearby right now" : "Headphones, keyboards, phones and more"
+                    target: "pair"
                 }
             }
 
-            StageRow {
-                visible: root.powered && root.connected.length === 0 && root.paired.length === 0
-                icon: "bluetooth_searching"
-                title: "No devices yet"
-                subtitle: "Pair one to see it here"
-            }
-
-            StageHeading { text: "This computer" }
-
-            StageNavRow {
+            StageCard {
                 icon: "computer"
-                title: "Name"
-                subtitle: "What other devices see"
-                value: root.computerName
-                target: "name"
-            }
+                title: "This computer"
+                subtitle: root.address !== "" ? "Address " + root.address : "How other devices see it"
 
-            StageSwitchRow {
-                visible: root.powered
-                title: "Visible to nearby devices"
-                subtitle: "Turns itself off after a few minutes"
-                checked: root.adapter?.discoverable ?? false
-                onToggled: on => {
-                    if (root.adapter)
-                        root.adapter.discoverable = on
+                StageFieldRow {
+                    title: "Name"
+                    subtitle: "What other devices see"
+                    text: root.computerName
+                    onSubmitted: t => root.rename(t)
+                }
+
+                StageSwitchRow {
+                    visible: root.powered
+                    title: "Visible to nearby devices"
+                    subtitle: "Turns itself off after a few minutes"
+                    checked: root.adapter?.discoverable ?? false
+                    onToggled: on => {
+                        if (root.adapter)
+                            root.adapter.discoverable = on
+                    }
                 }
             }
         }
@@ -293,8 +279,9 @@ Item {
                     }
                 }
 
+                StageGap { slim: true }
+
                 StageFieldRow {
-                    icon: "edit"
                     title: "Name"
                     subtitle: "Only on this computer"
                     text: root.device?.name ?? ""
@@ -393,37 +380,15 @@ Item {
                     }
                 }
 
-                StageNote {
+                StageEmpty {
                     visible: root.fresh.length === 0
                     content: root.scanning ? "Nothing yet. Devices show up here as they are found." : "Nothing found. Check the device is in pairing mode and search again."
                 }
 
                 StageNote {
+                    icon: "keyboard"
                     content: "Keyboards may ask you to type a code on them, then press Enter."
                 }
-            }
-        }
-
-        StageLazy {
-            stageId: "name"
-
-            StagePage {
-                stageId: "name"
-                title: "Name"
-
-                StageNote {
-                    content: "This is the name your phone, headphones and other devices see when they look for this computer."
-                }
-
-                StageFieldRow {
-                    title: "Device name"
-                    text: root.computerName
-                    fieldWidth: 260
-                    onSubmitted: t => root.rename(t)
-                }
-
-                StageInfoRow { visible: root.address !== ""; title: "Address"; value: root.address }
-                StageInfoRow { title: "Adapter"; value: root.adapter?.adapterId ?? "" }
             }
         }
     }

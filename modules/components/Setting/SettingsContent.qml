@@ -21,7 +21,15 @@ Item {
 
     Connections {
         target: GlobalStates
-        function onSettingsPageChanged() { root.currentPage = GlobalStates.settingsPage }
+        function onSettingsPageChanged() {
+            const label = GlobalStates.settingsLabel
+            if (label !== "") {
+                GlobalStates.settingsLabel = ""
+                root.pendingJump = { page: GlobalStates.settingsPage, stage: "front", section: "", heading: "", label: label }
+                root.jumpTries = 0
+            }
+            root.currentPage = GlobalStates.settingsPage
+        }
 
         // This Item is built once inside the FloatingWindow and only toggled via `visible`,
         // so the page has to be (re)selected on each open rather than at construction.
@@ -238,6 +246,8 @@ Item {
             root.prefetchPage = -1
         root.pageItem = slot.item
         const sv = root.stageViewIn(slot.item, 0)
+        if (sv)
+            root.stageForJump(sv)
         if (sv && sv.riseIn(M3Motion.scaled(110))) {
             slot.opacity = 1
             slot.shift = 0
@@ -402,11 +412,13 @@ Item {
     property int pinnedSection: -1
 
     property bool indexWanted: false
+    onIndexWantedChanged: if (root.indexWanted && Features.hyprInput && !ServiceHyprConfig.optionsLoaded) ServiceHyprConfig.refresh()
     property var searchIndex: []
     property string query: ""
     property bool searchOpen: false
     property int resultIndex: 0
     property var pendingJump: null
+    property int jumpTries: 0
 
     property Item tipItem: null
     property string tipText: ""
@@ -428,18 +440,29 @@ Item {
             const names = [Settings.pages[p].name].concat(m ? [m.name] : [])
             const at = names.map(n => n.toLowerCase().indexOf(q)).filter(i => i >= 0).sort((a, b) => a - b)[0] ?? -1
             if (at >= 0)
-                out.push({ page: p, section: "", label: root.placeOf(p), isPage: true, rank: at === 0 ? 0 : 1 })
+                out.push({ page: p, stage: "front", section: "", heading: "", label: root.placeOf(p), isPage: true, rank: at === 0 ? 0 : 1 })
         }
+        const seen = {}
         for (let i = 0; i < root.searchIndex.length; i++) {
             const e = root.searchIndex[i]
-            if (!root.hyprPageOn(e.page))
-                continue
             const l = e.label.toLowerCase()
             const at = l.indexOf(q)
-            if (at < 0)
+            if (at < 0 || !root.hyprPageOn(e.page) || !e.needs.every(root.needMet))
                 continue
-            out.push({ page: e.page, section: e.section, label: e.label, isPage: false,
-                       rank: at === 0 ? 2 : (l.charAt(at - 1) === " " ? 3 : 4) })
+            const key = [e.page, e.label, e.section, e.heading].join("|")
+            if (seen[key])
+                continue
+            seen[key] = true
+            out.push({ page: e.page, stage: e.stage, section: e.section, heading: e.heading, label: e.label, isPage: false,
+                       rank: (at === 0 ? 2 : l.charAt(at - 1) === " " ? 3 : 4) + (e.stage === "front" ? 0 : 0.5) })
+        }
+        if (Features.list) {
+            for (const f of Features.list) {
+                const at = f.name.toLowerCase().indexOf(q)
+                if (at >= 0)
+                    out.push({ page: 20, stage: "front", section: "", heading: f.group ?? "", label: f.name, isPage: false,
+                               rank: at === 0 ? 2.7 : 4.7 })
+            }
         }
         out.sort((a, b) => a.rank - b.rank)
         return out.slice(0, 8)
@@ -555,6 +578,7 @@ Item {
             return
         scrollAnim.stop()
         root.pinnedSection = -1
+        scrollAnim.target = f
         scrollAnim.from = f.contentY
         scrollAnim.to = Math.max(0, Math.min(Math.max(0, f.contentHeight - f.height), y))
         scrollAnim.start()
@@ -569,83 +593,195 @@ Item {
         root.pinnedSection = i
     }
 
+    readonly property var searchExtras: ({
+        12: [["Dim the screen", "front", "When you step away"], ["Lock", "front", "When you step away"],
+             ["Screen off", "front", "When you step away"], ["Suspend", "front", "When you step away"],
+             ["Lock screen style", "front", "Lock screen"], ["Login screen", "front", "Lock screen"],
+             ["Your picture", "front", "Lock screen"],
+             ["Date", "front", "Lock screen"], ["Status", "front", "Lock screen"],
+             ["Music", "front", "Lock screen"], ["Power", "front", "Lock screen"]]
+    })
+
+    readonly property var searchSkips: ({ 4: ["join"], 5: ["dev"], 6: ["calendar"], 14: ["layout", "save"], 17: ["edit"] })
+
+    function needMet(n) {
+        const off = n.charAt(0) === "!"
+        const id = off ? n.slice(1) : n
+        const on = id === "touchpad" ? ServiceHyprConfig.hasTouchpad
+            : id === "wifiUp" ? ServiceNetwork.currentSSID !== ""
+            : id === "wiredUp" ? ServiceNetwork.connectionType === "ethernet"
+            : Features[id] !== false
+        return off ? !on : on
+    }
+
+    function needsOf(expr) {
+        if (expr.indexOf("||") >= 0 || expr.indexOf("?") >= 0)
+            return []
+        const out = []
+        for (const part of expr.split("&&")) {
+            const p = part.trim()
+            const m = /^(!?)Features\.(\w+)$/.exec(p)
+            if (m)
+                out.push(m[1] + m[2])
+            else if (p === "root.inputOn")
+                out.push("hyprInput")
+            else if (p === "root.bindsOn")
+                out.push("hyprBinds")
+            else if (p === "ServiceHyprConfig.hasTouchpad")
+                out.push("touchpad")
+        }
+        return out
+    }
+
     function indexPage(page, src) {
         const out = []
-        const lines = src.split("\n")
-        let section = ""
-        for (let i = 0; i < lines.length; i++) {
-            const ln = lines[i]
-            const m = ln.match(/content:\s*"([^"]+)"/)
+        const stack = [{ type: "", title: "", needs: [], stage: "", heading: "", order: 0 }]
+        let seg = ""
+        const prop = () => {
+            const top = stack[stack.length - 1]
+            const m = /^\s*(title|text|visible|stageId)\s*:\s*(.+?)\s*$/.exec(seg)
+            seg = ""
             if (!m)
-                continue
-            if (/size:\s*13\b/.test(ln) && ln.indexOf("Colors.primary") >= 0) {
-                section = m[1]
-                out.push({ page: page, section: "", label: m[1] })
-            } else if (/size:\s*14\b/.test(ln) && ln.indexOf("customColor") < 0) {
-                out.push({ page: page, section: section, label: m[1] })
+                return
+            const lit = /^"([^"]*)"$/.exec(m[2])
+            if (m[1] === "visible")
+                top.needs = root.needsOf(m[2])
+            else if (m[1] === "stageId" && lit)
+                top.stage = lit[1]
+            else if (lit && (m[1] === "title" || top.type === "StageHeading"))
+                top.title = lit[1]
+        }
+        const close = () => {
+            const b = stack.pop()
+            if (b.title === "")
+                return
+            const host = stack.slice().reverse().find(k => k.type === "StagePage" || k.type === "WindowMotionStage")
+            if (b.type === "StageHeading") {
+                if (host)
+                    host.heading = b.title
+                return
+            }
+            if (!/(Row|Card)$/.test(b.type))
+                return
+            const staged = stack.slice().reverse().find(k => k.stage !== "")
+            const card = stack.slice().reverse().find(k => /Card$/.test(k.type) && k.title !== "")
+            const stage = staged ? staged.stage : "front"
+            if ((root.searchSkips[page] ?? []).indexOf(stage) >= 0)
+                return
+            const live = page !== 4 ? [] : stage === "wifi" ? ["wifiUp"] : stage === "eth" ? ["wiredUp"] : []
+            const place = card ? card.title : stage !== "front" && host ? host.title : ""
+            out.push({ page: page, stage: stage, section: place === b.title ? "" : place, heading: card ? "" : host?.heading ?? "",
+                       label: b.title, needs: stack.reduce((all, k) => all.concat(k.needs), b.needs.concat(live)), order: b.order })
+        }
+        let order = 0
+        const tokens = src.match(/"(?:[^"\\\n]|\\.)*"|[{};\n]|[^"{};\n]+|"/g) ?? []
+        for (const t of tokens) {
+            if (t === "{") {
+                const m = /([A-Z]\w*)\s*$/.exec(seg)
+                stack.push({ type: m ? m[1] : "", title: "", needs: [], stage: "", heading: "", order: order++ })
+                seg = ""
+            } else if (t === "}") {
+                prop()
+                if (stack.length > 1)
+                    close()
+            } else if (t === ";" || t === "\n") {
+                prop()
+            } else {
+                seg += t
             }
         }
+        for (const x of root.searchExtras[page] ?? [])
+            out.push({ page: page, stage: x[1], section: x[2], heading: "", label: x[0], needs: [], order: order++ })
+        out.sort((a, b) => (a.stage === "front" ? 0 : 1) - (b.stage === "front" ? 0 : 1) || a.order - b.order)
         root.searchIndex = root.searchIndex.concat(out)
     }
 
     function openResult(r) {
         if (!r)
             return
-        root.pendingJump = r.isPage ? null : { label: r.label, section: r.section }
+        root.pendingJump = r.isPage ? null : r
+        root.jumpTries = 0
         root.searchOpen = false
         searchInput.text = ""
         searchInput.focus = false
-        if (root.currentPage !== r.page)
+        if (root.currentPage !== r.page) {
             root.currentPage = r.page
-        else
+        } else {
+            const sv = root.stageViewIn(root.pageItem, 0)
+            if (sv && root.stageForJump(sv))
+                sv.riseIn(0)
             rescanTimer.restart()
+        }
+    }
+
+    function stageForJump(sv) {
+        const want = root.pendingJump?.stage ?? ""
+        if (want === "" || want === sv.current)
+            return false
+        sv.show(want)
+        return true
+    }
+
+    function restingYOf(it, content) {
+        let y = 0
+        for (let a = it; a && a !== content; a = a.parent)
+            y += a.y
+        return y
+    }
+
+    function hostOf(it, content, test) {
+        for (let a = it; a && a !== content; a = a.parent)
+            if (test(a))
+                return a
+        return null
     }
 
     function performJump() {
-        const f = root.pageFlick
         const j = root.pendingJump
+        const sv = root.stageViewIn(root.pageItem, 0)
+        const pg = sv ? sv.activePage() : null
+        const f = pg ? pg.flickable : root.pageFlick
+        if (!j || root.incomingPage >= 0 || !f || (sv && sv.current !== j.stage)) {
+            if (j && root.jumpTries++ < 12)
+                rescanTimer.restart()
+            else
+                root.pendingJump = null
+            return
+        }
         root.pendingJump = null
-        if (!f || !j)
-            return
+        const content = f.contentItem
         const hits = []
-        root.collectLabels(f.contentItem, j.label, 0, hits)
-        if (hits.length === 0) {
-            for (let i = 0; i < root.sections.length; i++) {
-                if (root.sections[i].title === j.section) {
-                    root.openSection(i)
-                    break
-                }
-            }
+        root.collectLabels(content, j.label, 0, hits)
+        if (hits.length === 0)
             return
-        }
-        hits.sort((a, b) => root.contentYOf(a) - root.contentYOf(b))
+        hits.sort((a, b) => root.restingYOf(a, content) - root.restingYOf(b, content))
         let floor = -1
-        for (let i = 0; i < root.sections.length; i++) {
-            const s = root.sections[i]
-            if (j.section !== "" && s.title === j.section && s.item)
-                floor = root.contentYOf(s.item)
+        if (j.heading !== "") {
+            const heads = []
+            root.collectLabels(content, j.heading, 0, heads)
+            const head = heads.find(h => h.size === 13)
+            if (head)
+                floor = root.restingYOf(head, content)
         }
-        let target = hits[0]
-        for (let i = 0; i < hits.length; i++) {
-            if (root.contentYOf(hits[i]) >= floor) {
-                target = hits[i]
-                break
-            }
-        }
-        let card = target
-        for (let a = target.parent; a && a !== f.contentItem; a = a.parent) {
-            if (a.isCustomCard === true) {
-                card = a
-                break
-            }
-        }
-        const at = card.mapToItem(f.contentItem, 0, 0)
+        const under = h => j.section === "" || root.hostOf(h, content, a => a.isStageCard === true)?.title === j.section
+        const target = hits.find(h => under(h) && root.restingYOf(h, content) > floor)
+            ?? hits.find(h => root.restingYOf(h, content) > floor) ?? hits[0]
+        const family = root.hostOf(target, content, a => a.isStageCard === true)
+        const row = root.hostOf(target, content, a => a.isCustomCard === true)
+        const card = family && (!row || !family.open) ? family : row ?? target
         const grow = card === target ? 6 : 0
-        root.scrollTo(at.y - 70)
-        flashComponent.createObject(f.contentItem, {
-            x: at.x - grow, y: at.y - grow, width: card.width + 2 * grow, height: card.height + 2 * grow,
-            topLeftRadius: card.topRadius ?? 10, topRightRadius: card.topRadius ?? 10,
-            bottomLeftRadius: card.bottomRadius ?? 10, bottomRightRadius: card.bottomRadius ?? 10
+        const y = root.restingYOf(card, content)
+        const x = card.mapToItem(content, 0, 0).x
+        const radius = card.isStageCard ? card.radius : 10
+        scrollAnim.stop()
+        scrollAnim.target = f
+        scrollAnim.from = f.contentY
+        scrollAnim.to = Math.max(0, Math.min(Math.max(0, f.contentHeight - f.height), y - 70))
+        scrollAnim.start()
+        flashComponent.createObject(content, {
+            x: x - grow, y: y - grow, width: card.width + 2 * grow, height: card.height + 2 * grow,
+            topLeftRadius: card.topRadius ?? radius, topRightRadius: card.topRadius ?? radius,
+            bottomLeftRadius: card.bottomRadius ?? radius, bottomRightRadius: card.bottomRadius ?? radius
         })
     }
 
@@ -691,7 +827,6 @@ Item {
 
     EffectsAnim {
         id: scrollAnim
-        target: root.pageFlick
         property: "contentY"
         speed: "slow"
         onFinished: {
@@ -712,6 +847,16 @@ Item {
             path: modelData === "" ? "" : Quickshell.shellDir + "/modules/components/Setting/" + modelData + ".qml"
             onLoaded: root.indexPage(index, text())
         }
+    }
+
+    FileView {
+        path: root.indexWanted ? Quickshell.shellDir + "/modules/components/Setting/WindowMotionStage.qml" : ""
+        onLoaded: root.indexPage(Features.hyprWindows ? 16 : 20, text())
+    }
+
+    FileView {
+        path: root.indexWanted && Features.hyprWindows ? Quickshell.shellDir + "/modules/components/Setting/WindowMotionCard.qml" : ""
+        onLoaded: root.indexPage(16, text())
     }
 
     NumberAnimation {
@@ -1629,6 +1774,7 @@ Item {
                                         visible: !resultRow.modelData.isPage
                                         content: root.placeOf(resultRow.modelData.page)
                                                + (resultRow.modelData.section !== "" ? "  ›  " + resultRow.modelData.section : "")
+                                               + ((resultRow.modelData.heading ?? "") !== "" ? "  ›  " + resultRow.modelData.heading : "")
                                         size: 11
                                         weight: 500
                                         customColor: resultRow.current ? Colors.secondaryContainerText : Colors.outline

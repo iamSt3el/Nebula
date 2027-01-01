@@ -308,15 +308,15 @@ Singleton {
 
         const needle = root.term.toLowerCase()
         const matched = needle.length === 0 ? wins : wins.filter(t => {
-            return ((t.appId ?? "") + " " + (t.title ?? "")).toLowerCase().includes(needle)
+            return (ServiceApps.toplevelAppId(t) + " " + (t.title ?? "")).toLowerCase().includes(needle)
         })
 
         return matched.map((t, i) => ({
             key: "win-" + i + "-" + (t.appId ?? ""),
             title: (t.title && t.title.length > 0) ? t.title : t.appId,
-            subtitle: t.appId,
+            subtitle: ServiceApps.appLabel(ServiceApps.toplevelAppId(t)),
             glyph: "", symbol: "select_window",
-            iconName: t.appId,
+            iconName: ServiceApps.toplevelAppId(t),
             payload: t,
             action: "focus"
         }))

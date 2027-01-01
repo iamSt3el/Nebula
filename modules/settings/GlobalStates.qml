@@ -71,6 +71,19 @@ Singleton{
     property bool booksOpen: false
     property int  settingsPage: 0
     property string settingsStage: ""
+    property string settingsLabel: ""
+    property int settingsFrom: -1
+
+    function showSettings(page, stage, label, from) {
+        root.settingsFrom = from ?? -1
+        root.settingsLabel = label ?? ""
+        root.settingsStage = stage ?? ""
+        if (root.settingsPage === page)
+            root.settingsPageChanged()
+        else
+            root.settingsPage = page
+    }
+
     property int quickSettingsPage: -1
     property rect quickSettingsFrom: Qt.rect(0, 0, 0, 0)
     property string quickSettingsScreen: ""
@@ -190,12 +203,21 @@ Singleton{
     property var osdKinds: []
     property bool liveIsland: false
     property bool wallpaperOpen: false
-    property bool lockSelectorOpen: false
     property bool toolsWidgetOpen: false
     property bool fileDialogOpen: false
     property bool wallpaperShown: false
     property var wallJumpOrigin: null
     property int wallpaperMoves: 0
+    property var wallWindows: ({})
+
+    function setWallWindow(name, win) {
+        const m = Object.assign({}, root.wallWindows)
+        if (win)
+            m[name] = win
+        else
+            delete m[name]
+        root.wallWindows = m
+    }
     property var camFocus: ({})
 
     function setCamFocus(key, rect) {

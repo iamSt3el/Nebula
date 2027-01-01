@@ -497,7 +497,9 @@ Item {
             }
 
             StageNote {
-                content: "From a terminal: nebula update. It pulls the new version, refreshes packages and plugins, and restarts the shell."
+                icon: "terminal"
+                title: "Update from a terminal"
+                content: "Run nebula update. It pulls the new version, refreshes packages and plugins, and restarts the shell."
             }
         }
 
@@ -626,8 +628,7 @@ Item {
                     title: "Keyboard shortcuts"
                     subtitle: "Every shortcut, grouped"
                     onClicked: {
-                        GlobalStates.settingsStage = "shortcuts"
-                        GlobalStates.settingsPage = 17
+                        GlobalStates.showSettings(17, "shortcuts")
                     }
                 }
             }

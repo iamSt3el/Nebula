@@ -60,107 +60,152 @@ Item {
         return stream?.properties?.["application.name"] || stream?.name || "Unknown"
     }
 
-    readonly property string playingSummary: {
-        const list = ServicePipewire.playbacks
-        if (list.length === 0)
-            return "Nothing is playing"
-        return list.map(s => root.appName(s)).join(", ")
-    }
+    readonly property bool fxOn: Features.soundFx && ServiceSoundFx.enabled
+    readonly property string fxLine: Features.missingTool("soundFx") ? Features.needs("soundFx")
+        : !root.fxOn ? "Bass, warmth and clarity for everything you play"
+        : ServiceSoundFx.error !== "" ? ServiceSoundFx.error
+        : ServiceSoundFx.styleLabel + (ServiceSoundFx.bass !== 0 ? " · bass " + (ServiceSoundFx.bass > 0 ? "+" : "") + ServiceSoundFx.bass + " dB" : "")
 
     StageView {
         StagePage {
             stageId: "front"
 
-            StageSliderRow {
+            StageCard {
+                first: true
                 icon: "volume_up"
                 title: "Volume"
-                subtitle: ServicePipewire.sink?.description ?? "No output"
-                from: 0
-                to: 1
-                current: ServicePipewire.volume
-                format: v => Math.round(v * 100) + "%"
-                onMoved: v => ServicePipewire.setVolume(v)
+                subtitle: root.details(ServicePipewire.sink)
+
+                controls: SoundLevel {
+                    level: ServicePipewire.volume
+                    onMoved: v => ServicePipewire.setVolume(v)
+                }
+
+                SoundDeviceRow {
+                    title: "Output"
+                    devices: ServicePipewire.sinks
+                    selected: ServicePipewire.sink
+                    onChosen: node => ServicePipewire.setAudioSink(node)
+                }
             }
 
-            StageSliderRow {
+            StageCard {
                 icon: "mic"
                 title: "Microphone"
-                subtitle: ServicePipewire.source?.description ?? "No input"
-                from: 0
-                to: 1
-                current: ServicePipewire.micVolume
-                peak: inputPeak.peak
-                showPeak: true
-                format: v => Math.round(v * 100) + "%"
-                onMoved: v => ServicePipewire.setMicVolume(v)
+                subtitle: root.details(ServicePipewire.source)
+
+                controls: SoundLevel {
+                    level: ServicePipewire.micVolume
+                    peak: inputPeak.peak
+                    showPeak: true
+                    onMoved: v => ServicePipewire.setMicVolume(v)
+                }
+
+                SoundDeviceRow {
+                    title: "Input"
+                    devices: ServicePipewire.sources
+                    selected: ServicePipewire.source
+                    onChosen: node => ServicePipewire.setAudioSource(node)
+                }
             }
 
-            StageNavRow {
+            StageCard {
                 icon: "music_note"
-                tonal: ServicePipewire.playbacks.length > 0
                 title: "Playing now"
-                subtitle: root.playingSummary
-                value: ServicePipewire.playbacks.length > 0 ? String(ServicePipewire.playbacks.length) : ""
-                target: "apps"
+                subtitle: ServicePipewire.playbacks.length === 0 ? "Apps show up here with their own volume while they play sound"
+                    : ServicePipewire.playbacks.length === 1 ? "1 app" : ServicePipewire.playbacks.length + " apps, each with its own volume"
+
+                Repeater {
+                    model: ServicePipewire.playbacks
+
+                    StageLevelRow {
+                        required property var modelData
+                        icon: "graphic_eq"
+                        title: root.appName(modelData)
+                        subtitle: modelData.properties?.["media.name"] ?? ""
+                        from: 0
+                        to: 1
+                        current: modelData.audio?.volume ?? 0
+                        format: v => Math.round(v * 100) + "%"
+                        onMoved: v => ServicePipewire.setSinkVolume(modelData, v)
+                    }
+                }
             }
 
-            StageGap {}
-
-            StageNavRow {
-                icon: "speaker"
-                title: "Output"
-                subtitle: ServicePipewire.sink?.description ?? "No output"
-                value: ServicePipewire.sinks.length + (ServicePipewire.sinks.length === 1 ? " device" : " devices")
-                target: "output"
-            }
-
-            StageNavRow {
-                icon: "mic"
-                title: "Input"
-                subtitle: ServicePipewire.source?.description ?? "No input"
-                value: ServicePipewire.sources.length + (ServicePipewire.sources.length === 1 ? " device" : " devices")
-                target: "input"
-            }
-
-            StageGap {}
-
-            StageNavRow {
-                visible: Features.soundFx
+            StageCard {
                 icon: "equalizer"
-                tonal: Features.soundFx && ServiceSoundFx.enabled
                 title: "Sound effects"
-                subtitle: !(Features.soundFx && ServiceSoundFx.enabled) ? "Off" : ServiceSoundFx.styleLabel
-                    + (ServiceSoundFx.bass !== 0 ? " · bass " + (ServiceSoundFx.bass > 0 ? "+" : "") + ServiceSoundFx.bass + " dB" : "")
-                value: Features.soundFx && ServiceSoundFx.enabled ? "On" : ""
+                subtitle: root.fxLine
+                switchable: true
+                checked: root.fxOn
+                more: 3
                 target: "soundEffects"
+                onToggled: on => ServiceSoundFx.set({ soundFxOn: on })
+
+                StageChoiceRow {
+                    title: "Style"
+                    subtitle: "Bass boost adds weight, Warm softens, Clear vocals lifts voices"
+                    options: Features.soundFx ? ServiceSoundFx.styles : []
+                    current: Features.soundFx ? ServiceSoundFx.style : ""
+                    onPicked: v => ServiceSoundFx.set({ soundFxStyle: v })
+                }
             }
 
-            StageNavRow {
+            StageCard {
+                icon: "forest"
+                title: "Soundscape"
+                switchable: true
+                checked: Features.soundscape
+                onToggled: on => Features.set("soundscape", on)
+                subtitle: Features.missingTool("soundscape") ? Features.needs("soundscape")
+                    : !Features.soundscape || ServiceSoundscape.active.length === 0 ? "Rain, a fireplace, a café and more while you work"
+                    : (ServiceSoundscape.playing ? "Playing " : "Ready to play ") + ServiceSoundscape.summary
+                more: 9
+                target: Features.soundscape ? "soundscape" : ""
+
+                controls: M3IconButton {
+                    visible: Features.soundscape
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 32
+                    icon: Features.soundscape && ServiceSoundscape.playing ? "pause" : "play_arrow"
+                    iconSize: 20
+                    tip: Features.soundscape && ServiceSoundscape.playing ? "Pause" : "Play"
+                    onClicked: ServiceSoundscape.toggle()
+                }
+
+                StageLevelRow {
+                    title: "Volume"
+                    subtitle: "For the whole mix"
+                    from: 0
+                    to: 100
+                    step: 1
+                    current: Features.soundscape ? ServiceSoundscape.master : 0
+                    format: v => Math.round(v) + "%"
+                    onMoved: v => ServiceSoundscape.setMaster(v)
+                }
+
+                StageSwitchRow {
+                    title: "Quieter while music plays"
+                    subtitle: "Drops to a third when a song starts"
+                    checked: Features.soundscape && ServiceSoundscape.duckWithMusic
+                    onToggled: on => ServiceSoundscape.setDuck(on)
+                }
+            }
+
+            StageGap { slim: true }
+
+            StageRow {
                 icon: "touch_app"
-                tonal: ServiceTicks.enabled
                 title: "Step ticks"
-                subtitle: ServiceTicks.enabled ? ServiceTicks.soundLabel + " on " + ({ both: "volume and brightness", volume: "volume", brightness: "brightness" })[ServiceTicks.scope] : "Off"
-                value: ServiceTicks.enabled ? "On" : ""
+                subtitle: ServiceTicks.enabled ? ServiceTicks.soundLabel + " on " + ({ both: "volume and brightness", volume: "volume", brightness: "brightness" })[ServiceTicks.scope]
+                    : "A short click each time volume or brightness moves a step"
                 target: "ticks"
+
+                CustomToogle {
+                    isToggleOn: ServiceTicks.enabled
+                    onToggled: state => ServiceTicks.set({ tickOn: state })
+                }
             }
-        }
-
-        DevicePage {
-            stageId: "output"
-            title: "Output"
-            devices: ServicePipewire.sinks
-            selected: ServicePipewire.sink
-            icon: "speaker"
-            onChosen: node => ServicePipewire.setAudioSink(node)
-        }
-
-        DevicePage {
-            stageId: "input"
-            title: "Input"
-            devices: ServicePipewire.sources
-            selected: ServicePipewire.source
-            icon: "mic"
-            onChosen: node => ServicePipewire.setAudioSource(node)
         }
 
         StageLazy {
@@ -170,28 +215,20 @@ Item {
                 stageId: "soundEffects"
                 title: "Sound effects"
 
-                StageSwitchRow {
+                StageCard {
+                    first: true
                     icon: "equalizer"
                     title: "Sound effects"
-                    subtitle: ServiceSoundFx.error !== "" ? ServiceSoundFx.error : "Bass, warmth and clarity for everything you play"
-                    checked: ServiceSoundFx.enabled
+                    subtitle: root.fxLine
+                    switchable: true
+                    checked: root.fxOn
                     onToggled: on => ServiceSoundFx.set({ soundFxOn: on })
                 }
 
-                StageGap {}
+                StageGap { slim: true }
 
-                StageChoiceRow {
-                    enabled: ServiceSoundFx.enabled
-                    title: "Style"
-                    subtitle: "Bass boost adds weight, Warm softens, Clear vocals lifts voices, Late night evens out loud and quiet parts"
-                    options: ServiceSoundFx.styles
-                    current: ServiceSoundFx.style
-                    onPicked: v => ServiceSoundFx.set({ soundFxStyle: v })
-                }
-
-                StageSliderRow {
-                    enabled: ServiceSoundFx.enabled
-                    icon: "speaker"
+                StageLevelRow {
+                    locked: !ServiceSoundFx.enabled
                     title: "Bass"
                     subtitle: "Added on top of the style"
                     from: -6
@@ -202,9 +239,8 @@ Item {
                     onCommitted: v => ServiceSoundFx.set({ soundFxBass: Math.round(v) })
                 }
 
-                StageSliderRow {
-                    enabled: ServiceSoundFx.enabled
-                    icon: "graphic_eq"
+                StageLevelRow {
+                    locked: !ServiceSoundFx.enabled
                     title: "Treble"
                     subtitle: "Added on top of the style"
                     from: -6
@@ -215,10 +251,8 @@ Item {
                     onCommitted: v => ServiceSoundFx.set({ soundFxTreble: Math.round(v) })
                 }
 
-                StageGap {}
-
                 StageChoiceRow {
-                    enabled: ServiceSoundFx.enabled
+                    locked: !ServiceSoundFx.enabled
                     title: "Listening on"
                     subtitle: ServiceSoundFx.target === "auto" && ServiceSoundFx.detected !== ""
                         ? "Detected: " + ServiceSoundFx.detected + ". Speakers get harmonic bass instead of a deep boost they can't play."
@@ -233,7 +267,34 @@ Item {
                 }
 
                 StageNote {
+                    icon: "equalizer"
                     content: "Runs through EasyEffects in the background. A limiter at the end keeps boosts from distorting."
+                }
+            }
+        }
+
+        StageLazy {
+            stageId: "soundscape"
+
+            StagePage {
+                stageId: "soundscape"
+                title: "Soundscape"
+
+                Repeater {
+                    model: ServiceSoundscape.channels
+
+                    StageLevelRow {
+                        id: channelRow
+                        required property var modelData
+                        icon: channelRow.modelData.icon
+                        title: channelRow.modelData.name
+                        from: 0
+                        to: 100
+                        step: 1
+                        current: ServiceSoundscape.level(channelRow.modelData.key)
+                        format: v => v < 1 ? "Off" : Math.round(v) + "%"
+                        onMoved: v => ServiceSoundscape.setLevel(channelRow.modelData.key, v)
+                    }
                 }
             }
         }
@@ -245,18 +306,20 @@ Item {
                 stageId: "ticks"
                 title: "Step ticks"
 
-                StageSwitchRow {
+                StageCard {
+                    first: true
                     icon: "touch_app"
                     title: "Step ticks"
-                    subtitle: "Play a short click each time volume or brightness moves a step"
+                    subtitle: "A short click each time volume or brightness moves a step"
+                    switchable: true
                     checked: ServiceTicks.enabled
                     onToggled: on => ServiceTicks.set({ tickOn: on })
                 }
 
-                StageGap {}
+                StageGap { slim: true }
 
                 StageChoiceRow {
-                    enabled: ServiceTicks.enabled
+                    locked: !ServiceTicks.enabled
                     title: "Sound"
                     subtitle: "Picking one plays it once"
                     options: ServiceTicks.sounds
@@ -268,7 +331,7 @@ Item {
                 }
 
                 StageChoiceRow {
-                    enabled: ServiceTicks.enabled
+                    locked: !ServiceTicks.enabled
                     title: "Tick on"
                     subtitle: "Which changes make a sound"
                     options: [
@@ -281,7 +344,7 @@ Item {
                 }
 
                 StageChoiceRow {
-                    enabled: ServiceTicks.enabled
+                    locked: !ServiceTicks.enabled
                     title: "Pitch"
                     subtitle: "Rising pitch lets you hear the level without looking"
                     options: [
@@ -292,9 +355,8 @@ Item {
                     onPicked: v => ServiceTicks.set({ tickPitch: v })
                 }
 
-                StageSliderRow {
-                    enabled: ServiceTicks.enabled
-                    icon: "volume_down"
+                StageLevelRow {
+                    locked: !ServiceTicks.enabled
                     title: "Tick loudness"
                     subtitle: "Relative to your volume, which still applies on top"
                     from: 0
@@ -309,63 +371,10 @@ Item {
                 }
 
                 StageNote {
+                    icon: "library_music"
+                    title: "Where the sounds come from"
                     content: "Clicks from Kenney's CC0 interface packs and the KDE Ocean sound theme. Volume ticks play at the new volume, so they get louder as you turn it up."
                 }
-            }
-        }
-
-        StageLazy {
-            stageId: "apps"
-
-            StagePage {
-                stageId: "apps"
-                title: "Playing now"
-
-                StageNote {
-                    visible: ServicePipewire.playbacks.length === 0
-                    content: "Nothing is playing. Apps show up here with their own volume while they play sound."
-                }
-
-                Repeater {
-                    model: ServicePipewire.playbacks
-
-                    StageSliderRow {
-                        required property var modelData
-                        icon: "graphic_eq"
-                        title: root.appName(modelData)
-                        subtitle: modelData.properties?.["media.name"] ?? ""
-                        from: 0
-                        to: 1
-                        current: modelData.audio?.volume ?? 0
-                        format: v => Math.round(v * 100) + "%"
-                        onMoved: v => ServicePipewire.setSinkVolume(modelData, v)
-                    }
-                }
-            }
-        }
-    }
-
-    component DevicePage: StagePage {
-        id: devicePage
-
-        property var devices: []
-        property var selected: null
-        property string icon: ""
-        signal chosen(var node)
-
-        Repeater {
-            model: devicePage.devices
-
-            StageRow {
-                required property var modelData
-                readonly property bool current: modelData === devicePage.selected
-                icon: devicePage.icon
-                tonal: current
-                clickable: !current
-                title: modelData.description ?? modelData.name ?? ""
-                subtitle: root.details(modelData)
-                value: current ? "In use" : ""
-                onClicked: devicePage.chosen(modelData)
             }
         }
     }
