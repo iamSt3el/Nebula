@@ -42,6 +42,9 @@ Singleton {
     property string inverseSurfaceText: "#3f2b2d"
     property string inversePrimary: "#be003c"
 
+    property string primaryFixedDim: "#ffb2b8"
+    property string tertiaryFixedDim: "#ffb68f"
+
     property string surfaceDim: "#1f0f10"
     property string surfaceBright: "#493435"
     property string surfaceContainerLowest: "#190a0b"
@@ -177,7 +180,7 @@ Singleton {
     }
 
     property bool _primed: false
-    readonly property var _roles: ["primary", "primaryText", "primaryContainer", "primaryContainerText", "secondary", "secondaryText", "secondaryContainer", "secondaryContainerText", "tertiary", "tertiaryText", "tertiaryContainer", "tertiaryContainerText", "error", "errorText", "errorContainer", "errorContainerText", "surface", "surfaceText", "surfaceVariant", "surfaceVariantText", "outline", "outlineVariant", "shadow", "scrim", "inverseSurface", "inverseSurfaceText", "inversePrimary", "surfaceDim", "surfaceBright", "surfaceContainerLowest", "surfaceContainerLow", "surfaceContainer", "surfaceContainerHigh", "surfaceContainerHighest"]
+    readonly property var _roles: ["primary", "primaryText", "primaryContainer", "primaryContainerText", "secondary", "secondaryText", "secondaryContainer", "secondaryContainerText", "tertiary", "tertiaryText", "tertiaryContainer", "tertiaryContainerText", "error", "errorText", "errorContainer", "errorContainerText", "surface", "surfaceText", "surfaceVariant", "surfaceVariantText", "outline", "outlineVariant", "shadow", "scrim", "inverseSurface", "inverseSurfaceText", "inversePrimary", "primaryFixedDim", "tertiaryFixedDim", "surfaceDim", "surfaceBright", "surfaceContainerLowest", "surfaceContainerLow", "surfaceContainer", "surfaceContainerHigh", "surfaceContainerHighest"]
 
     function _differs(c) {
         for (const k of root._roles)

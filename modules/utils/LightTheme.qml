@@ -40,6 +40,9 @@ Item {
     property string inverseSurface: "#2b3133"
     property string inverseSurfaceText: "#ecf2f3"
     property string inversePrimary: "#82d3e0"
+
+    property string primaryFixedDim: "#82d3e0"
+    property string tertiaryFixedDim: "#bac6ea"
     
     property string surfaceDim: "#d5dbdc"
     property string surfaceBright: "#f5fafb"

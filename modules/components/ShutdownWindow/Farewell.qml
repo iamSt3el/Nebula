@@ -67,10 +67,12 @@ Scope {
             readonly property bool built: win.held || ServiceFarewell.phase >= 3
 
             readonly property real step: Motion.emph(Motion.seg(win.p, 0, 0.3))
-            readonly property real fall: Motion.accel(Motion.seg(win.p, 0.64, 0.96))
+            readonly property real fall: Motion.accel(Motion.seg(win.p, 0.62, 0.88))
             readonly property real k: 1 - 0.2 * win.step - 0.14 * win.fall
             readonly property real cardIn: Motion.emph(Motion.seg(win.p, 0.16, 0.34))
-            readonly property real cardOut: Motion.accel(Motion.seg(win.p, 0.8, 0.97))
+            readonly property real cardOut: Motion.accel(Motion.seg(win.p, 0.66, 0.8))
+            readonly property real textOut: Motion.seg(win.p, 0.63, 0.7)
+            readonly property real leave: Motion.emph(Motion.seg(win.p, 0.68, 0.9))
 
             Timer {
                 id: heldTimer
@@ -174,15 +176,16 @@ Scope {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 16
 
-                        CustomCircularLoader {
+                        Item {
                             anchors.verticalCenter: parent.verticalCenter
-                            size: 48
-                            trackWidth: 5
+                            width: 48
+                            height: 48
                         }
 
                         Column {
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 2
+                            opacity: 1 - win.textOut
 
                             CustomText {
                                 content: root.doing
@@ -199,6 +202,22 @@ Scope {
                         }
                     }
                 }
+            }
+
+            NebulaLogo {
+                readonly property real slotX: card.x + cardRow.x + 24
+
+                x: Motion.lerp(slotX, win.width / 2, win.leave) - width / 2
+                y: win.height / 2 + 14 * (1 - win.cardIn) - height / 2
+                width: 48 + 40 * win.leave
+                height: width
+                visible: card.visible || win.leave > 0
+                opacity: win.cardIn
+                recolours: false
+                color: Qt.tint(Colors.primary, Qt.alpha(Colors.primaryFixedDim, win.leave))
+                coreColor: Qt.tint(Colors.tertiary, Qt.alpha(Colors.tertiaryFixedDim, win.leave))
+                motion: win.p < 0.66 ? "spin" : "collapse"
+                progress: win.p < 0.66 ? Motion.seg(win.p, 0.16, 0.62) : Motion.seg(win.p, 0.66, 1)
             }
 
             Rectangle {

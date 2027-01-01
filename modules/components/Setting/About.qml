@@ -232,7 +232,7 @@ Item {
                     Timer {
                         interval: 160
                         running: true
-                        onTriggered: logo.play()
+                        onTriggered: logo.play("grow")
                     }
                 }
                 title: "Nebula " + root.version

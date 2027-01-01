@@ -2,7 +2,7 @@
 --bg:light-dark(#ffffff,#111318);--ink:light-dark(#1a1b20,#e3e2e9);--soft:light-dark(#5b5e69,#a9abb6);
 --card:light-dark(#f1f2f6,#1a1c22);--line:light-dark(#dcdde4,#2b2d35);
 --pri:light-dark(#525e7a,#bac6e6);--on:light-dark(#ffffff,#243048);--warn:light-dark(#8b4f80,#e0bcd8);
---lo:light-dark(#1a1c23,#dfe2f0);--lm:light-dark(#4c5877,#bac6e6);--li:light-dark(#5a5e6a,#c3c6d4);--lc:light-dark(#72556e,#e0bcd8)}
+--lm:light-dark(#4c5877,#bac6e6);--lc:light-dark(#72556e,#e0bcd8)}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:24px}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 Rubik,system-ui,sans-serif;overflow-x:clip}

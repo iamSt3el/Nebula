@@ -128,6 +128,8 @@ Rectangle {
         root.phase = "done"
     }
 
+    onPhaseChanged: if (root.phase === "done") logo.playAfter("done")
+
     radius: 28
     color: Colors.surface
     focus: true
@@ -193,9 +195,11 @@ Rectangle {
             spacing: 14
 
             NebulaLogo {
+                id: logo
                 Layout.preferredWidth: 34
                 Layout.preferredHeight: 34
-                color: Colors.primary
+                tonal: true
+                working: root.busy
             }
 
             CustomText {

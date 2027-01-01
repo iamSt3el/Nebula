@@ -28,6 +28,9 @@ Singleton {
     property double lastCheck: 0
     property string _notified: ""
     property bool _manual: false
+    property string _signalled: ""
+
+    signal found()
 
     readonly property bool available: root.repo && root.behind > 0
     readonly property string summary: root.checking ? "Checking GitHub…"
@@ -70,14 +73,22 @@ Singleton {
         root.latestVersion = s.latestVersion ?? ""
         root.error = s.error ?? ""
         root.changes = s.changes ?? []
+        if (root.available && (root._manual || (!root.dirty && root._wanted() && root.latest !== root._signalled))) {
+            root._signalled = root.latest
+            root.found()
+        }
         if (root.available && !root.dirty)
             root._maybeNotify()
+    }
+
+    function _wanted() {
+        return root.notifyOn && root.latest !== (SettingsConfig.general.updateSnoozed ?? "")
     }
 
     function _maybeNotify() {
         if (notifyProc.running || root.latest === root._notified)
             return
-        if (root._manual || !root.notifyOn || root.latest === (SettingsConfig.general.updateSnoozed ?? ""))
+        if (root._manual || !root._wanted())
             return
         root._notified = root.latest
         const n = root.behind

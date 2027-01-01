@@ -16,9 +16,8 @@ HOME = os.path.expanduser("~")
 LOGO_CACHE = os.path.join(HOME, ".cache/quickshell/fetch-logo")
 LOGO_ROWS = 6
 LOGO_BOX = (2, 2, 96, 96)
-LOGO_MS = 1800
+LOGO_MS = 1700
 LOGO_FRAMES = 40
-ARMS = ((40, -110, 3, 10), (27.5, 10, 3, 9), (15, 130, 2.6, 7.5))
 COLORS = os.path.join(HOME, ".cache/quickshell/colors.json")
 WEATHER = os.path.join(HOME, ".cache/quickshell/weather.json")
 WEATHER_MAX_AGE = 3 * 3600
@@ -26,8 +25,6 @@ GAP = 4
 
 FALLBACK = {
     "primary": "#ecc06c",
-    "primaryContainer": "#c09347",
-    "secondary": "#d8c4a0",
     "tertiary": "#b0cfa6",
     "surfaceText": "#eae1d7",
     "surfaceVariantText": "#d3c5b4",
@@ -101,61 +98,64 @@ def decel(x):
     return bezier(0.05, 0.7, 0.1, 1, x)
 
 
-def soft(x):
-    return bezier(0.4, 0, 0.2, 1, x)
+def cap(at, r, turn):
+    out = []
+    for i in range(1, 12):
+        t = turn - math.pi / 2 + math.pi * i / 12
+        out.append((at[0] + math.cos(t) * r, at[1] + math.sin(t) * r))
+    return out
 
 
-def std(x):
-    return bezier(0.2, 0, 0, 1, x)
+def outline(points):
+    return "M" + "L".join(f"{x:.2f} {y:.2f}" for x, y in points) + "Z"
 
 
-def arm_path(i, p):
-    r, a0, w0, w1 = ARMS[i]
-    a = 0.12 + 0.08 * (2 - i)
-    k = decel(seg(p, a, a + 0.5))
-    if k < 0.002:
-        return "", 0.0
-    ws = lerp(0.55, 1, decel(seg(p, a, a + 0.3)))
-    op = soft(seg(p, a, a + 0.07))
-    start = a0 - 42 * (1 - k)
-    n = 96
-    inner, outer = [], []
-    for j in range(n + 1):
-        u = j / n
-        rad = math.radians(start + 255 * k * u)
-        w = lerp(w0, w1, k * u) * ws / 2
-        c, s = math.cos(rad), math.sin(rad)
-        inner.append(f"{50 + (r - w) * c:.2f} {50 + (r - w) * s:.2f}")
-        outer.append(f"{50 + (r + w) * c:.2f} {50 + (r + w) * s:.2f}")
-    cap0 = w0 * ws / 2
-    cap1 = lerp(w0, w1, k) * ws / 2
-    d = "M" + "L".join(inner)
-    d += f"A{cap1:.2f} {cap1:.2f} 0 0 0 {outer[-1]}"
-    d += "L" + "L".join(reversed(outer[:-1]))
-    d += f"A{cap0:.2f} {cap0:.2f} 0 0 0 {inner[0]}Z"
-    return d, op
+def arm_path(side, grown):
+    if grown < 0.004:
+        return ""
+    n = max(6, math.ceil(44 * grown))
+    left, right, ends = [], [], []
+    for i in range(n + 1):
+        u = grown * i / n
+        a = math.radians(217 - 104 * u)
+        half = lerp(16, 10, u) / 2
+        x, y = math.cos(a), math.sin(a)
+        left.append((50 + side * (37 + half) * x, 50 + side * (37 + half) * y))
+        right.append((50 + side * (37 - half) * x, 50 + side * (37 - half) * y))
+        if i in (0, n):
+            heading = a - math.pi / 2 if side > 0 else a + math.pi / 2
+            ends.append(((50 + side * 37 * x, 50 + side * 37 * y), half, heading))
+    (start, w0, d0), (tip, w1, d1) = ends
+    return outline(left + cap(tip, w1, d1)[::-1] + right[::-1] + cap(start, w0, d0 + math.pi)[::-1])
+
+
+def bar_path(side, grown, gap):
+    if grown < 0.03:
+        return ""
+    d = math.radians(217) + (0 if side > 0 else math.pi)
+    half = 8 * min(1, grown * 3)
+    far = lerp(gap, 37, grown)
+    spread = math.asin(half / max(gap, half + 0.01))
+    points = []
+    for i in range(11):
+        a = d + lerp(spread, -spread, i / 10)
+        points.append((50 + math.cos(a) * gap, 50 + math.sin(a) * gap))
+    tip = (50 + math.cos(d) * far, 50 + math.sin(d) * far)
+    return outline(points + cap(tip, half, d))
 
 
 def logo_svg(p, tones, box):
     x, y, w, h = box
-    glow_t = seg(p, 0.06, 0.5)
-    glow_r = lerp(6, 22, decel(glow_t))
-    glow_op = 0.28 * (1 - std(glow_t)) if 0 < glow_t < 1 else 0
-    rot = -28 * (1 - decel(p))
-    sc = lerp(0.94, 1, decel(seg(p, 0, 0.85)))
-    core_r = 6.4 * lerp(0.2, 1, decel(seg(p, 0, 0.3)))
-    core_op = soft(seg(p, 0, 0.14))
-    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {w} {h}">']
-    if glow_op > 0:
-        parts.append(f'<circle cx="50" cy="50" r="{glow_r:.2f}" fill="{tones[1]}" fill-opacity="{glow_op:.3f}"/>')
-    parts.append(f'<g transform="rotate({rot:.2f} 50 50) translate(50 50) scale({sc:.4f}) translate(-50 -50)">')
-    for i in range(3):
-        d, op = arm_path(i, p)
+    core = decel(seg(p, 0, 0.3))
+    gap = lerp(11, 17, core)
+    grown = decel(seg(p, 0.1, 0.5))
+    arm = decel(seg(p, 0.26, 1))
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {w} {h}">',
+             f'<g fill="{tones[0]}" transform="rotate({-210 * (1 - decel(p)):.2f} 50 50)">']
+    for d in (bar_path(1, grown, gap), bar_path(-1, grown, gap), arm_path(1, arm), arm_path(-1, arm)):
         if d:
-            parts.append(f'<path d="{d}" fill="{tones[i]}" fill-opacity="{op:.3f}"/>')
-    if core_op > 0:
-        parts.append(f'<circle cx="50" cy="50" r="{core_r:.2f}" fill="{tones[3]}" fill-opacity="{core_op:.3f}"/>')
-    parts.append("</g></svg>")
+            parts.append(f'<path d="{d}"/>')
+    parts.append(f'</g><circle cx="50" cy="50" r="{11 * core:.2f}" fill="{tones[1]}"/></svg>')
     return "".join(parts)
 
 
@@ -196,9 +196,9 @@ def logo_image(hexes):
     hp = round(rows * ch)
     cols = math.ceil(hp * w / h / cw)
     wp = round(cols * cw)
-    tones = (hexes["primaryContainer"], hexes["primary"], hexes["secondary"], hexes["tertiary"])
+    tones = (hexes["primary"], hexes["tertiary"])
     key = hashlib.sha1(
-        f"spiral2{''.join(tones)}{wp}x{hp}{LOGO_FRAMES}".encode()).hexdigest()[:16]
+        f"galaxy{''.join(tones)}{wp}x{hp}{LOGO_FRAMES}".encode()).hexdigest()[:16]
     folder = os.path.join(LOGO_CACHE, key)
     if not os.path.isfile(os.path.join(folder, f"{LOGO_FRAMES - 1:02d}.png")):
         os.makedirs(LOGO_CACHE, exist_ok=True)

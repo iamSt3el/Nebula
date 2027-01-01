@@ -1,6 +1,7 @@
 import QtQuick
 import qs.modules.utils
 import qs.modules.settings
+import qs.modules.services
 import qs.modules.customComponents
 import qs.modules.components.LockScreen
 
@@ -88,13 +89,22 @@ Item {
     }
 
     NebulaLogo {
+        id: logo
         anchors.centerIn: parent
         visible: root.look !== "avatar"
         width: root.size
         height: root.size
         color: root.look === "filled" ? root.onTone : root.tone
-        rotation: root.hot ? -8 : 0
-        Behavior on rotation { SpatialAnim { speed: "fast" } }
+        coreColor: root.look === "filled" ? root.onTone : root.role === "tertiary" ? Colors.primary : Colors.tertiary
+        lightColor: root.look === "filled" ? Qt.tint(root.onTone, Qt.alpha(root.tone, 0.6)) : logo.coreColor
+        hot: root.hot
+    }
+
+    Connections {
+        target: ServiceUpdates
+        function onFound() {
+            logo.play("signal")
+        }
     }
 
     MouseArea {
@@ -103,7 +113,10 @@ Item {
         enabled: root.clickable
         hoverEnabled: true
         cursorShape: root.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor
-        onClicked: root.trigger()
+        onClicked: {
+            logo.play("turn")
+            root.trigger()
+        }
     }
 
     CustomToolTip {
