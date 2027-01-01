@@ -24,6 +24,15 @@ SetupPage {
         return "Nebula's look for " + (on.length > 1 ? on.slice(0, -1).join(", ") + " and " + on[on.length - 1] : on[0])
     }
 
+    readonly property string shortcuts: {
+        if (!root.setup.ownConfig)
+            return "Nebula's Hyprland config and shortcuts"
+        const basics = root.setup.basicsActive || root.setup.basics
+        const nebula = root.setup.keysActive || root.setup.keys
+        return basics && nebula ? "Basic and Nebula shortcuts next to yours" : basics ? "Basic shortcuts next to yours"
+            : nebula ? "Nebula's shortcuts next to yours" : "Only your own shortcuts"
+    }
+
     CustomText {
         id: title
         content: root.review ? (root.applied ? "This is what you have" : root.changed ? "What you get" : "What you have now") : root.ready ? "This is what you get" : "That's everything"
@@ -43,7 +52,7 @@ SetupPage {
             model: [
                 { what: "picture", icon: "image", text: root.pictureName },
                 { what: "shade", icon: root.setup.mode === "light" ? "light_mode" : "dark_mode", text: root.setup.mode === "light" ? "Light colours" : "Dark colours" },
-                { what: "keys", icon: "keyboard", text: !root.setup.ownConfig ? "Nebula's Hyprland config and shortcuts" : root.setup.keysActive || root.setup.keys ? "Nebula's shortcuts next to yours" : "Only your own shortcuts" },
+                { what: "keys", icon: "keyboard", text: root.shortcuts },
                 { what: "login", icon: "login", text: root.setup.login || root.setup.hasLogin ? "Nebula's login screen" : root.setup.otherDm ? root.setup.dmName + " stays your login screen" : "Your login stays as it is" },
                 { what: "terminal", icon: "terminal", text: root.terminal }
             ]

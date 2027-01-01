@@ -46,6 +46,11 @@ Item {
     property string hyprChoice: "keep"
     property bool keys: false
     property bool keysTouched: false
+    property bool basicsActive: false
+    property bool basics: false
+    property bool basicsTouched: false
+    property var basicRows: []
+    property int basicCount: 0
     property bool kitty: root.installMode
     property bool starship: root.installMode
     property bool greeter: root.installMode
@@ -82,11 +87,16 @@ Item {
         root.keys = on
     }
 
+    function setBasics(on) {
+        root.basicsTouched = true
+        root.basics = on
+    }
+
     function fileName(path) {
         return path.substring(path.lastIndexOf("/") + 1)
     }
 
-    readonly property bool keysOffered: root.installMode ? root.ownConfig : (root.hasLua && !root.keysActive)
+    readonly property bool addsKeys: root.ownConfig && ((root.keys && !root.keysActive) || (root.basics && !root.basicsActive))
 
     function updatePlan() {
         const out = []
@@ -119,9 +129,9 @@ Item {
             out.push({ id: "fonts", label: "Fonts", sub: "Rubik, Titan One, Google Sans Flex", groups: ["fonts"], secs: 20 })
             out.push({ id: "build", label: "Python and plugins", sub: "Nebula, screen recording, video wallpapers", groups: ["python", "plugins"], secs: 90 })
             out.push({ id: "system", label: "Command and services", sub: "nebula command, services, groups", groups: ["system"], secs: 15 })
-            out.push({ id: "hypr", label: "Hyprland files", sub: root.ownConfig ? "nebula/ and require lines" + (root.keys ? ", with shortcuts" : "") : "Starter config, yours backed up", groups: ["hypr"], secs: 2 })
-        } else if (root.keysOffered && root.keys) {
-            out.push({ id: "keys", label: "Nebula shortcuts", sub: "keybinds.lua and one require line", groups: ["keys"], secs: 2 })
+            out.push({ id: "hypr", label: "Hyprland files", sub: root.ownConfig ? "nebula/ and require lines" + (root.addsKeys ? ", with shortcuts" : "") : "Starter config, yours backed up", groups: ["hypr"], secs: 2 })
+        } else if (root.addsKeys) {
+            out.push({ id: "keys", label: "Shortcuts", sub: "Files in nebula/ and require lines", groups: ["keys"], secs: 2 })
         }
         const term = [root.kitty ? "kitty" : "", root.starship ? "Starship" : "", root.greeter ? "greeter" : ""].filter(t => t !== "")
         if (term.length > 0)
@@ -146,7 +156,7 @@ Item {
     readonly property var groupSecs: ({ sysupdate: 120, base: 5, packages: 175, fonts: 20, python: 30, plugins: 60, system: 15, hypr: 2, terminal: 2, login: 20, keys: 2, pull: 10, restart: 5, look: 10 })
     readonly property var lateGroups: ["hypr", "terminal", "login"]
     readonly property var firstGroups: root.runGroups.filter(g => root.lateGroups.indexOf(g) < 0)
-    readonly property bool asksKeys: root.ownConfig && !root.keysActive
+    readonly property bool asksKeys: root.ownConfig && (!root.keysActive || (!root.basicsActive && root.basicCount > 0))
     readonly property bool asksLogin: !root.hasLogin
     readonly property bool ownTerminal: root.hasKittyConf || root.hasStarship || root.hasGreeter
     readonly property bool terminalOn: root.kitty || root.starship || root.greeter
@@ -161,6 +171,7 @@ Item {
         return ["steps=" + root.runGroups.filter(g => root.lateGroups.indexOf(g) >= 0).join(","),
                 "hypr=" + (root.ownConfig ? "keep" : "starter"),
                 "keys=" + (root.keys ? 1 : 0),
+                "basics=" + (root.basics && root.ownConfig ? 1 : 0),
                 "kitty=" + (root.kitty ? 1 : 0),
                 "starship=" + (root.starship ? 1 : 0),
                 "greeter=" + (root.greeter ? 1 : 0)].join(" ")
@@ -198,9 +209,10 @@ Item {
     function runArgs() {
         if (root.updateMode)
             return ["--hypr", "keep", "--keys", root.keysActive ? "1" : "0",
-                    "--kitty", "0", "--starship", "0", "--greeter", "0"]
+                    "--basics", "0", "--kitty", "0", "--starship", "0", "--greeter", "0"]
         return ["--hypr", root.ownConfig ? "keep" : "starter",
                 "--keys", root.keys ? "1" : "0",
+                "--basics", root.basics && root.ownConfig ? "1" : "0",
                 "--kitty", root.kitty ? "1" : "0",
                 "--starship", root.starship ? "1" : "0",
                 "--greeter", root.greeter ? "1" : "0"]
@@ -318,6 +330,26 @@ Item {
                 root.keysActive = v.keys === "1"
                 root.passwordless = v.nopw === "1"
                 root.probed = true
+            }
+        }
+    }
+
+    Process {
+        running: !root.updateMode
+        command: [root.cli, "keys", "list", "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let d = {}
+                try {
+                    d = JSON.parse(text).basics ?? {}
+                } catch (e) {
+                    console.warn("[Setup] could not read the basic shortcuts")
+                }
+                root.basicRows = d.rows ?? []
+                root.basicCount = d.count ?? 0
+                root.basicsActive = !!d.on
+                if (root.installMode && !root.basicsTouched)
+                    root.basics = !root.basicsActive && root.basicCount > 0
             }
         }
     }

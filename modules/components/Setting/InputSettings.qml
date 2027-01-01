@@ -375,6 +375,39 @@ Item {
                 }
 
                 StageHeading {
+                    visible: root.bindsOn
+                    text: "Ready-made"
+                }
+
+                StageSwitchRow {
+                    id: basicSet
+                    readonly property var info: ServiceKeybinds.sets?.basics ?? null
+                    readonly property bool had: basicSet.info !== null && !basicSet.info.on && basicSet.info.count === 0
+                    visible: root.bindsOn
+                    locked: basicSet.info === null || basicSet.had || ServiceKeybinds.setsBusy
+                    title: "Basic shortcuts"
+                    subtitle: basicSet.had ? "You already have all of these in your own config"
+                        : "Open kitty, close windows, switch workspaces and more. Keys you already use are skipped"
+                    checked: basicSet.info?.on ?? false
+                    onToggled: on => ServiceKeybinds.useSet("basics", on)
+                    Component.onCompleted: ServiceKeybinds.checkSets()
+                }
+
+                StageSwitchRow {
+                    id: nebulaSet
+                    readonly property var info: ServiceKeybinds.sets?.nebula ?? null
+                    readonly property bool had: nebulaSet.info !== null && !nebulaSet.info.on && nebulaSet.info.have > 0
+                    visible: root.bindsOn
+                    locked: nebulaSet.info === null || nebulaSet.had || ServiceKeybinds.setsBusy
+                    title: "Nebula's shortcuts"
+                    subtitle: nebulaSet.had ? "You already have these in your own config"
+                        : nebulaSet.info !== null && !nebulaSet.info.on && nebulaSet.info.clash > 0 ? "You already use " + nebulaSet.info.clash + " of these keys, and those would do both things"
+                        : "Launcher, all windows, clipboard, wallpapers, settings and more"
+                    checked: nebulaSet.info?.on ?? false
+                    onToggled: on => ServiceKeybinds.useSet("nebula", on)
+                }
+
+                StageHeading {
                     text: "Keyboard"
                     aside: root.keyCount + (root.changed.length > 0 ? " · " + root.changed.length + " changed by you" : "")
                 }

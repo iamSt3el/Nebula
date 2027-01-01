@@ -113,6 +113,7 @@ The shell does its background work through one command, and you can use it too:
 ```bash
 nebula start                          # or stop, restart
 nebula setup                          # change the wallpaper, shortcuts, login or terminal look
+nebula keys add basics                # shortcuts for kitty, closing windows, workspaces and more
 nebula update                         # get the latest Nebula (check: only look)
 nebula wallpaper set ~/wallpaper/forest.png
 nebula scheme set --mode light        # or --variant vibrant

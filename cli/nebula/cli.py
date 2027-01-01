@@ -24,6 +24,7 @@ PASSTHROUGH = {
     "words":         ("nebula.words",         "grab|lookup TEXT|check [-]|say W|save W", "word lens: meanings, better words, essay checks"),
     "wiz":           ("nebula.wiz",          "serve|scan|state|set JSON [--ip IP]", "WiZ smart bulb on the local network"),
     "grub":          ("nebula.grub",          "build|preview|install [--dry-run]", "M3 GRUB theme from the current palette"),
+    "keys":          ("nebula.keys",          "list|add basics|nebula|remove basics|nebula", "shortcuts for windows and apps, and Nebula's own"),
     "hypr":          ("nebula.hypr",          "write|remove|status|retire-legacy", "Hyprland files the settings pages write"),
 }
 
@@ -55,6 +56,9 @@ Shell
   nebula stop | restart            stop or restart the shell
   nebula setup [--close]           open the setup window (look, shortcuts, login, terminal)
   nebula setup --update            open the setup window to update Nebula
+  nebula keys                      list the basic shortcuts and which of them you have
+  nebula keys add|remove basics    kitty, close window, workspaces and more, skipping keys you use
+  nebula keys add|remove nebula    Nebula's own shortcuts
   nebula update                    pull the latest Nebula from GitHub, refresh packages and plugins, restart
   nebula update check [--json]     see whether there is a newer Nebula on GitHub
   nebula greeter [enable|disable]  use Nebula's login screen with greetd, or go back

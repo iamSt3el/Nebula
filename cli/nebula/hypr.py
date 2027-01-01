@@ -81,10 +81,25 @@ def is_required(module: str) -> bool:
     return bool(pat.search(all_lua_text()))
 
 
-def ensure_require(module: str) -> bool:
+def drop_require(module: str) -> None:
+    line = re.compile(r"^[ \t]*require\s*\(?\s*[\"']" + re.escape(module) + r"[\"']\s*\)?[ \t]*\n?", re.M)
+    for path in HYPR.rglob("*.lua"):
+        try:
+            text = path.read_text()
+        except OSError:
+            continue
+        if line.search(text):
+            write_atomic(path, line.sub("", text))
+
+
+def ensure_require(module: str, before: str = "") -> bool:
     if is_required(module):
         return False
     text = MAIN.read_text() if MAIN.exists() else ""
+    later = re.search(r"^[ \t]*require\s*\(?\s*[\"']" + re.escape(before) + r"[\"']", text, re.M) if before else None
+    if later:
+        write_atomic(MAIN, text[:later.start()] + f'require("{module}")\n' + text[later.start():])
+        return True
     base = text.rstrip("\n")
     last = base.rsplit("\n", 1)[-1].strip() if base else ""
     sep = "" if not base else "\n" if last.startswith("require") else "\n\n"
@@ -129,7 +144,7 @@ def cmd_require(file: str) -> int:
     path = Path(os.path.expanduser(file))
     module = module_of(path)
     if module:
-        ensure_require(module)
+        ensure_require(module, before="nebula.binds" if module == "nebula.keybinds" else "")
     print(json.dumps(status(path)))
     return 0
 

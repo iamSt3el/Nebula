@@ -13,10 +13,11 @@ Singleton {
     readonly property var sources: {
         const out = [
             { file: "nebula", path: root.hyprDir + "/nebula/keybinds.lua" },
+            { file: "basics", path: root.hyprDir + "/nebula/basics.lua" },
             { file: "lua", path: root.hyprDir + "/lua/keybinds.lua" }
         ]
         const t = SettingsConfig.hypr?.targets?.binds
-        if (t && t.mode === "own" && t.file && t.file !== out[1].path)
+        if (t && t.mode === "own" && t.file && !out.some(s => s.path === t.file))
             out.push({ file: "own", path: t.file })
         return out
     }
@@ -107,6 +108,37 @@ Singleton {
     }
 
     readonly property int bindCount: root.entries.filter(e => !e.unset).length
+
+    property var sets: null
+    readonly property bool setsBusy: setter.running
+
+    function checkSets() {
+        if (!setter.running) {
+            setter.command = [Quickshell.shellDir + "/bin/nebula", "keys", "list", "--json"]
+            setter.running = true
+        }
+    }
+
+    function useSet(id, on) {
+        if (setter.running)
+            return
+        setter.command = [Quickshell.shellDir + "/bin/nebula", "keys", on ? "add" : "remove", id]
+        setter.running = true
+    }
+
+    Process {
+        id: setter
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.sets = JSON.parse(text)
+                } catch (e) {
+                    console.warn("[ServiceKeybinds] could not change the shortcuts")
+                }
+                root.reload()
+            }
+        }
+    }
 
     function reload() {
         for (var i = 0; i < readers.count; i++)
@@ -283,6 +315,11 @@ Singleton {
         [/hl\.dsp\.exit|dispatch 'hl\.dsp\.exit/, "Exit Hyprland", "logout", "End the Hyprland session"]
     ]
 
+    readonly property var commandNames: [
+        [/^xdg-open ~/, "Files", "folder", "Open your home folder"],
+        [/default-web-browser/, "Browser", "language", "Open your default browser"]
+    ]
+
     function _classify(key, disp, locals) {
         const g = disp.match(/global\s*\(\s*"quickshell:([^"]+)"/)
         if (g) {
@@ -301,6 +338,9 @@ Singleton {
         const e = disp.match(/exec_cmd\s*\(([\s\S]*)\)\s*$/)
         if (e) {
             const cmd = root._resolveExpr(e[1], locals, "")
+            const known = root.commandNames.find(c => c[0].test(cmd))
+            if (known)
+                return { group: "Apps", action: "", name: known[1], icon: known[2], desc: known[3] }
             const h = cmd.match(/^hyprctl\s+(?:dispatch\s+)?(\S+)/)
             const app = cmd.split(/\s+/)[0].split("/").pop().replace(/\.(sh|py)$/, "")
             const name = h ? (h[1] === "reload" ? "Reload Hyprland" : root._humanize(h[1])) : root._humanize(app)

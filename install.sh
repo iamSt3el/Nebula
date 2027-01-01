@@ -61,6 +61,7 @@ UPDATE=false
 W_STEPS=""
 W_HYPR=keep
 W_KEYS=0
+W_BASICS=0
 W_LATER=false
 T_KITTY=true
 T_STAR=true
@@ -77,6 +78,7 @@ while [[ $# -gt 0 ]]; do
     --steps)              W_STEPS=",$2,"; shift ;;
     --hypr)               W_HYPR="$2"; shift ;;
     --keys)               W_KEYS="$2"; shift ;;
+    --basics)             W_BASICS="$2"; shift ;;
     --later)              W_LATER=true ;;
     --kitty)              [[ $2 == 1 ]] && T_KITTY=true || T_KITTY=false; shift ;;
     --starship)           [[ $2 == 1 ]] && T_STAR=true || T_STAR=false; shift ;;
@@ -716,6 +718,7 @@ if $W_LATER; then
       steps)    W_STEPS="$W_STEPS${pair#*=}," ;;
       hypr)     W_HYPR="${pair#*=}" ;;
       keys)     W_KEYS="${pair#*=}" ;;
+      basics)   W_BASICS="${pair#*=}" ;;
       kitty)    [[ ${pair#*=} == 1 ]] && T_KITTY=true || T_KITTY=false ;;
       starship) [[ ${pair#*=} == 1 ]] && T_STAR=true || T_STAR=false ;;
       greeter)  [[ ${pair#*=} == 1 ]] && T_GREET=true || T_GREET=false ;;
@@ -773,6 +776,14 @@ for name in "${HYPR_FILES[@]}"; do
   "$INSTALL_DIR/bin/nebula" hypr require "$HYPR_DIR/nebula/$name.lua" >/dev/null || warn "Could not add $name.lua to hyprland.lua"
 done
 $NEBULA_KEYS || info "Nebula's shortcuts were not added, so they can't clash with yours. Add them yourself from $HYPR_DIR/nebula/keybinds.lua if you want them."
+if $HYPR_OWN && $ask && [[ ! -f "$HYPR_DIR/nebula/basics.lua" ]]; then
+  echo -e "  Add basic shortcuts (kitty, close window, workspaces and more) on keys you don't use yet? [Y/n]"
+  read -rp "   ❯ " bk
+  [[ "${bk,,}" == n* ]] || W_BASICS=1
+fi
+if $HYPR_OWN && [[ $W_BASICS == 1 ]]; then
+  "$INSTALL_DIR/bin/nebula" keys add basics >/dev/null && ok "Basic shortcuts added, none of yours were changed" || warn "Basic shortcuts were not added. Try: $NEBULA_CMD keys add basics"
+fi
 if $HYPR_OWN; then
   ok "nebula/ → $HYPR_DIR (your hyprland.lua now requires it)"
 else
@@ -783,10 +794,13 @@ fi
 
 if want keys; then
   group keys
-  step "Nebula shortcuts"
-  mkdir -p "$HYPR_DIR/nebula"
-  [[ -f "$HYPR_DIR/nebula/keybinds.lua" ]] || cp "$INSTALL_DIR/config/hypr/nebula/keybinds.lua" "$HYPR_DIR/nebula/"
-  v "$INSTALL_DIR/bin/nebula" hypr require "$HYPR_DIR/nebula/keybinds.lua" && ok "Shortcuts added to hyprland.lua"
+  step "Shortcuts"
+  if [[ $W_KEYS == 1 ]]; then
+    v "$INSTALL_DIR/bin/nebula" keys add nebula && ok "Nebula's shortcuts added to hyprland.lua"
+  fi
+  if [[ $W_BASICS == 1 ]]; then
+    v "$INSTALL_DIR/bin/nebula" keys add basics && ok "Basic shortcuts added to hyprland.lua"
+  fi
 fi
 
 # ── terminal: kitty, starship, fastfetch greeter ─────────────────────────────
