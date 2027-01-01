@@ -347,7 +347,32 @@ Item {
                 stageId: "shortcuts"
                 title: "Shortcuts"
 
-                HyprTargetRow { area: "binds"; visible: root.bindsOn }
+                StageDropdownRow {
+                    id: setRow
+
+                    readonly property var info: ServiceKeybinds.setInfo
+                    readonly property var modes: ({ nebula: "Nebula's only", both: "Both", mine: "Only mine" })
+                    readonly property string mode: setRow.info?.mode ?? ""
+
+                    function keyList(keys) {
+                        return keys.slice(0, 3).map(k => ServiceKeybinds.pretty(k)).join(", ") + (keys.length > 3 ? " and " + (keys.length - 3) + " more" : "")
+                    }
+
+                    visible: root.bindsOn
+                    locked: setRow.info === null || ServiceKeybinds.setBusy
+                    icon: "keyboard"
+                    title: "Shortcuts to use"
+                    subtitle: setRow.mode === "nebula" ? "The ones in your Hyprland config are paused, not deleted"
+                        : setRow.mode === "both" ? (setRow.info.doubles.length > 0 ? setRow.keyList(setRow.info.doubles) + (setRow.info.doubles.length === 1 ? " does" : " do") + " two things, yours and Nebula's"
+                            : setRow.info.left.length > 0 ? "Nebula leaves " + setRow.keyList(setRow.info.left) + " to you" : "Yours, with Nebula's on keys you don't use")
+                        : (setRow.info?.have ?? 0) > 0 ? "Your Hyprland config already has Nebula's shortcuts" : "The ones in your Hyprland config"
+                    options: Object.values(setRow.modes)
+                    current: setRow.modes[setRow.mode] ?? ""
+                    onPicked: name => ServiceKeybinds.useSet(Object.keys(setRow.modes).find(m => setRow.modes[m] === name))
+                    Component.onCompleted: ServiceKeybinds.checkSet()
+                }
+
+                HyprTargetRow { area: "binds"; visible: root.bindsOn; fixed: ServiceKeybinds.paused }
 
                 StageFieldRow {
                     visible: root.bindsOn
@@ -372,54 +397,6 @@ Item {
                         required property var modelData
                         entry: modelData
                     }
-                }
-
-                StageHeading {
-                    visible: root.bindsOn
-                    text: "Ready-made"
-                }
-
-                StageSwitchRow {
-                    id: basicSet
-                    readonly property var info: ServiceKeybinds.sets?.basics ?? null
-                    readonly property bool had: basicSet.info !== null && !basicSet.info.on && basicSet.info.count === 0
-                    visible: root.bindsOn
-                    locked: basicSet.info === null || basicSet.had || ServiceKeybinds.setsBusy
-                    title: "Basic shortcuts"
-                    subtitle: basicSet.had ? "You already have all of these in your own config"
-                        : "Open kitty, close windows, switch workspaces and more. Keys you already use are skipped"
-                    checked: basicSet.info?.on ?? false
-                    onToggled: on => ServiceKeybinds.useSet("basics", on)
-                    Component.onCompleted: ServiceKeybinds.checkSets()
-                }
-
-                StageSwitchRow {
-                    id: nebulaSet
-                    readonly property var info: ServiceKeybinds.sets?.nebula ?? null
-                    readonly property bool had: nebulaSet.info !== null && !nebulaSet.info.on && nebulaSet.info.have > 0
-                    visible: root.bindsOn
-                    locked: nebulaSet.info === null || nebulaSet.had || ServiceKeybinds.setsBusy
-                    title: "Nebula's shortcuts"
-                    subtitle: nebulaSet.had ? "You already have these in your own config"
-                        : nebulaSet.info !== null && !nebulaSet.info.on && nebulaSet.info.clash > 0 ? "Takes over " + (nebulaSet.info.clash === 1 ? "a key" : nebulaSet.info.clash + " keys") + " you use now. Yours come back when you turn this off"
-                        : "Launcher, all windows, clipboard, wallpapers, settings and more"
-                    checked: nebulaSet.info?.on ?? false
-                    onToggled: on => ServiceKeybinds.useSet("nebula", on)
-                }
-
-                StageSwitchRow {
-                    id: firstSet
-                    readonly property var info: ServiceKeybinds.sets?.nebula ?? null
-                    readonly property var shared: firstSet.info?.shared ?? []
-                    readonly property string names: firstSet.shared.slice(0, 3).map(k => ServiceKeybinds.pretty(k)).join(", ")
-                        + (firstSet.shared.length > 3 ? " and " + (firstSet.shared.length - 3) + " more" : "")
-                    visible: root.bindsOn && (firstSet.info?.on ?? false) && firstSet.shared.length > 0
-                    locked: ServiceKeybinds.setsBusy
-                    title: "Nebula first on shared keys"
-                    subtitle: firstSet.checked ? "Your own shortcuts on " + firstSet.names + " are paused"
-                        : firstSet.names + (firstSet.shared.length === 1 ? " does" : " do") + " two things, yours and Nebula's"
-                    checked: firstSet.info?.first ?? false
-                    onToggled: on => ServiceKeybinds.useSet("first", on)
                 }
 
                 StageHeading {

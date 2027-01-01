@@ -27,10 +27,11 @@ SetupPage {
     readonly property string shortcuts: {
         if (!root.setup.ownConfig)
             return "Nebula's Hyprland config and shortcuts"
-        const basics = root.setup.basicsActive || root.setup.basics
-        const nebula = root.setup.keysActive || root.setup.keys
-        return basics && nebula ? "Basic and Nebula shortcuts next to yours" : basics ? "Basic shortcuts next to yours"
-            : nebula ? "Nebula's shortcuts next to yours" : "Only your own shortcuts"
+        if (root.setup.keys === "nebula")
+            return "Nebula's shortcuts, yours are paused"
+        if (root.setup.keys === "both")
+            return "Your shortcuts and Nebula's"
+        return root.setup.keysInConfig ? "Your own shortcuts" : "Only your own shortcuts"
     }
 
     CustomText {

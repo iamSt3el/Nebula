@@ -31,6 +31,17 @@ step()   {
 banner() { echo -e "${BOLD}${CYAN}$*${RESET}"; }
 die()    { $WIZARD_RUN && echo "@@die $*"; echo -e "\n  ${RED}${BOLD}✗ FATAL${RESET}  ${RED}$*${RESET}\n" >&2; exit 1; }
 has()    { command -v "$1" &>/dev/null; }
+use_keys() {
+  if ! "$INSTALL_DIR/bin/nebula" keys use "$W_KEYS" >/dev/null; then
+    warn "The shortcuts were not changed. Try: $NEBULA_CMD keys use $W_KEYS"
+    return 0
+  fi
+  case "$W_KEYS" in
+    nebula) ok "Nebula's shortcuts, the ones in your config are paused" ;;
+    both)   ok "Your shortcuts, with Nebula's on keys you don't use" ;;
+    mine)   ok "Only your own shortcuts" ;;
+  esac
+}
 
 PRELOADS=()
 for lib in ${LD_PRELOAD//:/ }; do [[ $lib == *tcmalloc* ]] || PRELOADS+=("$lib"); done
@@ -64,8 +75,7 @@ NO_WIZARD=false
 UPDATE=false
 W_STEPS=""
 W_HYPR=keep
-W_KEYS=0
-W_BASICS=0
+W_KEYS=""
 W_LATER=false
 T_KITTY=true
 T_STAR=true
@@ -82,7 +92,7 @@ while [[ $# -gt 0 ]]; do
     --steps)              W_STEPS=",$2,"; shift ;;
     --hypr)               W_HYPR="$2"; shift ;;
     --keys)               W_KEYS="$2"; shift ;;
-    --basics)             W_BASICS="$2"; shift ;;
+    --basics)             shift ;;
     --later)              W_LATER=true ;;
     --kitty)              [[ $2 == 1 ]] && T_KITTY=true || T_KITTY=false; shift ;;
     --starship)           [[ $2 == 1 ]] && T_STAR=true || T_STAR=false; shift ;;
@@ -722,7 +732,6 @@ if $W_LATER; then
       steps)    W_STEPS="$W_STEPS${pair#*=}," ;;
       hypr)     W_HYPR="${pair#*=}" ;;
       keys)     W_KEYS="${pair#*=}" ;;
-      basics)   W_BASICS="${pair#*=}" ;;
       kitty)    [[ ${pair#*=} == 1 ]] && T_KITTY=true || T_KITTY=false ;;
       starship) [[ ${pair#*=} == 1 ]] && T_STAR=true || T_STAR=false ;;
       greeter)  [[ ${pair#*=} == 1 ]] && T_GREET=true || T_GREET=false ;;
@@ -759,14 +768,17 @@ else
 fi
 
 mkdir -p "$HYPR_DIR/nebula"
-NEBULA_KEYS=true
-if $HYPR_OWN && ! "$INSTALL_DIR/bin/nebula" hypr status "$HYPR_DIR/nebula/keybinds.lua" 2>/dev/null | grep -q '"required": true'; then
-  NEBULA_KEYS=false
+KEYS_FILE="$HYPR_DIR/nebula/keybinds.lua"
+KEYS_ON=true
+if $HYPR_OWN && ! "$INSTALL_DIR/bin/nebula" hypr status "$KEYS_FILE" 2>/dev/null | grep -q '"required": true'; then
+  KEYS_ON=false
 fi
-$WIZARD_RUN && $HYPR_OWN && [[ $W_KEYS == 1 ]] && NEBULA_KEYS=true
 for f in "$INSTALL_DIR/config/hypr/nebula/"*.lua; do
   name="$(basename "$f")"
-  [[ "$name" == "keybinds.lua" ]] && ! $NEBULA_KEYS && continue
+  if [[ "$name" == "keybinds.lua" ]]; then
+    $KEYS_ON || continue
+    head -n 1 "$KEYS_FILE" 2>/dev/null | grep -q "Written by Nebula" && continue
+  fi
   if [[ -f "$HYPR_DIR/nebula/$name" ]] && ! cmp -s "$f" "$HYPR_DIR/nebula/$name" && ! shipped_lua "$name" "$HYPR_DIR/nebula/$name"; then
     cp "$HYPR_DIR/nebula/$name" "$HYPR_DIR/nebula/$name.bak"
     warn "You had changed nebula/$name. Your copy is kept as $HYPR_DIR/nebula/$name.bak"
@@ -775,26 +787,27 @@ for f in "$INSTALL_DIR/config/hypr/nebula/"*.lua; do
 done
 [[ "$NEBULA_CMD" != "nebula" ]] && sed -i "s|\"nebula start|\"$NEBULA_CMD start|" "$HYPR_DIR/nebula/autostart.lua"
 HYPR_FILES=(environment autostart rules)
-$NEBULA_KEYS && HYPR_FILES+=(keybinds)
+$HYPR_OWN || HYPR_FILES+=(keybinds)
 for name in "${HYPR_FILES[@]}"; do
   "$INSTALL_DIR/bin/nebula" hypr require "$HYPR_DIR/nebula/$name.lua" >/dev/null || warn "Could not add $name.lua to hyprland.lua"
 done
-if $HYPR_OWN && $NEBULA_KEYS; then
-  if [[ $W_KEYS == 1 || -f "$HYPR_DIR/nebula/unbinds.lua" ]]; then
-    "$INSTALL_DIR/bin/nebula" keys first on >/dev/null || warn "Could not give Nebula the keys you both use. Try: $NEBULA_CMD keys first on"
-  else
-    SHARED_KEYS="$("$INSTALL_DIR/bin/nebula" keys shared 2>/dev/null)"
-    [[ -n "$SHARED_KEYS" ]] && warn "These keys do two things, yours and Nebula's: $SHARED_KEYS. To let Nebula have them, run: $NEBULA_CMD keys first on"
+if $HYPR_OWN; then
+  if ! $KEYS_ON && $ask; then
+    KEYS_TIP=2
+    "$INSTALL_DIR/bin/nebula" keys list --json 2>/dev/null | grep -q '"stock": true' && KEYS_TIP=1
+    echo -e "  Which shortcuts do you want?"
+    echo -e "   ${CYAN}1${RESET}  Nebula's only  ${DIM}the ones in your Hyprland config are paused, not deleted${RESET}"
+    echo -e "   ${CYAN}2${RESET}  Both           ${DIM}yours stay, Nebula's go on keys you don't use${RESET}"
+    echo -e "   ${CYAN}3${RESET}  Only mine"
+    read -rp "   ❯ [$KEYS_TIP] " k
+    case "${k:-$KEYS_TIP}" in 1) W_KEYS=nebula ;; 2) W_KEYS=both ;; *) W_KEYS=mine ;; esac
   fi
-fi
-$NEBULA_KEYS || info "Nebula's shortcuts were not added, so they can't clash with yours. Add them yourself from $HYPR_DIR/nebula/keybinds.lua if you want them."
-if $HYPR_OWN && $ask && [[ ! -f "$HYPR_DIR/nebula/basics.lua" ]]; then
-  echo -e "  Add basic shortcuts (kitty, close window, workspaces and more) on keys you don't use yet? [Y/n]"
-  read -rp "   ❯ " bk
-  [[ "${bk,,}" == n* ]] || W_BASICS=1
-fi
-if $HYPR_OWN && [[ $W_BASICS == 1 ]]; then
-  "$INSTALL_DIR/bin/nebula" keys add basics >/dev/null && ok "Basic shortcuts added, none of yours were changed" || warn "Basic shortcuts were not added. Try: $NEBULA_CMD keys add basics"
+  [[ "$W_KEYS" == 1 ]] && ! $KEYS_ON && W_KEYS=both
+  case "$W_KEYS" in
+    nebula|both|mine) use_keys ;;
+    *) KEYS_TWICE="$("$INSTALL_DIR/bin/nebula" keys refresh 2>/dev/null)"
+       [[ -z "$KEYS_TWICE" ]] || warn "These keys do two things, yours and Nebula's: $KEYS_TWICE. Pick one set in Settings › Keyboard & mouse › Shortcuts, or run: $NEBULA_CMD keys" ;;
+  esac
 fi
 if $HYPR_OWN; then
   ok "nebula/ → $HYPR_DIR (your hyprland.lua now requires it)"
@@ -807,12 +820,8 @@ fi
 if want keys; then
   group keys
   step "Shortcuts"
-  if [[ $W_KEYS == 1 ]]; then
-    v "$INSTALL_DIR/bin/nebula" keys add nebula && ok "Nebula's shortcuts added to hyprland.lua"
-  fi
-  if [[ $W_BASICS == 1 ]]; then
-    v "$INSTALL_DIR/bin/nebula" keys add basics && ok "Basic shortcuts added to hyprland.lua"
-  fi
+  [[ "$W_KEYS" == 1 ]] && W_KEYS=both
+  case "$W_KEYS" in nebula|both|mine) use_keys ;; esac
 fi
 
 # ── terminal: kitty, starship, fastfetch greeter ─────────────────────────────

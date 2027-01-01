@@ -10,6 +10,7 @@ ColumnLayout {
     id: row
 
     required property string area
+    property bool fixed: false
 
     readonly property var target: ServiceHyprConfig.target(row.area)
     readonly property bool own: row.target.mode === "own"
@@ -59,6 +60,7 @@ ColumnLayout {
             : (row.status && row.status.exists ? "A file Nebula owns, loaded from your hyprland.lua" : "Created the first time you change something here")
 
         M3Button {
+            visible: !row.fixed
             variant: "tonal"
             icon: "edit_document"
             label: row.own ? "Other file" : "Use my file"

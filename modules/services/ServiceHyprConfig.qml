@@ -128,6 +128,13 @@ Singleton {
         root._scheduleWrite(true)
     }
 
+    function rewrite(area) {
+        if (root.target(area).mode === "off")
+            return
+        root._markDirty(area)
+        root._scheduleWrite(true)
+    }
+
     function _markDirty(area) {
         const d = Object.assign({}, root._dirty)
         d[area] = true

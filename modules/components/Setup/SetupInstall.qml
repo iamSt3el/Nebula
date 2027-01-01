@@ -948,7 +948,10 @@ Item {
                         anchors.fill: parent
                         shown: root.page === "keys"
                         setup: setup
-                        onDone: root.next()
+                        onPicked: mode => {
+                            setup.setKeys(mode)
+                            root.next()
+                        }
                     }
 
                     SetupAskLogin {

@@ -10,12 +10,40 @@ Singleton {
     id: root
 
     readonly property string hyprDir: Paths.hyprDir
+    property bool paused: false
+    property bool pauseKnown: false
+
+    function _setPaused(on) {
+        if (root.pauseKnown && on !== root.paused && (root.added.length > 0 || Object.keys(root.overrides).length > 0))
+            rewrite.restart()
+        root.paused = on
+        root.pauseKnown = true
+    }
+
+    FileView {
+        id: pauseFile
+        path: root.hyprDir + "/nebula/unbinds.lua"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root._setPaused(text().startsWith("-- Written by Nebula. Only Nebula's"))
+        onLoadFailed: root._setPaused(false)
+    }
+
+    Timer {
+        id: rewrite
+        interval: 800
+        onTriggered: ServiceHyprConfig.rewrite("binds")
+    }
+
     readonly property var sources: {
         const out = [
             { file: "nebula", path: root.hyprDir + "/nebula/keybinds.lua" },
-            { file: "basics", path: root.hyprDir + "/nebula/basics.lua" },
-            { file: "lua", path: root.hyprDir + "/lua/keybinds.lua" }
+            { file: "basics", path: root.hyprDir + "/nebula/basics.lua" }
         ]
+        if (root.paused)
+            return out
+        out.push({ file: "lua", path: root.hyprDir + "/lua/keybinds.lua" })
         const t = SettingsConfig.hypr?.targets?.binds
         if (t && t.mode === "own" && t.file && !out.some(s => s.path === t.file))
             out.push({ file: "own", path: t.file })
@@ -109,20 +137,22 @@ Singleton {
 
     readonly property int bindCount: root.entries.filter(e => !e.unset).length
 
-    property var sets: null
-    readonly property bool setsBusy: setter.running
+    property var setInfo: null
+    readonly property bool setBusy: setter.running
 
-    function checkSets() {
+    function checkSet() {
         if (!setter.running) {
             setter.command = [Quickshell.shellDir + "/bin/nebula", "keys", "list", "--json"]
             setter.running = true
         }
     }
 
-    function useSet(id, on) {
+    function useSet(mode) {
         if (setter.running)
             return
-        setter.command = [Quickshell.shellDir + "/bin/nebula", "keys"].concat(id === "first" ? ["first", on ? "on" : "off"] : [on ? "add" : "remove", id])
+        if (mode === "nebula" && ServiceHyprConfig.target("binds").mode === "own")
+            ServiceHyprConfig.setTarget("binds", "nebula", "")
+        setter.command = [Quickshell.shellDir + "/bin/nebula", "keys", "use", mode]
         setter.running = true
     }
 
@@ -131,7 +161,7 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    root.sets = JSON.parse(text)
+                    root.setInfo = JSON.parse(text)
                 } catch (e) {
                     console.warn("[ServiceKeybinds] could not change the shortcuts")
                 }
@@ -141,6 +171,7 @@ Singleton {
     }
 
     function reload() {
+        pauseFile.reload()
         for (var i = 0; i < readers.count; i++)
             readers.objectAt(i)?.reload()
     }

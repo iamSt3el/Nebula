@@ -31,7 +31,7 @@ Item {
     property string hyprVersion: ""
     property bool hasLua: false
     property bool confOnly: false
-    property bool keysActive: false
+    property string keysNow: "mine"
     property bool hasKittyConf: false
     property bool hasStarship: false
     property bool hasGreeter: false
@@ -44,13 +44,10 @@ Item {
     readonly property bool hyprOld: root.hyprVersion !== "" && root.versionLess(root.hyprVersion, "0.56")
 
     property string hyprChoice: "keep"
-    property bool keys: false
+    property string keys: "mine"
     property bool keysTouched: false
-    property bool basicsActive: false
-    property bool basics: false
-    property bool basicsTouched: false
+    property bool keysInConfig: false
     property var basicRows: []
-    property int basicCount: 0
     property bool kitty: root.installMode
     property bool starship: root.installMode
     property bool greeter: root.installMode
@@ -82,21 +79,16 @@ Item {
         return false
     }
 
-    function setKeys(on) {
+    function setKeys(mode) {
         root.keysTouched = true
-        root.keys = on
-    }
-
-    function setBasics(on) {
-        root.basicsTouched = true
-        root.basics = on
+        root.keys = mode
     }
 
     function fileName(path) {
         return path.substring(path.lastIndexOf("/") + 1)
     }
 
-    readonly property bool addsKeys: root.ownConfig && ((root.keys && !root.keysActive) || (root.basics && !root.basicsActive))
+    readonly property bool addsKeys: root.ownConfig && root.keys !== root.keysNow
 
     function updatePlan() {
         const out = []
@@ -156,7 +148,7 @@ Item {
     readonly property var groupSecs: ({ sysupdate: 120, base: 5, packages: 175, fonts: 20, python: 30, plugins: 60, system: 15, hypr: 2, terminal: 2, login: 20, keys: 2, pull: 10, restart: 5, look: 10 })
     readonly property var lateGroups: ["hypr", "terminal", "login"]
     readonly property var firstGroups: root.runGroups.filter(g => root.lateGroups.indexOf(g) < 0)
-    readonly property bool asksKeys: root.ownConfig && (!root.keysActive || (!root.basicsActive && root.basicCount > 0))
+    readonly property bool asksKeys: root.ownConfig
     readonly property bool asksLogin: !root.hasLogin
     readonly property bool ownTerminal: root.hasKittyConf || root.hasStarship || root.hasGreeter
     readonly property bool terminalOn: root.kitty || root.starship || root.greeter
@@ -170,8 +162,7 @@ Item {
     function answers() {
         return ["steps=" + root.runGroups.filter(g => root.lateGroups.indexOf(g) >= 0).join(","),
                 "hypr=" + (root.ownConfig ? "keep" : "starter"),
-                "keys=" + (root.keys ? 1 : 0),
-                "basics=" + (root.basics && root.ownConfig ? 1 : 0),
+                "keys=" + (root.addsKeys ? root.keys : 0),
                 "kitty=" + (root.kitty ? 1 : 0),
                 "starship=" + (root.starship ? 1 : 0),
                 "greeter=" + (root.greeter ? 1 : 0)].join(" ")
@@ -208,36 +199,15 @@ Item {
 
     function runArgs() {
         if (root.updateMode)
-            return ["--hypr", "keep", "--keys", root.keysActive ? "1" : "0",
-                    "--basics", "0", "--kitty", "0", "--starship", "0", "--greeter", "0"]
+            return ["--hypr", "keep", "--keys", "0", "--kitty", "0", "--starship", "0", "--greeter", "0"]
         return ["--hypr", root.ownConfig ? "keep" : "starter",
-                "--keys", root.keys ? "1" : "0",
-                "--basics", root.basics && root.ownConfig ? "1" : "0",
+                "--keys", root.addsKeys ? root.keys : "0",
                 "--kitty", root.kitty ? "1" : "0",
                 "--starship", root.starship ? "1" : "0",
                 "--greeter", root.greeter ? "1" : "0"]
     }
 
     property var defaults: []
-    property var userBinds: []
-    property bool scanned: false
-
-    readonly property var conflicts: {
-        const out = []
-        for (const d of root.defaults) {
-            const k = ServiceKeybinds.normalize(d.key)
-            const o = root.userBinds.find(e => ServiceKeybinds.normalize(e.origKey) === k && e.action !== d.action)
-            if (o)
-                out.push({ key: d.key, ours: d.action, yours: o.name ?? o.action ?? "" })
-        }
-        return out
-    }
-
-    readonly property bool keysReady: root.scanned && root.probed
-    onKeysReadyChanged: {
-        if (root.installMode && root.keysReady && !root.keysTouched)
-            root.keys = root.conflicts.length === 0
-    }
 
     onProbedChanged: {
         if (!root.probed)
@@ -309,7 +279,6 @@ Item {
             'dm=/etc/systemd/system/display-manager.service; [ -e "$dm" ] && echo "dm=$(basename "$(readlink -f "$dm")" .service)"',
             'grep -qs nebula-sway /etc/greetd/config.toml && echo login=1',
             'sudo -k -n true 2>/dev/null && echo nopw=1',
-            '"$1" hypr status "$h/hypr/nebula/keybinds.lua" 2>/dev/null | grep -q \'"required": true\' && echo keys=1',
             'exit 0'].join("\n"), "sh", root.cli]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -327,7 +296,6 @@ Item {
                 root.hasGreeter = v.greet === "1"
                 root.currentDm = v.dm ?? ""
                 root.hasLogin = v.login === "1"
-                root.keysActive = v.keys === "1"
                 root.passwordless = v.nopw === "1"
                 root.probed = true
             }
@@ -341,15 +309,15 @@ Item {
             onStreamFinished: {
                 let d = {}
                 try {
-                    d = JSON.parse(text).basics ?? {}
+                    d = JSON.parse(text)
                 } catch (e) {
-                    console.warn("[Setup] could not read the basic shortcuts")
+                    console.warn("[Setup] could not read the shortcuts")
                 }
                 root.basicRows = d.rows ?? []
-                root.basicCount = d.count ?? 0
-                root.basicsActive = !!d.on
-                if (root.installMode && !root.basicsTouched)
-                    root.basics = !root.basicsActive && root.basicCount > 0
+                root.keysNow = d.mode ?? "mine"
+                root.keysInConfig = (d.have ?? 0) > 0
+                if (!root.keysTouched)
+                    root.keys = !root.installMode || root.keysNow !== "mine" || root.keysInConfig ? root.keysNow : d.stock ? "nebula" : "both"
             }
         }
     }
@@ -386,24 +354,6 @@ Item {
             while ((m = re.exec(text)) !== null)
                 out.push({ key: "SUPER + " + m[1].trim(), action: m[2] })
             root.defaults = out
-        }
-    }
-
-    Process {
-        running: true
-        command: ["sh", "-c", 'find -L "$1" -name "*.lua" ! -path "$1/nebula/keybinds.lua" -exec sh -c \'for f; do printf "\\n@@FILE %s\\n" "$f"; cat "$f"; done\' sh {} + 2>/dev/null',
-                  "sh", root.hyprDir]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const out = []
-                for (const chunk of text.split("\n@@FILE ").slice(1)) {
-                    const nl = chunk.indexOf("\n")
-                    for (const e of ServiceKeybinds.parse(chunk.slice(nl + 1), "scan"))
-                        out.push(e)
-                }
-                root.userBinds = out
-                root.scanned = true
-            }
         }
     }
 }

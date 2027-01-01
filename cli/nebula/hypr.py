@@ -1,8 +1,10 @@
+import fcntl
 import json
 import os
 import re
 import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 from nebula.paths import HOME
@@ -81,15 +83,35 @@ def is_required(module: str) -> bool:
     return bool(pat.search(all_lua_text()))
 
 
-def drop_require(module: str) -> None:
-    line = re.compile(r"^[ \t]*require\s*\(?\s*[\"']" + re.escape(module) + r"[\"']\s*\)?[ \t]*\n?", re.M)
+def require_line(module: str) -> re.Pattern:
+    return re.compile(r"^[ \t]*require\s*\(?\s*[\"']" + re.escape(module) + r"[\"']\s*\)?[ \t]*\n?", re.M)
+
+
+def place_requires(drop: list, append: list) -> None:
     for path in HYPR.rglob("*.lua"):
         try:
             text = path.read_text()
         except OSError:
             continue
-        if line.search(text):
-            write_atomic(path, line.sub("", text))
+        new = text
+        for module in drop:
+            new = require_line(module).sub("", new)
+        main = path.resolve() == MAIN.resolve()
+        if new != text or (main and append):
+            new = new.rstrip("\n") + "\n" if new.strip() else ""
+        if main and append:
+            last = new.rstrip("\n").rsplit("\n", 1)[-1].strip()
+            new += ("" if not new or last.startswith("require") else "\n") + "".join(f'require("{m}")\n' for m in append)
+        if new != text:
+            write_atomic(path, new)
+
+
+@contextmanager
+def locked():
+    path = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()) / f"nebula-hypr-{os.getuid()}.lock"
+    with open(path, "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
 
 
 def ensure_require(module: str, before: str = "") -> bool:
@@ -163,6 +185,11 @@ def main(argv=None) -> None:
     if not a:
         print(usage, file=sys.stderr)
         sys.exit(2)
+    with locked():
+        run(a, usage)
+
+
+def run(a: list, usage: str) -> None:
     cmd = a[0]
     if cmd == "write" and len(a) >= 3 and a[1] in AREAS and a[2] in ("nebula", "own") and (a[2] == "nebula" or len(a) >= 4):
         sys.exit(cmd_write(a[1], a[2], a[3] if len(a) >= 4 else ""))

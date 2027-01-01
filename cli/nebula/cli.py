@@ -24,7 +24,7 @@ PASSTHROUGH = {
     "words":         ("nebula.words",         "grab|lookup TEXT|check [-]|say W|save W", "word lens: meanings, better words, essay checks"),
     "wiz":           ("nebula.wiz",          "serve|scan|state|set JSON [--ip IP]", "WiZ smart bulb on the local network"),
     "grub":          ("nebula.grub",          "build|preview|install [--dry-run]", "M3 GRUB theme from the current palette"),
-    "keys":          ("nebula.keys",          "list|add basics|nebula|remove basics|nebula", "shortcuts for windows and apps, and Nebula's own"),
+    "keys":          ("nebula.keys",          "list|use nebula|both|mine", "which shortcuts work: Nebula's, yours or both"),
     "hypr":          ("nebula.hypr",          "write|remove|status|retire-legacy", "Hyprland files the settings pages write"),
 }
 
@@ -56,10 +56,10 @@ Shell
   nebula stop | restart            stop or restart the shell
   nebula setup [--close]           open the setup window (look, shortcuts, login, terminal)
   nebula setup --update            open the setup window to update Nebula
-  nebula keys                      list the basic shortcuts and which of them you have
-  nebula keys add|remove basics    kitty, close window, workspaces and more, skipping keys you use
-  nebula keys add|remove nebula    Nebula's own shortcuts
-  nebula keys first on|off         let Nebula have the keys you both use, or give them back
+  nebula keys                      which shortcuts are in use, and the basic ones
+  nebula keys use nebula           only Nebula's shortcuts, the ones in your Hyprland config are paused
+  nebula keys use both             yours stay, Nebula's go on keys you don't use
+  nebula keys use mine             only yours
   nebula update                    pull the latest Nebula from GitHub, refresh packages and plugins, restart
   nebula update check [--json]     see whether there is a newer Nebula on GitHub
   nebula greeter [enable|disable]  use Nebula's login screen with greetd, or go back
