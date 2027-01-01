@@ -296,7 +296,7 @@ Item {
                                     MouseArea {
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: Quickshell.execDetached(["xdg-open", modelData.path])
+                                        onClicked: ServiceApps.spawn(["xdg-open", modelData.path])
                                     }
                                 }
                             }
@@ -378,7 +378,7 @@ Item {
                             anchors.fill: parent
                             enabled: root.clips.length > 0
                             cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            onClicked: Quickshell.execDetached(["xdg-open", root.clips[0].path])
+                            onClicked: ServiceApps.spawn(["xdg-open", root.clips[0].path])
                         }
                     }
                 }

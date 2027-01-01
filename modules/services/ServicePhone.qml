@@ -409,7 +409,7 @@ Singleton {
 
     function browse() {
         if (root.deviceId === "") return
-        Quickshell.execDetached(["bash", "-c",
+        ServiceApps.spawn(["bash", "-c",
             "kdeconnect-cli -d \"$1\" --mount >/dev/null 2>&1; sleep 1; p=$(kdeconnect-cli -d \"$1\" --get-mount-point 2>/dev/null); "
             + "[ -n \"$p\" ] && xdg-open \"$p\"", "browse", root.deviceId])
     }
@@ -511,7 +511,7 @@ Singleton {
     }
 
     function openKdeConnect() {
-        Quickshell.execDetached(["kdeconnect-app"])
+        ServiceApps.spawn(["kdeconnect-app"])
     }
 
     function humanSize(bytes) {

@@ -257,7 +257,7 @@ Item {
                             iconSize: 16
                             tip: root.lastVideo ? "Play" : "Copy"
                             onClicked: {
-                                if (root.lastVideo) Quickshell.execDetached(["xdg-open", root.last.path])
+                                if (root.lastVideo) ServiceApps.spawn(["xdg-open", root.last.path])
                                 else                ServiceTools.copyScreenshot(root.last.path)
                                 root.close()
                             }
@@ -377,7 +377,7 @@ Item {
                     icon: "folder_open"
                     tip: "Open folder"
                     onClicked: {
-                        Quickshell.execDetached(["xdg-open",
+                        ServiceApps.spawn(["xdg-open",
                             Paths.expand(SettingsConfig.screenshot.outputPath)])
                         root.close()
                     }

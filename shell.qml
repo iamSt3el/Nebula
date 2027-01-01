@@ -1,4 +1,5 @@
 //@ pragma UseQApplication
+//@ pragma Env LD_PRELOAD=
 //@ pragma Env QSG_ATLAS_WIDTH=512
 //@ pragma Env QSG_ATLAS_HEIGHT=512
 //@ pragma Env QSG_DISTANCEFIELD_ANTIALIASING=gray

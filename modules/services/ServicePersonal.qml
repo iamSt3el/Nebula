@@ -49,7 +49,7 @@ Singleton {
     }
 
     function openFile(path) {
-        Quickshell.execDetached(["xdg-open", path])
+        ServiceApps.spawn(["xdg-open", path])
     }
 
     readonly property var countdowns: root._w.countdowns ?? []

@@ -56,7 +56,7 @@ Singleton {
 
     function openPath(path) {
         if (!path) return
-        Quickshell.execDetached([root.fileManager, path])
+        ServiceApps.spawn([root.fileManager, path])
     }
 
     function refreshDrives() {

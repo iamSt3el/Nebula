@@ -211,7 +211,7 @@ Item {
             enabled: spec.url !== ""
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: Quickshell.execDetached(["xdg-open", spec.url])
+            onClicked: ServiceApps.spawn(["xdg-open", spec.url])
         }
     }
 
@@ -588,7 +588,7 @@ Item {
                 StageNavRow {
                     icon: "open_in_new"
                     title: "Open the folder"
-                    onClicked: Quickshell.execDetached(["xdg-open", root.shellDir])
+                    onClicked: ServiceApps.spawn(["xdg-open", root.shellDir])
                 }
 
                 StageHeading { text: "Repair" }
@@ -617,7 +617,7 @@ Item {
                         icon: modelData.icon
                         title: modelData.title
                         subtitle: modelData.subtitle
-                        onClicked: Quickshell.execDetached(["xdg-open", modelData.url])
+                        onClicked: ServiceApps.spawn(["xdg-open", modelData.url])
                     }
                 }
 

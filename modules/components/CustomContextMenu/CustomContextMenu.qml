@@ -45,7 +45,7 @@ MenuBody {
     ].concat(Array.from(root.desktopEntry?.actions ?? []).map(a => ({
         icon: "arrow_outward",
         label: a.name,
-        run: () => a.execute()
+        run: () => ServiceApps.spawn(a.command, root.desktopEntry?.workingDirectory)
     }))).concat([
         { icon: "push_pin", fill: root.pinned ? 1 : 0, tone: "primary",
           label: root.pinned ? "Unpin from dock" : "Pin to dock",

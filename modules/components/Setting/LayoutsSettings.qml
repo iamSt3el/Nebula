@@ -388,7 +388,7 @@ Item {
                 icon: "folder_open"
                 title: "Open the layouts folder"
                 subtitle: root.prettyDir
-                onClicked: Quickshell.execDetached(["xdg-open", root.dir])
+                onClicked: ServiceApps.spawn(["xdg-open", root.dir])
             }
 
             StageNote {

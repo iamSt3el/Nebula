@@ -15,7 +15,7 @@ Item {
 
     function launch(args) {
         GlobalStates.panelHold = true
-        Quickshell.execDetached(args)
+        ServiceApps.spawn(args)
     }
     anchors.fill: parent
 

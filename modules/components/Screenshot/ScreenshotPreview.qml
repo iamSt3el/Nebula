@@ -328,7 +328,7 @@ Scope {
                     enabled: win.t >= 1
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        Quickshell.execDetached(["xdg-open", scope.path])
+                        ServiceApps.spawn(["xdg-open", scope.path])
                         scope.dismiss()
                     }
                 }
@@ -430,7 +430,7 @@ Scope {
                             icon: "folder_open"
                             tip: "Show in folder"
                             onClicked: {
-                                Quickshell.execDetached(["xdg-open", scope.folder])
+                                ServiceApps.spawn(["xdg-open", scope.folder])
                                 scope.dismiss()
                             }
                         }

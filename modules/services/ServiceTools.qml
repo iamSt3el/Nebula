@@ -163,7 +163,7 @@ Singleton{
             const dur  = Math.floor(duration / 60) + ":" + String(duration % 60).padStart(2, "0")
             const safe = "'" + path.replace(/'/g, "'\\''") + "'"
             const dir  = "'" + path.replace(/'/g, "'\\''").replace(/\/[^/]*$/, "") + "'"
-            Quickshell.execDetached(["sh", "-c",
+            ServiceApps.spawn(["sh", "-c",
                 'A=$(notify-send "Recording Saved" "Duration: ' + dur + '" --app-icon=camera-video ' +
                 '--action="open=Open" --action="folder=Show in Folder" --action="delete=Delete" --wait); ' +
                 'case "$A" in ' +
@@ -334,7 +334,7 @@ Singleton{
     }
 
     function editScreenshot(path) {
-        Quickshell.execDetached(["swappy", "-f", path])
+        ServiceApps.spawn(["swappy", "-f", path])
     }
 
     function deleteScreenshot(path) {
@@ -516,7 +516,7 @@ Singleton{
         if (path === "") return
         const safe = "'" + path.replace(/'/g, "'\\''") + "'"
         const dir  = "'" + path.replace(/'/g, "'\\''").replace(/\/[^/]*$/, "") + "'"
-        Quickshell.execDetached(["sh", "-c",
+        ServiceApps.spawn(["sh", "-c",
             'A=$(notify-send "Screenshot" ' + safe + ' --app-icon=camera-photo ' +
             '--action="open=Open" --action="folder=Show in Folder" --action="delete=Delete" --wait); ' +
             'case "$A" in ' +
