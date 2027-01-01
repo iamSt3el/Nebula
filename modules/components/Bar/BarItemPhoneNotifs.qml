@@ -9,21 +9,28 @@ Rectangle {
     property Item host: null
     property string itemId: ""
     readonly property bool hideEmpty: BarLayout.opt(root.itemId, "hideEmpty") === true
-    readonly property bool shown: ServicePhone.ready && (!root.hideEmpty || root.count > 0)
+    readonly property bool shown: ServicePhone.ready && (!root.hideEmpty || ServicePhone.notifications.length > 0)
+    readonly property bool arriveOwn: true
+    property real arriveT: 1
+    property bool lingering: false
+    readonly property bool dotMoving: widen.running
+    readonly property real edgePlate: root.vertical ? 0 : root.plate
+    readonly property var phone: hold.view
+    readonly property bool muted: root.phone.muted === true
     readonly property bool iconSizable: true
     readonly property real box: BarLayout.boxFor(root.itemId, root.host)
     readonly property real iconPx: BarLayout.iconPxFor(root.itemId, root.box, 18)
     readonly property real plate: BarLayout.platePxFor(root.box, root.iconPx, 18, 28)
     readonly property bool open: !!root.host && root.host.panelKind === "phoneNotifs"
-    readonly property int count: ServicePhone.notifications.length
+    readonly property int count: root.phone.count ?? 0
     readonly property bool vertical: !!root.host && root.host.vertical === true
         && (!root.host.compactFor || root.host.compactFor(root.itemId))
     readonly property bool verticalReady: root.vertical
     readonly property bool alertOn: BarLayout.opt(root.itemId, "peek") !== false
-    readonly property bool tonal: root.count > 0 && !ServicePhone.muted
+    readonly property bool tonal: root.count > 0 && !root.muted
     readonly property bool hot: hov.containsMouse || root.open
-    readonly property bool alerting: root.alertOn && !root.open && !ServicePhone.muted && ServicePhone.unread > 0
-    readonly property bool ringing: root.alerting && ServicePhone.peek !== null
+    readonly property bool alerting: root.alertOn && !root.open && !root.muted && (root.phone.unread ?? 0) > 0
+    readonly property bool ringing: root.shown && root.alerting && ServicePhone.peek !== null
     readonly property color plateColor: root.hot ? Colors.primaryContainer
         : root.alerting ? Colors.primary
         : root.tonal ? Colors.secondaryContainer : Qt.alpha(Colors.secondaryContainer, 0)
@@ -37,17 +44,37 @@ Rectangle {
     implicitWidth: root.tonal && !root.vertical ? idle.implicitWidth + root.plate - root.iconPx : root.plate
     implicitHeight: root.vertical && root.tonal ? Math.max(root.plate, idle.implicitHeight + 10) : root.plate
     radius: Math.min(width, height) / 2
-    color: root.plateless ? Qt.alpha(root.plateColor, 0) : root.plateColor
-    Behavior on implicitWidth { SpatialAnim { speed: "fast" } }
-    Behavior on color { EffectsColorAnim { speed: "fast" } }
+    color: "transparent"
+    Behavior on implicitWidth {
+        enabled: root.arriveT > 0
+        SpatialAnim { id: widen; speed: "fast" }
+    }
+
+    BarHold {
+        id: hold
+        host: root.host
+        shown: root.shown
+        lingering: root.lingering
+        grow: root.arriveT
+        size: root.implicitWidth
+        bare: root.plateColor.a <= 0.01
+        live: ({ count: ServicePhone.notifications.length, muted: ServicePhone.muted, unread: ServicePhone.unread })
+    }
+
+    BarFace {
+        id: face
+        grow: root.arriveT
+        color: root.plateless ? Qt.alpha(root.plateColor, 0) : root.plateColor
+        Behavior on color { EffectsColorAnim { speed: "fast" } }
+    }
 
     Rectangle {
         id: ring
         property real spread: 0
-        z: -1
+        z: -2
         anchors.centerIn: parent
-        width: root.width + 2 * ring.spread
-        height: root.height + 2 * ring.spread
+        width: face.width + 2 * ring.spread
+        height: face.height + 2 * ring.spread
         radius: height / 2
         color: "transparent"
         border.width: 2
@@ -70,15 +97,15 @@ Rectangle {
     Grid {
         id: idle
         anchors.centerIn: parent
+        opacity: hold.fade
         spacing: root.vertical ? 2 : 7
         rows: root.vertical ? -1 : 1
         columns: root.vertical ? 1 : -1
         horizontalItemAlignment: Grid.AlignHCenter
         verticalItemAlignment: Grid.AlignVCenter
-        Behavior on opacity { EffectsAnim { speed: "fast" } }
 
         MaterialIconSymbol {
-            content: ServicePhone.muted ? "notifications_off" : root.alerting ? "mark_chat_unread" : "chat"
+            content: root.muted ? "notifications_off" : root.alerting ? "mark_chat_unread" : "chat"
             iconSize: root.iconPx
             customColor: root.ink
         }
@@ -109,6 +136,8 @@ Rectangle {
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         onClicked: mouse => {
+            if (!root.shown)
+                return
             ServicePhone.peek = null
             if (mouse.button === Qt.RightButton)
                 ServicePhone.mute(ServicePhone.muted ? 0 : 3600000)

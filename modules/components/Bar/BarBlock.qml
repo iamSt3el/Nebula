@@ -154,7 +154,8 @@ Item {
     readonly property var geomSig: [barBlock.x, barBlock.y, barBlock.width, barBlock.visible, barBlock.pc, barBlock.pillRadius, barBlock.frameCorners,
         barBlock.pillT, barBlock.flatT, barBlock.drop, barBlock.tabOpen, barBlock.fixedWidth,
         barBlock.wantedBase, barBlock.leaving, barBlock.shape, barBlock.floating, barBlock.merged, barBlock.sealed, barBlock.anchorSide,
-        barBlock.clearT, barBlock.fadeK, barBlock.pillTintT, barBlock.pillTintRgb, barBlock.lineUp, barBlock.panelCorner]
+        barBlock.clearT, barBlock.fadeK, barBlock.pillTintT, barBlock.pillTintRgb, barBlock.lineUp, barBlock.panelCorner,
+        barBlock.bodyX, barBlock.bodyW, barBlock.bodyH]
     onGeomSigChanged: if (barBlock.frame && barBlock.frame.markGeom) barBlock.frame.markGeom()
     readonly property var tabSig: [barBlock.tabX, barBlock.tabW, barBlock.tabH, barBlock.floatGap, barBlock.goo,
         barBlock.gooX, barBlock.gooW, barBlock.gooH, barBlock.srcX, barBlock.srcW, barBlock.gooHost, barBlock.sealL, barBlock.sealR]
@@ -575,43 +576,92 @@ Item {
     property real lineUp: barBlock.frame && barBlock.frame.lineUpDepth ? barBlock.frame.lineUpDepth * barBlock.stepT : 0
     Behavior on lineUp { enabled: BarLayout.settled; SpatialAnim { speed: "default" } }
     readonly property real basePad: barBlock.anchorSide === "center" ? 15 : 10
-    property var edgeL: null
-    property var edgeR: null
     readonly property real stepT: (1 - barBlock.pillT) * (1 - barBlock.flatT)
     readonly property real roundT: barBlock.pillT + barBlock.stepT
     readonly property var corners: barBlock.frame && barBlock.frame.cornerOf
         ? barBlock.frame.cornerOf(barBlock.blockId, barBlock.frame.sdfField) : null
-    readonly property real pad: barBlock.endPad(barBlock.edgeL, barBlock.corners ? barBlock.corners.l : 0)
-    readonly property real padR: barBlock.endPad(barBlock.edgeR, barBlock.corners ? barBlock.corners.r : 0)
+    readonly property real pad: barBlock.sidePad(false, barBlock.corners ? barBlock.corners.l : 0)
+    readonly property real padR: barBlock.sidePad(true, barBlock.corners ? barBlock.corners.r : 0)
+
+    function sidePad(fromRight, corner) {
+        let last = barBlock.endPad(null, corner)
+        let sum = 0
+        let rest = 1
+        for (const c of barBlock.edgeCells(fromRight)) {
+            if (rest <= 0.001)
+                break
+            last = barBlock.endPad(fromRight ? c.cell.dot.edgeR : c.cell.dot.edgeL, corner)
+            const k = rest * c.pc
+            sum += k * last
+            rest -= k
+        }
+        return sum + rest * last
+    }
+
+    function edgeCells(fromRight) {
+        barBlock.slotRev
+        const out = []
+        const n = itemRow.repeater.count
+        for (let j = 0; j < n; j++) {
+            const s = itemRow.repeater.itemAt(fromRight ? n - 1 - j : j)
+            if (!s || s.ghost || s.pc <= 0.001)
+                continue
+            const pc = Math.min(1, s.pc)
+            const inner = (s.loaderItem ? s.loaderItem.edgeCells ?? [] : []).filter(m => !!m && m.pc > 0.001)
+            if (fromRight)
+                inner.reverse()
+            for (const m of inner)
+                out.push({ slot: s, cell: m, pc: pc * Math.min(1, m.pc) })
+            if (!inner.length)
+                out.push({ slot: s, cell: s, pc: pc })
+        }
+        return out
+    }
 
     function endPad(edge, corner) {
         if (barBlock.split)
             return 0
         if (!edge)
             return barBlock.basePad
-        const fit = side => Math.max(0, Math.min(barBlock.basePad, side - edge.off)) - barBlock.basePad
+        const most = edge.exact ? Infinity : barBlock.basePad
+        const fit = side => Math.max(0, Math.min(most, side - edge.off)) - barBlock.basePad
         const stepW = corner > 0.5 ? barBlock.stepT : 0
         return barBlock.basePad + fit(edge.gap) * barBlock.pillT
             + fit(Math.max(edge.gap, corner - edge.r)) * stepW
     }
 
-    function edgeShape(slot, fromRight) {
-        const top = slot.loaderItem
+    function edgeShape(slot, fromRight, cell) {
+        const top = cell.loaderItem
         if (!top)
             return null
+        const own = cell === slot
+        const before = slot.contentStart - slot.inset
+        const after = slot.fullW - before - slot.contentWidth
+        const hug = cell.tinted || slot.tinted ? 0 : top.edgeHug ?? 0
+        if (hug > 0)
+            return { gap: Math.max(0, (barBlock.barH - hug) / 2), off: fromRight ? after : before, r: hug / 2, exact: true }
+        const plate = top.edgePlate ?? 0
+        if (plate > 0) {
+            const off = fromRight ? after : before
+            return plate >= barBlock.barH * 0.45 && off < barBlock.basePad
+                ? { gap: (barBlock.barH - plate) / 2, off: off, r: plate / 2 } : null
+        }
+        const start = own ? slot.inset : slot.contentStart + cell.along
         let found = null
         let nearest = Infinity
         const walk = (it, depth) => {
             if (!it || !it.visible || depth > 12)
                 return
+            const w = it.restW ?? it.width
+            const h = it.restH ?? it.height
             if (it.radius !== undefined && it.color !== undefined
-                    && it.height >= barBlock.barH * 0.45 && it.width >= it.height * 0.6) {
-                const p = it.mapToItem(slot, 0, 0)
-                const off = fromRight ? slot.width - (p.x + it.width) : p.x
+                    && h >= barBlock.barH * 0.45 && w >= h * 0.6) {
+                const left = it.mapToItem(slot, 0, 0).x - start + (it.width - w) / 2
+                const off = fromRight ? cell.fullW - (left + w) + (own ? 0 : after) : left + (own ? 0 : before)
                 if (off < nearest && off < barBlock.basePad) {
                     nearest = off
-                    found = { gap: (barBlock.barH - it.height) / 2, off: off,
-                              r: Math.min(it.radius, it.width / 2, it.height / 2) }
+                    found = { gap: (barBlock.barH - h) / 2, off: off,
+                              r: Math.min(it.radius, w / 2, h / 2) }
                 }
             }
             for (const c of it.children)
@@ -624,23 +674,20 @@ Item {
     function measureEdges() {
         if (typeof barBlock.edgeShape !== "function")
             return
-        let first = null
-        let last = null
-        for (let i = 0; i < itemRow.repeater.count; i++) {
-            const s = itemRow.repeater.itemAt(i)
-            if (!s || s.leaving || !s.itemShown)
-                continue
-            if (!first)
-                first = s
-            last = s
+        for (const fromRight of [false, true]) {
+            for (const c of barBlock.edgeCells(fromRight)) {
+                if (!c.slot.leaving && c.slot.itemShown && !c.cell.leaving && c.cell.itemShown)
+                    c.cell.dot.noteEdge(fromRight, barBlock.edgeShape(c.slot, fromRight, c.cell))
+                if (c.slot.wanted && c.cell.wanted && c.pc >= 0.999)
+                    break
+            }
         }
-        barBlock.edgeL = first ? barBlock.edgeShape(first, false) : null
-        barBlock.edgeR = last ? barBlock.edgeShape(last, true) : null
     }
 
     onSlotLayoutChanged: Qt.callLater(barBlock.measureEdges)
     onBarHChanged: Qt.callLater(barBlock.measureEdges)
     onShownCountChanged: Qt.callLater(barBlock.measureEdges)
+    onPcChanged: Qt.callLater(barBlock.measureEdges)
 
     readonly property real gap: barBlock.split ? Math.max(6, barBlock.edgeCfg.itemGap) : barBlock.edgeCfg.itemGap
 
@@ -1031,6 +1078,10 @@ Item {
     readonly property int trayHidden: Math.max(0, barBlock.trayCount - barBlock.trayOffset)
     readonly property int trayCols: Math.max(1, Math.min(6, barBlock.trayHidden))
     readonly property int trayRows: Math.max(1, Math.ceil(barBlock.trayHidden / 6))
+    property bool panelFlow: false
+    function flowPanel(kind, on) {
+        barBlock.panelFlow = on && barBlock.panelKind === kind && barBlock.shownKind === kind && !barBlock.tabMoving
+    }
     property var trayMenuItem: null
     onTrayMenuItemChanged: heroes.release()
     readonly property bool trayMenuAlive: barBlock.trayMenuItem !== null && ServiceSystemTray.items
@@ -1142,7 +1193,7 @@ Item {
     readonly property int dropDuration: barBlock.spanDuration
     readonly property var dropCurve: barBlock.sizeCurve
 
-    readonly property real openAcross: barBlock.heightFollow ? Math.max(0, barBlock.liveAcross + barBlock.followOff)
+    readonly property real openAcross: barBlock.heightFollow ? acrossFollow.shown
         : barBlock.acrossOf(barBlock.shownKind) + barBlock.tuckShown
     readonly property bool growStyle: barBlock.panelStyle === "attached" && !barBlock.drawer
     readonly property bool growGate: !barBlock.editMode && (barBlock.drawer || barBlock.growStyle && !barBlock.quickMotion)
@@ -1222,7 +1273,7 @@ Item {
         const g = barBlock.width - r
         return g > 0.5 && g < barBlock.snapReach && barBlock.absX + barBlock.width <= barBlock.spanR + 0.5
     }
-    readonly property real tabNaturalW: barBlock.alongOf(barBlock.shownKind)
+    readonly property real tabNaturalW: alongFollow.following ? alongFollow.shown : barBlock.alongOf(barBlock.shownKind)
     function mergedSnap(x, w) {
         if (barBlock.sealed)
             return barBlock.frame.sealShift(barBlock, x, w)
@@ -1494,26 +1545,9 @@ Item {
         : barBlock.revealMode === "across" ? barBlock.revealW : 0 }
     property bool heightFollow: false
     property bool followLock: false
-    property real followOff: 0
-    property real followVel: 0
-    property real followSeen: 0
-    property real followMoved: 0
-    property bool followRun: false
     onLiveAcrossChanged: {
         if (barBlock.shownKind !== "" && barBlock.liveAcross > 1)
             heroes.span = barBlock.liveAcross
-        if (!barBlock.heightFollow)
-            return
-        const live = barBlock.liveAcross
-        const step = live - barBlock.followSeen
-        const now = Date.now()
-        const moving = now - barBlock.followMoved < 120
-        barBlock.followSeen = live
-        barBlock.followMoved = now
-        if (Math.abs(step) > 6 && !moving) {
-            barBlock.followOff -= step
-            barBlock.followRun = true
-        }
         barBlock.rememberHeight()
     }
     readonly property real liveAcross: barBlock.shownKind !== "" ? barBlock.acrossOf(barBlock.shownKind) + barBlock.tuckShown : 0
@@ -1522,11 +1556,9 @@ Item {
         if (barBlock.heightFollow || barBlock.shownKind === "" || barBlock.closing)
             return
         barBlock.followLock = true
-        barBlock.followOff = 0
-        barBlock.followSeen = barBlock.liveAcross
-        barBlock.followMoved = 0
-        barBlock.followVel = 0
-        barBlock.followRun = false
+        acrossFollow.begin()
+        if (barBlock.vertical)
+            alongFollow.begin()
         barBlock.heightFollow = true
         barBlock.rememberHeight()
     }
@@ -1578,32 +1610,19 @@ Item {
         if (!barBlock.heightFollow)
             return
         barBlock.followLock = false
-        barBlock.followRun = false
         barBlock.heightFollow = false
-        barBlock.followOff = 0
-        barBlock.followVel = 0
+        acrossFollow.end()
+        alongFollow.end()
     }
 
-    FrameAnimation {
-        running: barBlock.heightFollow && barBlock.followRun
-        onTriggered: {
-            let x = barBlock.followOff
-            let v = barBlock.followVel
-            const w = 20
-            const n = 3
-            const dt = Math.min(frameTime, 1 / 30) / n
-            for (let i = 0; i < n; i++) {
-                v += (-w * w * x - 2 * w * v) * dt
-                x += v * dt
-            }
-            if (Math.abs(x) < 0.25 && Math.abs(v) < 2) {
-                x = 0
-                v = 0
-                barBlock.followRun = false
-            }
-            barBlock.followVel = v
-            barBlock.followOff = x
-        }
+    BarFollow {
+        id: acrossFollow
+        live: barBlock.liveAcross
+    }
+
+    BarFollow {
+        id: alongFollow
+        live: barBlock.vertical ? barBlock.alongOf(barBlock.shownKind) : 0
     }
 
     readonly property real tabH: Math.max(barBlock.barH, barBlock.tabHRaw)
@@ -1614,7 +1633,7 @@ Item {
         : barBlock.revealMode === "start" || barBlock.revealMode === "end" ? barBlock.revealH : barBlock.barH }
     readonly property bool morphSnap: barBlock.morphFloat && (barBlock.goo < 0.999 || barBlock.shownKind === "")
     Behavior on tabX {
-        enabled: !barBlock.tabSnap && !barBlock.resizing && !barBlock.morphSnap
+        enabled: !barBlock.tabSnap && !barBlock.resizing && !barBlock.panelFlow && !alongFollow.moving && !barBlock.morphSnap
         NumberAnimation {
             id: tabXAnim
             duration: barBlock.spanDuration
@@ -1624,7 +1643,7 @@ Item {
         }
     }
     Behavior on tabW {
-        enabled: !barBlock.tabSnap && !barBlock.resizing && !barBlock.morphSnap
+        enabled: !barBlock.tabSnap && !barBlock.resizing && !barBlock.panelFlow && !alongFollow.moving && !barBlock.morphSnap
         NumberAnimation {
             id: tabWAnim
             duration: barBlock.spanDuration
@@ -1634,7 +1653,7 @@ Item {
         }
     }
     Behavior on tabHRaw {
-        enabled: !barBlock.tabSnap && !barBlock.resizing && !barBlock.followLock && !barBlock.morphSnap
+        enabled: !barBlock.tabSnap && !barBlock.resizing && !barBlock.panelFlow && !barBlock.followLock && !barBlock.morphSnap
         NumberAnimation {
             id: tabHAnim
             duration: barBlock.dropDuration
@@ -1863,12 +1882,109 @@ Item {
         && (barBlock.editMode || barBlock.panelKind !== "" || barBlock.shownCount > 0)
     readonly property bool folded: !!barBlock.frame && !!barBlock.frame.foldIds
         && barBlock.frame.foldIds.indexOf(barBlock.blockId) >= 0
-    readonly property bool wanted: barBlock.wantedBase && !barBlock.folded
-    property real presence: 0
-    readonly property real pc: Math.max(0, barBlock.presence)
-    Behavior on presence {
-        enabled: BarLayout.settled || (BarLayout.placeLive && barBlock.leaving && BarLayout.placeSwift !== barBlock.blockId)
-        SpatialAnim { speed: "default" }
+    readonly property bool wanted: !barBlock.folded && !barBlock.leaving && SettingsConfig.settingsReady
+        && (barBlock.shownCount > 0 || barBlock.panelKind !== "" || barBlock.tabOpen || barBlock.dot.swept)
+    property bool dotReady: false
+    readonly property BarDot dot: BarDot {
+        lead: 55
+        tail: 60
+        enterPace: 1.21
+        enterDamping: 0.72
+        exitPace: 1.58
+        exitDamping: 1
+        editing: barBlock.editMode
+        reveal: barBlock.revealT
+        onEmptied: barBlock.clearOut()
+    }
+    readonly property real pc: Math.max(0, barBlock.dot.room)
+    onWantedChanged: barBlock.follow()
+
+    function follow() {
+        if (!barBlock.dotReady)
+            return
+        barBlock.dot.go(barBlock.wanted, BarLayout.settled
+            || (BarLayout.placeLive && barBlock.leaving && BarLayout.placeSwift !== barBlock.blockId))
+        if (!barBlock.wanted)
+            return
+        for (let i = 0; i < itemRow.repeater.count; i++) {
+            const s = itemRow.repeater.itemAt(i)
+            if (s && !s.wanted)
+                s.dot.go(false, BarLayout.settled && barBlock.standing(s))
+        }
+    }
+
+    function clearOut() {
+        for (let i = 0; i < itemRow.repeater.count; i++) {
+            const s = itemRow.repeater.itemAt(i)
+            if (s && !s.wanted && s.dot.on)
+                s.dot.snap(false)
+        }
+        if (barBlock.leaving)
+            barBlock.gone()
+    }
+
+    function standing(slot) {
+        if (barBlock.pc <= 0.001)
+            return false
+        for (let i = 0; i < itemRow.repeater.count; i++) {
+            const s = itemRow.repeater.itemAt(i)
+            if (s && s.pc > 0.001)
+                return true
+        }
+        return slot.pc > 0.001
+    }
+
+    function holds(slot) {
+        if (barBlock.pc <= 0.001)
+            return false
+        if (barBlock.leaving)
+            return true
+        if (barBlock.editMode)
+            return false
+        if (barBlock.shownCount === 0 && !barBlock.dot.swept)
+            return true
+        for (let i = 0; i < itemRow.repeater.count; i++) {
+            const s = itemRow.repeater.itemAt(i)
+            if (s && s !== slot && s.wanted)
+                return false
+        }
+        return true
+    }
+
+    readonly property bool slotsMoving: {
+        barBlock.slotRev
+        for (let i = 0; i < itemRow.repeater.count; i++) {
+            const s = itemRow.repeater.itemAt(i)
+            if (s && (s.dot.moving || s.innerMoving))
+                return true
+        }
+        return false
+    }
+
+    readonly property real shapeT: Math.max(0, barBlock.dot.shape)
+    readonly property bool arriving: barBlock.dot.room !== 1 || barBlock.dot.shape !== 1
+    readonly property bool dotted: barBlock.arriving && barBlock.isPill && !barBlock.split && !barBlock.tabOpen
+        && !(barBlock.frame && barBlock.frame.fillShown > 0)
+    property real roomShift: 0
+    readonly property real bodyW: !barBlock.dotted ? barBlock.width
+        : barBlock.implicitWidth * Math.min(1, barBlock.shapeT)
+          + Math.min(6, barBlock.implicitWidth * Math.max(0, barBlock.shapeT - 1))
+    readonly property real bodyH: !barBlock.dotted ? barBlock.barH
+        : Math.min(barBlock.barH * Math.max(1, Math.min(1.04, barBlock.shapeT)),
+                   barBlock.bodyW * Math.max(1, barBlock.barH / Math.max(1, barBlock.implicitWidth)))
+    readonly property real bodyX: !barBlock.dotted ? 0 : (barBlock.width - barBlock.bodyW) / 2 + barBlock.roomShift
+    readonly property real contentShift: !barBlock.arriving ? 0
+        : barBlock.bodyX + (barBlock.bodyW - barBlock.implicitWidth) / 2
+    readonly property real bodyFade: {
+        if (!barBlock.arriving || barBlock.split)
+            return 1
+        const full = barBlock.implicitWidth
+        if (full <= barBlock.barH + 1)
+            return barBlock.dot.smooth((barBlock.shapeT - 0.3) / 0.45)
+        const inner = barBlock.slotLayout.total
+        const free = full - inner
+        const fits = free > 4 ? (barBlock.bodyW - inner - 4) / free * 1.6 : 0
+        return barBlock.dot.smooth(Math.max(fits, (barBlock.shapeT - 0.94) / 0.06))
     }
 
     visible: barBlock.pc > 0.001
@@ -1881,18 +1997,17 @@ Item {
     Behavior on tuckAwayT { EffectsAnim { speed: "fast" } }
     enabled: !barBlock.tuckedAway
     property real arrivalCo: 1
-    opacity: (barBlock.isDraggedBlock ? 0.35 : 1) * Math.min(1, barBlock.pc) * barBlock.hideT * (1 - barBlock.tuckAwayT) * barBlock.arrivalCo
+    opacity: (barBlock.isDraggedBlock ? 0.35 : 1) * (barBlock.tabOpen ? Math.min(1, barBlock.pc) : 1) * barBlock.hideT * (1 - barBlock.tuckAwayT) * barBlock.arrivalCo
 
     Behavior on implicitWidth {
-        enabled: BarLayout.settled
+        enabled: BarLayout.settled && barBlock.pc > 0.001 && !barBlock.dot.moving && !barBlock.slotsMoving
+            && !(barBlock.maxWidth > 0 && !!barBlock.frame && barBlock.frame.arriving === true)
         NumberAnimation {
             duration: M3Motion.spatialDuration("fast")
             easing.type: Easing.BezierSpline
             easing.bezierCurve: [0.2, 0.0, 0.0, 1.0, 1, 1]
         }
     }
-
-    onPresenceChanged: if (barBlock.leaving && barBlock.presence <= 0.001) barBlock.gone()
 
     onPanelKindChanged: {
         const k = barBlock.panelKind
@@ -1950,6 +2065,7 @@ Item {
         if (k !== "")
             barBlock.lastKind = k
         barBlock.stopFollow()
+        barBlock.panelFlow = false
         barBlock.panelSwap = k !== "" && barBlock.shownKind !== ""
         const swapFrom = barBlock.tabX + barBlock.tabW / 2
         barBlock.growContent(k, opening)
@@ -1984,6 +2100,11 @@ Item {
     property string residentKind: ""
     property bool panelSwap: false
     readonly property var warmKinds: ["calendar", "weather"]
+    property string warmKind: ""
+
+    function keepsWarm(k) {
+        return k !== "" && k === barBlock.warmKind
+    }
 
     function preload(k) {
         if (k === "" || barBlock.editMode || barBlock.kindWidth(k) <= 0 || barBlock.slots.some(s => s.kind === k))
@@ -2004,6 +2125,7 @@ Item {
             if (!layout.isPrimary || !barBlock.visible || barBlock.width <= 0)
                 return
             if (barBlock.osdHost) {
+                barBlock.warmKind = "osd"
                 barBlock.residentKind = "osd"
                 barBlock.preload("osd")
                 return
@@ -2012,6 +2134,7 @@ Item {
             for (let i = 0; i < ids.length; i++) {
                 const k = BarLayout.panelFor(ids[i])
                 if (barBlock.warmKinds.indexOf(k) >= 0) {
+                    barBlock.warmKind = k
                     barBlock.residentKind = k
                     barBlock.preload(k)
                     return
@@ -2097,7 +2220,8 @@ Item {
         barBlock.lastInfo = barBlock.liveInfo
         BarLayout.syncModel(itemModel, barBlock.itemIds, "itemId", barBlock.itemLeaving)
         barBlock.slotRev++
-        barBlock.presence = Qt.binding(() => barBlock.wanted ? 1 : 0)
+        barBlock.dotReady = true
+        barBlock.follow()
     }
 
     HoverHandler {
@@ -2249,7 +2373,7 @@ Item {
 
     }
 
-    readonly property bool resizing: resizer.resizing
+    readonly property bool resizing: resizer.item ? resizer.item.resizing : false
     readonly property string sizeKind: !barBlock.editing ? ""
         : barBlock.launchHost && GlobalStates.launcherPreview && barBlock.shownKind === "launcher" ? "launcher"
         : barBlock.previewHost && barBlock.shownKind === GlobalStates.panelPreview && !!BarLayout.panelSpecs[barBlock.shownKind]
@@ -2262,9 +2386,14 @@ Item {
     readonly property bool flushL: Math.abs(barBlock.tabX - (barBlock.spanL - barBlock.absX)) <= 0.5
     readonly property bool flushR: Math.abs(barBlock.tabX + barBlock.tabW - (barBlock.spanR - barBlock.absX)) <= 0.5
 
-    BarPanelResize {
+    Loader {
         id: resizer
-        block: barBlock
+        z: 45
+        active: barBlock.sizeKind !== "" || barBlock.resizing
+        visible: active
+        sourceComponent: BarPanelResize {
+            block: barBlock
+        }
     }
 
     BarBlockRow {
@@ -2303,11 +2432,11 @@ Item {
             fillColor: Qt.alpha(Colors.primary, barBlock.isDropTarget ? 0.16 : 0.06)
 
             PathRectangle {
-                x: 2
-                y: 3
-                width: Math.max(0, barBlock.width - 4)
-                height: barBlock.barH - 6
-                radius: 14
+                x: barBlock.bodyX + 2
+                y: (barBlock.barH - barBlock.bodyH) / 2 + 3
+                width: Math.max(0, barBlock.bodyW - 4)
+                height: Math.max(0, barBlock.bodyH - 6)
+                radius: Math.max(0, Math.min(14, (barBlock.bodyW - 4) / 2, (barBlock.bodyH - 6) / 2))
             }
         }
     }
@@ -2317,7 +2446,7 @@ Item {
     Loader {
         id: editLayer
         z: 50
-        opacity: 1 - BarLayout.gapDragT
+        opacity: (1 - BarLayout.gapDragT) * barBlock.bodyFade
         active: barBlock.editMode || barBlock.revealT > 0.001
         sourceComponent: BarBlockEditLayer {
             block: barBlock

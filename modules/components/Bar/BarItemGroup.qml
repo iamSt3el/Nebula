@@ -13,7 +13,12 @@ Item {
     readonly property real gap: BarLayout.chipGap(root.itemId,
                                                   BarLayout.itemGap > 0 ? BarLayout.itemGap : 6)
     readonly property bool shown: root.shownCount > 0 || root.editing
-    readonly property bool placeholder: root.shownCount === 0
+    readonly property bool placeholder: root.shownCount === 0 && lane.standing === 0
+    property real arriveT: 1
+    property bool lingering: false
+    readonly property bool dotMoving: lane.moving
+    readonly property bool arriveOwn: lane.standing === 1
+    readonly property var edgeCells: lane.list
 
     readonly property real setHeight: BarLayout.itemStyle(root.itemId, "minH", 0)
     readonly property real contentBox: root.setHeight > 0
@@ -53,73 +58,64 @@ Item {
 
     readonly property int shownCount: {
         let n = 0
-        for (let i = 0; i < rep.count; i++) {
-            const m = rep.itemAt(i)
-            if (m && m.memberShown)
+        for (let i = 0; i < memberRep.count; i++) {
+            const m = memberRep.itemAt(i)
+            if (m && m.wanted)
                 n++
         }
         return n
     }
 
-    implicitWidth: Math.max(row.implicitWidth, root.placeholder ? 34 : 0)
-    implicitHeight: Math.max(row.implicitHeight, root.placeholder ? 26 : 0)
+    readonly property real length: lane.lay.total
+    readonly property real cross: lane.list.reduce((m, c) => c ? Math.max(m, c.cross * Math.min(1, c.pc)) : m, 0)
 
-    Grid {
+    implicitWidth: Math.max(root.vertical ? root.cross : root.length, root.placeholder ? 34 : 0)
+    implicitHeight: Math.max(root.vertical ? root.length : root.cross, root.placeholder ? 26 : 0)
+
+    Component.onCompleted: book.start()
+
+    BarLaneModel {
+        id: book
+        ids: root.members
+        flow: lane
+    }
+
+    BarLane {
+        id: lane
+        rep: memberRep
+        gap: root.gap
+        lingering: root.lingering
+        open: root.editing
+    }
+
+    Item {
         id: row
         anchors.centerIn: parent
-        spacing: root.gap
-        rows: root.vertical ? -1 : 1
-        columns: root.vertical ? 1 : -1
-        horizontalItemAlignment: Grid.AlignHCenter
-        verticalItemAlignment: Grid.AlignVCenter
+        anchors.alignWhenCentered: !lane.moving
+        width: root.vertical ? root.cross : root.length
+        height: root.vertical ? root.length : root.cross
 
         Repeater {
-            id: rep
-            model: root.members
+            id: memberRep
+            model: book.cells
 
-            delegate: Item {
-                id: member
-
-                required property string modelData
-                readonly property bool loaded: memberLoader.status === Loader.Ready && memberLoader.item !== null
-                readonly property bool memberShown: member.loaded && memberLoader.item.shown
-
-                visible: member.memberShown
-                width: member.memberShown ? memberLoader.width : 0
-                height: member.memberShown ? memberLoader.height : 0
-
-                Rectangle {
-                    anchors.fill: memberLoader
-                    visible: BarLayout.tintOwner(member.modelData) !== ""
-                    radius: Math.min(width, height) / 2
-                    color: BarLayout.tintHover(member.modelData)
-                    opacity: memberHover.hovered ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: 150 } }
-                }
-
-                HoverHandler {
-                    id: memberHover
-                }
-
-                Loader {
-                    id: memberLoader
-                    anchors.centerIn: parent
-                    source: Qt.resolvedUrl(BarLayout.fileFor(member.modelData))
-                    width: item ? item.implicitWidth : 0
-                    height: item ? item.implicitHeight : 0
-                    onLoaded: {
-                        item.host = root
-                        if ("itemId" in item)
-                            item.itemId = member.modelData
-                    }
-                }
+            delegate: BarMemberCell {
+                flow: lane
+                host: root
+                vertical: root.vertical
+                crossSize: root.cross
+                origin: ((root.vertical ? root.implicitHeight : root.implicitWidth) - root.length) / 2
+                arriveT: root.arriveT
+                lingering: root.lingering
+                solo: root.arriveOwn
+                onGone: id => book.drop(id)
             }
         }
     }
 
     MaterialIconSymbol {
         anchors.centerIn: parent
-        visible: root.placeholder
+        visible: root.placeholder && (root.editing || root.lingering)
         content: "add_circle"
         iconSize: 16
         customColor: Colors.outline

@@ -17,6 +17,7 @@ Item {
     property bool turned: false
     property real lean: 0
     property real leanRadius: 0
+    property real grow: 1
 
     readonly property bool tinted: BarLayout.itemStyle(root.itemId, "tint", "none") !== "none"
     readonly property bool shaped: BarLayout.chipShaped(root.itemId, root.contentWidth, root.contentHeight)
@@ -28,13 +29,13 @@ Item {
 
     Rectangle {
         anchors.centerIn: parent
-        width: root.chipWidth
-        height: root.chipHeight
+        width: root.chipWidth * root.grow
+        height: root.grow === 1 ? root.chipHeight : Math.min(root.chipHeight, width * Math.max(1, root.chipHeight / Math.max(1, root.chipWidth)))
         visible: root.tinted && root.shown && !root.shaped
         radius: root.lean !== 0 ? Math.min(BarLayout.chipRadius(root.itemId, height), root.leanRadius) : BarLayout.chipRadius(root.itemId, height)
         antialiasing: true
         transform: Matrix4x4 {
-            matrix: Qt.matrix4x4(1, -root.lean, 0, root.lean * root.chipHeight / 2, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+            matrix: Qt.matrix4x4(1, -root.lean, 0, root.lean * height / 2, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
         }
         color: root.fillColor
 
@@ -45,8 +46,8 @@ Item {
 
     Loader {
         anchors.centerIn: parent
-        width: root.chipHeight
-        height: root.chipHeight
+        width: root.chipHeight * Math.min(1.04, root.grow)
+        height: width
         active: root.tinted && root.shown && root.shaped
         visible: active
         transform: Matrix4x4 {

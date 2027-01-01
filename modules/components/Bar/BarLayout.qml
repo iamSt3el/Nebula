@@ -1187,7 +1187,9 @@ Singleton {
         "weather":   root.weatherOverview
             ? { "label": "Weather", "minW": 360, "maxW": 1040, "defW": 800, "minH": 420, "maxH": 1600, "defH": -1 }
             : { "label": "Weather",   "minW": 300, "maxW": 720, "defW": 340, "minH": 360, "maxH": 1600, "defH": -1 },
-        "dashboard": { "label": "Dashboard", "minW": 360, "maxW": 980, "defW": 460, "minH": 400, "maxH": 1600, "defH": -1, "fitOnly": true },
+        "dashboard": SettingsConfig.general.dashWindow ?? true
+            ? { "label": "Dashboard", "minW": 460, "maxW": 460, "defW": 460, "minH": 400, "maxH": 1600, "defH": -1, "fitOnly": true }
+            : { "label": "Dashboard", "minW": 360, "maxW": 980, "defW": 460, "minH": 400, "maxH": 1600, "defH": -1, "fitOnly": true },
         "launcher":  { "label": "Launcher", "minW": ServiceLauncher.minWidth, "maxW": ServiceLauncher.maxWidth,
                        "defW": ServiceLauncher.defaultWidth, "minH": ServiceLauncher.minHeight,
                        "maxH": ServiceLauncher.maxHeight, "defH": ServiceLauncher.defaultHeight }
@@ -1244,6 +1246,11 @@ Singleton {
         }
         if (root.blockOfItem(kind))
             return kind
+        if (kind === "dashboard") {
+            const logo = root.logoFor("dashboard")
+            if (logo !== "")
+                return logo
+        }
         const ids = Object.keys(root.followKinds).filter(id => root.followKinds[id] === kind)
         return ids.find(id => root.blockOfItem(id)) ?? ids[0] ?? kind
     }

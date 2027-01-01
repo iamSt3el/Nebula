@@ -34,7 +34,7 @@ Item {
     readonly property string displayFamily: SettingsConfig.general.displayFont ?? "Titan One"
 
     readonly property bool live: BarLayout.opt(root.itemId, "live") === true
-    readonly property bool dndOn: SettingsConfig.notifications?.doNotDisturb ?? false
+    readonly property bool dndOn: ServiceNotification.dnd
     readonly property bool dndBadge: BarLayout.opt(root.itemId, "dndBadge") !== false && root.dndOn
 
     property string event: ""

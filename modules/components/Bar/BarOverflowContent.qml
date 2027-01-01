@@ -1,7 +1,6 @@
 import QtQuick
 import qs.modules.utils
 import qs.modules.settings
-import qs.modules.customComponents
 
 Item {
     id: root
@@ -9,11 +8,32 @@ Item {
     property Item hostBlock: null
     property var blockIds: []
 
-    implicitWidth: col.implicitWidth + 24
-    implicitHeight: col.implicitHeight + 24
+    property bool lingering: root.visible
+    readonly property bool moving: column.moving
+    readonly property real broad: column.list.reduce((m, r) => r ? Math.max(m, r.fullW * Math.min(1, r.pc)) : m, 0)
+
+    implicitWidth: root.broad + 24
+    implicitHeight: column.lay.total + 24
+
+    onMovingChanged: if (root.hostBlock) root.hostBlock.flowPanel("more", root.moving)
+    Component.onCompleted: book.start()
+
+    BarLaneModel {
+        id: book
+        role: "blockId"
+        ids: root.blockIds
+        flow: column
+    }
+
+    BarLane {
+        id: column
+        rep: rowRep
+        gap: 8
+        lingering: root.lingering
+    }
 
     Item {
-        id: proxy
+        id: shim
         visible: false
         readonly property bool vertical: false
         readonly property real barH: Appearance.size.barHeight
@@ -32,7 +52,7 @@ Item {
         }
         function openPanel(k, item) {
             if (root.hostBlock)
-                root.hostBlock.openPanel(k, proxy.opener())
+                root.hostBlock.openPanel(k, shim.opener())
         }
         function hoverOpen(k, item) {
         }
@@ -42,11 +62,11 @@ Item {
         }
         function openTrayOverflow(source, limit, clicked) {
             if (root.hostBlock)
-                root.hostBlock.openTrayOverflow(proxy.opener(), limit, true)
+                root.hostBlock.openTrayOverflow(shim.opener(), limit, true)
         }
         function openTrayMenu(trayItem, source) {
             if (root.hostBlock)
-                root.hostBlock.openTrayMenu(trayItem, proxy.opener())
+                root.hostBlock.openTrayMenu(trayItem, shim.opener())
         }
         function appMenu() {
         }
@@ -56,48 +76,21 @@ Item {
         }
     }
 
-    Column {
-        id: col
+    Item {
         x: 12
         y: 12
-        spacing: 8
+        width: root.broad
+        height: column.lay.total
 
         Repeater {
-            model: root.blockIds
+            id: rowRep
+            model: book.cells
 
-            Rectangle {
-                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                id: row
-                required property string modelData
-                readonly property var info: BarLayout.blockById(row.modelData)
-                visible: itemRow.implicitWidth > 0
-                width: itemRow.implicitWidth + 16
-                height: proxy.barH
-                radius: height / 2
-                color: Colors.surfaceContainerHigh
-
-                Row {
-                    id: itemRow
-                    anchors.centerIn: parent
-                    spacing: BarLayout.itemGap
-
-                    Repeater {
-                        model: row.info ? row.info.items : []
-
-                        Loader {
-                            id: cell
-                            required property string modelData
-                            anchors.verticalCenter: parent.verticalCenter
-                            source: Qt.resolvedUrl(BarLayout.fileFor(cell.modelData))
-                            visible: !!cell.item && cell.item.shown !== false
-                            onLoaded: {
-                                cell.item.host = proxy
-                                if ("itemId" in cell.item)
-                                    cell.item.itemId = cell.modelData
-                            }
-                        }
-                    }
-                }
+            delegate: BarMoreRow {
+                flow: column
+                proxy: shim
+                lingering: root.lingering
+                onGone: id => book.drop(id)
             }
         }
     }

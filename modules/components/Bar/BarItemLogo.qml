@@ -15,10 +15,7 @@ Item {
     readonly property string look: BarLayout.opt(root.itemId, "look") ?? "chip"
     readonly property real size: BarLayout.opt(root.itemId, "size") ?? 20
     readonly property string role: BarLayout.opt(root.itemId, "role") ?? "primary"
-    readonly property string action: {
-        const a = BarLayout.opt(root.itemId, "action") ?? "launcher"
-        return a === "dashboard" ? "launcher" : a
-    }
+    readonly property string action: BarLayout.opt(root.itemId, "action") ?? "launcher"
     readonly property bool clickable: root.action !== "none"
     readonly property bool hot: area.containsMouse && root.clickable
     readonly property color tone: BarLayout.roleColor(root.role)
@@ -35,7 +32,8 @@ Item {
     readonly property real box: root.look === "plain" ? root.size + 6 : root.size + 12
     readonly property bool active: {
         switch (root.action) {
-        case "power":     return !!root.host && root.host.panelKind === "power"
+        case "power":
+        case "dashboard": return !!root.host && root.host.panelKind === root.action
         case "launcher":  return GlobalStates.appLauncherOpen
         case "overview":  return GlobalStates.overviewOpen
         case "settings":  return GlobalStates.settingsOpen
@@ -49,7 +47,8 @@ Item {
     function trigger() {
         switch (root.action) {
         case "power":
-            if (root.host) root.host.openPanel("power", root)
+        case "dashboard":
+            if (root.host) root.host.openPanel(root.action, root)
             break
         case "launcher":
             GlobalStates.appLauncherOpen = !GlobalStates.appLauncherOpen
@@ -124,6 +123,7 @@ Item {
             switch (root.action) {
             case "power":     return "Power menu"
             case "launcher":  return "Apps"
+            case "dashboard": return "Dashboard"
             case "overview":  return "Overview"
             case "settings":  return "Nebula settings"
             }

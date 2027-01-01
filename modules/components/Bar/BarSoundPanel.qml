@@ -265,7 +265,7 @@ Item {
                                 }
 
                                 RowLayout {
-                                    visible: Features.soundFx
+                                    visible: !Features.missingTool("soundFx")
                                     enabled: dev.sel
                                     opacity: dev.sel ? 1 : 0
                                     Behavior on opacity { EffectsAnim {} }

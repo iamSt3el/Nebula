@@ -15,34 +15,38 @@ Item {
     readonly property int limit: BarLayout.opt(root.itemId, "visible") ?? 3
     readonly property bool vertical: !!root.host && root.host.vertical === true
     readonly property bool verticalReady: true
+    property real arriveT: 1
+    property bool lingering: false
+    readonly property real edgePlate: root.plate
+    readonly property bool dotMoving: row.moving
 
-    implicitWidth: root.vertical ? root.plate : loader.item ? loader.item.implicitWidth : 0
-    implicitHeight: root.vertical ? (loader.item ? loader.item.implicitHeight : 0) : root.plate
+    implicitWidth: row.implicitWidth
+    implicitHeight: row.implicitHeight
 
-    Loader {
-        id: loader
-        active: root.shown
+    BarTrayRow {
+        id: row
         anchors.centerIn: parent
-        sourceComponent: SystemTray {
-            columns: root.vertical ? 1 : 0
-            iconPx: root.iconPx
-            plate: root.plate
-            limit: root.limit
-            lean: root.host ? (root.host.lean ?? 0) : 0
-            leanRadius: root.host ? (root.host.pillRadius ?? -1) : -1
-            heroOwner: root
-            onOverflowHovered: src => {
-                if (root.host && root.host.openTrayOverflow)
-                    root.host.openTrayOverflow(src, root.limit, false)
-            }
-            onOverflowClicked: src => {
-                if (root.host && root.host.openTrayOverflow)
-                    root.host.openTrayOverflow(src, root.limit, true)
-            }
-            onMenuRequested: (it, src) => {
-                if (root.host && root.host.openTrayMenu)
-                    root.host.openTrayMenu(it, src)
-            }
+        anchors.alignWhenCentered: !row.moving
+        vertical: root.vertical
+        iconPx: root.iconPx
+        plate: root.plate
+        limit: root.limit
+        lean: root.host ? (root.host.lean ?? 0) : 0
+        leanRadius: root.host ? (root.host.pillRadius ?? -1) : -1
+        heroOwner: root
+        arriveT: root.arriveT
+        lingering: root.lingering
+        onOverflowHovered: src => {
+            if (root.host && root.host.openTrayOverflow)
+                root.host.openTrayOverflow(src, root.limit, false)
+        }
+        onOverflowClicked: src => {
+            if (root.host && root.host.openTrayOverflow)
+                root.host.openTrayOverflow(src, root.limit, true)
+        }
+        onMenuRequested: (it, src) => {
+            if (root.host && root.host.openTrayMenu)
+                root.host.openTrayMenu(it, src)
         }
     }
 }

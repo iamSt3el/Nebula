@@ -18,17 +18,17 @@ Item {
     readonly property Repeater repeater: rep
 
     readonly property real overhang: Math.ceil(Math.abs(rowClip.block.lean) * rowClip.block.barH / 2)
-    x: -rowClip.overhang
+    x: rowClip.block.bodyX - rowClip.overhang
     y: (rowClip.block.far ? -rowClip.block.lineUp : rowClip.block.lineUp) / 2
-    width: rowClip.block.width + 2 * rowClip.overhang
+    width: rowClip.block.bodyW + 2 * rowClip.overhang
     height: rowClip.block.barH
     clip: !rowClip.block.split
 
     Rectangle {
         x: 2 + rowClip.overhang
-        y: 4
-        width: Math.max(0, rowClip.block.width - 4)
-        height: Math.max(0, rowClip.block.barH - 8)
+        y: (rowClip.block.barH - rowClip.block.bodyH) / 2 + 4
+        width: Math.max(0, rowClip.block.bodyW - 4)
+        height: Math.max(0, rowClip.block.bodyH - 8)
         radius: rowClip.block.isPill ? Math.min(height / 2, Math.max(0, rowClip.block.pillRadius - 4)) : height / 2
         antialiasing: true
         transform: Matrix4x4 { matrix: rowClip.block.leanMatrix(rowClip.block.barH - 8) }
@@ -43,7 +43,8 @@ Item {
 
     Item {
         id: row
-        x: rowClip.block.pad + rowClip.overhang
+        x: rowClip.block.pad + rowClip.overhang + rowClip.block.contentShift - rowClip.block.bodyX
+        opacity: rowClip.block.bodyFade
         width: rowClip.block.slotLayout.total
         height: rowClip.block.barH
 
@@ -108,7 +109,22 @@ Item {
                 readonly property var entry: BarLayout.entry(slot.itemId)
                 readonly property bool loaded: loader.status === Loader.Ready && loader.item !== null
                 readonly property bool itemShown: slot.loaded && loader.item.shown
-                readonly property bool ghost: rowClip.block.editing && !slot.itemShown
+                readonly property bool blockEditing: rowClip.block.editing
+                property bool ghostFace: false
+                readonly property bool ghost: !slot.itemShown && (slot.blockEditing || slot.ghostFace)
+                onBlockEditingChanged: slot.readFace()
+                onItemShownChanged: {
+                    slot.readFace()
+                    Qt.callLater(slot.keep)
+                }
+
+                function readFace() {
+                    if (slot.itemShown)
+                        slot.ghostFace = false
+                    else if (slot.blockEditing)
+                        slot.ghostFace = true
+                }
+
                 readonly property bool anchorPin: !!slot.entry && slot.entry.anchor === true
                 readonly property bool flexible: slot.loaded && (loader.item.flexible ?? false)
                 readonly property real fixedPart: slot.loaded ? (loader.item.fixedPart ?? 0) : 0
@@ -120,8 +136,24 @@ Item {
                 readonly property string tintRole: BarLayout.itemStyle(slot.itemId, "tint", "none")
                 readonly property bool tinted: slot.tintRole !== "none"
                 readonly property real chipRadius: BarLayout.itemStyle(slot.itemId, "radius", -1)
-                readonly property real rawW: slot.loaded ? loader.item.implicitWidth : 0
-                readonly property real rawH: slot.loaded ? loader.item.implicitHeight : 0
+                readonly property real liveW: slot.loaded ? loader.item.implicitWidth : 0
+                readonly property real liveH: slot.loaded ? loader.item.implicitHeight : 0
+                property real keptW: 0
+                property real keptH: 0
+                readonly property bool keeping: !slot.itemShown && !slot.ghost && slot.pc > 0.001
+                readonly property real rawW: slot.keeping ? slot.keptW : slot.liveW
+                readonly property real rawH: slot.keeping ? slot.keptH : slot.liveH
+                onLiveHChanged: Qt.callLater(slot.keep)
+
+                function keep() {
+                    if (!rowClip.block || !slot.itemShown)
+                        return
+                    slot.keptW = slot.liveW
+                    slot.keptH = slot.liveH
+                }
+
+                readonly property real edgeHug: slot.loaded ? loader.item.edgeHug ?? 0 : 0
+                onEdgeHugChanged: if (rowClip.block) Qt.callLater(rowClip.block.measureEdges)
                 readonly property bool turns: slot.loaded && loader.item.rotatesWithBar === true
                 readonly property bool upright: rowClip.block.vertical && slot.loaded && !slot.turns
                     && (loader.item.verticalReady === true || slot.rawW <= rowClip.block.barH - 4)
@@ -129,12 +161,16 @@ Item {
                 readonly property bool fullForm: rowClip.block.vertical && slot.loaded && loader.item.verticalReady !== true
                 function noteFull() {
                     if (rowClip.block && slot.fullForm)
-                        rowClip.block.noteFull(slot.itemId, slot.rawW)
+                        rowClip.block.noteFull(slot.itemId, slot.liveW)
                 }
-                onRawWChanged: if (slot.fullForm) Qt.callLater(slot.noteFull)
+                onLiveWChanged: {
+                    Qt.callLater(slot.keep)
+                    if (slot.fullForm)
+                        Qt.callLater(slot.noteFull)
+                }
                 onFullFormChanged: if (slot.fullForm) Qt.callLater(slot.noteFull)
                 readonly property real contentWidth: slot.ghost ? 28 : (slot.upright ? slot.rawH : slot.rawW)
-                readonly property real contentStart: slot.margin[0] + (slot.innerWidth - slot.contentWidth) / 2
+                readonly property real contentStart: slot.margin[0] + slot.inset + (slot.innerWidth - slot.contentWidth) / 2
                 readonly property real chipWidth: rowClip.block.split
                     ? BarLayout.plateW(slot.itemId, slot.contentWidth, slot.contentHeight, rowClip.block.barH)
                     : BarLayout.chipW(slot.itemId, slot.contentWidth, slot.contentHeight, rowClip.block.barH)
@@ -148,25 +184,52 @@ Item {
                     && rowClip.block.editor.selectedItem === slot.itemId
                 readonly property bool isOpener: rowClip.block.clickedKind !== "" && rowClip.block.openerId === slot.itemId
 
-                readonly property bool wanted: !slot.leaving && (slot.itemShown || rowClip.block.editing)
-                property real presence: 0
-                readonly property real pc: Math.max(0, slot.presence)
-                Behavior on presence {
-                    enabled: BarLayout.settled
-                    SpatialAnim { speed: "fast" }
+                property bool dotReady: false
+                readonly property BarDot dot: BarDot {
+                    editing: rowClip.block.editMode
+                    reveal: slot.revealT
+                    onEmptied: {
+                        slot.ghostFace = false
+                        if (slot.leaving)
+                            rowClip.block.slotGone(slot.itemId)
+                    }
+                }
+                readonly property bool sweptIn: rowClip.block.shownCount === 0 ? rowClip.block.dot.swept : slot.dot.swept
+                readonly property bool wanted: !slot.leaving && (slot.itemShown || slot.sweptIn)
+                readonly property real pc: Math.max(0, slot.dot.room)
+                onWantedChanged: slot.follow()
+                Component.onCompleted: {
+                    slot.readFace()
+                    slot.dotReady = true
+                    Qt.callLater(slot.syncExtras)
+                    slot.follow()
                 }
 
-                onPresenceChanged: if (slot.leaving && slot.presence <= 0.001) rowClip.block.slotGone(slot.itemId)
-                Component.onCompleted: slot.presence = Qt.binding(() => slot.wanted ? 1 : 0)
+                function follow() {
+                    if (!slot.dotReady || (!slot.wanted && rowClip.block.holds(slot)))
+                        return
+                    slot.dot.go(slot.wanted, BarLayout.settled && rowClip.block.standing(slot))
+                }
+
+                readonly property real fullW: slot.innerWidth + slot.margin[0] + slot.margin[1]
+                readonly property bool arriving: slot.dot.room !== 1 || slot.dot.shape !== 1
+                readonly property real inset: slot.arriving ? (slot.width - slot.fullW) / 2 : 0
+                readonly property bool narrow: slot.fullW <= rowClip.block.barH + 1
+                readonly property real growU: Math.max(0, slot.dot.shape) * rowClip.block.shapeT
+                readonly property real iconGrow: 0.55 + 0.45 * Math.min(1.04, slot.growU)
+                readonly property real contentT: slot.dot.fade(rowClip.block.split ? slot.growU : Math.max(0, slot.dot.shape), slot.narrow)
+                readonly property bool innerMoving: slot.loaded && loader.item.dotMoving === true
+                readonly property bool selfArrives: slot.loaded && loader.item.arriveOwn === true
+                readonly property bool lingers: slot.keeping && slot.loaded && loader.item.lingering !== undefined
 
                 x: rowClip.block.slotLayout.xs[slot.index] ?? 0
                 visible: slot.pc > 0.001
-                width: (slot.innerWidth + slot.margin[0] + slot.margin[1]) * slot.pc
+                width: slot.fullW * slot.pc
                 height: rowClip.block.barH
-                clip: slot.pc < 0.999
+                clip: slot.arriving && !slot.narrow && !slot.tinted && !slot.selfArrives && !rowClip.block.split
                 readonly property bool dimmed: (rowClip.block.spotlitItem !== "" && !slot.selected) || rowClip.block.otherBlockSelected
                 readonly property bool covered: rowClip.block.coveredAt(slot.x, slot.width)
-                opacity: (slot.dragged || slot.covered ? 0 : Math.min(1, slot.pc))
+                opacity: (slot.dragged || slot.covered ? 0 : 1)
                     * (slot.dimmed ? 0.45 : 1)
 
                 Behavior on opacity {
@@ -207,7 +270,8 @@ Item {
                 ]
 
                 BarItemPlate {
-                    x: slot.margin[0]
+                    x: slot.margin[0] + slot.inset
+                    grow: slot.growU
                     anchors.verticalCenter: parent.verticalCenter
                     width: slot.innerWidth
                     height: rowClip.block.barH
@@ -221,12 +285,13 @@ Item {
                     shapeOverride: slot.loaded ? (loader.item.plateShape ?? "") : ""
                     shapeInset: slot.loaded ? (loader.item.plateInset ?? 0) : 0
                     hovered: slotHover.hovered && !BarLayout.isGroup(slot.itemId) && (!slot.loaded || loader.item.hoverPlate !== false)
-                    shown: slot.itemShown && rowClip.block.split
+                    shown: (slot.itemShown || slot.keeping) && rowClip.block.split
                     held: !!rowClip.block.pourHost && slot.loaded && loader.item.pourMeter === rowClip.block.pourHost
                 }
 
                 BarItemChip {
-                    x: slot.margin[0]
+                    x: slot.margin[0] + slot.inset
+                    grow: slot.growU
                     anchors.verticalCenter: parent.verticalCenter
                     width: slot.innerWidth
                     height: rowClip.block.barH
@@ -235,7 +300,7 @@ Item {
                     contentHeight: slot.contentHeight
                     barH: rowClip.block.barH
                     turned: rowClip.block.vertical
-                    shown: slot.itemShown && !rowClip.block.split
+                    shown: (slot.itemShown || slot.keeping) && !rowClip.block.split
                     plateColor: slot.loaded && loader.item.plateOn === true
                                 ? loader.item.plateColor : "transparent"
                     hovered: slotHover.hovered && slot.tinted && !BarLayout.isGroup(slot.itemId)
@@ -305,130 +370,58 @@ Item {
                     cursorShape: Qt.PointingHandCursor
                 }
 
+                Item {
+                    id: holder
+                    width: slot.width
+                    height: slot.height
+                    visible: slot.itemShown || slot.lingers
+                    opacity: slot.selfArrives ? 1 : slot.contentT
+
+                    Loader {
+                        id: loader
+                        readonly property real at: slot.contentStart + (slot.contentWidth - slot.rawW) / 2
+                        x: slot.arriving || slot.innerMoving || rowClip.block.arriving ? loader.at : Math.round(loader.at)
+                        y: Math.round((rowClip.block.barH - slot.rawH) / 2)
+                        transform: slot.upright ? [uprightM] : slot.sideways ? [sidewaysM] : []
+                        source: Qt.resolvedUrl(BarLayout.fileFor(slot.itemId))
+
+                        Matrix4x4 { id: uprightM; matrix: rowClip.block.flipAbout(slot.rawW, slot.rawH) }
+                        Matrix4x4 { id: sidewaysM; matrix: rowClip.block.mirrorAbout(slot.rawW, slot.rawH) }
+                        opacity: slot.isOpener || (rowClip.block.layoutRef.flyHidden[slot.itemId] ?? false)
+                            || BarLayout.placing[slot.itemId] === true ? 0 : 1
+                        Behavior on opacity {
+                            enabled: !BarLayout.placeLive
+                            EffectsAnim { speed: "fast" }
+                        }
+                        onLoaded: {
+                            item.host = rowClip.block
+                            if ("itemId" in item)
+                                item.itemId = slot.itemId
+                            if ("arriveT" in item)
+                                item.arriveT = Qt.binding(() => slot.growU)
+                            if ("lingering" in item)
+                                item.lingering = Qt.binding(() => slot.pc > 0.001 && !slot.ghost)
+                        }
+                    }
+                }
+
+                readonly property bool wantsExtras: slot.ghost || slot.isOpener || slot.selected
+                onWantsExtrasChanged: Qt.callLater(slot.syncExtras)
+
+                function syncExtras() {
+                    if (!extras)
+                        return
+                    extras.active = slot.wantsExtras || (extras.item !== null && extras.item.leaving)
+                }
+
                 Loader {
-                    id: loader
-                    x: Math.round(slot.contentStart + (slot.contentWidth - slot.rawW) / 2)
-                    y: Math.round((rowClip.block.barH - slot.rawH) / 2)
-                    transform: slot.upright ? [uprightM] : slot.sideways ? [sidewaysM] : []
-                    source: Qt.resolvedUrl(BarLayout.fileFor(slot.itemId))
-
-                    Matrix4x4 { id: uprightM; matrix: rowClip.block.flipAbout(slot.rawW, slot.rawH) }
-                    Matrix4x4 { id: sidewaysM; matrix: rowClip.block.mirrorAbout(slot.rawW, slot.rawH) }
-                    visible: slot.itemShown
-                    opacity: slot.isOpener || (rowClip.block.layoutRef.flyHidden[slot.itemId] ?? false)
-                        || BarLayout.placing[slot.itemId] === true ? 0 : 1
-                    Behavior on opacity {
-                        enabled: !BarLayout.placeLive
-                        EffectsAnim { speed: "fast" }
-                    }
-                    onLoaded: {
-                        item.host = rowClip.block
-                        if ("itemId" in item)
-                            item.itemId = slot.itemId
-                    }
-                }
-
-                Rectangle {
-                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                    visible: slot.ghost && slot.anchorPin && slot.revealT > 0.001
-                    opacity: slot.revealT
-                    x: slot.margin[0] + 1
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 26
-                    height: 26
-                    radius: 13
-                    color: slot.selected ? Colors.primary : Colors.primaryContainer
-                }
-
-                MaterialIconSymbol {
-                    id: ghostIcon
-                    visible: slot.ghost && slot.revealT > 0.001
-                    opacity: (slot.anchorPin ? 1 : 0.6) * slot.revealT
-                    x: slot.margin[0] + (28 - width) / 2
-                    anchors.verticalCenter: parent.verticalCenter
-                    transform: rowClip.block.vertical ? [ghostFlip] : []
-
-                    Matrix4x4 { id: ghostFlip; matrix: rowClip.block.flipAbout(ghostIcon.width, ghostIcon.height) }
-                    content: slot.entry ? slot.entry.icon : ""
-                    iconSize: slot.anchorPin ? 16 : 18
-                    fill: slot.anchorPin ? 1 : 0
-                    customColor: !slot.anchorPin ? Colors.outline
-                        : slot.selected ? Colors.primaryText : Colors.primaryContainerText
-                }
-
-                Rectangle {
-                    id: closeBadge
-                    x: slot.margin[0] + (slot.innerWidth - width) / 2
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: slot.isOpener ? 28 : 12
-                    height: width
-                    radius: width / 2
-                    color: closeArea.containsMouse ? Colors.primary : Colors.primaryContainer
-                    opacity: slot.isOpener ? 1 : 0
-                    visible: closeBadge.opacity > 0.01
-                    Behavior on opacity {
-                        EffectsAnim { speed: "fast" }
-                    }
-                    Behavior on width {
-                        SpatialAnim { speed: "fast" }
-                    }
-                    Behavior on color {
-                        EffectsColorAnim { speed: "fast" }
-                    }
-
-                    MaterialIconSymbol {
-                        anchors.centerIn: parent
-                        content: "close"
-                        iconSize: slot.isOpener ? 16 : 7
-                        Behavior on iconSize { SpatialAnim { speed: "fast" } }
-                        customColor: closeArea.containsMouse ? Colors.primaryText : Colors.primaryContainerText
-                    }
-
-                    MouseArea {
-                        id: closeArea
-                        anchors.fill: parent
-                        enabled: slot.isOpener
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: rowClip.block.closePanel()
-                    }
-
-                    CustomToolTip { content: "Close"; visible: closeArea.containsMouse }
-                }
-
-                Rectangle {
-                    id: selRing
-                    visible: slot.selected
-                    x: slot.margin[0] - 3
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: slot.innerWidth + 6
-                    height: Math.max(32, slot.chipHeight + 6)
-                    radius: 10
-                    color: "transparent"
-                    border.width: 2
-                    border.color: Colors.primary
-                    property real settle: 1
-                    scale: 1 + 0.22 * (1 - selRing.settle)
-                    onVisibleChanged: if (selRing.visible) ringSettle.restart()
-
-                    NumberAnimation {
-                        id: ringSettle
-                        target: selRing
-                        property: "settle"
-                        from: 0
-                        to: 1
-                        duration: 340
-                        easing.type: Easing.OutBack
-                        easing.overshoot: 1.4
-                    }
-
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.margins: -4
-                        radius: selRing.radius + 4
-                        color: "transparent"
-                        border.width: 3
-                        border.color: Qt.alpha(Colors.primary, 0.22)
+                    id: extras
+                    anchors.fill: parent
+                    active: false
+                    visible: active
+                    sourceComponent: BarSlotExtras {
+                        cell: slot
+                        block: rowClip.block
                     }
                 }
             }
@@ -439,6 +432,7 @@ Item {
         id: dropHint
         anchors.centerIn: parent
         visible: rowClip.block.emptyInEdit
+        opacity: rowClip.block.bodyFade
         transform: rowClip.block.vertical ? [dropFlip] : []
 
         Matrix4x4 { id: dropFlip; matrix: rowClip.block.mirrorAbout(dropHint.width, dropHint.height) }

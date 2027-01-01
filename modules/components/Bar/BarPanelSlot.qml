@@ -21,6 +21,7 @@ Loader {
     property string kind: ""
     property bool shown: false
     property real usedAt: 0
+    property real closedAt: 0
     property real homeX: 0
     readonly property real clipX: slot.host.x + slot.box.x
     readonly property real clipY: slot.host.y + slot.box.areaY
@@ -190,6 +191,7 @@ Loader {
                 swapOutFx.to = -slot.block.swapDir * M3Motion.swap.shift
                 swapOutFx.start()
             }
+            slot.closedAt = Date.now()
             slotCache.restart()
             slot.stay = slot.block.growLive && slot.block.shownKind === ""
             slot.ride = slot.block.caeStyle && slot.block.shownKind === "" && !slot.stay
@@ -214,8 +216,12 @@ Loader {
         id: slotCache
         interval: 30000
         onTriggered: {
-            if (slot.shown || slot.kind === slot.block.residentKind)
+            if (slot.shown || slot.block.keepsWarm(slot.kind))
                 return
+            if (slot.kind === slot.block.residentKind && Date.now() - slot.closedAt < 180000) {
+                slotCache.restart()
+                return
+            }
             if (slot.block.familyShown && slot.block.familyKinds.indexOf(slot.kind) >= 0) {
                 slotCache.restart()
                 return

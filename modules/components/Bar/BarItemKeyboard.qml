@@ -12,6 +12,11 @@ Item {
     property string itemId: ""
     readonly property bool plateless: BarLayout.chipHovers(root.itemId, 0, 0)
     readonly property bool shown: root.showLayout || root.capsOn
+    readonly property bool arriveOwn: true
+    property real arriveT: 1
+    property bool lingering: false
+    readonly property bool dotMoving: flow.moving
+    readonly property real edgePlate: 26
 
     readonly property bool showLayout: BarLayout.opt(root.itemId, "layout") !== false
     readonly property bool showCaps: BarLayout.opt(root.itemId, "caps") !== false
@@ -30,7 +35,7 @@ Item {
         return k.slice(0, 2).toUpperCase()
     }
 
-    implicitWidth: row.implicitWidth
+    implicitWidth: flow.lay.total
     implicitHeight: 26
 
     Process {
@@ -96,80 +101,118 @@ Item {
         }
     }
 
-    Row {
-        id: row
+    BarLane {
+        id: flow
+        gap: 6
+        ready: true
+        lingering: root.lingering
+        fixed: [capsCell, layoutCell]
+    }
+
+    Item {
         anchors.centerIn: parent
-        spacing: 6
+        anchors.alignWhenCentered: !flow.moving
+        width: flow.lay.total
+        height: 26
 
-        Rectangle {
-            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-            anchors.verticalCenter: parent.verticalCenter
-            visible: root.showCaps && root.capsOn
-            width: capsRow.implicitWidth + 10
+        BarLaneCell {
+            id: capsCell
+            lane: flow
+            order: 0
             height: 26
-            radius: 13
-            color: Colors.primary
+            arriveT: root.arriveT
+            fullW: capsRow.implicitWidth + 10
+            wanted: root.showCaps && root.capsOn
 
-            Row {
-                id: capsRow
+            Item {
                 anchors.centerIn: parent
-                spacing: 3
-                MaterialIconSymbol {
-                    anchors.verticalCenter: parent.verticalCenter
-                    content: "keyboard_capslock"
-                    iconSize: 16
-                    customColor: Colors.primaryText
+                anchors.alignWhenCentered: !flow.moving
+                width: capsCell.fullW
+                height: 26
+
+                BarFace {
+                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
+                    grow: capsCell.growU
+                    color: Colors.primary
                 }
-                CustomText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    content: "CAPS"
-                    size: 11
-                    weight: 700
-                    customColor: Colors.primaryText
+
+                Row {
+                    id: capsRow
+                    anchors.centerIn: parent
+                    opacity: capsCell.fade
+                    spacing: 3
+                    MaterialIconSymbol {
+                        anchors.verticalCenter: parent.verticalCenter
+                        content: "keyboard_capslock"
+                        iconSize: 16
+                        customColor: Colors.primaryText
+                    }
+                    CustomText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        content: "CAPS"
+                        size: 11
+                        weight: 700
+                        customColor: Colors.primaryText
+                    }
                 }
             }
         }
 
-        Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
-            visible: root.showLayout
-            width: layoutRow.implicitWidth + 10
+        BarLaneCell {
+            id: layoutCell
+            lane: flow
+            order: 1
             height: 26
-            radius: 13
-            color: root.plateless ? (hov.containsMouse ? BarLayout.tintHover(root.itemId) : Qt.alpha(BarLayout.tintHover(root.itemId), 0))
-                : hov.containsMouse ? Colors.primaryContainer : Colors.surfaceContainer
-            Behavior on color { EffectsColorAnim {} }
+            arriveT: root.arriveT
+            fullW: layoutRow.implicitWidth + 10
+            wanted: root.showLayout
 
-            Row {
-                id: layoutRow
+            Item {
                 anchors.centerIn: parent
-                spacing: 5
-                MaterialIconSymbol {
-                    anchors.verticalCenter: parent.verticalCenter
-                    content: "keyboard"
-                    iconSize: 16
-                    customColor: hov.containsMouse ? Colors.primaryContainerText : Colors.surfaceVariantText
-                }
-                CustomText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    content: root.code
-                    size: 12
-                    weight: 700
-                    customColor: hov.containsMouse ? Colors.primaryContainerText : Colors.surfaceText
-                }
-            }
+                anchors.alignWhenCentered: !flow.moving
+                width: layoutCell.fullW
+                height: 26
 
-            MouseArea {
-                id: hov
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: switcher.running = true
-            }
+                BarFace {
+                    grow: layoutCell.growU
+                    color: root.plateless ? (hov.containsMouse ? BarLayout.tintHover(root.itemId) : Qt.alpha(BarLayout.tintHover(root.itemId), 0))
+                        : hov.containsMouse ? Colors.primaryContainer : Colors.surfaceContainer
+                    Behavior on color { EffectsColorAnim {} }
+                }
 
-            CustomToolTip {
-                content: (root.keymap !== "" ? root.keymap : "Keyboard layout") + " · click to switch"
-                visible: hov.containsMouse
+                Row {
+                    id: layoutRow
+                    anchors.centerIn: parent
+                    opacity: layoutCell.fade
+                    spacing: 5
+                    MaterialIconSymbol {
+                        anchors.verticalCenter: parent.verticalCenter
+                        content: "keyboard"
+                        iconSize: 16
+                        customColor: hov.containsMouse ? Colors.primaryContainerText : Colors.surfaceVariantText
+                    }
+                    CustomText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        content: root.code
+                        size: 12
+                        weight: 700
+                        customColor: hov.containsMouse ? Colors.primaryContainerText : Colors.surfaceText
+                    }
+                }
+
+                MouseArea {
+                    id: hov
+                    anchors.fill: parent
+                    enabled: layoutCell.wanted
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: switcher.running = true
+                }
+
+                CustomToolTip {
+                    content: (root.keymap !== "" ? root.keymap : "Keyboard layout") + " · click to switch"
+                    visible: hov.containsMouse
+                }
             }
         }
     }

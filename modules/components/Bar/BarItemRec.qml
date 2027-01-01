@@ -16,27 +16,45 @@ Item {
     readonly property real plate: BarLayout.platePxFor(root.box, root.iconPx, 16, 26)
     readonly property bool shown: ServiceTools.isRecording
     readonly property bool showTime: BarLayout.opt(root.itemId, "showTime") !== false
+    readonly property bool arriveOwn: true
+    property real arriveT: 1
+    property bool lingering: false
+    readonly property real textT: {
+        const x = Math.max(0, Math.min(1, (root.arriveT - 0.8) / 0.2))
+        return x * x * (3 - 2 * x)
+    }
 
     implicitWidth: loader.item ? loader.item.implicitWidth : 0
     implicitHeight: root.plate
 
     Loader {
         id: loader
-        active: root.shown
+        active: root.shown || root.lingering
         anchors.verticalCenter: parent.verticalCenter
 
-        sourceComponent: Rectangle {
+        sourceComponent: Item {
+            id: rec
             implicitWidth: recRow.implicitWidth + BarLayout.scaleFor(root.iconPx, 16, 18, 8)
             implicitHeight: root.plate
-            radius: root.plate / 2
-            color: recHov.containsMouse && !root.plateless ? Colors.primaryContainer : root.showTime ? Colors.errorContainer : Qt.alpha(Colors.errorContainer, 0)
 
-            Behavior on color         { ColorAnimation  { duration: 150 } }
-            Behavior on implicitWidth { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+            Behavior on implicitWidth { enabled: root.arriveT === 1; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+
+            Rectangle {
+                readonly property real restW: rec.width
+                readonly property real restH: rec.height
+                anchors.centerIn: parent
+                width: rec.width * root.arriveT
+                height: root.arriveT === 1 ? rec.height : Math.min(rec.height, width)
+                radius: root.plate / 2
+                color: recHov.containsMouse && !root.plateless ? Colors.primaryContainer : root.showTime ? Colors.errorContainer : Qt.alpha(Colors.errorContainer, 0)
+
+                Behavior on color { ColorAnimation { duration: 150 } }
+            }
 
             RowLayout {
                 id: recRow
                 anchors.centerIn: parent
+                opacity: root.textT
                 spacing: recHov.containsMouse || root.showTime ? BarLayout.scaleFor(root.iconPx, 16, 6, 3) : 0
 
                 MaterialIconSymbol {
@@ -73,7 +91,7 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: ServiceTools.stopRecording()
+                onClicked: if (root.shown) ServiceTools.stopRecording()
             }
 
             CustomToolTip { content: "Click to stop recording"; visible: recHov.containsMouse }

@@ -25,7 +25,8 @@ QtObject {
         case "musicBeads": return 540
         case "musicDevelop": return 460
         case "musicShape": return 440
-        case "tray":      return 28 + sizes.block.trayCols * 36 + (sizes.block.trayCols - 1) * 6
+        case "tray":      return sizes.block.itemOf("tray") ? sizes.block.itemOf("tray").implicitWidth
+                                                              : 28 + sizes.block.trayCols * 36 + (sizes.block.trayCols - 1) * 6
         case "trayMenu":  return 260
         case "sound":     return 360
         case "soundscape": return 360
@@ -73,7 +74,8 @@ QtObject {
         case "musicBeads": return 190
         case "musicDevelop": return 230
         case "musicShape": return 240
-        case "tray":      return 28 + sizes.block.trayRows * 36 + (sizes.block.trayRows - 1) * 6
+        case "tray":      return sizes.block.itemOf("tray") ? sizes.block.itemOf("tray").implicitHeight
+                                                              : 28 + sizes.block.trayRows * 36 + (sizes.block.trayRows - 1) * 6
         case "trayMenu":  return sizes.block.itemOf("trayMenu") ? sizes.block.itemOf("trayMenu").implicitHeight : 160
         case "sound":     return sizes.block.itemOf("sound") ? sizes.block.itemOf("sound").implicitHeight : 420
         case "soundscape": return sizes.block.itemOf("soundscape") ? sizes.block.itemOf("soundscape").implicitHeight : 560

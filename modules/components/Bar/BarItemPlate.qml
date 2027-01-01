@@ -21,6 +21,7 @@ Item {
     property real shapeInset: 0
     property bool hovered: false
     property bool held: false
+    property real grow: 1
     readonly property color tone: root.hovered && root.shapeOverride === "" ? Colors.primaryContainer : root.fill
 
     readonly property real plateH: BarLayout.plateH(root.itemId, root.barH)
@@ -51,9 +52,9 @@ Item {
 
     Rectangle {
         anchors.centerIn: parent
-        width: root.plateW
-        height: root.plateH
-        visible: root.shapeName === ""
+        width: root.plateW * root.grow
+        height: root.grow === 1 ? root.plateH : Math.min(root.plateH, width * Math.max(1, root.plateH / Math.max(1, root.plateW)))
+        visible: root.shapeName === "" && width >= 1
         radius: BarLayout.plateRadius(root.itemId, root.plateH)
         color: root.tone
         border.width: root.edgeW
@@ -68,8 +69,8 @@ Item {
 
     Loader {
         anchors.centerIn: parent
-        width: root.plateH
-        height: root.plateH
+        width: root.plateH * Math.min(1.04, root.grow)
+        height: width
         active: root.shapeName !== "" && root.shapeInset <= 0
         visible: active
         transform: Matrix4x4 {

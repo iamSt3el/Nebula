@@ -29,7 +29,7 @@ Item {
         const a = root.target ? (root.target.address ?? "") : ""
         return a === "" ? "" : a.startsWith("0x") ? a : "0x" + a
     }
-    readonly property string appClass: root.ipc["class"] ?? root.target?.wayland?.appId ?? ""
+    readonly property string appClass: ServiceApps.hyprAppId(root.target)
     readonly property string title: root.target ? (root.target.title ?? "") : ""
     readonly property int wsId: root.target?.workspace?.id ?? root.ipc.workspace?.id ?? 0
     readonly property bool floating: root.ipc.floating === true
@@ -56,7 +56,7 @@ Item {
         if (!root.target || root.appClass === "")
             return []
         return Hyprland.toplevels.values.filter(t => t !== root.target
-            && (t.lastIpcObject?.["class"] ?? t.wayland?.appId ?? "") === root.appClass).slice(0, 4)
+            && ServiceApps.hyprAppId(t) === root.appClass).slice(0, 4)
     }
 
     function sel(a) {
@@ -168,7 +168,7 @@ Item {
                 CustomText {
                     id: winPanelApp
                     width: Math.min(implicitWidth, parent.width)
-                    content: root.appClass
+                    content: ServiceApps.appLabel(root.appClass)
                     size: 12
                     weight: 600
                     customColor: Colors.outline
@@ -274,7 +274,7 @@ Item {
             CustomText {
                 Layout.leftMargin: 2
                 Layout.bottomMargin: 2
-                content: "Other " + root.appClass + " windows"
+                content: "Other " + ServiceApps.appLabel(root.appClass) + " windows"
                 size: 12
                 weight: 600
                 customColor: Colors.outline

@@ -32,7 +32,7 @@ Item {
             if (!byWs.has(ws)) byWs.set(ws, new Map())
 
             const apps = byWs.get(ws)
-            const id = t?.wayland?.appId ?? ""
+            const id = ServiceApps.toplevelAppId(t?.wayland)
             const key = id.toLowerCase()
             if (!apps.has(key)) apps.set(key, { appId: id, toplevels: [] })
             apps.get(key).toplevels.push(t)

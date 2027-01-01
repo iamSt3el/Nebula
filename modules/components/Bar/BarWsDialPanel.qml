@@ -45,7 +45,7 @@ Item {
         let best = ""
         let bestN = 0
         for (const t of tops) {
-            const c = t.lastIpcObject?.["class"] ?? t.wayland?.appId ?? ""
+            const c = ServiceApps.hyprAppId(t)
             if (c === "")
                 continue
             counts[c] = (counts[c] ?? 0) + 1
@@ -354,7 +354,7 @@ Item {
 
                     required property var modelData
 
-                    readonly property string cls: chip.modelData.lastIpcObject?.["class"] ?? chip.modelData.wayland?.appId ?? ""
+                    readonly property string cls: ServiceApps.hyprAppId(chip.modelData)
                     readonly property string iconSrc: chip.cls !== "" && ServiceApps.list.length >= 0
                         ? IconUtil.themeIcon(DesktopEntries.heuristicLookup(chip.cls)?.icon ?? "", true) : ""
 

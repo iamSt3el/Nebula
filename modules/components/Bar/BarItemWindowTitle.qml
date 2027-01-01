@@ -22,7 +22,7 @@ Item {
     readonly property real roundT: root.host && root.host.roundT !== undefined ? root.host.roundT : 0
     readonly property real fixedPart: root.tint ? 36 : 40
     readonly property bool appIcon: BarLayout.opt(root.itemId, "icon") !== "generic"
-    readonly property string appId: ToplevelManager.activeToplevel ? (ToplevelManager.activeToplevel.appId ?? "") : ""
+    readonly property string appId: ServiceApps.toplevelAppId(ToplevelManager.activeToplevel)
     readonly property string iconSrc: root.appIcon && root.appId !== "" && ServiceApps.list.length >= 0
         ? IconUtil.themeIcon(DesktopEntries.heuristicLookup(root.appId)?.icon ?? "", true) : ""
     readonly property color ink: root.tint ? Colors.secondaryContainerText : Colors.surfaceText
@@ -94,7 +94,7 @@ Item {
                 visible: BarLayout.opt(root.itemId, "lines") !== "one"
                 Layout.maximumWidth: root.cap
                 content: ToplevelManager.activeToplevel
-                         ? (ToplevelManager.activeToplevel.appId ?? "")
+                         ? ServiceApps.appLabel(root.appId)
                          : "Desktop"
                 size: 10
                 weight: 700

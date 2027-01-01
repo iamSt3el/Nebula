@@ -58,7 +58,7 @@ Item {
         target: row
         property: "ex"
         easing.type: Easing.BezierSpline
-        easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1, 1]
+        easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
     }
     readonly property real cFade: 1 - row.ramp(0, 0.25)
     readonly property real fullIn: row.ramp(0, 0.15)

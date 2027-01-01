@@ -16,6 +16,8 @@ Item {
     property real minWidth: 0
     property bool hovered: false
     property bool vertical: false
+    property real grow: 1
+    property real inkT: 1
     property color trackColor: Colors.surfaceContainerHigh
     property color fillColor: Colors.primaryContainer
     property color ink: Colors.surfaceText
@@ -41,8 +43,8 @@ Item {
         height: root.vertical ? root.height * root.frac : root.height
         y: root.height - height
         clip: true
-        Behavior on width { SpatialAnim { speed: "fast" } }
-        Behavior on height { SpatialAnim { speed: "fast" } }
+        Behavior on width { enabled: root.grow === 1; SpatialAnim { speed: "fast" } }
+        Behavior on height { enabled: root.grow === 1; SpatialAnim { speed: "fast" } }
 
         Rectangle {
             y: -fillClip.y
@@ -65,7 +67,8 @@ Item {
 
     Grid {
         id: inner
-        x: root.vertical ? (root.width - width) / 2 : 10
+        opacity: root.inkT
+        x: root.vertical ? (root.width - width) / 2 : 10 + (root.width - root.implicitWidth) / 2
         y: (root.height - height) / 2
         spacing: root.vertical ? 2 : 5
         rows: root.vertical ? -1 : 1
@@ -101,6 +104,7 @@ Item {
 
         Grid {
             id: innerFill
+            opacity: root.inkT
             x: inner.x
             y: inner.y - fillInkClip.y
             spacing: inner.spacing

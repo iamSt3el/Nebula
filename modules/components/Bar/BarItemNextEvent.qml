@@ -9,11 +9,15 @@ Rectangle {
     property Item host: null
     property string itemId: ""
     readonly property bool plateless: BarLayout.chipHovers(root.itemId, 0, 0)
-    readonly property bool shown: root.next !== null
+    readonly property bool shown: root.upcoming !== null
+    readonly property bool arriveOwn: true
+    property real arriveT: 1
+    property bool lingering: false
+    readonly property var next: hold.view.next ?? null
 
     readonly property int horizon: BarLayout.opt(root.itemId, "days") ?? 30
 
-    readonly property var next: {
+    readonly property var upcoming: {
         const today = ServiceClock.year + "-" + String(new Date().getMonth() + 1).padStart(2, "0") + "-" + ServiceClock.date
         if (parseInt(ServiceClock.year) !== ServiceClock.currentHolidayYear)
             return null
@@ -45,14 +49,30 @@ Rectangle {
     implicitWidth: row.implicitWidth + 10
     implicitHeight: 26
     radius: height / 2
-    color: hov.containsMouse && !root.plateless ? Colors.primaryContainer
-         : root.next && root.next.days === 0 ? Colors.secondaryContainer
-         : root.plateless ? "transparent" : Colors.surfaceContainer
-    Behavior on color { EffectsColorAnim {} }
+    color: "transparent"
+
+    BarHold {
+        id: hold
+        host: root.host
+        shown: root.shown
+        lingering: root.lingering
+        grow: root.arriveT
+        size: root.implicitWidth
+        live: ({ next: root.upcoming })
+    }
+
+    BarFace {
+        grow: root.arriveT
+        color: hov.containsMouse && !root.plateless ? Colors.primaryContainer
+             : root.next && root.next.days === 0 ? Colors.secondaryContainer
+             : root.plateless ? "transparent" : Colors.surfaceContainer
+        Behavior on color { EffectsColorAnim {} }
+    }
 
     Row {
         id: row
         anchors.centerIn: parent
+        opacity: hold.fade
         spacing: 6
 
         MaterialIconSymbol {
@@ -84,7 +104,7 @@ Rectangle {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: if (root.host) root.host.openPanel("calendar", root)
+        onClicked: if (root.host && root.shown) root.host.openPanel("calendar", root)
     }
 
     CustomToolTip {

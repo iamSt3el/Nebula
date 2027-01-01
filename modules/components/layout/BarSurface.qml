@@ -666,18 +666,32 @@ Item {
         surface.blockItems
         const pad = surface.groupPad(rep)
         const xs = []
+        const gaps = []
+        const pcs = []
+        let live = false
         let x = pad.lead
         let before = 0
         for (let k = 0; k < rep.count; k++) {
             const o = rep.itemAt(k)
             const pc = o ? Math.min(1, o.pc) : 0
-            x += surface.gapBetween(k > 0 ? rep.itemAt(k - 1) : null, o) * Math.min(pc, before)
+            const gap = surface.gapBetween(k > 0 ? rep.itemAt(k - 1) : null, o) * Math.min(pc, before)
+            x += gap
             xs.push(x)
+            gaps.push(before > 0.001 ? gap : -1)
+            pcs.push(pc)
             x += o ? o.width : 0
             before = Math.max(before, pc)
+            live = live || (!!o && (o.dot.moving || o.slotsMoving))
         }
-        return { xs: xs, total: x + pad.trail }
+        const mids = pcs.map((pc, k) => {
+            if (pc >= 1 || gaps[k] < 0)
+                return 0
+            const next = pcs.findIndex((p, n) => n > k && p > 0.001)
+            return next < 0 ? 0 : gaps[next] * (1 - pc) / 2
+        })
+        return { xs: xs, mids: mids, live: live, total: x + pad.trail }
     }
+    readonly property bool arriving: leftGroup.lay.live || centerGroup.lay.live || rightGroup.lay.live
 
     function pivotIndex(widths) {
         const mid = (widths.length - 1) / 2
@@ -1248,10 +1262,19 @@ Item {
             const pr = Math.min(b.pillRadius, hb)
             const sc = b.screenCorners
             const blockRad = b.gaps && typeof b.gaps.radius === "number" && b.gaps.radius >= 0 ? Math.min(b.gaps.radius, half) : steppedR
-            items.push({ b: b, x: surface.blockX(b), w: b.width, top: b.isPill ? top : top - surface.disX, bot: bot,
-                         rad: sc && sc.custom ? { tl: Math.min(sc.tl, hb), tr: Math.min(sc.tr, hb), bl: Math.min(sc.bl, hb), br: Math.min(sc.br, hb) }
-                              : !b.isPill ? blockRad
-                              : pr })
+            const rad = sc && sc.custom ? { tl: Math.min(sc.tl, hb), tr: Math.min(sc.tr, hb), bl: Math.min(sc.bl, hb), br: Math.min(sc.br, hb) }
+                : !b.isPill ? blockRad
+                : pr
+            if (b.dotted) {
+                const round = Math.min(b.bodyW, b.bodyH) / 2
+                const t = Math.max(0, Math.min(1, (b.shapeT - 0.6) / 0.4))
+                const ease = v => Math.min(round, round + (v - round) * t)
+                const dip = (surface.hOf(b) - b.bodyH) / 2
+                items.push({ b: b, x: surface.blockX(b) + b.bodyX, w: b.bodyW, top: top + dip, bot: bot - dip, dot: true,
+                             rad: typeof rad === "object" ? { tl: ease(rad.tl), tr: ease(rad.tr), bl: ease(rad.bl), br: ease(rad.br) } : ease(rad) })
+                continue
+            }
+            items.push({ b: b, x: surface.blockX(b), w: b.width, top: b.isPill ? top : top - surface.disX, bot: bot, rad: rad })
         }
         surface.fillReach(items)
         if (!ServiceArrival.idle)
@@ -1272,6 +1295,8 @@ Item {
                 it.bot -= a.lift
             }
             it.o = push(it.x, it.top, it.w, it.bot, it.rad, it.b)
+            if (it.dot && it.o)
+                it.o.crisp = true
         }
         const beam = (host, key, k) => {
             let l = host.x
@@ -1937,6 +1962,7 @@ Item {
             }
         }
         x: (gb.groupItem.lay.xs[gb.index] ?? 0) + gb.pushX + gb.flipX
+        roomShift: gb.groupItem.lay.mids[gb.index] ?? 0
         editor: surface.editor
         absX: sectionsRow.x + gb.groupItem.x + gb.x
         coverTabs: surface.tabRects
@@ -2057,7 +2083,7 @@ Item {
             id: rightGroup
             anchors.right: parent.right
             readonly property var lay: surface.groupLayout(rightRep)
-            width: Math.round(rightGroup.lay.total)
+            width: rightGroup.lay.live ? rightGroup.lay.total : Math.round(rightGroup.lay.total)
             height: surface.barH
             y: surface.far ? sectionsRow.height - height : 0
 

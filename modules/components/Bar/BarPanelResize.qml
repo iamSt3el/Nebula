@@ -41,7 +41,6 @@ Item {
             BarLayout.setPanelSize(k, d.w, d.h)
     }
 
-    z: 45
     visible: sizeChrome.block.sizeHandles
     opacity: sizeChrome.block.sizeHandles ? 1 : 0
     x: sizeChrome.block.tabX

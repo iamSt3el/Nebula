@@ -8,10 +8,15 @@ Rectangle {
 
     property Item host: null
     property string itemId: ""
-    readonly property var call: ServicePhone.call
-    readonly property int missed: ServicePhone.missedCalls.length
+    readonly property var call: hold.view.call ?? null
+    readonly property int missed: hold.view.missed ?? 0
     readonly property bool ringing: root.call !== null
-    readonly property bool shown: ServicePhone.ready && (root.ringing || root.missed > 0)
+    readonly property bool shown: ServicePhone.ready && (ServicePhone.call !== null || ServicePhone.missedCalls.length > 0)
+    readonly property bool arriveOwn: true
+    property real arriveT: 1
+    property bool lingering: false
+    readonly property bool dotMoving: widen.running
+    readonly property real edgePlate: root.vertical ? 0 : root.plate
     readonly property bool iconSizable: true
     readonly property real box: BarLayout.boxFor(root.itemId, root.host)
     readonly property real iconPx: BarLayout.iconPxFor(root.itemId, root.box, 18)
@@ -34,24 +39,44 @@ Rectangle {
         : missedRow.implicitWidth + root.plate - root.iconPx
     implicitHeight: root.plate
     radius: height / 2
-    color: root.plateColor
-    Behavior on implicitWidth { SpatialAnim { speed: "fast" } }
-    Behavior on color { EffectsColorAnim { speed: "fast" } }
+    color: "transparent"
+    Behavior on implicitWidth {
+        enabled: root.arriveT > 0
+        SpatialAnim { id: widen; speed: "fast" }
+    }
+
+    BarHold {
+        id: hold
+        host: root.host
+        shown: root.shown
+        lingering: root.lingering
+        grow: root.arriveT
+        size: root.implicitWidth
+        bare: root.plateColor.a <= 0.01
+        live: ({ call: ServicePhone.call, missed: ServicePhone.missedCalls.length })
+    }
+
+    BarFace {
+        id: face
+        grow: root.arriveT
+        color: root.plateColor
+        Behavior on color { EffectsColorAnim { speed: "fast" } }
+    }
 
     Rectangle {
         Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         id: ring
         property real spread: 0
-        z: -1
+        z: -2
         anchors.centerIn: parent
-        width: root.width + 2 * ring.spread
-        height: root.height + 2 * ring.spread
+        width: face.width + 2 * ring.spread
+        height: face.height + 2 * ring.spread
         radius: height / 2
         color: Qt.alpha(Colors.primary, 0)
         border.width: 2
         border.color: Colors.primary
         opacity: 0
-        visible: root.ringing && !ServicePhone.ringerMuted
+        visible: root.shown && root.ringing && !ServicePhone.ringerMuted
 
         SequentialAnimation {
             running: ring.visible
@@ -70,6 +95,7 @@ Rectangle {
         x: root.inset
         anchors.verticalCenter: parent.verticalCenter
         visible: root.ringing
+        opacity: hold.fade
         spacing: 8
 
         Rectangle {
@@ -129,7 +155,7 @@ Rectangle {
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                enabled: !ServicePhone.ringerMuted
+                enabled: root.shown && !ServicePhone.ringerMuted
                 onClicked: ServicePhone.silenceRinger()
             }
         }
@@ -139,6 +165,7 @@ Rectangle {
         id: missedRow
         anchors.centerIn: parent
         visible: !root.ringing
+        opacity: hold.fade
         spacing: 4
 
         MaterialIconSymbol {
@@ -166,6 +193,8 @@ Rectangle {
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         onClicked: mouse => {
+            if (!root.shown)
+                return
             if (mouse.button === Qt.MiddleButton)
                 ServicePhone.silenceRinger()
             else if (mouse.button === Qt.RightButton && !root.ringing)

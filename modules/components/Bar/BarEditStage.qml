@@ -106,7 +106,7 @@ EditKit.Card {
     readonly property var panelOpts: {
         const map = { launcher: ["launcher", ["sort", "radius", "hModes", "calc", "run", "emoji", "windows"]],
                       notifPopup: ["popups", ["look", "timeout", "cards", "group", "sticky"]],
-                      dashboard: ["dashboard", ["hSections", "profile", "toggles", "sliders", "media", "stats", "notifs"]] }
+                      dashboard: ["dashboard", ["window", "clock", "hSections", "profile", "toggles", "sliders", "media", "stats"]] }
         const m = map[stageCard.kind]
         if (!m) return null
         const specs = m[1].map(k => k === "hSections" ? { key: k, label: "Sections", type: "heading" } : BarLayout.specFor(m[0], k)).filter(s => !!s)
@@ -453,7 +453,7 @@ EditKit.Card {
         }
 
         EditListRow {
-            visible: stageCard.spec !== null
+            visible: stageCard.spec !== null && stageCard.spec.minW !== stageCard.spec.maxW
             icon: "photo_size_select_large"
             label: "Preset"
 

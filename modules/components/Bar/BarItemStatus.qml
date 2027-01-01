@@ -16,8 +16,10 @@ Rectangle {
     readonly property bool showBattery: BarLayout.opt(root.itemId, "battery") !== false && ServiceUPower.powerLevel > 0
     readonly property bool low: ServiceUPower.powerLevel < 0.2 && !ServiceUPower.isCharging
     readonly property real iconPx: 17
+    property bool lingering: false
+    readonly property bool dotMoving: flow.moving
 
-    implicitWidth: row.implicitWidth + root.implicitHeight - row.implicitHeight
+    implicitWidth: flow.lay.total + root.implicitHeight - row.height
     implicitHeight: 30
     radius: height / 2
     color: root.plateless ? Qt.alpha(Colors.surfaceContainerHigh, 0) : Colors.surfaceContainerHigh
@@ -65,26 +67,42 @@ Rectangle {
         }
     }
 
-    Row {
+    BarLane {
+        id: flow
+        ready: true
+        lingering: root.lingering
+        fixed: [privCell, midCell, battCell]
+    }
+
+    Item {
         id: row
         anchors.centerIn: parent
-        spacing: 0
+        anchors.alignWhenCentered: !flow.moving
+        width: flow.lay.total
+        height: 26
 
-        Item {
-            anchors.verticalCenter: parent.verticalCenter
-            visible: root.showPrivacy && privacy.active
-            width: privacy.implicitWidth + height - privacy.iconPx
+        BarLaneCell {
+            id: privCell
+            lane: flow
+            order: 0
             height: 26
+            fullW: privacy.implicitWidth + height - privacy.iconPx
+            wanted: root.showPrivacy && privacy.active
+            innerMoving: privacy.moving
 
             BarPrivacyDots {
                 id: privacy
                 anchors.centerIn: parent
+                anchors.alignWhenCentered: !flow.moving
                 iconPx: 14
+                arriveT: privCell.growU
+                lingering: root.lingering && privCell.pc > 0.001
             }
 
             MouseArea {
                 id: privHov
                 anchors.fill: parent
+                enabled: privCell.wanted
                 hoverEnabled: true
             }
 
@@ -94,51 +112,71 @@ Rectangle {
             }
         }
 
-        Glyph {
-            id: netGlyph
-            anchors.verticalCenter: parent.verticalCenter
-            tipOff: !!root.host && root.host.panelKind === "network"
-            onActivated: if (root.host) root.host.openPanel("network", netGlyph)
-            icon: ServiceNetwork.icon
-            tip: ServiceNetwork.connectionLabel.length > 0 ? ServiceNetwork.connectionLabel : "No network"
-        }
+        BarLaneCell {
+            id: midCell
+            lane: flow
+            order: 1
+            height: 26
+            fullW: glyphs.implicitWidth
 
-        Glyph {
-            id: btGlyph
-            anchors.verticalCenter: parent.verticalCenter
-            tipOff: !!root.host && root.host.panelKind === "bluetooth"
-            onActivated: if (root.host) root.host.openPanel("bluetooth", btGlyph)
-            icon: ServiceBluetooth.state ? "bluetooth" : "bluetooth_disabled"
-            tip: ServiceBluetooth.connectedDevices + " connected"
-        }
+            Row {
+                id: glyphs
+                height: 26
 
-        Glyph {
-            id: volGlyph
-            anchors.verticalCenter: parent.verticalCenter
-            tipOff: !!root.host && root.host.panelKind === "sound"
-            onActivated: if (root.host) root.host.openPanel("sound", volGlyph)
-            icon: ServicePipewire.muted ? "volume_off"
-                : ServicePipewire.volume > 0.6 ? "volume_up"
-                : ServicePipewire.volume > 0.2 ? "volume_down" : "volume_mute"
-            tip: ServicePipewire.muted ? "Muted" : "Volume " + Math.round(ServicePipewire.volume * 100) + "%"
-            onMiddle: ServicePipewire.toggleMute()
-            onWheel: d => {
-                if (d > 0)
-                    ServicePipewire.incrementVolume(0.05)
-                else if (d < 0)
-                    ServicePipewire.decrementVolume(0.05)
+                Glyph {
+                    id: netGlyph
+                    anchors.verticalCenter: parent.verticalCenter
+                    tipOff: !!root.host && root.host.panelKind === "network"
+                    onActivated: if (root.host) root.host.openPanel("network", netGlyph)
+                    icon: ServiceNetwork.icon
+                    tip: ServiceNetwork.connectionLabel.length > 0 ? ServiceNetwork.connectionLabel : "No network"
+                }
+
+                Glyph {
+                    id: btGlyph
+                    anchors.verticalCenter: parent.verticalCenter
+                    tipOff: !!root.host && root.host.panelKind === "bluetooth"
+                    onActivated: if (root.host) root.host.openPanel("bluetooth", btGlyph)
+                    icon: ServiceBluetooth.state ? "bluetooth" : "bluetooth_disabled"
+                    tip: ServiceBluetooth.connectedDevices + " connected"
+                }
+
+                Glyph {
+                    id: volGlyph
+                    anchors.verticalCenter: parent.verticalCenter
+                    tipOff: !!root.host && root.host.panelKind === "sound"
+                    onActivated: if (root.host) root.host.openPanel("sound", volGlyph)
+                    icon: ServicePipewire.muted ? "volume_off"
+                        : ServicePipewire.volume > 0.6 ? "volume_up"
+                        : ServicePipewire.volume > 0.2 ? "volume_down" : "volume_mute"
+                    tip: ServicePipewire.muted ? "Muted" : "Volume " + Math.round(ServicePipewire.volume * 100) + "%"
+                    onMiddle: ServicePipewire.toggleMute()
+                    onWheel: d => {
+                        if (d > 0)
+                            ServicePipewire.incrementVolume(0.05)
+                        else if (d < 0)
+                            ServicePipewire.decrementVolume(0.05)
+                    }
+                }
             }
         }
 
-        Item {
-            anchors.verticalCenter: parent.verticalCenter
-            visible: root.showBattery
-            width: batt.width + height - batt.chipHeight
+        BarLaneCell {
+            id: battCell
+            lane: flow
+            order: 2
             height: 26
+            fullW: batt.implicitWidth + height - batt.chipHeight
+            wanted: root.showBattery
 
             BarFillChip {
                 id: batt
                 anchors.centerIn: parent
+                anchors.alignWhenCentered: battCell.growU === 1
+                width: batt.implicitWidth * battCell.growU
+                height: Math.min(batt.chipHeight, width)
+                grow: battCell.growU
+                inkT: battCell.fade
                 value: ServiceUPower.powerLevel
                 icon: ServiceUPower.isCharging ? "bolt" : ""
                 label: Math.round(ServiceUPower.powerLevel * 100) + ""
@@ -156,6 +194,7 @@ Rectangle {
             MouseArea {
                 id: battHov
                 anchors.fill: parent
+                enabled: battCell.wanted
                 hoverEnabled: true
             }
 
