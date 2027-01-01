@@ -32,6 +32,10 @@ banner() { echo -e "${BOLD}${CYAN}$*${RESET}"; }
 die()    { $WIZARD_RUN && echo "@@die $*"; echo -e "\n  ${RED}${BOLD}✗ FATAL${RESET}  ${RED}$*${RESET}\n" >&2; exit 1; }
 has()    { command -v "$1" &>/dev/null; }
 
+PRELOADS=()
+for lib in ${LD_PRELOAD//:/ }; do [[ $lib == *tcmalloc* ]] || PRELOADS+=("$lib"); done
+if [[ ${#PRELOADS[@]} -gt 0 ]]; then export LD_PRELOAD="${PRELOADS[*]}"; else unset LD_PRELOAD; fi
+
 # ── XDG dirs ───────────────────────────────────────────────────────────────────
 XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"

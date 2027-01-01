@@ -317,6 +317,7 @@ def cmd_setup(a) -> int:
         return subprocess.run([qs, "kill", "-p", config], capture_output=True).returncode
     env = dict(os.environ)
     _add_plugins(env)
+    _drop_allocator(env)
     env.pop("NEBULA_SETUP_MODE", None)
     if a.update:
         env["NEBULA_SETUP_MODE"] = "update"
@@ -385,6 +386,12 @@ def _add_plugins(env: dict) -> None:
     paths = [p for p in env.get("QML_IMPORT_PATH", "").split(":") if p]
     if qml not in paths:
         env["QML_IMPORT_PATH"] = ":".join([qml, *paths])
+
+
+def _drop_allocator(env: dict) -> None:
+    keep = [p for p in env.pop("LD_PRELOAD", "").replace(":", " ").split() if "tcmalloc" not in p]
+    if keep:
+        env["LD_PRELOAD"] = " ".join(keep)
 
 
 def _shell_env() -> dict:
