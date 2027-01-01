@@ -49,6 +49,7 @@ Singleton {
     readonly property Component cAnalogClassic: Component { AnalogClockClassic     { preview: true } }
     readonly property Component cAnalogMinimal: Component { AnalogClockMinimal     { preview: true } }
     readonly property Component cAnalogShape:   Component { AnalogClockShape       { preview: true } }
+    readonly property Component cAnalogCapsule: Component { AnalogClockCapsule     { preview: true } }
     readonly property Component cWeatherHourly: Component { WeatherHourlyWidget    { preview: true } }
     readonly property Component cWeatherPoster:   Component { WeatherPosterWidget   { preview: true } }
     readonly property Component cWeatherTileHourly: Component { WeatherTileHourly { preview: true } }
@@ -151,7 +152,8 @@ Singleton {
         { section: "Analog Clock", icon: "watch", items: [
             { label: "Classic", key: "analogClock", comp: root.cAnalogClassic, show: "showAnalogClock", styleKey: "analogClockStyle", style: "classic", def: "classic" },
             { label: "Minimal", key: "analogClock", comp: root.cAnalogMinimal, show: "showAnalogClock", styleKey: "analogClockStyle", style: "minimal", def: "classic" },
-            { label: "Shape",   key: "analogClock", comp: root.cAnalogShape,   show: "showAnalogClock", styleKey: "analogClockStyle", style: "shape",   def: "classic" }
+            { label: "Shape",   key: "analogClock", comp: root.cAnalogShape,   show: "showAnalogClock", styleKey: "analogClockStyle", style: "shape",   def: "classic" },
+            { label: "Capsules", key: "analogClock", comp: root.cAnalogCapsule, show: "showAnalogClock", styleKey: "analogClockStyle", style: "capsule", def: "classic" }
         ]},
         { section: "Weather", icon: "partly_cloudy_day", items: [
             { label: "Hourly",   key: "weatherHourly",    comp: root.cWeatherHourly, show: "showWeatherHourly" },
@@ -223,19 +225,21 @@ Singleton {
     }
 
     function place(item, w, h) {
-        root._land(item, WidgetLayout.firstFree(w, h))
+        root._land(item, WidgetLayout.firstFree(w, h), w, h)
     }
 
     function placeAt(item, col, halfRow, w, h) {
-        root._land(item, WidgetLayout.spotAt(col, halfRow, w, h))
+        root._land(item, WidgetLayout.spotAt(col, halfRow, w, h), w, h)
     }
 
-    function _land(item, p) {
+    function _land(item, p, w, h) {
         const patch = {}
         patch[item.show] = true
         if (item.styleKey) patch[item.styleKey] = item.style
         patch[item.key + "X"] = p.x
         patch[item.key + "Y"] = p.y
+        patch[item.key + "W"] = WidgetSizes.cellsFor(w)
+        patch[item.key + "H"] = WidgetSizes.cellsFor(h)
         SettingsConfig.widgets = Object.assign({}, SettingsConfig.widgets, patch)
     }
 

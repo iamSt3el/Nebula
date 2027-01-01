@@ -7,13 +7,9 @@ import qs.modules.customComponents
 WidgetHost {
     id: root
     configKey: "sysNetMirror"
-    tile: Qt.size(WidgetSizes.span(4), WidgetSizes.span(1.5))
+    tile: Qt.size(WidgetSizes.span(4), WidgetSizes.span(2))
     defaultPos: Qt.point(585, 385)
-    resizable: true
-    readonly property bool narrow: width < 300
-    minSpan: Qt.size(2, 1.5)
-    maxSpan: Qt.size(8, 3)
-    readonly property int slotCount: Math.max(8, Math.min(34, Math.floor((width - (root.narrow ? 132 : 150)) / 7)))
+    readonly property int slotCount: Math.max(8, Math.min(34, Math.floor(chart.width / root.k / 7)))
     readonly property var downs: (sys.downHist ?? []).slice(-root.slotCount)
     readonly property var ups: (sys.upHist ?? []).slice(-root.slotCount)
     readonly property real downPeak: Math.max(64 * 1024, ...root.downs)
@@ -30,59 +26,61 @@ WidgetHost {
         id: card
         anchors.fill: parent
 
-        Column {
+        Grid {
             id: info
-            x: root.narrow ? 16 : 20
-            anchors.verticalCenter: parent.verticalCenter
-            width: root.narrow ? 82 : 100
-            spacing: 10
+            columns: root.portrait ? 2 : 1
+            x: root.px(root.compact ? 16 : 20)
+            y: root.portrait ? root.px(16) : (card.height - height) / 2
+            width: root.portrait ? card.width - root.px(32) : root.px(root.compact ? 82 : 100)
+            rowSpacing: root.px(10)
+            columnSpacing: root.px(14)
 
             Column {
                 Row {
-                    spacing: 5
+                    spacing: root.px(5)
                     CustomText {
                         content: sys.speedValue(sys.down)
                         family: root.display
                         renderType: Text.QtRendering
-                        size: root.narrow ? 22 : 28
+                        size: root.px(root.compact ? 22 : 28)
                         weight: 400
                         customColor: Colors.primary
                     }
                     CustomText {
                         anchors.baseline: parent.children[0].baseline
                         content: sys.speedUnit(sys.down)
-                        size: 12
+                        size: root.px(12)
                         weight: 600
                         customColor: Colors.primary
                     }
                 }
                 CustomText {
                     content: "Download"
-                    size: 12
+                    size: root.px(12)
                     customColor: Colors.surfaceVariantText
                 }
             }
 
             Column {
                 Row {
-                    spacing: 5
+                    spacing: root.px(5)
                     CustomText {
                         content: sys.speedValue(sys.up)
                         family: root.display
                         renderType: Text.QtRendering
-                        size: 18
+                        size: root.px(18)
                         weight: 400
                     }
                     CustomText {
                         anchors.baseline: parent.children[0].baseline
                         content: sys.speedUnit(sys.up)
-                        size: 12
+                        size: root.px(12)
                         weight: 600
                     }
                 }
                 CustomText {
                     content: "Upload"
-                    size: 12
+                    size: root.px(12)
                     customColor: Colors.surfaceVariantText
                 }
             }
@@ -90,17 +88,13 @@ WidgetHost {
 
         Item {
             id: chart
-            anchors.left: info.right
-            anchors.leftMargin: 14
-            anchors.right: parent.right
-            anchors.rightMargin: 16
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            anchors.topMargin: 16
-            anchors.bottomMargin: 16
+            x: root.portrait ? root.px(16) : info.x + info.width + root.px(14)
+            y: root.portrait ? info.y + info.height + root.px(14) : root.px(16)
+            width: card.width - x - root.px(16)
+            height: card.height - y - root.px(16)
 
             readonly property int slots: root.slotCount
-            readonly property real gap: 3
+            readonly property real gap: root.px(3)
             readonly property real barW: (width - gap * (slots - 1)) / slots
             readonly property real upH: Math.round((height - 3) * 0.34)
             readonly property real downH: height - 3 - upH

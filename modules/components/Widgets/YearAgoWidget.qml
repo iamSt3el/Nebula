@@ -29,8 +29,8 @@ WidgetHost {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: 10
-            spacing: 10
+            anchors.margins: root.px(10)
+            spacing: root.px(10)
 
             Item {
                 Layout.fillWidth: true
@@ -42,8 +42,8 @@ WidgetHost {
                     anchors.fill: parent
                     topLeftRadius: frame.width / 2
                     topRightRadius: frame.width / 2
-                    bottomLeftRadius: WidgetSizes.radius - 10
-                    bottomRightRadius: WidgetSizes.radius - 10
+                    bottomLeftRadius: root.px(WidgetSizes.radius - 10)
+                    bottomRightRadius: root.px(WidgetSizes.radius - 10)
                     color: Colors.surfaceContainerHigh
 
                     Image {
@@ -59,7 +59,7 @@ WidgetHost {
                         anchors.centerIn: parent
                         visible: !root.preview && !root.pick
                         content: "photo_library"
-                        iconSize: 34
+                        iconSize: root.px(34)
                         customColor: Colors.outline
                     }
 
@@ -75,10 +75,10 @@ WidgetHost {
                     visible: root.when !== ""
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
-                    anchors.rightMargin: -2
-                    anchors.bottomMargin: -12
-                    width: 60
-                    height: 60
+                    anchors.rightMargin: root.px(-2)
+                    anchors.bottomMargin: root.px(-12)
+                    width: root.px(60)
+                    height: root.px(60)
 
                     MaterialShapes.ShapeCanvas {
                         anchors.fill: parent
@@ -95,7 +95,7 @@ WidgetHost {
                             content: root.when.split(" ")[0] ?? ""
                             family: root.display
                             renderType: Text.QtRendering
-                            size: 19
+                            size: root.px(19)
                             weight: 400
                             customColor: Colors.tertiaryText
                         }
@@ -103,7 +103,7 @@ WidgetHost {
                         CustomText {
                             anchors.horizontalCenter: parent.horizontalCenter
                             content: (root.when.split(" ")[1] ?? "").toUpperCase()
-                            size: 11
+                            size: root.px(11)
                             weight: 800
                             customColor: Colors.tertiaryText
                         }
@@ -113,21 +113,21 @@ WidgetHost {
 
             ColumnLayout {
                 Layout.fillWidth: true
-                Layout.leftMargin: 6
-                Layout.rightMargin: 6
-                Layout.bottomMargin: 6
-                spacing: 2
+                Layout.leftMargin: root.px(6)
+                Layout.rightMargin: root.px(6)
+                Layout.bottomMargin: root.px(6)
+                spacing: root.px(2)
 
                 CustomText {
                     content: "A year ago"
                     family: root.display
-                    size: 22
+                    size: root.px(22)
                     weight: 400
                 }
                 CustomText {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
-                    size: 12
+                    size: root.px(12)
                     weight: 600
                     customColor: Colors.surfaceVariantText
                     content: root.preview || root.pick

@@ -256,7 +256,10 @@ Scope {
                 if (!win.moving)
                     Qt.callLater(win.syncDepth)
             }
-            Component.onDestruction: win.countMove(false)
+            Component.onDestruction: {
+                win.countMove(false)
+                GlobalStates.setWallWindow(win.modelData.name, null)
+            }
             function countMove(on) {
                 if (on === win.counted)
                     return
@@ -287,6 +290,7 @@ Scope {
                 if (win.liveWs > 0) win.glideWs = win.liveWs
                 win.syncDepth()
                 win.load()
+                GlobalStates.setWallWindow(win.modelData.name, win)
             }
 
             property real glide: (Math.min(win.glideWs, root.glideSpan) - 1) / (root.glideSpan - 1)
@@ -301,6 +305,10 @@ Scope {
             readonly property real imgX: -win.glide * win.width * root.overscan
 
             function viewFor(img) {
+                return win.viewAt(img, img.x)
+            }
+
+            function viewAt(img, left) {
                 const nw = img.implicitWidth, nh = img.implicitHeight
                 if (nw <= 0 || nh <= 0 || img.width <= 0 || img.height <= 0)
                     return Qt.vector4d(0, 0, 1, 1)
@@ -311,13 +319,16 @@ Scope {
                     sy = s
                 }
                 const pw = nw * sx, ph = nh * sy
-                const px = img.x + (img.width - pw) / 2, py = (img.height - ph) / 2
+                const px = left + (img.width - pw) / 2, py = (img.height - ph) / 2
                 return Qt.vector4d(-px / pw, -py / ph, win.width / pw, win.height / ph)
             }
 
             onWantedChanged: win.load()
 
             readonly property vector4d frontView: win.viewFor(win.frontImg)
+            readonly property real restX: -(Math.min(win.glideWs, root.glideSpan) - 1) / (root.glideSpan - 1) * win.width * root.overscan
+            readonly property vector4d restView: win.viewAt(win.frontImg, win.restX)
+            readonly property string frontSource: win.frontImg.source.toString()
             readonly property bool reportView: ServiceVideoWall.sourceIsVideo && !ServiceVideoWall.handing
                 && win.frontImg.status === Image.Ready && !swap.running && !win.jumping
             onFrontViewChanged: win.sendView()
@@ -544,7 +555,6 @@ Scope {
                 visible: win.frontImg === imgA && !swap.running && !win.jumping
                 fillMode: root.fillMode
                 asynchronous: true
-                cache: false
                 onStatusChanged: if (status === Image.Ready) {
                     GlobalStates.wallpaperShown = true
                     win.ready(imgA)
@@ -559,7 +569,6 @@ Scope {
                 visible: win.frontImg === imgB && !swap.running && !win.jumping
                 fillMode: root.fillMode
                 asynchronous: true
-                cache: false
                 onStatusChanged: if (status === Image.Ready) {
                     GlobalStates.wallpaperShown = true
                     win.ready(imgB)

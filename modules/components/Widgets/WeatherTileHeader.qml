@@ -10,8 +10,10 @@ RowLayout {
     property string trailing: ""
     property string trailingIcon: ""
     property bool showBadge: true
+    readonly property real unit: root.height / 40
+    readonly property bool roomy: root.width >= 230 * root.unit
 
-    spacing: 6
+    spacing: 6 * root.unit
 
     WeatherTileBadge {
         visible: root.showBadge
@@ -24,26 +26,26 @@ RowLayout {
         Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         Layout.fillWidth: true
         Layout.fillHeight: true
-        radius: 16
+        radius: 16 * root.unit
         color: Colors.secondaryContainer
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 14
-            anchors.rightMargin: 14
-            spacing: 8
+            anchors.leftMargin: 14 * root.unit
+            anchors.rightMargin: 14 * root.unit
+            spacing: 8 * root.unit
 
             CustomText {
                 content: root.wx.ready ? root.wx.now + "°" : "--°"
-                size: root.height >= 40 ? 16 : 14
+                size: Math.round(16 * root.unit)
                 weight: 700
                 customColor: Colors.secondaryContainerText
             }
 
             CustomText {
                 Layout.fillWidth: true
-                content: root.wx.ready ? root.wx.desc : "Loading"
-                size: 13
+                content: !root.roomy ? "" : root.wx.ready ? root.wx.desc : "Loading"
+                size: Math.round(13 * root.unit)
                 weight: 400
                 elide: Text.ElideRight
                 customColor: Qt.alpha(Colors.secondaryContainerText, 0.75)
@@ -52,7 +54,7 @@ RowLayout {
             MaterialIconSymbol {
                 visible: root.trailingIcon !== ""
                 content: root.trailingIcon
-                iconSize: 14
+                iconSize: Math.round(14 * root.unit)
                 fill: 1
                 customColor: Qt.alpha(Colors.secondaryContainerText, 0.75)
             }
@@ -60,7 +62,7 @@ RowLayout {
             CustomText {
                 visible: root.trailing !== ""
                 content: root.trailing
-                size: 12
+                size: Math.round(12 * root.unit)
                 weight: 500
                 customColor: Qt.alpha(Colors.secondaryContainerText, 0.75)
             }

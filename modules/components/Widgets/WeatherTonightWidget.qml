@@ -9,10 +9,6 @@ WidgetHost {
     configKey: "weatherTonight"
     tile: WidgetSizes.wide
     defaultPos: Qt.point(585, 275)
-    resizable: true
-    readonly property bool narrow: width < 300
-    minSpan: Qt.size(2, 2)
-    maxSpan: Qt.size(6, 3)
 
     readonly property string display: SettingsConfig.general?.displayFont || "Titan One"
     readonly property var slots: wx.tonight
@@ -32,16 +28,16 @@ WidgetHost {
 
         Row {
             opacity: root.has ? 1 : 0
-            x: 16
-            y: 16
-            spacing: 12
+            x: root.px(16)
+            y: root.px(16)
+            spacing: root.px(12)
 
             CustomText {
                 anchors.verticalCenter: parent.verticalCenter
                 content: (wx.tonightLow ? wx.tonightLow.temp : "") + "°"
                 family: root.display
                 renderType: Text.QtRendering
-                size: 40
+                size: root.px(40)
                 weight: 400
             }
 
@@ -50,16 +46,16 @@ WidgetHost {
                 spacing: 1
 
                 CustomText {
-                    content: root.narrow ? "Tonight" : "Tonight's low"
-                    size: 15
+                    content: root.compact ? "Tonight" : "Tonight's low"
+                    size: root.px(15)
                     weight: 500
                 }
                 CustomText {
                     content: !wx.tonightLow ? ""
-                        : root.narrow ? "low by " + wx.tonightLow.label
+                        : root.compact ? "low by " + wx.tonightLow.label
                         : root.drop > 0 ? "Cools " + root.drop + "° by " + wx.tonightLow.label
                         : "Around " + wx.tonightLow.label
-                    size: 12
+                    size: root.px(12)
                     customColor: Colors.surfaceVariantText
                 }
             }
@@ -71,10 +67,10 @@ WidgetHost {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.margins: 16
-            anchors.bottomMargin: 12
-            height: card.height - 92
-            spacing: 4
+            anchors.margins: root.px(16)
+            anchors.bottomMargin: root.px(12)
+            height: card.height - root.px(92)
+            spacing: root.px(4)
 
             readonly property real slotW: (width - spacing * (root.slots.length - 1)) / Math.max(1, root.slots.length)
 
@@ -98,19 +94,19 @@ WidgetHost {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.bottom: time.top
-                        anchors.bottomMargin: 5
-                        height: Math.round(44 + slot.level * (bars.height - 66))
+                        anchors.bottomMargin: root.px(5)
+                        height: Math.round(root.px(44) + slot.level * (bars.height - root.px(66)))
                         color: slot.low ? Colors.primary : Colors.surfaceContainerHigh
-                        topLeftRadius: slot.low ? 22 : 16
-                        topRightRadius: slot.low ? 22 : 16
-                        bottomLeftRadius: slot.low ? 22 : 6
-                        bottomRightRadius: slot.low ? 22 : 6
+                        topLeftRadius: root.px(slot.low ? 22 : 16)
+                        topRightRadius: root.px(slot.low ? 22 : 16)
+                        bottomLeftRadius: root.px(slot.low ? 22 : 6)
+                        bottomRightRadius: root.px(slot.low ? 22 : 6)
 
                         CustomText {
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: slot.low ? Math.round((bar.height - height) / 2) : 9
                             content: slot.entry.temp + "°"
-                            size: 13
+                            size: root.px(13)
                             weight: slot.low ? 700 : 600
                             customColor: slot.low ? Colors.primaryText : Colors.surfaceText
                         }
@@ -120,8 +116,8 @@ WidgetHost {
                         id: time
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
-                        content: root.narrow ? wx.short(slot.entry.hour) : slot.entry.label
-                        size: 11
+                        content: root.compact ? wx.short(slot.entry.hour) : slot.entry.label
+                        size: root.px(11)
                         weight: slot.low ? 600 : 400
                         customColor: slot.low ? Colors.primary : Colors.surfaceVariantText
                     }
@@ -133,7 +129,7 @@ WidgetHost {
             anchors.centerIn: parent
             visible: !root.has
             content: ServiceWeather.hasError ? "No weather" : "Loading…"
-            size: 13
+            size: root.px(13)
             weight: 600
             customColor: Colors.outline
         }

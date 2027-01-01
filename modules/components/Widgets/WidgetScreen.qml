@@ -215,7 +215,7 @@ PanelWindow{
 
             Image {
                 anchors.fill: parent
-                source: WallpaperTheme.wallpaperScreen !== "" ? WallpaperTheme.wallpaperScreen : ""
+                source: GlobalStates.widgetEditMode || widgetScreen.reveal > 0.001 ? WallpaperTheme.wallpaperScreen : ""
                 fillMode: Image.PreserveAspectCrop
                 sourceSize.width: 1600
                 sourceSize.height: 900
@@ -348,64 +348,70 @@ PanelWindow{
             }
         }
 
-        Canvas {
-            id: gridCanvas
+        Loader {
             anchors.fill: parent
+            active: widgetScreen.reveal > 0.001
+            visible: active
 
-            transform: [
-                Scale {
-                    origin.x: 0
-                    origin.y: 0
-                    xScale: studio.stageScale
-                    yScale: studio.stageScale
-                },
-                Translate {
-                    x: studio.stageX
-                    y: studio.stageY
-                }
-            ]
+            sourceComponent: Canvas {
+                id: gridCanvas
+                anchors.fill: parent
 
-            property color inkColor: Colors.surfaceText
-            property color liveColor: Colors.primary
-            property real reveal: widgetScreen.reveal
-            property var geometry: [WidgetSizes.originX, WidgetSizes.originY,
-                                    WidgetSizes.gridCols, WidgetSizes.gridRows]
-            onInkColorChanged: requestPaint()
-            onRevealChanged: requestPaint()
-            onGeometryChanged: requestPaint()
-            onVisibleChanged: if (visible) requestPaint()
-            onWidthChanged: requestPaint()
-            onHeightChanged: requestPaint()
+                transform: [
+                    Scale {
+                        origin.x: 0
+                        origin.y: 0
+                        xScale: studio.stageScale
+                        yScale: studio.stageScale
+                    },
+                    Translate {
+                        x: studio.stageX
+                        y: studio.stageY
+                    }
+                ]
 
-            onPaint: {
-                const ctx = getContext("2d")
-                ctx.reset()
+                property color inkColor: Colors.surfaceText
+                property color liveColor: Colors.primary
+                property real reveal: widgetScreen.reveal
+                property var geometry: [WidgetSizes.originX, WidgetSizes.originY,
+                                        WidgetSizes.gridCols, WidgetSizes.gridRows]
+                onInkColorChanged: requestPaint()
+                onRevealChanged: requestPaint()
+                onGeometryChanged: requestPaint()
+                onVisibleChanged: if (visible) requestPaint()
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
 
-                const p = WidgetSizes.pitch
-                const g = WidgetSizes.gutter
-                const band = M3Motion.reveal.band
-                const edge = gridCanvas.reveal * (1 + band)
+                onPaint: {
+                    const ctx = getContext("2d")
+                    ctx.reset()
 
-                for (let i = 0; i <= WidgetSizes.gridCols; i++) {
-                    const x = WidgetSizes.originX + i * p - g / 2
-                    const nx = x / Math.max(1, gridCanvas.width)
-                    const t = Math.max(0, Math.min(1, (edge - nx) / band))
-                    if (t <= 0.001)
-                        continue
+                    const p = WidgetSizes.pitch
+                    const g = WidgetSizes.gutter
+                    const band = M3Motion.reveal.band
+                    const edge = gridCanvas.reveal * (1 + band)
 
-                    const settle = Math.max(0, Math.min(1, (t - 0.45) / 0.55))
-                    const lit = Qt.rgba(liveColor.r + (inkColor.r - liveColor.r) * settle,
-                                        liveColor.g + (inkColor.g - liveColor.g) * settle,
-                                        liveColor.b + (inkColor.b - liveColor.b) * settle,
-                                        1)
-                    ctx.fillStyle = Qt.alpha(lit, 0.30 + 0.45 * (1 - settle) * t)
-                    const r = 1.4 + 0.8 * (1 - settle) * t
+                    for (let i = 0; i <= WidgetSizes.gridCols; i++) {
+                        const x = WidgetSizes.originX + i * p - g / 2
+                        const nx = x / Math.max(1, gridCanvas.width)
+                        const t = Math.max(0, Math.min(1, (edge - nx) / band))
+                        if (t <= 0.001)
+                            continue
 
-                    for (let j = 0; j <= WidgetSizes.gridRows; j++) {
-                        const y = WidgetSizes.originY + j * p - g / 2
-                        ctx.beginPath()
-                        ctx.arc(x, y, r, 0, Math.PI * 2)
-                        ctx.fill()
+                        const settle = Math.max(0, Math.min(1, (t - 0.45) / 0.55))
+                        const lit = Qt.rgba(liveColor.r + (inkColor.r - liveColor.r) * settle,
+                                            liveColor.g + (inkColor.g - liveColor.g) * settle,
+                                            liveColor.b + (inkColor.b - liveColor.b) * settle,
+                                            1)
+                        ctx.fillStyle = Qt.alpha(lit, 0.30 + 0.45 * (1 - settle) * t)
+                        const r = 1.4 + 0.8 * (1 - settle) * t
+
+                        for (let j = 0; j <= WidgetSizes.gridRows; j++) {
+                            const y = WidgetSizes.originY + j * p - g / 2
+                            ctx.beginPath()
+                            ctx.arc(x, y, r, 0, Math.PI * 2)
+                            ctx.fill()
+                        }
                     }
                 }
             }
@@ -559,7 +565,7 @@ PanelWindow{
                 widgetScreen.toggleLock()
             } else if (k === Qt.Key_T) {
                 const t = studio.target
-                if (t && t.turnable && !t.locked) t.turn()
+                if (t && !t.locked) t.turn()
             } else if (k === Qt.Key_A) {
                 GlobalStates.widgetSettingsKey = ""
                 studio.pop = "add"
@@ -568,6 +574,15 @@ PanelWindow{
             }
             event.accepted = true
         }
+    }
+
+    WallCut {
+        id: wallCut
+        width: GlobalStates.widgetScreenSize.x
+        height: GlobalStates.widgetScreenSize.y
+        screenName: widgetScreen.screen?.name ?? ""
+        editing: GlobalStates.widgetEditMode
+        near: clockSink.near || dialSink.near
     }
 
     Item {
@@ -593,8 +608,11 @@ PanelWindow{
             }
         ]
 
-        WidgetSlot {
+        WidgetSink {
+            id: clockSink
             show: "showClock"
+            cut: wallCut
+            studio: widgetScreen.studio.studioT
             sourceComponent: {
                 switch (SettingsConfig.widgets.digitalClockStyle ?? "veil") {
                 case "bloom":
@@ -620,12 +638,16 @@ PanelWindow{
         Component { id: clockDisplay;   ClockDisplay   {} }
         Component { id: clockStretch;   ClockStretch   {} }
 
-        WidgetSlot {
+        WidgetSink {
+            id: dialSink
             show: "showAnalogClock"
+            cut: wallCut
+            studio: widgetScreen.studio.studioT
             sourceComponent: {
                 var style = SettingsConfig.widgets.analogClockStyle ?? "classic"
                 if (style === "minimal") return analogMinimal
                 if (style === "shape")   return analogShape
+                if (style === "capsule") return analogCapsule
                 return analogClassic
             }
         }
@@ -633,6 +655,7 @@ PanelWindow{
         Component { id: analogClassic; AnalogClockClassic {} }
         Component { id: analogMinimal; AnalogClockMinimal {} }
         Component { id: analogShape;   AnalogClockShape   {} }
+        Component { id: analogCapsule; AnalogClockCapsule {} }
 
         WidgetSlot { show: "showWeatherHourly"; sourceComponent: WeatherHourlyWidget {} }
 

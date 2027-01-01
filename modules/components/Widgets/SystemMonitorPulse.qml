@@ -13,9 +13,6 @@ WidgetHost {
     id: root
     configKey: "sysMonitor"
     tile: WidgetSizes.wide
-    resizable: true
-    minSpan: Qt.size(3, 2)
-    maxSpan: Qt.size(6, 4)
     defaultPos: Qt.point(120, 120)
 
     // Previews read canned values and never start the pollers
@@ -56,32 +53,32 @@ WidgetHost {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.margins: 16
-            spacing: 8
+            anchors.margins: root.px(16)
+            spacing: root.px(8)
 
-            MaterialIconSymbol { content: "monitoring"; iconSize: 16; customColor: Colors.primary }
-            CustomText { content: "Load"; size: 13; customColor: Colors.primary }
+            MaterialIconSymbol { content: "monitoring"; iconSize: root.px(16); customColor: Colors.primary }
+            CustomText { content: "Load"; size: root.px(13); customColor: Colors.primary }
 
             Item { Layout.fillWidth: true }
 
             MaterialIconSymbol {
-                visible: (root.si.fanRpms ?? []).length > 0
+                visible: !root.compact && (root.si.fanRpms ?? []).length > 0
                 content: "mode_fan"
-                iconSize: 14
+                iconSize: root.px(14)
                 customColor: Colors.outline
             }
             CustomText {
-                visible: (root.si.fanRpms ?? []).length > 0
-                Layout.rightMargin: 6
+                visible: !root.compact && (root.si.fanRpms ?? []).length > 0
+                Layout.rightMargin: root.px(6)
                 content: (root.si.fanRpms ?? []).join(" · ") + " rpm"
-                size: 12
+                size: root.px(12)
                 customColor: Colors.outline
             }
 
-            MaterialIconSymbol { content: "thermostat"; iconSize: 14; customColor: Colors.outline }
+            MaterialIconSymbol { content: "thermostat"; iconSize: root.px(14); customColor: Colors.outline }
             CustomText {
                 content: Math.round(root.si.cpuTemp) + "°C"
-                size: 12
+                size: root.px(12)
                 customColor: Colors.outline
             }
         }
@@ -90,14 +87,14 @@ WidgetHost {
         RowLayout {
             id: hero
             anchors.left: parent.left
-            anchors.leftMargin: 18
+            anchors.leftMargin: root.px(18)
             anchors.top: header.bottom
-            anchors.topMargin: 6
-            spacing: 8
+            anchors.topMargin: root.px(6)
+            spacing: root.px(8)
 
             CustomText {
                 content: Math.round(root.si.cpuUsage * 100) + "%"
-                size: 34
+                size: root.px(34)
                 weight: 400
                 customColor: root.loadColor
                 font.family: SettingsConfig.general.displayFont ?? "Titan One"
@@ -105,9 +102,9 @@ WidgetHost {
 
             CustomText {
                 Layout.alignment: Qt.AlignBottom
-                Layout.bottomMargin: 7
+                Layout.bottomMargin: root.px(7)
                 content: "CPU"
-                size: 12
+                size: root.px(12)
                 customColor: Colors.outline
             }
         }
@@ -117,15 +114,15 @@ WidgetHost {
             id: cpuSpark
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.leftMargin: 16
-            anchors.rightMargin: 16
+            anchors.leftMargin: root.px(16)
+            anchors.rightMargin: root.px(16)
             anchors.top: hero.bottom
-            anchors.topMargin: 4
+            anchors.topMargin: root.px(4)
             anchors.bottom: footer.top
-            anchors.bottomMargin: 12
+            anchors.bottomMargin: root.px(12)
             maxPoints: 60
             lineColor: root.loadColor
-            lineWidth: 1.5
+            lineWidth: root.px(1.5)
             filled: true
         }
 
@@ -135,9 +132,9 @@ WidgetHost {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.leftMargin: 18
-            anchors.rightMargin: 18
-            anchors.bottomMargin: 14
+            anchors.leftMargin: root.px(18)
+            anchors.rightMargin: root.px(18)
+            anchors.bottomMargin: root.px(14)
             spacing: 0
 
             Repeater {
@@ -150,15 +147,16 @@ WidgetHost {
                 delegate: RowLayout {
                     required property var modelData
                     Layout.fillWidth: true
-                    spacing: 6
+                    spacing: root.px(root.compact ? 3 : 6)
 
                     MaterialIconSymbol {
+                        visible: !root.compact
                         content: modelData.icon
-                        iconSize: 13
+                        iconSize: root.px(13)
                         customColor: Colors.outline
                     }
-                    CustomText { content: modelData.label; size: 11; customColor: Colors.outline }
-                    CustomText { content: modelData.value; size: 12 }
+                    CustomText { content: modelData.label; size: root.px(root.compact ? 10 : 11); customColor: Colors.outline }
+                    CustomText { content: modelData.value; size: root.px(root.compact ? 11 : 12) }
                 }
             }
         }

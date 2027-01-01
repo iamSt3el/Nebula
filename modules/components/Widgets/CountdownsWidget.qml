@@ -10,10 +10,7 @@ import "../../MatrialShapes/shape-library.js" as ShapeLibrary
 WidgetHost {
     id: root
     configKey: "countdowns"
-    tile: WidgetSizes.strip
-    resizable: true
-    minSpan: Qt.size(3, 1.5)
-    maxSpan: Qt.size(5, 1.5)
+    tile: WidgetSizes.wide
     defaultPos: Qt.point(365, 605)
 
     property bool adding: false
@@ -41,8 +38,12 @@ WidgetHost {
         return out.concat(own).sort((a, b) => a.days - b.days)
     }
     readonly property var lead: root.items.length > 0 ? root.items[0] : null
-    readonly property int restSlots: Math.max(1, root.cols - 2)
-    readonly property var rest: root.items.slice(1, 1 + root.restSlots)
+    readonly property real roomW: root.width / root.k
+    readonly property real roomH: root.height / root.k
+    readonly property int restColumns: root.compact ? 1 : Math.max(1, Math.floor((root.roomW - 210) / 95))
+    readonly property int restRows: root.compact ? Math.max(0, Math.min(3, Math.floor((root.roomH - 238) / 34)))
+                                                 : Math.max(1, Math.min(3, 1 + Math.floor((root.roomH - 200) / 34)))
+    readonly property var rest: root.items.slice(1, 1 + root.restColumns * root.restRows)
 
     function dayLabel(days) {
         ServiceClock.date
@@ -57,27 +58,27 @@ WidgetHost {
         property alias input: ti
         property string hint: ""
         Layout.fillWidth: true
-        Layout.preferredHeight: 34
-        radius: 12
+        Layout.preferredHeight: root.px(34)
+        radius: root.px(12)
         color: ti.activeFocus ? Colors.surfaceContainerHighest : Colors.surfaceContainerHigh
         CustomText {
             anchors.verticalCenter: parent.verticalCenter
             x: 10
             visible: ti.text === ""
             content: field.hint
-            size: 12
+            size: root.px(12)
             customColor: Colors.outline
         }
         TextInput {
             Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: ti
             anchors.fill: parent
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
+            anchors.leftMargin: root.px(10)
+            anchors.rightMargin: root.px(10)
             verticalAlignment: TextInput.AlignVCenter
             clip: true
             color: Colors.surfaceText
-            font.pixelSize: 12
+            font.pixelSize: root.px(12)
             font.family: SettingsConfig.general.defaultFont ?? "Rubik"
             onActiveFocusChanged: if (activeFocus) GlobalStates.widgetTextFocus = true
             Keys.onEscapePressed: {
@@ -93,11 +94,11 @@ WidgetHost {
         property bool show: false
         visible: rm.show && rm.idx >= 0 && !root.preview
         content: "close"
-        iconSize: 14
+        iconSize: root.px(14)
         customColor: Colors.outline
         MouseArea {
             anchors.fill: parent
-            anchors.margins: -4
+            anchors.margins: root.px(-4)
             cursorShape: Qt.PointingHandCursor
             onClicked: ServicePersonal.removeCountdown(rm.idx)
         }
@@ -118,15 +119,20 @@ WidgetHost {
         id: card
         anchors.fill: parent
 
-        RowLayout {
+        GridLayout {
             anchors.fill: parent
-            anchors.margins: 12
-            spacing: 12
+            anchors.margins: root.px(12)
+            columns: root.compact ? 1 : 2
+            columnSpacing: root.px(12)
+            rowSpacing: root.px(root.roomH < 300 ? 4 : 10)
 
             Item {
                 id: badge
-                Layout.preferredWidth: card.height - 24
-                Layout.fillHeight: true
+                readonly property real side: root.compact ? root.px(root.roomH < 300 ? 82 : 130)
+                                                          : Math.min(card.height - root.px(24), root.px(176))
+                Layout.alignment: Qt.AlignCenter
+                Layout.preferredWidth: badge.side
+                Layout.preferredHeight: badge.side
 
                 HoverHandler { id: badgeHover }
 
@@ -143,7 +149,7 @@ WidgetHost {
                         anchors.horizontalCenter: parent.horizontalCenter
                         content: !root.lead ? "" : root.lead.days === 0 ? "Today" : root.lead.days.toString()
                         family: root.display
-                        size: !root.lead || root.lead.days === 0 ? 20 : (root.lead.days > 99 ? 26 : 34)
+                        size: root.px((!root.lead || root.lead.days === 0 ? 20 : root.lead.days > 99 ? 26 : 34) * (root.compact && root.roomH < 300 ? 0.72 : 1))
                         weight: 400
                         customColor: Colors.primaryText
                     }
@@ -151,7 +157,7 @@ WidgetHost {
                         anchors.horizontalCenter: parent.horizontalCenter
                         visible: !!root.lead && root.lead.days > 0
                         content: root.lead && root.lead.days === 1 ? "DAY" : "DAYS"
-                        size: 11
+                        size: root.px(11)
                         weight: 800
                         customColor: Colors.primaryText
                     }
@@ -161,7 +167,7 @@ WidgetHost {
                     anchors.centerIn: parent
                     visible: !root.lead
                     content: "hourglass_empty"
-                    iconSize: 30
+                    iconSize: root.px(30)
                     customColor: Colors.outline
                 }
 
@@ -176,7 +182,7 @@ WidgetHost {
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                spacing: 2
+                spacing: root.px(2)
                 visible: !root.adding
 
                 CustomText {
@@ -184,16 +190,18 @@ WidgetHost {
                     content: root.lead ? root.lead.name : "No dates yet"
                     family: root.display
                     renderType: Text.QtRendering
-                    size: 20
+                    horizontalAlignment: root.compact ? Text.AlignHCenter : Text.AlignLeft
+                    size: root.px(root.compact ? 16 : 20)
                     weight: 400
                     elide: Text.ElideRight
                 }
                 CustomText {
                     Layout.fillWidth: true
-                    Layout.bottomMargin: 2
-                    content: root.lead ? root.dayLabel(root.lead.days) + (root.lead.auto ? " · holiday" : "")
+                    Layout.bottomMargin: root.px(2)
+                    horizontalAlignment: root.compact ? Text.AlignHCenter : Text.AlignLeft
+                    content: root.lead ? root.dayLabel(root.lead.days) + (root.lead.auto && root.roomW > 320 ? " · holiday" : "")
                                        : "Add a trip, a birthday, a deadline"
-                    size: 11
+                    size: root.px(11)
                     weight: 500
                     elide: Text.ElideRight
                     customColor: Colors.surfaceVariantText
@@ -203,9 +211,9 @@ WidgetHost {
 
                 GridLayout {
                     Layout.fillWidth: true
-                    columns: root.restSlots
-                    columnSpacing: 2
-                    rowSpacing: 2
+                    columns: root.restColumns
+                    columnSpacing: root.px(2)
+                    rowSpacing: root.px(2)
                     visible: root.rest.length > 0
 
                     Repeater {
@@ -215,26 +223,26 @@ WidgetHost {
                             required property var modelData
                             required property int index
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 32
+                            Layout.preferredHeight: root.px(32)
                             readonly property bool first: row.index === 0
                             readonly property bool last: row.index === root.rest.length - 1
-                            topLeftRadius: row.first ? 12 : 4
-                            bottomLeftRadius: row.first && root.restSlots > 1 ? 12 : 4
-                            topRightRadius: row.last || root.restSlots === 1 ? 12 : 4
-                            bottomRightRadius: row.last && root.restSlots > 1 ? 12 : 4
+                            topLeftRadius: root.px(row.first ? 12 : 4)
+                            topRightRadius: root.px(row.index === root.restColumns - 1 || (row.last && row.index < root.restColumns) ? 12 : 4)
+                            bottomLeftRadius: root.px(4)
+                            bottomRightRadius: root.px(4)
                             color: Colors.surfaceContainerHigh
 
                             HoverHandler { id: rowHover }
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 10
-                                spacing: 6
+                                anchors.leftMargin: root.px(10)
+                                anchors.rightMargin: root.px(10)
+                                spacing: root.px(6)
                                 CustomText {
                                     Layout.fillWidth: true
                                     content: row.modelData.name
-                                    size: 12
+                                    size: root.px(12)
                                     weight: 600
                                     elide: Text.ElideRight
                                 }
@@ -245,7 +253,7 @@ WidgetHost {
                                 CustomText {
                                     visible: !rowHover.hovered || row.modelData.idx === undefined || root.preview
                                     content: row.modelData.days === 0 ? "today" : row.modelData.days + " d"
-                                    size: 12
+                                    size: root.px(12)
                                     weight: 800
                                 }
                             }
@@ -255,20 +263,20 @@ WidgetHost {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 30
-                    topLeftRadius: root.rest.length > 0 ? 4 : 12
-                    topRightRadius: root.rest.length > 0 ? 4 : 12
-                    bottomLeftRadius: 12
-                    bottomRightRadius: 12
+                    Layout.preferredHeight: root.px(30)
+                    topLeftRadius: root.px(root.rest.length > 0 ? 4 : 12)
+                    topRightRadius: root.px(root.rest.length > 0 ? 4 : 12)
+                    bottomLeftRadius: root.px(12)
+                    bottomRightRadius: root.px(12)
                     color: addArea.containsMouse ? Colors.surfaceContainerHigh : Qt.alpha(Colors.surfaceContainerHigh, 0.55)
                     Behavior on color { EffectsColorAnim {} }
 
                     Row {
                         anchors.verticalCenter: parent.verticalCenter
-                        x: 10
-                        spacing: 4
-                        MaterialIconSymbol { anchors.verticalCenter: parent.verticalCenter; content: "add"; iconSize: 16; customColor: Colors.primary }
-                        CustomText { anchors.verticalCenter: parent.verticalCenter; content: "Add a date"; size: 12; weight: 700; customColor: Colors.primary }
+                        x: root.px(10)
+                        spacing: root.px(4)
+                        MaterialIconSymbol { anchors.verticalCenter: parent.verticalCenter; content: "add"; iconSize: root.px(16); customColor: Colors.primary }
+                        CustomText { anchors.verticalCenter: parent.verticalCenter; content: "Add a date"; size: root.px(12); weight: 700; customColor: Colors.primary }
                     }
 
                     MouseArea {
@@ -290,7 +298,7 @@ WidgetHost {
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                spacing: 6
+                spacing: root.px(6)
                 visible: root.adding
 
                 Item { Layout.fillHeight: true }
@@ -301,7 +309,7 @@ WidgetHost {
                 }
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 6
+                    spacing: root.px(6)
                     Field {
                         id: dateField
                         hint: "12 Oct"
@@ -309,11 +317,11 @@ WidgetHost {
                     }
                     Rectangle {
                         Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                        Layout.preferredWidth: 34
-                        Layout.preferredHeight: 34
-                        radius: 17
+                        Layout.preferredWidth: root.px(34)
+                        Layout.preferredHeight: root.px(34)
+                        radius: root.px(17)
                         color: Colors.primary
-                        MaterialIconSymbol { anchors.centerIn: parent; content: "check"; iconSize: 18; customColor: Colors.primaryText }
+                        MaterialIconSymbol { anchors.centerIn: parent; content: "check"; iconSize: root.px(18); customColor: Colors.primaryText }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.tryAdd() }
                     }
                 }

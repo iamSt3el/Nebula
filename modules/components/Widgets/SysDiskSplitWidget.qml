@@ -6,15 +6,13 @@ import qs.modules.customComponents
 
 WidgetHost {
     id: root
+
     configKey: "sysDiskSplit"
+    sizing: "bar"
     tile: Qt.size(WidgetSizes.span(4), WidgetSizes.span(1))
     defaultPos: Qt.point(1025, 385)
-    resizable: true
-    readonly property bool narrow: width < 300
-    minSpan: Qt.size(2, 1)
-    maxSpan: Qt.size(8, 1)
-    backdropRadius: height / 2
-
+    backdropRadius: Math.min(width, height) / 2
+    readonly property bool narrow: root.portrait || root.width < 300
     readonly property string display: SettingsConfig.general?.displayFont || "Titan One"
 
     SysNowData {
@@ -24,57 +22,62 @@ WidgetHost {
 
     WidgetCard {
         anchors.fill: parent
-        radius: height / 2
+        radius: Math.min(width, height) / 2
 
         Item {
             id: bar
             anchors.fill: parent
             anchors.margins: 16
-
-            readonly property real usedMin: root.narrow ? 72 : 150
-            readonly property real freeW: Math.max(root.narrow ? 58 : 76,
-                Math.min(width - 3 - bar.usedMin, (width - 3) * (100 - sys.disk) / 100))
+            readonly property real along: Math.max(width, height) - 3
+            readonly property real usedMin: root.portrait ? 84 : root.narrow ? 72 : 150
+            readonly property real freeMin: root.portrait ? 64 : root.narrow ? 58 : 76
+            readonly property real freeLength: Math.max(bar.freeMin,
+                Math.min(bar.along - bar.usedMin, bar.along * (100 - sys.disk) / 100))
+            readonly property real usedLength: bar.along - bar.freeLength
+            readonly property real capR: Math.min(width, height) / 2
 
             Rectangle {
-                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: used
-                width: bar.width - 3 - bar.freeW
-                height: parent.height
+                readonly property bool iconed: root.portrait ? used.height >= 104 : !root.narrow
+                width: root.portrait ? bar.width : bar.usedLength
+                height: root.portrait ? bar.usedLength : bar.height
                 color: Colors.primaryContainer
-                topLeftRadius: height / 2
-                bottomLeftRadius: height / 2
-                topRightRadius: 8
+                topLeftRadius: bar.capR
+                bottomLeftRadius: root.portrait ? 8 : bar.capR
+                topRightRadius: root.portrait ? bar.capR : 8
                 bottomRightRadius: 8
-
-                Behavior on width { SpatialAnim {} }
+                Behavior on width { enabled: !root.portrait; SpatialAnim {} }
+                Behavior on height { enabled: root.portrait; SpatialAnim {} }
 
                 MaterialIconSymbol {
                     id: disk
-                    visible: !root.narrow
-                    width: root.narrow ? 0 : implicitWidth
-                    x: root.narrow ? 6 : 18
-                    anchors.verticalCenter: parent.verticalCenter
+                    visible: used.iconed
+                    x: root.portrait ? (used.width - width) / 2 : 18
+                    y: root.portrait ? (used.height - height - 6 - usedText.height) / 2 : (used.height - height) / 2
                     content: "hard_drive"
                     iconSize: 24
                     fill: 1
                     customColor: Colors.primaryContainerText
                 }
+
                 Column {
-                    anchors.left: disk.right
-                    anchors.leftMargin: 10
-                    anchors.right: parent.right
-                    anchors.rightMargin: 8
-                    anchors.verticalCenter: parent.verticalCenter
+                    id: usedText
+                    x: root.portrait ? 2 : used.iconed ? disk.x + disk.width + 10 : 16
+                    y: root.portrait && used.iconed ? disk.y + disk.height + 6 : (used.height - height) / 2
+                    width: root.portrait ? used.width - 4 : used.width - x - 8
 
                     CustomText {
                         width: parent.width
+                        horizontalAlignment: root.portrait ? Text.AlignHCenter : Text.AlignLeft
                         content: Math.round(sys.diskUsed) + (root.narrow ? " GB" : " GB used")
-                        size: 15
+                        size: root.portrait ? 14 : 15
                         weight: 600
                         customColor: Colors.primaryContainerText
                     }
+
                     CustomText {
                         width: parent.width
+                        horizontalAlignment: root.portrait ? Text.AlignHCenter : Text.AlignLeft
                         content: root.narrow ? "used" : "of " + Math.round(sys.diskTotal) + " GB"
                         size: 12
                         customColor: Colors.primaryContainerText
@@ -83,15 +86,15 @@ WidgetHost {
             }
 
             Rectangle {
-                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                anchors.right: parent.right
-                width: bar.freeW
-                height: parent.height
+                x: bar.width - width
+                y: bar.height - height
+                width: root.portrait ? bar.width : bar.freeLength
+                height: root.portrait ? bar.freeLength : bar.height
                 color: Colors.primary
                 topLeftRadius: 8
-                bottomLeftRadius: 8
-                topRightRadius: height / 2
-                bottomRightRadius: height / 2
+                bottomLeftRadius: root.portrait ? bar.capR : 8
+                topRightRadius: root.portrait ? 8 : bar.capR
+                bottomRightRadius: bar.capR
 
                 Column {
                     anchors.centerIn: parent
@@ -105,6 +108,7 @@ WidgetHost {
                         weight: 400
                         customColor: Colors.primaryText
                     }
+
                     CustomText {
                         anchors.horizontalCenter: parent.horizontalCenter
                         content: "GB free"

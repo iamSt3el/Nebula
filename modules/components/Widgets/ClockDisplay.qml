@@ -7,20 +7,17 @@ import qs.modules.customComponents
 WidgetHost {
     id: root
     configKey: "clock"
-    tile: Qt.size(WidgetSizes.span(4), WidgetSizes.span(5))
+    tile: Qt.size(WidgetSizes.span(6), WidgetSizes.span(3))
     defaultPos: Qt.point(100, 100)
     backdrop: false
     outlined: false
-    resizable: true
-    minSpan: Qt.size(2, 3)
-    maxSpan: Qt.size(7, 9)
 
     readonly property string family: SettingsConfig.general.displayFont ?? "Titan One"
 
     ClockParts { id: t }
 
     optionsComponent: Component {
-        ClockOptions {}
+        ClockOptions { rows: [{ key: "clockStacked", label: "Stacked", sub: "Hours above minutes, without the dots", def: false }] }
     }
 
     FontMetrics {
@@ -47,45 +44,72 @@ WidgetHost {
             m = Math.max(m, fm.tightBoundingRect(d).width)
         return m
     }
-    readonly property real inkW: 2 * root.cell - root.colTuck
-    readonly property real inkH: 2 * root.capH + root.rowGap
+    readonly property bool lined: !(SettingsConfig.widgets.clockStacked ?? false)
+    readonly property var order: root.lined ? [0, 1, 4, 2, 3] : [0, 1, 2, 3]
+    readonly property rect dots: { fm.font; return fm.tightBoundingRect(":") }
+    readonly property real dotGap: 6
+    readonly property real dotShift: root.zero.y + root.zero.height / 2 - root.dots.y - root.dots.height / 2
+    readonly property var lineX: {
+        const b = root.boxes
+        const hold = i => b[i].width - (root.digits[i] === "1" ? root.colTuck * 0.3 : root.colTuck)
+        const one = hold(0)
+        const colon = one + b[1].width + root.dotGap
+        const two = colon + root.dots.width + root.dotGap
+        const three = two + hold(2)
+        return [0, one, two, three, colon, three + b[3].width]
+    }
+    readonly property real inkW: root.lined ? 4 * root.cell - 2 * root.colTuck + 2 * root.dotGap + root.dots.width : 2 * root.cell - root.colTuck
+    readonly property real inkH: root.lined ? root.capH : 2 * root.capH + root.rowGap
 
-    readonly property real dateH: t.showDate ? Math.round(Math.max(14, root.height * 0.055)) : 0
+    readonly property real dateH: t.showDate ? Math.round(Math.max(14, Math.min(root.height * 0.055, root.width * (root.lined ? 0.04 : 0.085)))) : 0
     readonly property real margin: Math.round(Math.min(root.width, root.height) * 0.04)
-    readonly property real k: Math.max(0.05, Math.min((root.width - 2 * root.margin) / root.inkW,
+    readonly property real zoom: Math.max(0.05, Math.min((root.width - 2 * root.margin) / root.inkW,
                                                         (root.height - 2 * root.margin - (t.showDate ? root.dateH * 2.2 : 0)) / root.inkH))
-    readonly property int px: Math.round(100 * root.k)
-    readonly property real blockW: root.inkW * root.k
-    readonly property real blockH: root.inkH * root.k + (t.showDate ? root.dateH * 2.2 : 0)
+    readonly property int glyphPx: Math.round(100 * root.zoom)
+    readonly property real blockW: root.inkW * root.zoom
+    readonly property real blockH: root.inkH * root.zoom + (t.showDate ? root.dateH * 2.2 : 0)
     readonly property real originX: (root.width - root.blockW) / 2
     readonly property real originY: (root.height - root.blockH) / 2
-    readonly property real ring: Math.max(2, 0.04 * root.px)
+    readonly property real ring: Math.max(2, 0.04 * root.glyphPx)
 
     function glyphX(i) {
+        if (root.lined)
+            return root.originX + ((root.inkW - root.lineX[5]) / 2 + root.lineX[i] - (i === 4 ? root.dots : root.boxes[i]).x) * root.zoom
+        if (i === 4)
+            return root.originX
         const w = root.boxes[i].width
         const ink = (i % 2 === 0 ? 0 : root.cell - root.colTuck) + (root.cell - w) / 2
-        return root.originX + (ink - root.boxes[i].x) * root.k
+        return root.originX + (ink - root.boxes[i].x) * root.zoom
     }
 
     function baseOf(i) {
-        return root.originY + root.capH * root.k + (i < 2 ? 0 : (root.capH + root.rowGap) * root.k)
+        const down = i === 4 ? root.dotShift : i < 2 || root.lined ? 0 : root.capH + root.rowGap
+        return root.originY + (root.capH + down) * root.zoom
+    }
+
+    function tone(i) {
+        return (root.lined ? i === 0 || i === 2 : i === 0 || i === 3) ? t.ink : t.accent
     }
 
     function glyph(i) {
         return {
-            ch: root.digits[i],
+            ch: i === 4 ? ":" : root.digits[i],
             x: root.glyphX(i),
             y: root.baseOf(i),
-            color: i === 0 || i === 3 ? t.ink : t.accent
+            color: root.tone(i)
         }
     }
 
     function rowRect(i) {
         const a = root.boxes[i]
         const b = root.boxes[i + 1]
-        const left = root.glyphX(i) + a.x * root.k
-        const right = root.glyphX(i + 1) + (b.x + b.width) * root.k
-        return Qt.rect(left, root.baseOf(i) + root.zero.y * root.k, right - left, root.zero.height * root.k)
+        const left = root.glyphX(i) + a.x * root.zoom
+        const right = root.glyphX(i + 1) + (b.x + b.width) * root.zoom
+        return Qt.rect(left, root.baseOf(i) + root.zero.y * root.zoom, right - left, root.zero.height * root.zoom)
+    }
+
+    function dotRect() {
+        return Qt.rect(root.glyphX(4) + root.dots.x * root.zoom, root.baseOf(4) + root.dots.y * root.zoom, root.dots.width * root.zoom, root.dots.height * root.zoom)
     }
 
     readonly property var handoffParts: {
@@ -93,6 +117,8 @@ WidgetHost {
             { role: "hours", rect: root.rowRect(0), face: hoursFace },
             { role: "minutes", rect: root.rowRect(2), face: minutesFace }
         ]
+        if (root.lined)
+            parts.push({ role: "colon", rect: root.dotRect(), face: dotsFace })
         if (t.showDate)
             parts.push({ role: "date", rect: Qt.rect(dateLine.x, dateLine.y, dateLine.width, dateLine.height), face: dateFace })
         return parts
@@ -104,7 +130,7 @@ WidgetHost {
         width: Math.ceil(root.width)
         height: Math.ceil(root.height)
         family: root.family
-        px: root.px
+        px: root.glyphPx
         ring: root.ring
         round: 0
         glyphs: indices.map(i => root.glyph(i))
@@ -124,12 +150,12 @@ WidgetHost {
 
             Text {
                 required property int modelData
-                x: Math.round(root.glyphX(modelData) + (modelData % 2 ? 1 : -1) * 0.07 * root.px * root.spread)
-                y: Math.round(root.baseOf(modelData) + (modelData < 2 ? -1 : 1) * 0.04 * root.px * root.spread - baselineOffset)
-                text: root.digits[modelData] ?? ""
-                color: modelData === 0 || modelData === 3 ? t.ink : t.accent
+                x: Math.round(root.glyphX(modelData) + (modelData === 4 ? 0 : root.lined ? (modelData - 1.5) * 0.06 : modelData % 2 ? 0.07 : -0.07) * root.glyphPx * root.spread)
+                y: Math.round(root.baseOf(modelData) + (modelData === 4 ? 0 : (root.lined ? modelData % 2 === 0 : modelData < 2) ? -1 : 1) * 0.04 * root.glyphPx * root.spread - baselineOffset)
+                text: modelData === 4 ? ":" : root.digits[modelData] ?? ""
+                color: root.tone(modelData)
                 font.family: root.family
-                font.pixelSize: root.px
+                font.pixelSize: root.glyphPx
                 font.hintingPreference: Font.PreferNoHinting
                 font.kerning: false
                 renderType: Text.NativeRendering
@@ -148,6 +174,13 @@ WidgetHost {
         }
         enterAnim.stop()
         pulse.restart()
+    }
+
+    onLinedChanged: {
+        if (!root.preview && !GlobalStates.sessionLocked) {
+            root.settle()
+            enterAnim.restart()
+        }
     }
 
     function settle() {
@@ -221,8 +254,8 @@ WidgetHost {
 
     component DateLine: Text {
         x: Math.round((root.width - width) / 2)
-        y: Math.round(root.originY + root.inkH * root.k + root.dateH * 0.7)
-        text: (t.weekday + "  " + t.day + " " + t.month).toUpperCase()
+        y: Math.round(root.originY + root.inkH * root.zoom + root.dateH * (root.lined ? 0.95 : 0.7))
+        text: ((root.lined ? root.cols < 3 : root.compact) ? t.weekday.slice(0, 3) + "  " + t.day + " " + t.month.slice(0, 3) : t.weekday + "  " + t.day + " " + t.month).toUpperCase()
         color: t.ink
         font.family: "Rubik"
         font.pixelSize: root.dateH
@@ -253,6 +286,14 @@ WidgetHost {
     }
 
     Component {
+        id: dotsFace
+        Face {
+            RowCut { indices: [4] }
+            Loose { indices: [4] }
+        }
+    }
+
+    Component {
         id: dateFace
         Face { DateLine {} }
     }
@@ -267,11 +308,11 @@ WidgetHost {
             anchors.fill: parent
 
             RowCut {
-                indices: [0, 1, 2, 3]
+                indices: root.order
             }
 
             Loose {
-                indices: [0, 1, 2, 3]
+                indices: root.order
             }
 
             DateLine {

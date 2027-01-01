@@ -8,6 +8,7 @@ import qs.modules.customComponents
 WidgetHost {
     id: root
     configKey: "clusterListening"
+    sizing: "fixed"
     tile: Qt.size(WidgetSizes.span(5), WidgetSizes.span(5.5))
     defaultPos: Qt.point(585, 165)
     backdropMask: maskTexture

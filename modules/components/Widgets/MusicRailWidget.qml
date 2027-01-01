@@ -10,11 +10,12 @@ import "../../MatrialShapes/" as MaterialShapes
 WidgetHost {
     id: root
     configKey: "musicRail"
+    sizing: "bar"
     tile: Qt.size(WidgetSizes.span(1), WidgetSizes.span(3))
     defaultPos: Qt.point(35, 165)
-    turnable: true
     backdropRadius: Math.min(root.width, root.height) / 2
 
+    readonly property bool tight: Math.max(root.width, root.height) < 300
     MusicNow { id: m; preview: root.preview }
     function handoffParts() {
         return m.handoff(root, art, "circle", null, null)
@@ -27,13 +28,13 @@ WidgetHost {
 
         GridLayout {
             anchors.fill: parent
-            anchors.topMargin: root.turned ? 0 : 12
-            anchors.bottomMargin: root.turned ? 0 : 12
-            anchors.leftMargin: root.turned ? 12 : 0
-            anchors.rightMargin: root.turned ? 16 : 0
-            flow: root.turned ? GridLayout.LeftToRight : GridLayout.TopToBottom
-            rows: root.turned ? 1 : 11
-            columns: root.turned ? 11 : 1
+            anchors.topMargin: !root.portrait ? 0 : 12
+            anchors.bottomMargin: !root.portrait ? 0 : 12
+            anchors.leftMargin: !root.portrait ? 12 : 0
+            anchors.rightMargin: !root.portrait ? 16 : 0
+            flow: !root.portrait ? GridLayout.LeftToRight : GridLayout.TopToBottom
+            rows: !root.portrait ? 1 : 11
+            columns: !root.portrait ? 11 : 1
             rowSpacing: 0
             columnSpacing: 0
 
@@ -63,20 +64,22 @@ WidgetHost {
                 }
             }
 
-            Item { Layout.fillHeight: !root.turned; Layout.fillWidth: root.turned }
+            Item { Layout.fillHeight: root.portrait; Layout.fillWidth: !root.portrait }
 
             CustomText {
                 Layout.alignment: Qt.AlignCenter
+                visible: !root.tight
                 content: m.hasTrack ? m.elapsedText : "--:--"
                 size: 11
                 weight: 600
                 customColor: m.playing ? Colors.primary : Colors.outline
             }
 
-            Item { Layout.fillHeight: !root.turned; Layout.fillWidth: root.turned }
+            Item { Layout.fillHeight: root.portrait; Layout.fillWidth: !root.portrait }
 
             MusicShapeButton {
                 Layout.alignment: Qt.AlignCenter
+                visible: !root.tight
                 icon: "skip_previous"
                 shape: "clover4"
                 side: 44
@@ -87,7 +90,7 @@ WidgetHost {
                 onTapped: m.previous()
             }
 
-            Item { Layout.fillHeight: !root.turned; Layout.fillWidth: root.turned }
+            Item { Layout.fillHeight: root.portrait; Layout.fillWidth: !root.portrait }
 
             MusicShapeButton {
                 Layout.alignment: Qt.AlignCenter
@@ -102,10 +105,11 @@ WidgetHost {
                 onTapped: m.toggle()
             }
 
-            Item { Layout.fillHeight: !root.turned; Layout.fillWidth: root.turned }
+            Item { Layout.fillHeight: root.portrait; Layout.fillWidth: !root.portrait }
 
             MusicShapeButton {
                 Layout.alignment: Qt.AlignCenter
+                visible: !root.tight
                 icon: "skip_next"
                 shape: "clover4"
                 side: 44
@@ -116,10 +120,11 @@ WidgetHost {
                 onTapped: m.next()
             }
 
-            Item { Layout.fillHeight: !root.turned; Layout.fillWidth: root.turned }
+            Item { Layout.fillHeight: root.portrait; Layout.fillWidth: !root.portrait }
 
             MusicIconToggle {
                 Layout.alignment: Qt.AlignCenter
+                visible: !root.tight
                 kind: "shuffle"
                 side: 30
             }

@@ -10,10 +10,6 @@ WidgetHost {
     configKey: "weatherSlots"
     tile: WidgetSizes.wide
     defaultPos: Qt.point(915, 165)
-    resizable: true
-    readonly property bool narrow: width < 300
-    minSpan: Qt.size(2, 2)
-    maxSpan: Qt.size(5, 3)
 
     readonly property string display: SettingsConfig.general?.displayFont || "Titan One"
     property int sel: 0
@@ -64,11 +60,11 @@ WidgetHost {
         Row {
             id: tabs
             opacity: wx.ready ? 1 : 0
-            x: 14
-            y: 14
-            width: parent.width - 28
-            height: 40
-            spacing: 3
+            x: root.px(14)
+            y: root.px(14)
+            width: parent.width - root.px(28)
+            height: root.px(40)
+            spacing: root.px(3)
 
             Repeater {
                 model: (root.slots ?? []).length
@@ -79,9 +75,9 @@ WidgetHost {
                     required property int index
 
                     readonly property bool on: tab.index === root.sel
-                    readonly property real inner: tabArea.pressed ? 4 : 8
-                    readonly property real leftR: tab.on || tab.index === 0 ? 20 : tab.inner
-                    readonly property real rightR: tab.on || tab.index === root.slots.length - 1 ? 20 : tab.inner
+                    readonly property real inner: root.px(tabArea.pressed ? 4 : 8)
+                    readonly property real leftR: tab.on || tab.index === 0 ? root.px(20) : tab.inner
+                    readonly property real rightR: tab.on || tab.index === root.slots.length - 1 ? root.px(20) : tab.inner
 
                     width: (tabs.width - tabs.spacing * (root.slots.length - 1)) / root.slots.length
                     height: tabs.height
@@ -99,8 +95,8 @@ WidgetHost {
 
                     CustomText {
                         anchors.centerIn: parent
-                        content: root.narrow ? tab.entry.brief : tab.entry.label
-                        size: 13
+                        content: root.compact ? tab.entry.brief : tab.entry.label
+                        size: root.px(13)
                         weight: 600
                         customColor: tab.on ? Colors.primaryText : Colors.surfaceText
                     }
@@ -120,11 +116,12 @@ WidgetHost {
         Item {
             id: badge
             opacity: wx.ready ? 1 : 0
-            x: root.narrow ? 16 : 20
-            width: root.narrow ? 64 : 104
+            readonly property real top0: tabs.y + tabs.height
+            x: root.portrait ? (card.width - width) / 2 : root.px(root.compact ? 16 : 20)
+            y: root.portrait ? top0 + Math.max(root.px(10), (card.height - top0 - height - root.px(8) - facts.height) / 2)
+                : root.compact ? top0 + root.px(12) : top0 + Math.round((card.height - top0 - height) / 2)
+            width: root.px(root.portrait ? 100 : root.compact ? 64 : 104)
             height: width
-            anchors.top: tabs.bottom
-            anchors.topMargin: root.narrow ? 12 : Math.round((card.height - tabs.y - tabs.height - height) / 2)
 
             MaterialShapes.ShapeCanvas {
                 anchors.fill: parent
@@ -143,44 +140,47 @@ WidgetHost {
 
         Column {
             opacity: wx.ready ? 1 : 0
-            anchors.left: badge.right
-            anchors.leftMargin: 16
-            anchors.right: parent.right
-            anchors.rightMargin: 14
-            anchors.verticalCenter: badge.verticalCenter
-            spacing: 2
+            id: facts
+            x: root.portrait ? root.px(12) : badge.x + badge.width + root.px(16)
+            y: root.portrait ? badge.y + badge.height + root.px(8) : badge.y + (badge.height - height) / 2
+            width: card.width - x - root.px(root.portrait ? 12 : 14)
+            spacing: root.px(2)
 
             CustomText {
+                width: parent.width
+                horizontalAlignment: root.portrait ? Text.AlignHCenter : Text.AlignLeft
                 content: root.cur.temp
                 family: root.display
                 renderType: Text.QtRendering
-                size: root.narrow ? 34 : 50
+                size: root.px(root.portrait ? 42 : root.compact ? 34 : 50)
                 weight: 400
             }
             CustomText {
                 width: parent.width
-                visible: !root.narrow
+                visible: root.portrait || !root.compact
+                horizontalAlignment: root.portrait ? Text.AlignHCenter : Text.AlignLeft
                 content: root.cur.line1
-                size: 15
+                size: root.px(15)
                 weight: 500
             }
             CustomText {
                 width: parent.width
-                visible: !root.narrow
+                visible: root.portrait || !root.compact
+                horizontalAlignment: root.portrait ? Text.AlignHCenter : Text.AlignLeft
                 content: root.cur.line2
-                size: 12
+                size: root.px(12)
                 customColor: Colors.surfaceVariantText
             }
         }
 
         CustomText {
-            visible: root.narrow
-            x: 16
-            width: parent.width - 32
+            visible: root.compact && !root.portrait
+            x: root.px(16)
+            width: parent.width - root.px(32)
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 14
+            anchors.bottomMargin: root.px(14)
             content: root.cur.line1
-            size: 13
+            size: root.px(13)
             weight: 500
         }
 
@@ -188,7 +188,7 @@ WidgetHost {
             anchors.centerIn: parent
             visible: !wx.ready
             content: ServiceWeather.hasError ? "No weather" : "Loading…"
-            size: 13
+            size: root.px(13)
             weight: 600
             customColor: Colors.outline
         }

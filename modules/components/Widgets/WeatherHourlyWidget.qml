@@ -16,16 +16,13 @@ WidgetHost {
     id: root
     configKey: "weatherHourly"
     tile: WidgetSizes.wide
-    resizable: true
-    minSpan: Qt.size(3, 2)
-    maxSpan: Qt.size(6, 4)
     defaultPos: Qt.point(420, 200)
 
     readonly property bool metric: SettingsConfig.weather.useMetric ?? true
 
-    readonly property bool showCity: root.cols >= 4
-    readonly property bool showStats: root.rows >= 2.5
-    readonly property bool showForecast: root.rows >= 3
+    readonly property bool showCity: root.width / root.k >= 400
+    readonly property bool showStats: root.height / root.k >= 250
+    readonly property bool showForecast: root.height / root.k >= 300
 
     readonly property var hours: {
         const h = ServiceWeather.todayHourly ?? []
@@ -97,20 +94,20 @@ WidgetHost {
             anchors.fill: parent
             anchors.leftMargin: parent.pad
             anchors.rightMargin: parent.pad
-            anchors.topMargin: 12
-            anchors.bottomMargin: 12
-            spacing: 6
+            anchors.topMargin: root.px(12)
+            anchors.bottomMargin: root.px(12)
+            spacing: root.px(6)
             visible: root.hasData
 
             // ── Header ────────────────────────────────────────────────
             RowLayout {
                 Layout.fillWidth: true
-                Layout.rightMargin: 6
-                spacing: 6
+                Layout.rightMargin: root.px(6)
+                spacing: root.px(6)
 
                 Image {
-                    Layout.preferredWidth: 20
-                    Layout.preferredHeight: 20
+                    Layout.preferredWidth: root.px(20)
+                    Layout.preferredHeight: root.px(20)
                     sourceSize.width: 40
                     sourceSize.height: 40
                     asynchronous: true
@@ -119,7 +116,7 @@ WidgetHost {
 
                 CustomText {
                     content: ServiceWeather.temperature
-                    size: 15
+                    size: root.px(15)
                     weight: 700
                     customColor: Colors.surfaceText
                 }
@@ -128,7 +125,7 @@ WidgetHost {
                     Layout.fillWidth: true
                     content: ServiceWeather.description
                            + (root.showCity ? " · " + ServiceWeather.cityName : "")
-                    size: 12
+                    size: root.px(12)
                     customColor: Colors.outline
                     elide: Text.ElideRight
                 }
@@ -136,20 +133,20 @@ WidgetHost {
                 MaterialIconSymbol {
                     visible: root.peakRain > 0
                     content: "water_drop"
-                    iconSize: 12
+                    iconSize: root.px(12)
                     customColor: Colors.tertiary
                 }
 
                 CustomText {
                     visible: root.peakRain > 0
                     content: root.peakRain + "%"
-                    size: 12
+                    size: root.px(12)
                     customColor: Colors.tertiary
                 }
 
                 CustomText {
                     content: root.maxTemp + "° / " + root.minTemp + "°"
-                    size: 12
+                    size: root.px(12)
                     customColor: Colors.outline
                 }
             }
@@ -158,7 +155,7 @@ WidgetHost {
             TrapezoidChart {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.topMargin: 4
+                Layout.topMargin: root.px(4)
 
                 readonly property int labelStep: root.cols >= 5 ? 1 : 2
 
@@ -176,7 +173,7 @@ WidgetHost {
             RowLayout {
                 visible: root.showStats
                 Layout.fillWidth: true
-                Layout.rightMargin: 6
+                Layout.rightMargin: root.px(6)
                 spacing: 0
 
                 Repeater {
@@ -185,21 +182,21 @@ WidgetHost {
                         { icon: "humidity_mid", value: Math.round(ServiceWeather.humidity) + "%" },
                         { icon: "air",          value: ServiceWeather.windSpeed },
                         { icon: "wb_sunny",     value: "UV " + ServiceWeather.uvindex }
-                    ]
+                    ].slice(0, root.compact ? 2 : 4)
 
                     delegate: RowLayout {
                         required property var modelData
                         Layout.fillWidth: true
-                        spacing: 5
+                        spacing: root.px(5)
 
                         MaterialIconSymbol {
                             content: modelData.icon
-                            iconSize: 13
+                            iconSize: root.px(13)
                             customColor: Colors.primary
                         }
                         CustomText {
                             content: modelData.value
-                            size: 12
+                            size: root.px(12)
                             customColor: Colors.surfaceText
                         }
                         Item { Layout.fillWidth: true }
@@ -212,7 +209,7 @@ WidgetHost {
                 Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 visible: root.showForecast
                 Layout.fillWidth: true
-                Layout.rightMargin: 6
+                Layout.rightMargin: root.px(6)
                 implicitHeight: 1
                 color: Colors.outlineVariant
                 opacity: 0.4
@@ -221,28 +218,28 @@ WidgetHost {
             RowLayout {
                 visible: root.showForecast
                 Layout.fillWidth: true
-                Layout.rightMargin: 6
+                Layout.rightMargin: root.px(6)
                 spacing: 0
 
                 Repeater {
-                    model: Math.min(3, ServiceWeather.forecastDays?.length ?? 0)
+                    model: Math.min(root.compact ? 2 : 3, ServiceWeather.forecastDays?.length ?? 0)
 
                     delegate: RowLayout {
                         required property int index
                         readonly property var day: ServiceWeather.forecastDays[index]
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: root.px(6)
 
                         CustomText {
                             content: root.dayName(day, index)
-                            size: 12
+                            size: root.px(12)
                             weight: 600
                             customColor: index === 0 ? Colors.primary : Colors.outline
                         }
 
                         Image {
-                            Layout.preferredWidth: 18
-                            Layout.preferredHeight: 18
+                            Layout.preferredWidth: root.px(18)
+                            Layout.preferredHeight: root.px(18)
                             sourceSize.width: 36
                             sourceSize.height: 36
                             asynchronous: true
@@ -251,14 +248,15 @@ WidgetHost {
 
                         CustomText {
                             content: (root.metric ? day?.maxtempC : day?.maxtempF) + "°"
-                            size: 12
+                            size: root.px(12)
                             weight: 700
                             customColor: Colors.surfaceText
                         }
 
                         CustomText {
+                            visible: !root.compact
                             content: (root.metric ? day?.mintempC : day?.mintempF) + "°"
-                            size: 11
+                            size: root.px(11)
                             customColor: Colors.outline
                         }
                         Item { Layout.fillWidth: true }
@@ -270,19 +268,19 @@ WidgetHost {
         // ── Empty state ───────────────────────────────────────────────
         ColumnLayout {
             anchors.centerIn: parent
-            spacing: 8
+            spacing: root.px(8)
             visible: !root.hasData
 
             MaterialIconSymbol {
                 Layout.alignment: Qt.AlignHCenter
                 content: "cloud_off"
-                iconSize: 26
+                iconSize: root.px(26)
                 customColor: Colors.outline
             }
             CustomText {
                 Layout.alignment: Qt.AlignHCenter
                 content: "No hourly forecast"
-                size: 12
+                size: root.px(12)
                 customColor: Colors.outline
             }
         }

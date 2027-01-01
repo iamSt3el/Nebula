@@ -17,11 +17,11 @@ WidgetHost {
     readonly property int commitGoal: 5
     readonly property string display: SettingsConfig.general?.displayFont || "Titan One"
     readonly property var goals: [
-        { label: "screen of 4 h", frac: ServiceProfile.screenMs / root.screenGoal,
+        { label: root.compact ? "screen" : "screen of 4 h", frac: ServiceProfile.screenMs / root.screenGoal,
           value: ServiceProfile.span(ServiceProfile.screenMs) },
-        { label: "commits of " + root.commitGoal, frac: ServiceProfile.commitsToday / root.commitGoal,
+        { label: root.compact ? "commits" : "commits of " + root.commitGoal, frac: ServiceProfile.commitsToday / root.commitGoal,
           value: String(ServiceProfile.commitsToday) },
-        { label: "focus of " + ServiceFocus.rounds, frac: ServiceFocus.done / ServiceFocus.rounds,
+        { label: root.compact ? "focus" : "focus of " + ServiceFocus.rounds, frac: ServiceFocus.done / ServiceFocus.rounds,
           value: String(ServiceFocus.done) }
     ]
 
@@ -32,13 +32,13 @@ WidgetHost {
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: card.pad
-            anchors.topMargin: 16
-            anchors.bottomMargin: 16
-            spacing: 6
+            anchors.topMargin: root.px(16)
+            anchors.bottomMargin: root.px(16)
+            spacing: root.px(6)
 
             CustomText {
                 content: "Today’s goals"
-                size: 12
+                size: root.px(12)
                 weight: 600
                 customColor: Colors.surfaceVariantText
             }
@@ -60,12 +60,12 @@ WidgetHost {
                         readonly property bool done: goal.frac >= 1
 
                         width: goalsRow.width / root.goals.length
-                        spacing: 5
+                        spacing: root.px(5)
 
                         CustomText {
                             anchors.horizontalCenter: parent.horizontalCenter
                             content: goal.modelData.value
-                            size: 18
+                            size: root.px(root.compact ? 14 : 18)
                             weight: 400
                             family: root.display
                             renderType: Text.QtRendering
@@ -75,12 +75,12 @@ WidgetHost {
                             Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                             id: meter
 
-                            readonly property real inset: 4
+                            readonly property real inset: root.px(4)
 
                             anchors.horizontalCenter: parent.horizontalCenter
-                            width: 52
-                            height: 76
-                            radius: 26
+                            width: root.px(root.compact ? 44 : 52)
+                            height: Math.max(root.px(72), root.height - root.px(128))
+                            radius: width / 2
                             color: Colors.surfaceContainerHighest
 
                             ClippingRectangle {
@@ -95,8 +95,8 @@ WidgetHost {
                                     anchors.bottom: parent.bottom
                                     width: parent.width
                                     height: well.height * goal.frac
-                                    topLeftRadius: goal.done ? 0 : 8
-                                    topRightRadius: goal.done ? 0 : 8
+                                    topLeftRadius: root.px(goal.done ? 0 : 8)
+                                    topRightRadius: root.px(goal.done ? 0 : 8)
                                     color: Colors.primary
 
                                     Behavior on height { SpatialAnim { speed: "slow" } }
@@ -106,7 +106,7 @@ WidgetHost {
                                     anchors.centerIn: parent
                                     visible: goal.done
                                     content: "check"
-                                    iconSize: 22
+                                    iconSize: root.px(22)
                                     customColor: Colors.primaryText
                                 }
                             }
@@ -115,7 +115,7 @@ WidgetHost {
                         CustomText {
                             anchors.horizontalCenter: parent.horizontalCenter
                             content: goal.modelData.label
-                            size: 11
+                            size: root.px(11)
                             weight: 600
                             customColor: Colors.surfaceVariantText
                         }

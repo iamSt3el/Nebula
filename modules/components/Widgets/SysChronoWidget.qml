@@ -10,6 +10,7 @@ import "../../MatrialShapes/shape-library.js" as ShapeLibrary
 WidgetHost {
     id: root
     configKey: "sysChrono"
+    sizing: "square"
     tile: WidgetSizes.small
     defaultPos: Qt.point(1355, 605)
 
@@ -72,8 +73,8 @@ WidgetHost {
         Item {
             id: face
             anchors.centerIn: parent
-            width: 200
-            height: 200
+            width: root.px(200)
+            height: root.px(200)
 
             Repeater {
                 model: 50
@@ -82,17 +83,17 @@ WidgetHost {
                     required property int index
                     readonly property bool major: index % 5 === 0
                     readonly property bool lit: (index + 0.5) / 50 <= root.cpu
-                    x: 100 - width / 2
-                    y: 10
-                    width: major ? 2 : 1.3
-                    height: major ? 9.5 : 5
+                    x: root.px(100) - width / 2
+                    y: root.px(10)
+                    width: root.px(major ? 2 : 1.3)
+                    height: root.px(major ? 9.5 : 5)
                     radius: width / 2
                     antialiasing: true
                     color: lit ? root.accent : major ? Colors.outline : Colors.outlineVariant
                     Behavior on color { EffectsColorAnim {} }
                     transform: Rotation {
                         origin.x: width / 2
-                        origin.y: 90
+                        origin.y: root.px(100) - root.px(10)
                         angle: index * 7.2
                     }
                 }
@@ -100,9 +101,9 @@ WidgetHost {
 
             CustomText {
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: 42
+                y: root.px(42)
                 content: "CPU"
-                size: 8
+                size: root.px(8)
                 weight: 600
                 font.letterSpacing: 2.2
                 customColor: Colors.outline
@@ -110,9 +111,9 @@ WidgetHost {
 
             CustomText {
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: 53
+                y: root.px(53)
                 content: Math.round(root.cpu * 100) + "%"
-                size: 15
+                size: root.px(15)
                 weight: 600
                 customColor: root.cpuHot ? Colors.error : Colors.surfaceText
             }
@@ -128,35 +129,35 @@ WidgetHost {
                     readonly property bool hot: dial.index < 2 && dial.value > 0.85
                     property real shown: dial.value
                     Behavior on shown { SpatialAnim {} }
-                    x: dial.modelData.x - width / 2
-                    y: dial.modelData.y - height / 2
-                    width: 41.5
-                    height: 41.5
+                    x: root.px(dial.modelData.x) - width / 2
+                    y: root.px(dial.modelData.y) - height / 2
+                    width: root.px(41.5)
+                    height: root.px(41.5)
 
                     MaterialShapes.ShapeCanvas {
                         anchors.fill: parent
                         roundedPolygon: ShapeLibrary.get("circle")
                         color: "transparent"
                         strokeProgress: dial.shown
-                        strokeWidth: 3.5
+                        strokeWidth: root.px(3.5)
                         strokeColor: dial.hot ? Colors.error : Colors.tertiary
                         strokeTrackColor: Colors.secondaryContainer
                     }
 
                     MaterialIconSymbol {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: 8
+                        y: root.px(8)
                         content: dial.modelData.icon
-                        iconSize: 11
+                        iconSize: root.px(11)
                         fill: 1
                         customColor: Colors.surfaceVariantText
                     }
 
                     CustomText {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: 20
+                        y: root.px(20)
                         content: root.dialText(dial.index)
-                        size: 10
+                        size: root.px(10)
                         weight: 600
                         customColor: dial.hot ? Colors.error : Colors.surfaceText
                     }
@@ -165,11 +166,11 @@ WidgetHost {
 
             Rectangle {
                 Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                x: 141 - width / 2
-                y: 141 - height / 2
-                width: 30
-                height: 16
-                radius: 5
+                x: root.px(141) - width / 2
+                y: root.px(141) - height / 2
+                width: root.px(30)
+                height: root.px(16)
+                radius: root.px(5)
                 color: Colors.surfaceContainer
                 border.width: 1
                 border.color: Colors.outlineVariant
@@ -177,7 +178,7 @@ WidgetHost {
                 CustomText {
                     anchors.centerIn: parent
                     content: Math.round(root.temp) + "°"
-                    size: 10
+                    size: root.px(10)
                     weight: 600
                     customColor: root.temp >= 85 ? Colors.error : Colors.surfaceText
                 }
@@ -186,11 +187,11 @@ WidgetHost {
             Rectangle {
                 Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 visible: root.hasBattery
-                x: 58 - width / 2
-                y: 141 - height / 2
-                width: batRow.implicitWidth + 12
-                height: 16
-                radius: 5
+                x: root.px(58) - width / 2
+                y: root.px(141) - height / 2
+                width: batRow.implicitWidth + root.px(12)
+                height: root.px(16)
+                radius: root.px(5)
                 color: Colors.surfaceContainer
                 border.width: 1
                 border.color: Colors.outlineVariant
@@ -204,7 +205,7 @@ WidgetHost {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: root.charging
                         content: "bolt"
-                        iconSize: 10
+                        iconSize: root.px(10)
                         fill: 1
                         customColor: Colors.surfaceVariantText
                     }
@@ -212,7 +213,7 @@ WidgetHost {
                     CustomText {
                         anchors.verticalCenter: parent.verticalCenter
                         content: Math.round(root.battery * 100) + "%"
-                        size: 10
+                        size: root.px(10)
                         weight: 600
                         customColor: !root.charging && root.battery <= 0.15 ? Colors.error : Colors.surfaceText
                     }
@@ -226,20 +227,20 @@ WidgetHost {
                 Behavior on opacity { EffectsAnim {} }
 
                 Rectangle {
-                    x: 100 - width / 2
-                    y: 31
-                    width: 1.4
-                    height: 69
+                    x: root.px(100) - width / 2
+                    y: root.px(31)
+                    width: 1.4 * root.k
+                    height: root.px(69)
                     radius: width / 2
                     antialiasing: true
                     color: Qt.alpha(root.accent, 0.5)
                 }
 
                 Rectangle {
-                    x: 100 - width / 2
-                    y: 26
-                    width: 5
-                    height: 5
+                    x: root.px(100) - width / 2
+                    y: root.px(26)
+                    width: root.px(5)
+                    height: root.px(5)
                     radius: width / 2
                     antialiasing: true
                     color: root.accent
@@ -252,10 +253,10 @@ WidgetHost {
                 Behavior on rotation { SpatialAnim { speed: "slow" } }
 
                 Rectangle {
-                    x: 100 - width / 2
-                    y: 23
-                    width: 2.2
-                    height: 90
+                    x: root.px(100) - width / 2
+                    y: root.px(23)
+                    width: root.px(2.2)
+                    height: root.px(90)
                     radius: width / 2
                     antialiasing: true
                     color: root.accent
@@ -265,18 +266,18 @@ WidgetHost {
 
             Rectangle {
                 anchors.centerIn: parent
-                width: 10
-                height: 10
-                radius: 5
+                width: root.px(10)
+                height: root.px(10)
+                radius: root.px(5)
                 color: root.accent
                 Behavior on color { EffectsColorAnim {} }
 
                 Rectangle {
                     Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     anchors.centerIn: parent
-                    width: 4
-                    height: 4
-                    radius: 2
+                    width: root.px(4)
+                    height: root.px(4)
+                    radius: root.px(2)
                     color: Colors.surface
                 }
             }

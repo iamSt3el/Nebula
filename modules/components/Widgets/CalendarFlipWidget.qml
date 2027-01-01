@@ -9,9 +9,7 @@ WidgetHost {
     configKey: "calendarFlip"
     tile: WidgetSizes.small
     defaultPos: Qt.point(365, 605)
-    resizable: true
-    minSpan: Qt.size(2, 2)
-    maxSpan: Qt.size(4, 4)
+    design: Qt.size(200, 200)
 
     readonly property string display: SettingsConfig.general?.displayFont || "Titan One"
 
@@ -27,20 +25,20 @@ WidgetHost {
         Rectangle {
             Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
             id: top
-            x: 12
-            y: 12
-            width: parent.width - 24
-            height: 44
+            x: root.px(12)
+            y: root.px(12)
+            width: parent.width - root.px(24)
+            height: root.px(44)
             color: Colors.primary
-            topLeftRadius: 18
-            topRightRadius: 18
-            bottomLeftRadius: 8
-            bottomRightRadius: 8
+            topLeftRadius: root.px(18)
+            topRightRadius: root.px(18)
+            bottomLeftRadius: root.px(8)
+            bottomRightRadius: root.px(8)
 
             CustomText {
                 anchors.centerIn: parent
                 content: cal.monthName.toUpperCase()
-                size: 13
+                size: root.px(13)
                 weight: 700
                 font.letterSpacing: 1.2
                 customColor: Colors.primaryText
@@ -49,17 +47,17 @@ WidgetHost {
 
         Rectangle {
             Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-            x: 12
+            x: root.px(12)
             anchors.top: top.bottom
-            anchors.topMargin: 4
+            anchors.topMargin: root.px(4)
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 12
-            width: parent.width - 24
+            anchors.bottomMargin: root.px(12)
+            width: parent.width - root.px(24)
             color: Colors.surfaceContainerHigh
-            topLeftRadius: 8
-            topRightRadius: 8
-            bottomLeftRadius: 18
-            bottomRightRadius: 18
+            topLeftRadius: root.px(8)
+            topRightRadius: root.px(8)
+            bottomLeftRadius: root.px(18)
+            bottomRightRadius: root.px(18)
 
             Column {
                 anchors.centerIn: parent
@@ -69,14 +67,14 @@ WidgetHost {
                     content: cal.day
                     family: root.display
                     renderType: Text.QtRendering
-                    size: 74
+                    size: root.px(74)
                     weight: 400
                     lineHeight: 0.95
                 }
                 CustomText {
                     anchors.horizontalCenter: parent.horizontalCenter
                     content: cal.dayName
-                    size: 13
+                    size: root.px(13)
                     customColor: Colors.surfaceVariantText
                 }
             }

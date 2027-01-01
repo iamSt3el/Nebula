@@ -12,10 +12,6 @@ WidgetHost {
     configKey: "calendarMonth"
     tile: WidgetSizes.large
     defaultPos: Qt.point(585, 605)
-    resizable: true
-    readonly property bool narrow: width < 300
-    minSpan: Qt.size(2, 2)
-    maxSpan: Qt.size(5, 4)
 
     readonly property string display: SettingsConfig.general?.displayFont || "Titan One"
     readonly property int startDay: (SettingsConfig.widgets.calendarMonthMonday ?? true) ? 1 : 0
@@ -58,19 +54,19 @@ WidgetHost {
 
         Item {
             id: head
-            x: 14
-            y: 14
-            width: parent.width - 28
-            height: 36
+            x: root.px(14)
+            y: root.px(14)
+            width: parent.width - root.px(28)
+            height: root.px(36)
 
             CustomText {
                 id: title
-                x: 6
+                x: root.px(6)
                 anchors.verticalCenter: parent.verticalCenter
-                content: root.narrow ? cal.monthNames[root.shownMonth].slice(0, 3) : cal.monthNames[root.shownMonth]
+                content: root.compact ? cal.monthNames[root.shownMonth].slice(0, 3) : cal.monthNames[root.shownMonth]
                 family: root.display
                 renderType: Text.QtRendering
-                size: root.narrow ? 18 : 24
+                size: root.px(root.compact ? 18 : 24)
                 weight: 400
 
                 MouseArea {
@@ -84,18 +80,18 @@ WidgetHost {
 
             CustomText {
                 anchors.left: title.right
-                anchors.leftMargin: 8
+                anchors.leftMargin: root.px(8)
                 anchors.baseline: title.baseline
-                visible: !root.narrow
+                visible: !root.compact
                 content: root.shownYear
-                size: 13
+                size: root.px(13)
                 customColor: Colors.surfaceVariantText
             }
 
             Row {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 2
+                spacing: root.px(2)
 
                 Repeater {
                     model: [{ icon: "chevron_left", step: -1 }, { icon: "chevron_right", step: 1 }]
@@ -106,15 +102,15 @@ WidgetHost {
                         required property var modelData
                         required property int index
 
-                        readonly property real inner: navArea.pressed ? 18 : 8
+                        readonly property real inner: root.px(navArea.pressed ? 18 : 8)
 
-                        width: root.narrow ? 30 : 40
-                        height: root.narrow ? 30 : 36
+                        width: root.px(root.compact ? 30 : 40)
+                        height: root.px(root.compact ? 30 : 36)
                         color: navArea.pressed ? Colors.secondaryContainer
                             : navArea.containsMouse ? Colors.surfaceContainerHighest : Colors.surfaceContainerHigh
-                        topLeftRadius: nav.index === 0 ? 18 : nav.inner
+                        topLeftRadius: root.px(nav.index === 0 ? 18 : nav.inner)
                         bottomLeftRadius: topLeftRadius
-                        topRightRadius: nav.index === 1 ? 18 : nav.inner
+                        topRightRadius: root.px(nav.index === 1 ? 18 : nav.inner)
                         bottomRightRadius: topRightRadius
 
                         Behavior on topLeftRadius { SpatialAnim { speed: "fast" } }
@@ -123,7 +119,7 @@ WidgetHost {
                         MaterialIconSymbol {
                             anchors.centerIn: parent
                             content: nav.modelData.icon
-                            iconSize: 20
+                            iconSize: root.px(20)
                         }
 
                         MouseArea {
@@ -142,11 +138,11 @@ WidgetHost {
 
         Row {
             id: letters
-            x: 14
+            x: root.px(14)
             anchors.top: head.bottom
-            anchors.topMargin: 8
-            width: parent.width - 28
-            height: 18
+            anchors.topMargin: root.px(8)
+            width: parent.width - root.px(28)
+            height: root.px(18)
 
             Repeater {
                 model: root.weekLetters
@@ -157,7 +153,7 @@ WidgetHost {
                     height: letters.height
                     horizontalAlignment: Text.AlignHCenter
                     content: modelData
-                    size: 11
+                    size: root.px(11)
                     weight: 600
                     customColor: Colors.surfaceVariantText
                 }
@@ -166,14 +162,14 @@ WidgetHost {
 
         Grid {
             id: grid
-            x: 14
+            x: root.px(14)
             anchors.top: letters.bottom
-            anchors.topMargin: 4
-            width: parent.width - 28
+            anchors.topMargin: root.px(4)
+            width: parent.width - root.px(28)
             columns: 7
 
             readonly property real cellW: width / 7
-            readonly property real cellH: Math.floor(Math.min(52, (card.height - y - 10) / Math.max(1, root.weeks)))
+            readonly property real cellH: Math.floor(Math.min(root.px(72), (card.height - y - root.px(10)) / Math.max(1, root.weeks)))
 
             Repeater {
                 model: root.cells
@@ -196,7 +192,7 @@ WidgetHost {
                         active: cell.today
                         visible: active
                         sourceComponent: MaterialShapes.ShapeCanvas {
-                            width: Math.min(grid.cellH, 34)
+                            width: Math.min(grid.cellH, grid.cellW, root.px(34))
                             height: width
                             roundedPolygon: "cookie12"
                             color: Colors.primary
@@ -207,16 +203,16 @@ WidgetHost {
                         Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         anchors.centerIn: parent
                         visible: cell.holiday
-                        width: Math.min(grid.cellH - 4, 30)
+                        width: Math.min(grid.cellH - root.px(4), grid.cellW - root.px(2), root.px(30))
                         height: width
-                        radius: 10
+                        radius: root.px(10)
                         color: Colors.surfaceContainerHigh
                     }
 
                     CustomText {
                         anchors.centerIn: parent
                         content: cell.modelData.day
-                        size: root.narrow ? 11 : 13
+                        size: root.px(root.compact ? 11 : 13)
                         weight: cell.today ? 700 : cell.holiday ? 600 : 400
                         customColor: cell.today ? Colors.primaryText
                             : cell.holiday ? Colors.primary

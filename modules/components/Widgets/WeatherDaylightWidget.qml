@@ -6,14 +6,13 @@ import qs.modules.customComponents
 
 WidgetHost {
     id: root
+
     configKey: "weatherDaylight"
+    sizing: "bar"
     tile: Qt.size(WidgetSizes.span(3), WidgetSizes.span(1))
     defaultPos: Qt.point(585, 165)
-    resizable: true
-    readonly property bool narrow: width < 300
-    minSpan: Qt.size(2, 1)
-    maxSpan: Qt.size(6, 1)
-    backdropRadius: height / 2
+    backdropRadius: Math.min(width, height) / 2
+    readonly property bool narrow: root.portrait || root.width < 300
 
     readonly property bool known: wx.riseMin >= 0 && wx.setMin > wx.riseMin
     readonly property bool night: wx.night
@@ -38,90 +37,27 @@ WidgetHost {
     }
 
     WidgetCard {
-        id: card
         anchors.fill: parent
-        radius: height / 2
+        radius: Math.min(width, height) / 2
 
-        Rectangle {
-            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-            id: track
-            visible: wx.ready && root.known
+        WidgetTrack {
             anchors.fill: parent
             anchors.margins: 16
-            radius: height / 2
-            color: Colors.surfaceContainerHigh
-
-            readonly property real thumbSize: height - 12
-            readonly property real thumbX: 6 + root.progress * (width - thumbSize - 12)
-            readonly property real fillW: thumbX + thumbSize + 6
-            readonly property bool inside: fillW - thumbSize - 12 >= labels.implicitWidth + 28
-            readonly property bool fits: inside || width - fillW - 36 >= labels.implicitWidth
-
-            Rectangle {
-                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                width: track.fillW
-                height: parent.height
-                radius: height / 2
-                color: Colors.primaryContainer
-
-                Behavior on width { SpatialAnim {} }
-            }
-
-            Column {
-                id: labels
-                x: track.inside ? 22 : track.fillW + 12
-                opacity: track.fits ? 1 : 0
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 1
-
-                CustomText {
-                    content: root.title
-                    size: 15
-                    weight: 600
-                    customColor: track.inside ? Colors.primaryContainerText : Colors.surfaceText
-                }
-                CustomText {
-                    visible: !root.narrow
-                    content: root.sub
-                    size: 12
-                    customColor: track.inside ? Colors.primaryContainerText : Colors.surfaceVariantText
-                }
-            }
-
-            Rectangle {
-                Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                x: track.thumbX
-                anchors.verticalCenter: parent.verticalCenter
-                width: track.thumbSize
-                height: width
-                radius: width / 2
-                color: Colors.primary
-
-                Behavior on x { SpatialAnim {} }
-
-                MaterialIconSymbol {
-                    anchors.centerIn: parent
-                    content: root.night ? "bedtime" : "light_mode"
-                    iconSize: 26
-                    fill: 1
-                    customColor: Colors.primaryText
-                }
-            }
-
-            MaterialIconSymbol {
-                visible: track.width - track.fillW >= 24
-                anchors.right: parent.right
-                anchors.rightMargin: 6
-                anchors.verticalCenter: parent.verticalCenter
-                content: root.night ? "light_mode" : "bedtime"
-                iconSize: 16
-                fill: 1
-                customColor: Colors.surfaceVariantText
-            }
+            visible: wx.ready && root.known
+            portrait: root.portrait
+            progress: root.progress
+            title: root.title
+            sub: root.sub
+            thumbIcon: root.night ? "bedtime" : "light_mode"
+            thumbIconSize: 26
+            endIcon: root.night ? "light_mode" : "bedtime"
         }
 
         CustomText {
             anchors.centerIn: parent
+            width: Math.min(implicitWidth, parent.width - 16)
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
             visible: !(wx.ready && root.known)
             content: ServiceWeather.hasError ? "No weather" : "Loading…"
             size: 13

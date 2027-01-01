@@ -11,19 +11,21 @@ ColumnLayout {
 
     property var rows: []
     property bool hasDate: true
+    property bool hasHours: true
 
     spacing: 3
 
     Repeater {
-        model: [{ key: "clockUse24", label: "24-hour time", def: false }]
+        model: (root.hasHours ? [{ key: "clockUse24", label: "24-hour time", def: false }] : [])
                .concat(root.hasDate ? [{ key: "clockShowDate", label: "Show date", def: true }] : [])
                .concat(root.rows)
+               .concat([{ key: "clockBehind", label: "Behind the wallpaper", sub: "Trees and people stand in front of it", def: true }])
 
         delegate: CustomCard {
             id: row
             required property var modelData
             required property int index
-            readonly property int count: (root.hasDate ? 2 : 1) + root.rows.length
+            readonly property int count: 1 + (root.hasHours ? 1 : 0) + (root.hasDate ? 1 : 0) + root.rows.length
 
             autoRadius: false
             topRadius: row.index === 0 ? 18 : 5
@@ -36,7 +38,7 @@ ColumnLayout {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 0
-                    CustomText { content: row.modelData.label; size: 13 }
+                    CustomText { Layout.fillWidth: true; content: row.modelData.label; size: 13 }
                     CustomText {
                         visible: (row.modelData.sub ?? "") !== ""
                         Layout.fillWidth: true

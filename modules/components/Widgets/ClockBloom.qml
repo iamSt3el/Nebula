@@ -31,6 +31,9 @@ WidgetHost {
         onTriggered: root.spinPhase += 0.1
     }
 
+    leastK: 0.4
+    design: root.compact ? Qt.size(192, 228) : Qt.size(412, 140)
+
     ClockParts { id: t }
     readonly property string digits: t.hourPad + t.minute
 
@@ -54,8 +57,8 @@ WidgetHost {
         id: dg
         required property int index
         readonly property string value: root.digits.charAt(dg.index)
-        width: 88
-        height: 88
+        width: root.px(88)
+        height: root.px(88)
         dy: 0
         fromScale: 0.3
         fromRotation: -40
@@ -88,7 +91,7 @@ WidgetHost {
             text: dg.value
             color: dg.index < 2 ? Colors.primaryText : Colors.primaryContainerText
             font.family: root._family
-            font.pixelSize: 58
+            font.pixelSize: root.px(58)
             font.weight: 700
             renderType: Text.QtRendering
         }
@@ -96,31 +99,33 @@ WidgetHost {
 
     Column {
         anchors.centerIn: parent
-        spacing: 14
+        spacing: root.px(14)
 
-        Row {
+        Grid {
             anchors.horizontalCenter: parent.horizontalCenter
-            spacing: 8
+            spacing: root.px(8)
+            columns: root.compact ? 2 : 5
+            verticalItemAlignment: Grid.AlignVCenter
 
             Digit { index: 0 }
             Digit { index: 1 }
 
             MotionEnter {
-                anchors.verticalCenter: parent.verticalCenter
+                visible: !root.compact
                 dy: 0
                 fromScale: 0
                 delay: 200
                 animated: !root.preview
 
                 ClockLift {
-                    width: 16
-                    height: 34
+                    width: root.px(16)
+                    height: root.px(34)
                     Column {
                         anchors.centerIn: parent
-                        spacing: 12
+                        spacing: root.px(12)
                         Repeater {
                             model: 2
-                            Rectangle { width: 10; height: 10; radius: 5; color: t.ink }
+                            Rectangle { width: root.px(10); height: root.px(10); radius: root.px(5); color: t.ink }
                         }
                     }
                 }
@@ -142,8 +147,8 @@ WidgetHost {
                 height: dateText.implicitHeight
                 CustomText {
                     id: dateText
-                    content: t.weekday + ", " + t.month + " " + t.day
-                    size: 17
+                    content: (root.compact ? t.weekday.slice(0, 3) : t.weekday) + ", " + t.month + " " + t.day
+                    size: root.px(17)
                     weight: 600
                     customColor: t.ink
                 }

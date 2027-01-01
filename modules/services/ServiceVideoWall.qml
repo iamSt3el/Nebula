@@ -210,7 +210,9 @@ Singleton {
         id: convDelay
         interval: 1500
         onTriggered: {
-            if (root.converting && !convProc.running && root.gateOpen && convProc.key === root.prepKey)
+            if (GlobalStates.wallpaperMoves > 0)
+                convDelay.restart()
+            else if (root.converting && !convProc.running && root.gateOpen && convProc.key === root.prepKey)
                 convProc.running = true
             else if (convProc.key !== root.prepKey)
                 root.converting = false

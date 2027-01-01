@@ -7,12 +7,8 @@ import qs.modules.customComponents
 WidgetHost {
     id: root
     configKey: "sysHeat"
-    tile: Qt.size(WidgetSizes.span(3), WidgetSizes.span(2.5))
+    tile: Qt.size(WidgetSizes.span(3), WidgetSizes.span(3))
     defaultPos: Qt.point(475, 605)
-    resizable: true
-    readonly property bool narrow: width < 300
-    minSpan: Qt.size(2, 2)
-    maxSpan: Qt.size(6, 4)
     readonly property int columns: 16
     property var history: []
 
@@ -73,34 +69,34 @@ WidgetHost {
         anchors.fill: parent
 
         CustomText {
-            x: 18
-            y: 14
+            x: root.px(18)
+            y: root.px(14)
             content: "Thread heat"
-            size: 15
+            size: root.px(15)
             weight: 500
         }
         CustomText {
             anchors.right: parent.right
-            anchors.rightMargin: 18
-            y: 16
-            visible: !root.narrow
+            anchors.rightMargin: root.px(18)
+            y: root.px(16)
+            visible: !root.compact
             content: "last 2 min"
-            size: 12
+            size: root.px(12)
             customColor: Colors.surfaceVariantText
         }
 
         Column {
             id: rows
-            x: 18
-            y: 48
-            width: parent.width - 36
-            height: parent.height - 48 - 16
-            spacing: 3
+            x: root.px(18)
+            y: root.px(48)
+            width: parent.width - root.px(36)
+            height: parent.height - root.px(48) - root.px(16)
+            spacing: root.px(3)
 
             readonly property int count: Math.max(1, root.grid.length)
             readonly property real rowH: Math.max(4, (height - spacing * (count - 1)) / count)
             readonly property bool labelled: rowH >= 13
-            readonly property real labelW: labelled ? 17 : 0
+            readonly property real labelW: root.px(labelled ? 17 : 0)
             readonly property real cellW: (width - labelW - 3 * (root.columns - 1)) / root.columns
 
             Repeater {
@@ -118,7 +114,7 @@ WidgetHost {
                         visible: rows.labelled
                         anchors.verticalCenter: parent.verticalCenter
                         content: line.index + 1
-                        size: 11
+                        size: root.px(11)
                         weight: 600
                         customColor: Colors.surfaceVariantText
                     }

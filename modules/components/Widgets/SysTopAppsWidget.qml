@@ -7,11 +7,8 @@ import qs.modules.customComponents
 WidgetHost {
     id: root
     configKey: "sysTopApps"
-    tile: Qt.size(WidgetSizes.span(2), WidgetSizes.span(2.5))
+    tile: Qt.size(WidgetSizes.span(2), WidgetSizes.span(3))
     defaultPos: Qt.point(1465, 605)
-    resizable: true
-    minSpan: Qt.size(2, 2)
-    maxSpan: Qt.size(4, 4)
     readonly property var apps: sys.processes
     readonly property real peak: Math.max(1, ...root.apps.map(a => a.cpu))
 
@@ -26,31 +23,31 @@ WidgetHost {
         anchors.fill: parent
 
         CustomText {
-            x: 18
-            y: 14
+            x: root.px(18)
+            y: root.px(14)
             content: "Top apps"
-            size: 13
+            size: root.px(13)
             weight: 500
         }
         CustomText {
             anchors.right: parent.right
-            anchors.rightMargin: 18
-            y: 14
+            anchors.rightMargin: root.px(18)
+            y: root.px(14)
             content: "CPU"
-            size: 12
+            size: root.px(12)
             customColor: Colors.surfaceVariantText
         }
 
         Column {
             id: list
-            x: 12
-            y: 40
-            width: parent.width - 24
-            height: parent.height - 40 - 12
-            spacing: 4
+            x: root.px(12)
+            y: root.px(40)
+            width: parent.width - root.px(24)
+            height: parent.height - root.px(40) - root.px(12)
+            spacing: root.px(4)
 
             readonly property int count: Math.max(1, root.apps.length)
-            readonly property real rowH: Math.min(52, (height - spacing * (count - 1)) / count)
+            readonly property real rowH: Math.min(root.px(84), (height - spacing * (count - 1)) / count)
 
             Repeater {
                 model: root.apps
@@ -62,8 +59,8 @@ WidgetHost {
                     required property int index
 
                     readonly property bool lead: app.index === 0
-                    readonly property real topR: app.lead ? 18 : 8
-                    readonly property real bottomR: app.index === root.apps.length - 1 ? 18 : 8
+                    readonly property real topR: root.px(app.lead ? 18 : 8)
+                    readonly property real bottomR: root.px(app.index === root.apps.length - 1 ? 18 : 8)
 
                     width: list.width
                     height: list.rowH
@@ -81,27 +78,27 @@ WidgetHost {
                         color: Colors.primaryContainer
                         topLeftRadius: app.topR
                         bottomLeftRadius: app.bottomR
-                        topRightRadius: 8
-                        bottomRightRadius: 8
+                        topRightRadius: root.px(8)
+                        bottomRightRadius: root.px(8)
 
                         Behavior on width { SpatialAnim {} }
                     }
 
                     CustomText {
-                        x: 14
+                        x: root.px(14)
                         anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - 14 - 56
+                        width: parent.width - root.px(14) - root.px(56)
                         content: app.modelData.name
-                        size: 14
+                        size: root.px(14)
                         weight: app.lead ? 600 : 400
                         customColor: app.lead ? Colors.primaryText : Colors.surfaceText
                     }
                     CustomText {
                         anchors.right: parent.right
-                        anchors.rightMargin: 14
+                        anchors.rightMargin: root.px(14)
                         anchors.verticalCenter: parent.verticalCenter
                         content: Math.round(app.modelData.cpu) + "%"
-                        size: 14
+                        size: root.px(14)
                         weight: app.lead ? 700 : 600
                         customColor: app.lead ? Colors.primaryText : Colors.surfaceText
                     }
@@ -113,7 +110,7 @@ WidgetHost {
             anchors.centerIn: parent
             visible: root.apps.length === 0
             content: "Measuring…"
-            size: 13
+            size: root.px(13)
             weight: 600
             customColor: Colors.outline
         }

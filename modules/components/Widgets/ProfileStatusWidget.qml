@@ -10,10 +10,7 @@ import "../../MatrialShapes/shape-library.js" as ShapeLibrary
 WidgetHost {
     id: root
     configKey: "profileStatus"
-    tile: WidgetSizes.strip
-    resizable: true
-    minSpan: Qt.size(3, 1.5)
-    maxSpan: Qt.size(4, 1.5)
+    tile: WidgetSizes.wide
     defaultPos: Qt.point(915, 165)
 
     readonly property bool focusing: ServiceFocus.phase === "focus" || ServiceFocus.phase === "break"
@@ -42,6 +39,8 @@ WidgetHost {
         return "On the desktop"
     }
 
+    readonly property bool stacked: root.compact && root.rows > 2
+
     function setMode(m) {
         if (m === "focus") {
             if (!root.focusing)
@@ -60,15 +59,15 @@ WidgetHost {
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: card.pad
-            spacing: 12
+            spacing: root.px(12)
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 14
+                spacing: root.px(root.compact ? 12 : 14)
 
                 Item {
-                    implicitWidth: 48
-                    implicitHeight: 48
+                    implicitWidth: root.px(48)
+                    implicitHeight: root.px(48)
 
                     ProfileShapeAvatar {
                         anchors.fill: parent
@@ -78,9 +77,9 @@ WidgetHost {
                     Item {
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
-                        anchors.margins: -6
-                        width: 22
-                        height: 22
+                        anchors.margins: root.px(-6)
+                        width: root.px(22)
+                        height: root.px(22)
 
                         MaterialShapes.ShapeCanvas {
                             anchors.fill: parent
@@ -93,7 +92,7 @@ WidgetHost {
                         MaterialIconSymbol {
                             anchors.centerIn: parent
                             content: root.mode === "focus" ? "timer" : root.mode === "quiet" ? "do_not_disturb_on" : "check"
-                            iconSize: 13
+                            iconSize: root.px(13)
                             fill: 1
                             customColor: root.mode === "focus" ? Colors.primaryText
                                        : root.mode === "quiet" ? Colors.surface : Colors.tertiaryText
@@ -108,7 +107,7 @@ WidgetHost {
                     CustomText {
                         Layout.fillWidth: true
                         content: root.label
-                        size: 24
+                        size: root.px(root.compact ? 17 : 24)
                         weight: 400
                         family: SettingsConfig.general?.displayFont || "Titan One"
                         renderType: Text.QtRendering
@@ -118,7 +117,7 @@ WidgetHost {
                     CustomText {
                         Layout.fillWidth: true
                         content: root.detail
-                        size: 11
+                        size: root.px(11)
                         weight: 600
                         customColor: Colors.surfaceVariantText
                         elide: Text.ElideRight
@@ -130,11 +129,13 @@ WidgetHost {
 
             Item {
                 Layout.fillWidth: true
-                implicitHeight: 40
+                implicitHeight: root.px(root.stacked ? 126 : 40)
 
-                RowLayout {
+                GridLayout {
                     anchors.fill: parent
-                    spacing: 3
+                    columns: root.stacked ? 1 : 3
+                    columnSpacing: root.px(3)
+                    rowSpacing: root.px(3)
 
                     Repeater {
                         model: [{ id: "available", icon: "check", text: "Available" },
@@ -147,14 +148,15 @@ WidgetHost {
                             required property int index
                             readonly property bool on: root.mode === seg.modelData.id
                             readonly property real full: height / 2
-                            readonly property real startR: seg.on || seg.index === 0 ? seg.full : 8
-                            readonly property real endR: seg.on || seg.index === 2 ? seg.full : 8
+                            readonly property real tight: root.px(8)
+                            readonly property real startR: seg.on || seg.index === 0 ? seg.full : seg.tight
+                            readonly property real endR: seg.on || seg.index === 2 ? seg.full : seg.tight
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             Layout.preferredWidth: 1
                             topLeftRadius: seg.startR
-                            bottomLeftRadius: seg.startR
-                            topRightRadius: seg.endR
+                            bottomLeftRadius: root.stacked ? seg.endR : seg.startR
+                            topRightRadius: root.stacked ? seg.startR : seg.endR
                             bottomRightRadius: seg.endR
                             color: seg.on ? root.tone : segMouse.containsMouse ? Colors.surfaceContainerHighest : Colors.surfaceContainerHigh
                             Behavior on color { EffectsColorAnim {} }
@@ -165,18 +167,19 @@ WidgetHost {
 
                             RowLayout {
                                 anchors.centerIn: parent
-                                spacing: 5
+                                spacing: root.px(5)
 
                                 MaterialIconSymbol {
                                     content: seg.modelData.icon
-                                    iconSize: 15
+                                    iconSize: root.px(15)
                                     fill: seg.on ? 1 : 0
                                     customColor: seg.on ? root.onTone : Colors.surfaceVariantText
                                 }
 
                                 CustomText {
+                                    visible: !root.compact || root.stacked
                                     content: seg.modelData.text
-                                    size: 12
+                                    size: root.px(12)
                                     weight: seg.on ? 800 : 700
                                     customColor: seg.on ? root.onTone : Colors.surfaceVariantText
                                 }

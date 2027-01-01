@@ -130,6 +130,15 @@ def cmd_wallpaper(a) -> int:
     if a.action == "depth":
         from nebula import depth
         return depth.main(a.src, a.out)
+    if a.action == "scene":
+        from nebula import scene
+        return scene.main(a.src, a.out, a.depth, a.clock, a.floor)
+    if a.action == "layers":
+        from nebula import walllayers
+        return walllayers.main(a.src, a.out, a.video)
+    if a.action == "words":
+        from nebula import lockwords
+        return lockwords.main(a.src, a.out, a.depth, a.full, a.size)
     if a.action == "video":
         from nebula import video
         return video.main(a)
@@ -675,6 +684,22 @@ def build_parser() -> argparse.ArgumentParser:
     dp = ws.add_parser("depth", help="depth map for the wallpaper camera")
     dp.add_argument("src")
     dp.add_argument("out")
+    sn = ws.add_parser("scene", help="dashboard picture: crop, clock place and cutout")
+    sn.add_argument("src")
+    sn.add_argument("out", help="plan file (.json); the picture and cutout are written next to it")
+    sn.add_argument("--depth", required=True, help="depth map, made if it is missing")
+    sn.add_argument("--clock", choices=["auto", "line", "left", "center", "right"], default="auto")
+    sn.add_argument("--floor", type=int, default=498, help="how far down the picture stays visible, out of 680")
+    wd = ws.add_parser("words", help="Words lock screen picture: crop, line for the time and cutout")
+    wd.add_argument("src")
+    wd.add_argument("out", help="plan file (.json); the picture and cutout are written next to it")
+    wd.add_argument("--depth", required=True, help="depth map, made if it is missing")
+    wd.add_argument("--full", help="full size original, used for a sharper picture")
+    wd.add_argument("--size", default="1920x1080", help="screen size in pixels")
+    ly = ws.add_parser("layers", help="wallpaper layers the desktop clocks can stand behind")
+    ly.add_argument("src")
+    ly.add_argument("out", help="plan file (.json); the cutouts are written next to it")
+    ly.add_argument("--video", default="", help="the video this picture is a frame of; layers that move are left out")
     vd = ws.add_parser("video", help="video wallpaper: control playback, or prepare a file")
     vd.add_argument("act", choices=["toggle", "play", "pause", "still", "status", "poster", "prepare", "info", "preview"])
     vd.add_argument("src", nargs="?")

@@ -9,12 +9,8 @@ import qs.modules.customComponents
 WidgetHost {
     id: root
     configKey: "musicDeck"
+    sizing: "bar"
     tile: Qt.size(WidgetSizes.span(4), WidgetSizes.span(1))
-    resizable: true
-    minSpan: Qt.size(3, 1)
-    maxSpan: Qt.size(6, 1)
-    turnable: true
-    turnedMin: Qt.size(1, 4)
     defaultPos: Qt.point(585, 825)
     backdrop: false
     outlined: false
@@ -25,6 +21,10 @@ WidgetHost {
     }
 
 
+    readonly property real along: Math.max(root.width, root.height)
+    readonly property bool tight: root.along < 400
+    readonly property bool tiny: root.along < 300
+    readonly property real sideShare: root.tiny ? 0.5 : root.tight ? 0.6 : 0.85
     readonly property real cap: Math.min(root.width, root.height) / 2
     readonly property real inner: 14
 
@@ -34,13 +34,13 @@ WidgetHost {
         property bool leading: true
         signal tapped
 
-        Layout.preferredWidth: root.turned ? -1 : Math.round(root.height * 0.85)
-        Layout.preferredHeight: root.turned ? Math.round(root.width * 0.85) : -1
-        Layout.fillHeight: !root.turned
-        Layout.fillWidth: root.turned
+        Layout.preferredWidth: root.portrait ? -1 : Math.round(root.height * root.sideShare)
+        Layout.preferredHeight: root.portrait ? Math.round(root.width * root.sideShare) : -1
+        Layout.fillHeight: !root.portrait
+        Layout.fillWidth: root.portrait
         topLeftRadius: side.leading ? root.cap : root.inner
-        topRightRadius: (side.leading && root.turned) || (!side.leading && !root.turned) ? root.cap : root.inner
-        bottomLeftRadius: (side.leading && !root.turned) || (!side.leading && root.turned) ? root.cap : root.inner
+        topRightRadius: (side.leading && root.portrait) || (!side.leading && !root.portrait) ? root.cap : root.inner
+        bottomLeftRadius: (side.leading && !root.portrait) || (!side.leading && root.portrait) ? root.cap : root.inner
         bottomRightRadius: side.leading ? root.inner : root.cap
         color: sideArea.containsMouse ? Qt.lighter(Colors.secondaryContainer, 1.15) : Colors.secondaryContainer
         opacity: m.hasTrack ? 1 : 0.5
@@ -49,7 +49,7 @@ WidgetHost {
         MaterialIconSymbol {
             anchors.centerIn: parent
             content: side.icon
-            iconSize: 28
+            iconSize: root.tight ? 24 : 28
             fill: 1
             customColor: Colors.secondaryContainerText
         }
@@ -66,9 +66,9 @@ WidgetHost {
 
     GridLayout {
         anchors.fill: parent
-        flow: root.turned ? GridLayout.TopToBottom : GridLayout.LeftToRight
-        rows: root.turned ? 3 : 1
-        columns: root.turned ? 1 : 3
+        flow: root.portrait ? GridLayout.TopToBottom : GridLayout.LeftToRight
+        rows: root.portrait ? 3 : 1
+        columns: root.portrait ? 1 : 3
         rowSpacing: 6
         columnSpacing: 6
 
@@ -92,23 +92,23 @@ WidgetHost {
 
             Rectangle {
                 Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                y: root.turned ? center.height - height : 0
-                width: root.turned ? center.width : center.width * m.progress
-                height: root.turned ? center.height * m.progress : center.height
+                y: root.portrait ? center.height - height : 0
+                width: root.portrait ? center.width : center.width * m.progress
+                height: root.portrait ? center.height * m.progress : center.height
                 color: m.playing ? Colors.primaryContainer : Qt.darker(Colors.primary, 1.1)
-                Behavior on width { enabled: !root.turned; SpatialAnim { speed: "slow" } }
-                Behavior on height { enabled: root.turned; SpatialAnim { speed: "slow" } }
+                Behavior on width { enabled: !root.portrait; SpatialAnim { speed: "slow" } }
+                Behavior on height { enabled: root.portrait; SpatialAnim { speed: "slow" } }
             }
 
             GridLayout {
                 anchors.fill: parent
-                anchors.leftMargin: root.turned ? 8 : 16
-                anchors.rightMargin: root.turned ? 8 : 18
-                anchors.topMargin: root.turned ? 16 : 0
-                anchors.bottomMargin: root.turned ? 16 : 0
-                flow: root.turned ? GridLayout.TopToBottom : GridLayout.LeftToRight
-                rows: root.turned ? 3 : 1
-                columns: root.turned ? 1 : 3
+                anchors.leftMargin: root.portrait || root.tiny ? 8 : 16
+                anchors.rightMargin: root.portrait || root.tiny ? 8 : 18
+                anchors.topMargin: root.portrait && !root.tiny ? 16 : 0
+                anchors.bottomMargin: root.portrait && !root.tiny ? 16 : 0
+                flow: root.portrait ? GridLayout.TopToBottom : GridLayout.LeftToRight
+                rows: root.portrait ? 3 : 1
+                columns: root.portrait ? 1 : 3
                 rowSpacing: 10
                 columnSpacing: 12
 
@@ -120,31 +120,47 @@ WidgetHost {
                     radius: width / 2
                     source: m.artUrl
                     opacity: m.playing ? 1 : 0.8
+
+                    Rectangle {
+                        anchors.fill: parent
+                        visible: root.tight && m.hasTrack
+                        radius: width / 2
+                        color: Qt.alpha(m.playing ? Colors.surfaceContainerHigh : Colors.primary, 0.6)
+
+                        MaterialIconSymbol {
+                            anchors.centerIn: parent
+                            content: m.playing ? "pause" : "play_arrow"
+                            iconSize: 28
+                            fill: 1
+                            customColor: center.ink
+                        }
+                    }
                 }
 
                 ColumnLayout {
+                    visible: !root.tiny
                     Layout.fillWidth: true
-                    Layout.fillHeight: root.turned
+                    Layout.fillHeight: root.portrait
                     spacing: 2
 
                     CustomText {
                         id: titleText
                         Layout.fillWidth: true
-                        horizontalAlignment: root.turned ? Text.AlignHCenter : Text.AlignLeft
-                        wrapMode: root.turned ? Text.WordWrap : Text.NoWrap
-                        maximumLineCount: root.turned ? 3 : 1
+                        horizontalAlignment: root.portrait ? Text.AlignHCenter : Text.AlignLeft
+                        wrapMode: root.portrait ? Text.WordWrap : Text.NoWrap
+                        maximumLineCount: root.portrait ? 3 : 1
                         content: m.hasTrack ? m.title : "Nothing playing"
-                        size: root.turned ? 13 : 15
+                        size: root.portrait ? 13 : 15
                         weight: 600
                         customColor: center.ink
                     }
                     CustomText {
                         id: artistText
                         Layout.fillWidth: true
-                        horizontalAlignment: root.turned ? Text.AlignHCenter : Text.AlignLeft
-                        wrapMode: root.turned ? Text.WordWrap : Text.NoWrap
-                        maximumLineCount: root.turned ? 2 : 1
-                        content: !m.hasTrack ? "" : root.turned ? m.artist
+                        horizontalAlignment: root.portrait ? Text.AlignHCenter : Text.AlignLeft
+                        wrapMode: root.portrait ? Text.WordWrap : Text.NoWrap
+                        maximumLineCount: root.portrait ? 2 : 1
+                        content: !m.hasTrack ? "" : root.portrait ? m.artist
                             : m.playing ? m.artist + " · " + m.elapsedText : "Paused at " + m.elapsedText
                         size: 12
                         customColor: center.sub
@@ -153,7 +169,7 @@ WidgetHost {
 
                 MaterialIconSymbol {
                     Layout.alignment: Qt.AlignCenter
-                    visible: m.hasTrack
+                    visible: m.hasTrack && !root.tight
                     content: m.playing ? "pause" : "play_arrow"
                     iconSize: m.playing ? 26 : 30
                     fill: 1

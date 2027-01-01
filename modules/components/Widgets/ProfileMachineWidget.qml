@@ -12,9 +12,6 @@ WidgetHost {
 
     configKey: "profileMachine"
     tile: WidgetSizes.wide
-    resizable: true
-    minSpan: Qt.size(3, 2)
-    maxSpan: Qt.size(4, 2)
     defaultPos: Qt.point(915, 400)
 
     readonly property var facts: [
@@ -33,6 +30,8 @@ WidgetHost {
         { shape: "pentagon", color: Colors.surfaceContainerHighest }
     ]
 
+    readonly property var shownSwatches: root.swatches.slice(0, root.compact ? 6 : 8)
+
     WidgetCard {
         id: card
         anchors.fill: parent
@@ -40,15 +39,15 @@ WidgetHost {
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: card.pad
-            spacing: 12
+            spacing: root.px(12)
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 12
+                spacing: root.px(12)
 
                 Item {
-                    implicitWidth: 48
-                    implicitHeight: 48
+                    implicitWidth: root.px(48)
+                    implicitHeight: root.px(48)
 
                     MaterialShapes.ShapeCanvas {
                         anchors.fill: parent
@@ -60,7 +59,7 @@ WidgetHost {
                     MaterialIconSymbol {
                         anchors.centerIn: parent
                         content: "terminal"
-                        iconSize: 22
+                        iconSize: root.px(22)
                         customColor: Colors.primaryContainerText
                     }
                 }
@@ -72,15 +71,15 @@ WidgetHost {
                     CustomText {
                         Layout.fillWidth: true
                         content: ServiceProfile.user + "@" + (ServiceProfile.host || "localhost")
-                        size: 15
+                        size: root.px(root.compact ? 13 : 15)
                         weight: 800
                         elide: Text.ElideRight
                     }
 
                     CustomText {
                         Layout.fillWidth: true
-                        content: ServiceProfile.osShort + " · " + ServiceProfile.desktop + " · " + ServiceProfile.shell
-                        size: 11
+                        content: ServiceProfile.osShort + " · " + ServiceProfile.desktop + (root.compact ? "" : " · " + ServiceProfile.shell)
+                        size: root.px(11)
                         weight: 600
                         customColor: Colors.surfaceVariantText
                         elide: Text.ElideRight
@@ -90,8 +89,10 @@ WidgetHost {
 
             ProfileFacts {
                 Layout.fillWidth: true
+                k: root.k
                 valueSize: 16
-                facts: root.facts
+                list: root.compact
+                facts: root.compact && root.rows < 3 ? root.facts.slice(0, 1) : root.facts
             }
 
             Item { Layout.fillHeight: true }
@@ -99,17 +100,17 @@ WidgetHost {
             Item {
                 id: swatchRow
                 Layout.fillWidth: true
-                implicitHeight: 22
+                implicitHeight: root.px(22)
 
                 Repeater {
-                    model: root.swatches
+                    model: root.shownSwatches
 
                     delegate: MaterialShapes.ShapeCanvas {
                         required property var modelData
                         required property int index
-                        x: Math.round(index * (swatchRow.width - width) / (root.swatches.length - 1))
-                        width: 22
-                        height: 22
+                        x: Math.round(index * (swatchRow.width - width) / (root.shownSwatches.length - 1))
+                        width: root.px(22)
+                        height: root.px(22)
                         roundedPolygon: ShapeLibrary.get(modelData.shape)
                         color: modelData.color
                     }

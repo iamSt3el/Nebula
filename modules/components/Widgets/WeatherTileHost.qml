@@ -6,7 +6,7 @@ import qs.modules.settings
 WidgetHost {
     id: root
 
-    property var rows: []
+    property var tiles: []
     property real blobSmoothing: 10
 
     readonly property real pad: 8
@@ -17,7 +17,7 @@ WidgetHost {
 
     readonly property WeatherTileData wx: data
 
-    readonly property var blobs: root.rows.map(r => ({
+    readonly property var blobs: root.tiles.map(r => ({
         x: r[0] - root.pad, y: r[1] - root.pad,
         w: r[2] + root.pad * 2, h: r[3] + root.pad * 2,
         r: (r[4] ?? root.tileRadius) + root.pad

@@ -6,15 +6,13 @@ import qs.modules.customComponents
 
 WidgetHost {
     id: root
+
     configKey: "sysNetPair"
+    sizing: "bar"
     tile: Qt.size(WidgetSizes.span(3), WidgetSizes.span(1))
     defaultPos: Qt.point(1355, 165)
-    resizable: true
-    readonly property bool narrow: width < 300
-    minSpan: Qt.size(2, 1)
-    maxSpan: Qt.size(5, 1)
-    backdropRadius: height / 2
-
+    backdropRadius: Math.min(width, height) / 2
+    readonly property bool narrow: root.width < 300
     readonly property string display: SettingsConfig.general?.displayFont || "Titan One"
 
     SysNowData {
@@ -24,58 +22,67 @@ WidgetHost {
 
     WidgetCard {
         anchors.fill: parent
-        radius: height / 2
+        radius: Math.min(width, height) / 2
 
-        Row {
+        Grid {
             id: pair
             anchors.fill: parent
             anchors.margins: 16
+            columns: root.portrait ? 1 : 2
             spacing: 3
+            readonly property real across: Math.min(width, height)
+            readonly property real along: Math.max(width, height) - spacing
 
             Repeater {
-                model: [{ icon: "arrow_downward", bps: sys.down, word: "down", share: 1.25 },
+                model: [{ icon: "arrow_downward", bps: sys.down, word: "down", share: root.portrait ? 1.1 : 1.25 },
                         { icon: "arrow_upward", bps: sys.up, word: "up", share: 1 }]
 
                 Rectangle {
-                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: half
                     required property var modelData
                     required property int index
-
                     readonly property bool main: half.index === 0
-                    readonly property real endR: pair.height / 2
-
-                    width: (pair.width - pair.spacing) * half.modelData.share / 2.25
-                    height: pair.height
+                    readonly property real length: pair.along * half.modelData.share / (root.portrait ? 2.1 : 2.25)
+                    readonly property real headR: half.main ? pair.across / 2 : 8
+                    readonly property real tailR: half.main ? 8 : pair.across / 2
+                    readonly property color ink: half.main ? Colors.primaryText : Colors.surfaceText
+                    width: root.portrait ? pair.across : half.length
+                    height: root.portrait ? half.length : pair.across
                     color: half.main ? Colors.primary : Colors.surfaceContainerHigh
-                    topLeftRadius: half.main ? half.endR : 8
-                    bottomLeftRadius: topLeftRadius
-                    topRightRadius: half.main ? 8 : half.endR
-                    bottomRightRadius: topRightRadius
+                    topLeftRadius: half.headR
+                    bottomLeftRadius: root.portrait ? half.tailR : half.headR
+                    topRightRadius: root.portrait ? half.headR : half.tailR
+                    bottomRightRadius: half.tailR
 
                     MaterialIconSymbol {
                         id: arrow
-                        x: root.narrow ? 9 : half.main ? 14 : 12
-                        anchors.verticalCenter: parent.verticalCenter
+                        x: root.portrait ? (half.width - width) / 2 : root.narrow ? 9 : half.main ? 14 : 12
+                        y: root.portrait ? (half.height - height - speed.height) / 2 : (half.height - height) / 2
                         content: half.modelData.icon
                         iconSize: root.narrow ? 16 : 22
                         customColor: half.main ? Colors.primaryText : Colors.surfaceVariantText
                     }
 
                     Column {
-                        anchors.left: arrow.right
-                        anchors.leftMargin: root.narrow ? 3 : 6
-                        anchors.verticalCenter: parent.verticalCenter
+                        id: speed
+                        x: root.portrait ? 0 : arrow.x + arrow.width + (root.narrow ? 3 : 6)
+                        y: root.portrait ? arrow.y + arrow.height : (half.height - height) / 2
+                        width: root.portrait ? half.width : implicitWidth
 
                         CustomText {
+                            width: root.portrait ? half.width : implicitWidth
+                            horizontalAlignment: root.portrait ? Text.AlignHCenter : Text.AlignLeft
                             content: sys.speedValue(half.modelData.bps)
                             family: root.display
                             renderType: Text.QtRendering
-                            size: root.narrow ? 16 : 20
+                            size: root.portrait ? 18 : root.narrow ? 16 : 20
                             weight: 400
-                            customColor: half.main ? Colors.primaryText : Colors.surfaceText
+                            customColor: half.ink
                         }
+
                         CustomText {
+                            width: root.portrait ? half.width : implicitWidth
+                            horizontalAlignment: root.portrait ? Text.AlignHCenter : Text.AlignLeft
                             content: sys.speedUnit(half.modelData.bps) + (root.narrow ? "" : " " + half.modelData.word)
                             size: 11
                             weight: 600

@@ -12,11 +12,12 @@ import "../../MatrialShapes/shape-library.js" as ShapeLibrary
 WidgetHost {
     id: root
     configKey: "analogClock"
+    sizing: "square"
     tile: WidgetSizes.small
     defaultPos: Qt.point(400, 200)
     backdropMask: shapeMask
 
-    property real clockSize: WidgetSizes.small.width
+    property real clockSize: root.width
 
     readonly property string shapeLock: SettingsConfig.widgets.analogShapeLock ?? ""
     readonly property var faceShape: root.shapeLock !== ""
@@ -24,10 +25,21 @@ WidgetHost {
         : MaterialShapeFn.getCookie12Sided()
 
     optionsComponent: Component {
-        ShapePicker {
-            selected: root.shapeLock
-            autoHint: "The classic 12-sided cookie"
-            onPicked: name => SettingsConfig.widgets = Object.assign({}, SettingsConfig.widgets, { analogShapeLock: name })
+        ColumnLayout {
+            spacing: 12
+
+            ShapePicker {
+                Layout.fillWidth: true
+                selected: root.shapeLock
+                autoHint: "The classic 12-sided cookie"
+                onPicked: name => SettingsConfig.widgets = Object.assign({}, SettingsConfig.widgets, { analogShapeLock: name })
+            }
+
+            ClockOptions {
+                Layout.fillWidth: true
+                hasHours: false
+                hasDate: false
+            }
         }
     }
 
@@ -44,9 +56,9 @@ WidgetHost {
         Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.verticalCenter
-        width: 10
+        width: root.px(10)
         height: root.clockSize * 0.24
-        radius: 5
+        radius: root.px(5)
         color: "transparent"//Colors.surfaceText
         border.width: 2
         border.color: Colors.primary
@@ -62,9 +74,9 @@ WidgetHost {
         Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.verticalCenter
-        width: 6
+        width: root.px(6)
         height: root.clockSize * 0.32
-        radius: 3
+        radius: root.px(3)
         color: Colors.surfaceText
         transformOrigin: Item.Bottom
         rotation: (parseInt(ServiceClock.minute) + parseInt(ServiceClock.seconds) / 60) / 60 * 360
@@ -75,7 +87,7 @@ WidgetHost {
         Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.verticalCenter
-        width: 2
+        width: root.px(2)
         height: root.clockSize * 0.35
         radius: 1
         color: Colors.primary
@@ -90,14 +102,14 @@ WidgetHost {
     Rectangle {
         Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.centerIn: parent
-        width: 14; height: 14; radius: 7
+        width: root.px(14); height: root.px(14); radius: root.px(7)
         color: Colors.primary
         z: 10
     }
     Rectangle {
         Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         anchors.centerIn: parent
-        width: 6; height: 6; radius: 3
+        width: root.px(6); height: root.px(6); radius: root.px(3)
         color: Colors.primaryText
         z: 11
     }

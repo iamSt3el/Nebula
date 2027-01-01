@@ -10,9 +10,7 @@ WidgetHost {
     configKey: "sysDuo"
     tile: WidgetSizes.small
     defaultPos: Qt.point(365, 165)
-    resizable: true
-    minSpan: Qt.size(2, 2)
-    maxSpan: Qt.size(4, 4)
+    design: Qt.size(200, 200)
     readonly property real side: Math.min(width, height)
 
     readonly property string display: SettingsConfig.general?.displayFont || "Titan One"
@@ -27,8 +25,15 @@ WidgetHost {
         anchors.fill: parent
 
         Item {
-            x: 10
-            y: 10
+            id: box
+            anchors.centerIn: parent
+            width: Math.min(parent.width, root.side * 1.55)
+            height: Math.min(parent.height, root.side * 1.55)
+        }
+
+        Item {
+            x: box.x + root.px(10)
+            y: box.y + root.px(10)
             width: Math.round(root.side * 0.7)
             height: width
 
@@ -43,7 +48,7 @@ WidgetHost {
                 CustomText {
                     anchors.horizontalCenter: parent.horizontalCenter
                     content: "Memory"
-                    size: 12
+                    size: root.px(12)
                     weight: 600
                     customColor: Colors.primaryText
                 }
@@ -52,7 +57,7 @@ WidgetHost {
                     content: sys.mem + "%"
                     family: root.display
                     renderType: Text.QtRendering
-                    size: 38
+                    size: root.px(38)
                     weight: 400
                     customColor: Colors.primaryText
                 }
@@ -62,12 +67,12 @@ WidgetHost {
         Item {
             width: Math.round(root.side * 0.5)
             height: width
-            x: card.width - width - 8
-            y: card.height - height - 8
+            x: box.x + box.width - width - root.px(8)
+            y: box.y + box.height - height - root.px(8)
 
             MaterialShapes.ShapeCanvas {
                 anchors.fill: parent
-                anchors.margins: -5
+                anchors.margins: root.px(-5)
                 roundedPolygon: "cookie9"
                 color: Colors.surface
             }
@@ -82,7 +87,7 @@ WidgetHost {
                 CustomText {
                     anchors.horizontalCenter: parent.horizontalCenter
                     content: "CPU"
-                    size: 11
+                    size: root.px(11)
                     weight: 600
                     customColor: Colors.secondaryContainerText
                 }
@@ -91,7 +96,7 @@ WidgetHost {
                     content: sys.cpu + "%"
                     family: root.display
                     renderType: Text.QtRendering
-                    size: 24
+                    size: root.px(24)
                     weight: 400
                     customColor: Colors.secondaryContainerText
                 }

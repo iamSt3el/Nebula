@@ -167,13 +167,8 @@ Item {
     }
 
     function setSpan(c, r) {
-        const t = root.target
-        if (!t)
-            return
-        const patch = {}
-        patch[t.configKey + "W"] = Math.max(t.spanMin.width, Math.min(t.spanMax.width, c))
-        patch[t.configKey + "H"] = Math.max(t.spanMin.height, Math.min(t.spanMax.height, r))
-        SettingsConfig.widgets = Object.assign({}, SettingsConfig.widgets, patch)
+        if (root.target)
+            root.target.setSpan(c, r)
     }
 
     function toggleLock() {

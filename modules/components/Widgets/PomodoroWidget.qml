@@ -74,14 +74,14 @@ WidgetHost {
     // ── Arc + center content ───────────────────────────────────────────
     Item {
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top
-        anchors.topMargin: 14
-        width: root.height - 70; height: width
+        id: dial
+        y: Math.max(root.px(14), (root.height - root.px(66) - height) / 2)
+        width: Math.min(root.height - root.px(70), root.width - root.px(28)); height: width
 
         CustomGaugeProgress {
             anchors.fill: parent
             progress: root.progress
-            thickness: 12
+            thickness: root.px(12)
             gap: 0.35
             showData: false
             lineColor: root.modeColor
@@ -90,18 +90,18 @@ WidgetHost {
 
         Column {
             anchors.centerIn: parent
-            spacing: -4
+            spacing: root.px(-4)
 
             CustomText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 content: root.modeLabel
-                size: 11; weight: 600; customColor: Colors.outline
+                size: root.px(11); weight: 600; customColor: Colors.outline
             }
 
             CustomText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 content: root.formatTime(root.timeRemaining)
-                size: Math.round((root.height - 70) * 0.2); weight: 700; customColor: root.modeColor
+                size: Math.round(dial.width * 0.2); weight: 700; customColor: root.modeColor
                 font.family: SettingsConfig.general.displayFont ?? "Titan One"
             }
         }
@@ -111,13 +111,13 @@ WidgetHost {
     Row {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: btnRow.top
-        anchors.bottomMargin: 10
-        spacing: 8
+        anchors.bottomMargin: root.px(10)
+        spacing: root.px(8)
 
         Repeater {
             model: 4
             Rectangle {
-                width: 8; height: 8; radius: 4
+                width: root.px(8); height: root.px(8); radius: root.px(4)
                 color: index < root.sessionsCompleted ? root.modeColor : Colors.surfaceContainerHighest
                 Behavior on color { ColorAnimation { duration: 300 } }
             }
@@ -132,13 +132,13 @@ WidgetHost {
         id: btnRow
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 14
-        width: 174; height: 42
+        anchors.bottomMargin: root.px(14)
+        width: root.px(174); height: root.px(42)
 
         readonly property real r: height / 2   // full pill radius
         readonly property real ir: 4            // inner join radius
-        readonly property real gap: 2
-        readonly property real leftW: 54
+        readonly property real gap: root.px(2)
+        readonly property real leftW: root.px(54)
 
         // ── Reset segment ───────────────────────────────────────────
         Rectangle {
@@ -153,7 +153,7 @@ WidgetHost {
 
             MaterialIconSymbol {
                 anchors.centerIn: parent
-                content: "refresh"; iconSize: 20
+                content: "refresh"; iconSize: root.px(20)
                 customColor: Colors.outline
             }
 
@@ -182,12 +182,12 @@ WidgetHost {
 
             Row {
                 anchors.centerIn: parent
-                spacing: 6
+                spacing: root.px(6)
 
                 MaterialIconSymbol {
                     anchors.verticalCenter: parent.verticalCenter
                     content: root.running ? "pause" : "play_arrow"
-                    iconSize: 20
+                    iconSize: root.px(20)
                     customColor: root.running ? root.modeColor : Colors.surfaceText
                     Behavior on customColor { ColorAnimation { duration: 200 } }
                 }
@@ -195,7 +195,7 @@ WidgetHost {
                 CustomText {
                     anchors.verticalCenter: parent.verticalCenter
                     content: root.running ? "Pause" : "Start"
-                    size: 13; weight: 600
+                    size: root.px(13); weight: 600
                     customColor: root.running ? root.modeColor : Colors.surfaceText
                     Behavior on customColor { ColorAnimation { duration: 200 } }
                 }

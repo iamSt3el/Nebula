@@ -19,6 +19,38 @@ Singleton {
     function rowsFor(px) { return Math.max(0.5, Math.round((px + gutter) / rowStep) / 2) }
     function halvesCovering(px) { return Math.max(1, Math.ceil((px + gutter) / rowStep - 0.001)) }
 
+    readonly property var rules: ({
+        bar:    { least: 2, most: 6, across: 1, steps: [[2, 1], [4, 1], [6, 1]] },
+        card:   { least: 2, most: 6, across: 4, steps: [[2, 2], [3, 2], [4, 2], [4, 4]] },
+        square: { least: 2, most: 4, across: 4, steps: [[2, 2], [3, 3], [4, 4]] }
+    })
+
+    function fit(sizing, c, r, upright) {
+        const rule = root.rules[sizing]
+        if (!rule) return Qt.size(c, r)
+        const held = v => Math.max(rule.least, Math.min(rule.most, Math.ceil(v - 0.5)))
+        if (sizing === "bar") return r > c || (r === c && upright) ? Qt.size(1, held(r)) : Qt.size(held(c), 1)
+        if (sizing === "square") return Qt.size(held(Math.max(c, r)), held(Math.max(c, r)))
+        const w = held(c)
+        const h = held(r)
+        const far = Math.min(Math.max(w, h), Math.min(w, h, rule.across) * 2)
+        const near = Math.min(w, h, rule.across)
+        return w >= h ? Qt.size(far, near) : Qt.size(near, far)
+    }
+
+    function allowed(sizing) {
+        const rule = root.rules[sizing]
+        const out = []
+        if (!rule) return out
+        for (let c = 1; c <= rule.most; c++) {
+            for (let r = 1; r <= rule.most; r++) {
+                const f = root.fit(sizing, c, r)
+                if (f.width === c && f.height === r) out.push(f)
+            }
+        }
+        return out
+    }
+
     readonly property vector2d screenSize: GlobalStates.widgetScreenSize
     readonly property int gridCols: Math.max(1, Math.floor((screenSize.x - gutter) / pitch))
     readonly property int gridRows: Math.max(1, Math.floor((screenSize.y - gutter) / pitch))
@@ -59,7 +91,6 @@ Singleton {
     // ── Named tiles ───────────────────────────────────────────────────
     readonly property size small: Qt.size(span(2), span(2))
     readonly property size wide:  Qt.size(span(3), span(2))
-    readonly property size strip: Qt.size(span(3), span(1.5))
     readonly property size tall:  Qt.size(span(2), span(3))
     readonly property size large: Qt.size(span(3), span(3))
 }

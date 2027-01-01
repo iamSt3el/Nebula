@@ -9,12 +9,9 @@ WidgetHost {
     configKey: "sysStack"
     tile: WidgetSizes.tall
     defaultPos: Qt.point(1685, 55)
-    resizable: true
-    minSpan: Qt.size(2, 2)
-    maxSpan: Qt.size(4, 4)
-    readonly property bool low: height < 280
-    readonly property real rowH: Math.max(28, Math.min(54, (height - 24 - 96 - 3 * gap) / 3))
-    readonly property real gap: 4
+    readonly property bool low: height / root.k < 280
+    readonly property real rowH: Math.max(root.px(28), Math.min(root.px(54), (height - root.px(24) - root.px(96) - 3 * gap) / 3))
+    readonly property real gap: root.px(4)
     readonly property var items: [
         { label: "CPU", icon: "memory", value: sys.cpu, detail: sys.temp > 0 ? sys.cpuName + " · " + sys.temp + "°" : sys.cpuName },
         { label: "Memory", icon: "memory_alt", value: sys.mem, detail: sys.gb(sys.memUsed) + " of " + sys.gb(sys.memTotal) + " GB" },
@@ -36,7 +33,7 @@ WidgetHost {
         Item {
             id: list
             anchors.fill: parent
-            anchors.margins: 12
+            anchors.margins: root.px(12)
 
             readonly property real bigH: height - (root.items.length - 1) * (root.rowH + root.gap)
 
@@ -56,9 +53,9 @@ WidgetHost {
                     width: list.width
                     height: row.on ? list.bigH : root.rowH
                     color: row.on ? Colors.primary : Colors.surfaceContainerHigh
-                    topLeftRadius: row.on ? 30 : row.first ? 18 : 8
+                    topLeftRadius: root.px(row.on ? 30 : row.first ? 18 : 8)
                     topRightRadius: topLeftRadius
-                    bottomLeftRadius: row.on ? 30 : row.last ? 18 : 8
+                    bottomLeftRadius: root.px(row.on ? 30 : row.last ? 18 : 8)
                     bottomRightRadius: bottomLeftRadius
 
                     Behavior on y { SpatialAnim {} }
@@ -71,48 +68,48 @@ WidgetHost {
 
                         MaterialIconSymbol {
                             id: rowIcon
-                            x: 14
+                            x: root.px(14)
                             anchors.verticalCenter: parent.verticalCenter
                             content: row.entry.icon
-                            iconSize: 20
+                            iconSize: root.px(20)
                             fill: 1
                             customColor: Colors.surfaceVariantText
                         }
                         CustomText {
                             anchors.left: rowIcon.right
-                            anchors.leftMargin: 10
+                            anchors.leftMargin: root.px(10)
                             anchors.verticalCenter: parent.verticalCenter
                             content: row.entry.label
-                            size: 14
+                            size: root.px(14)
                         }
                         CustomText {
                             anchors.right: parent.right
-                            anchors.rightMargin: 16
+                            anchors.rightMargin: root.px(16)
                             anchors.verticalCenter: parent.verticalCenter
                             content: row.entry.value + "%"
-                            size: 15
+                            size: root.px(15)
                             weight: 600
                         }
                     }
 
                     Item {
                         anchors.fill: parent
-                        anchors.margins: 14
-                        anchors.leftMargin: 18
-                        anchors.rightMargin: 18
+                        anchors.margins: root.px(14)
+                        anchors.leftMargin: root.px(18)
+                        anchors.rightMargin: root.px(18)
                         visible: row.on
                         clip: true
 
                         CustomText {
                             content: row.entry.label + " · busiest"
-                            size: 13
+                            size: root.px(13)
                             weight: 600
                             customColor: Colors.primaryText
                         }
                         MaterialIconSymbol {
                             anchors.right: parent.right
                             content: row.entry.icon
-                            iconSize: 22
+                            iconSize: root.px(22)
                             fill: 1
                             customColor: Colors.primaryText
                         }
@@ -125,7 +122,7 @@ WidgetHost {
                                 content: row.entry.value + "%"
                                 family: root.display
                                 renderType: Text.QtRendering
-                                size: root.low ? 28 : 44
+                                size: root.px(root.low ? 28 : 44)
                                 weight: 400
                                 customColor: Colors.primaryText
                             }
@@ -133,7 +130,7 @@ WidgetHost {
                                 width: parent.width
                                 visible: !root.low
                                 content: row.entry.detail
-                                size: 12
+                                size: root.px(12)
                                 weight: 500
                                 customColor: Colors.primaryText
                             }

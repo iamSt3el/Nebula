@@ -41,36 +41,37 @@ Item {
     // Rendered inside the settings gallery: no position, no drag, no saving.
     // Heavy widgets can also read this to throttle animation.
     property bool preview: false
+    property Item sink: null
 
 
-    property bool resizable: false
+    property string sizing: "card"
     property Component optionsComponent: null
-    readonly property size defaultSpan: Qt.size(WidgetSizes.cellsFor(tile.width),
-                                                 WidgetSizes.rowsFor(tile.height))
-    property size minSpan: defaultSpan
-    property size maxSpan: defaultSpan
+    property size previewSpan: Qt.size(0, 0)
 
-    property bool turnable: false
-    property size turnedMin: Qt.size(Math.max(1, Math.round(minSpan.height)), minSpan.width)
-    property size turnedMax: Qt.size(Math.max(1, Math.round(maxSpan.height)), maxSpan.width)
-    property bool previewTurned: false
-    readonly property bool turned: turnable && (_persists ? (SettingsConfig.widgets[configKey + "Turned"] ?? false) : previewTurned)
-    readonly property size spanMin: turned ? turnedMin : minSpan
-    readonly property size spanMax: turned ? turnedMax : maxSpan
-    readonly property size homeSpan: turned ? Qt.size(Math.round(defaultSpan.height), defaultSpan.width) : defaultSpan
+    readonly property bool resizable: sizing !== "fixed"
+    readonly property bool turnable: sizing === "bar" || sizing === "card"
+    readonly property bool canTurn: turnable && cols !== rows
+    readonly property bool portrait: rows > cols
+    readonly property bool upright: cols === rows ? defaultSpan.height > defaultSpan.width : portrait
+    readonly property size defaultSpan: WidgetSizes.fit(sizing, WidgetSizes.cellsFor(tile.width),
+                                                        WidgetSizes.rowsFor(tile.height))
+
+    readonly property bool compact: cols < 3 || rows > cols
+    property size design: sizing === "square" ? Qt.size(200, 200)
+        : compact ? Qt.size(200, rows > cols ? 310 : 200) : Qt.size(310, 200)
+    property real leastK: 1
+    readonly property real k: sizing === "bar" || sizing === "fixed" ? 1 : Math.max(leastK, Math.min(width / design.width, height / design.height))
+    function px(n) { return root.k === 1 ? n : Math.round(n * root.k) }
 
     property bool resizing: false
-    property int _dragCols: 0
-    property real _dragRows: 0
+    property size _dragSpan: defaultSpan
+    readonly property size _savedSpan: _persists && resizable
+        ? WidgetSizes.fit(sizing, SettingsConfig.widgets[configKey + "W"] ?? defaultSpan.width,
+                          SettingsConfig.widgets[configKey + "H"] ?? defaultSpan.height)
+        : previewSpan.width > 0 ? WidgetSizes.fit(sizing, previewSpan.width, previewSpan.height) : defaultSpan
 
-    readonly property bool _loadsSpan: _persists && (resizable || turnable)
-    readonly property int _savedCols: _loadsSpan ? (SettingsConfig.widgets[configKey + "W"] ?? homeSpan.width) : homeSpan.width
-    readonly property real _savedRows: _loadsSpan ? (SettingsConfig.widgets[configKey + "H"] ?? homeSpan.height) : homeSpan.height
-
-    readonly property int cols: Math.max(spanMin.width,
-                                         Math.min(spanMax.width, resizing ? _dragCols : _savedCols))
-    readonly property real rows: Math.max(spanMin.height,
-                                          Math.min(spanMax.height, resizing ? _dragRows : _savedRows))
+    readonly property int cols: resizing ? _dragSpan.width : _savedSpan.width
+    readonly property real rows: resizing ? _dragSpan.height : _savedSpan.height
 
     implicitWidth: WidgetSizes.span(cols)
     implicitHeight: WidgetSizes.span(rows)
@@ -280,31 +281,30 @@ Item {
 
     function saveSpan() {
         if (!_persists) return
-        var patch = {}
-        if (turnable || spanMin.width < spanMax.width) patch[configKey + "W"] = root.cols
-        if (turnable || spanMin.height < spanMax.height) patch[configKey + "H"] = root.rows
+        const patch = {}
+        patch[configKey + "W"] = root.cols
+        patch[configKey + "H"] = root.rows
+        SettingsConfig.widgets = Object.assign({}, SettingsConfig.widgets, patch)
+    }
+
+    function setSpan(c, r) {
+        if (!_persists || !resizable) return
+        const next = WidgetSizes.fit(sizing, c, r)
+        const w = WidgetSizes.span(next.width)
+        const h = WidgetSizes.span(next.height)
+        const spot = WidgetLayout.nearestFree(root, WidgetSizes.snapX(root.homeX, w),
+                                              WidgetSizes.snapY(root.homeY, h), w, h)
+        if (!WidgetLayout.isFree(root, spot.x, spot.y, w, h)) return
+        const patch = {}
+        patch[configKey + "W"] = next.width
+        patch[configKey + "H"] = next.height
+        patch[configKey + "X"] = spot.x
+        patch[configKey + "Y"] = spot.y
         SettingsConfig.widgets = Object.assign({}, SettingsConfig.widgets, patch)
     }
 
     function turn() {
-        if (!_persists || !turnable) return
-        const next = !root.turned
-        const lo = next ? turnedMin : minSpan
-        const hi = next ? turnedMax : maxSpan
-        const c = Math.max(lo.width, Math.min(hi.width, Math.round(root.rows)))
-        const r = Math.max(lo.height, Math.min(hi.height, root.cols))
-        const w = WidgetSizes.span(c)
-        const h = WidgetSizes.span(r)
-        const x = WidgetSizes.snapX(root.homeX, w)
-        const y = WidgetSizes.snapY(root.homeY, h)
-        const spot = WidgetLayout.nearestFree(root, x, y, w, h)
-        const patch = {}
-        patch[configKey + "Turned"] = next
-        patch[configKey + "W"] = c
-        patch[configKey + "H"] = r
-        patch[configKey + "X"] = spot.x
-        patch[configKey + "Y"] = spot.y
-        SettingsConfig.widgets = Object.assign({}, SettingsConfig.widgets, patch)
+        if (root.canTurn) root.setSpan(root.rows, root.cols)
     }
 
     // Double-click a widget to enter arrange mode, as it worked before.
@@ -518,8 +518,7 @@ Item {
                 start = mapToItem(null, mouse.x, mouse.y)
                 startW = root.width
                 startH = root.height
-                root._dragCols = root.cols
-                root._dragRows = root.rows
+                root._dragSpan = Qt.size(root.cols, root.rows)
                 root.resizing = true
             }
 
@@ -529,14 +528,10 @@ Item {
                 const s = Math.max(0.01, GlobalStates.widgetStageScale)
                 const roomC = WidgetSizes.gridCols - WidgetSizes.colAt(root.x)
                 const roomR = WidgetSizes.gridRows - WidgetSizes.rowAt(root.y)
-                const c = Math.max(root.spanMin.width, Math.min(root.spanMax.width, roomC,
-                                   WidgetSizes.cellsFor(startW + (p.x - start.x) / s)))
-                const r = Math.max(root.spanMin.height, Math.min(root.spanMax.height, roomR,
-                                   WidgetSizes.rowsFor(startH + (p.y - start.y) / s)))
-                const fit = WidgetLayout.fitSpan(root, root.x, root.y, c, r,
-                                                 root.spanMin.width, root.spanMin.height)
-                root._dragCols = fit ? fit.c : c
-                root._dragRows = fit ? fit.r : r
+                root._dragSpan = WidgetLayout.fitSpan(root, root.x, root.y, root.sizing,
+                                                      WidgetSizes.cellsFor(startW + (p.x - start.x) / s),
+                                                      WidgetSizes.cellsFor(startH + (p.y - start.y) / s),
+                                                      roomC, roomR)
             }
 
             onReleased: {

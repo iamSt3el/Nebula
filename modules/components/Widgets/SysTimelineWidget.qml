@@ -9,10 +9,6 @@ WidgetHost {
     configKey: "sysTimeline"
     tile: Qt.size(WidgetSizes.span(4), WidgetSizes.span(2))
     defaultPos: Qt.point(145, 385)
-    resizable: true
-    readonly property bool narrow: width < 300
-    minSpan: Qt.size(2, 1.5)
-    maxSpan: Qt.size(8, 3)
     readonly property int slotCount: Math.max(10, Math.min(30, Math.floor((width - 32) / 12.9)))
     readonly property var bars: {
         const h = sys.cpuHist ?? []
@@ -32,44 +28,44 @@ WidgetHost {
 
         CustomText {
             id: value
-            x: 20
-            y: 16
+            x: root.px(20)
+            y: root.px(16)
             content: sys.cpu + "%"
             family: root.display
             renderType: Text.QtRendering
-            size: root.height < 190 ? 32 : 44
+            size: root.px(44)
             weight: 400
         }
 
         Column {
             anchors.left: value.right
-            anchors.leftMargin: 12
+            anchors.leftMargin: root.px(12)
             anchors.verticalCenter: value.verticalCenter
             spacing: 1
 
             CustomText {
                 content: "CPU"
-                size: 15
+                size: root.px(15)
                 weight: 500
             }
             CustomText {
-                visible: !root.narrow
+                visible: !root.compact
                 content: sys.temp > 0 ? sys.cpuName + " · " + sys.temp + "°" : sys.cpuName
-                size: 12
+                size: root.px(12)
                 customColor: Colors.surfaceVariantText
             }
         }
 
         CustomText {
             anchors.right: parent.right
-            anchors.rightMargin: 18
-            y: 20
-            visible: !root.narrow
+            anchors.rightMargin: root.px(18)
+            y: root.px(20)
+            visible: !root.compact
             content: {
                 const s = root.slotCount * 4
                 return "last " + (s % 60 === 0 ? (s / 60) + " min" : s + " s")
             }
-            size: 12
+            size: root.px(12)
             customColor: Colors.surfaceVariantText
         }
 
@@ -78,11 +74,11 @@ WidgetHost {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.margins: 16
-            height: card.height - 16 - (root.height < 190 ? 62 : 76)
+            anchors.margins: root.px(16)
+            height: card.height - root.px(16) - root.px(76)
 
             readonly property int slots: root.slotCount
-            readonly property real gap: 3
+            readonly property real gap: root.px(3)
             readonly property real barW: (width - gap * (slots - 1)) / slots
             readonly property real peak: Math.max(0.5, ...root.bars)
 

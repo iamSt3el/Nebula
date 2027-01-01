@@ -9,15 +9,12 @@ WidgetHost {
     configKey: "weatherDayParts"
     tile: WidgetSizes.tall
     defaultPos: Qt.point(1245, 165)
-    resizable: true
-    minSpan: Qt.size(2, 2)
-    maxSpan: Qt.size(4, 4)
 
     readonly property string display: SettingsConfig.general?.displayFont || "Titan One"
     readonly property int active: root.preview ? 1 : wx.partIndex
-    readonly property bool low: height < 280
-    readonly property real rowH: Math.max(28, Math.min(54, (height - 24 - 96 - 3 * gap) / 3))
-    readonly property real gap: 4
+    readonly property bool low: height / root.k < 280
+    readonly property real rowH: Math.max(root.px(28), Math.min(root.px(54), (height - root.px(24) - root.px(96) - 3 * gap) / 3))
+    readonly property real gap: root.px(4)
 
     WeatherTileData {
         id: wx
@@ -32,7 +29,7 @@ WidgetHost {
             id: list
             opacity: wx.ready ? 1 : 0
             anchors.fill: parent
-            anchors.margins: 12
+            anchors.margins: root.px(12)
             spacing: root.gap
 
             Repeater {
@@ -51,9 +48,9 @@ WidgetHost {
                     width: list.width
                     height: part.on ? list.height - (wx.dayParts.length - 1) * (root.rowH + root.gap) : root.rowH
                     color: part.on ? Colors.primary : Colors.surfaceContainerHigh
-                    topLeftRadius: part.on ? 30 : part.first ? 18 : 8
+                    topLeftRadius: root.px(part.on ? 30 : part.first ? 18 : 8)
                     topRightRadius: topLeftRadius
-                    bottomLeftRadius: part.on ? 30 : part.last ? 18 : 8
+                    bottomLeftRadius: root.px(part.on ? 30 : part.last ? 18 : 8)
                     bottomRightRadius: bottomLeftRadius
 
                     Item {
@@ -62,47 +59,47 @@ WidgetHost {
 
                         MaterialIconSymbol {
                             id: rowIcon
-                            x: 14
+                            x: root.px(14)
                             anchors.verticalCenter: parent.verticalCenter
                             content: part.entry.icon
-                            iconSize: 20
+                            iconSize: root.px(20)
                             fill: 1
                             customColor: Colors.surfaceVariantText
                         }
                         CustomText {
                             anchors.left: rowIcon.right
-                            anchors.leftMargin: 10
+                            anchors.leftMargin: root.px(10)
                             anchors.verticalCenter: parent.verticalCenter
                             content: part.entry.label
-                            size: 14
+                            size: root.px(14)
                         }
                         CustomText {
                             anchors.right: parent.right
-                            anchors.rightMargin: 16
+                            anchors.rightMargin: root.px(16)
                             anchors.verticalCenter: parent.verticalCenter
                             content: part.entry.temp + "°"
-                            size: 15
+                            size: root.px(15)
                             weight: 600
                         }
                     }
 
                     Item {
                         anchors.fill: parent
-                        anchors.margins: 14
-                        anchors.leftMargin: 18
-                        anchors.rightMargin: 18
+                        anchors.margins: root.px(14)
+                        anchors.leftMargin: root.px(18)
+                        anchors.rightMargin: root.px(18)
                         visible: part.on
 
                         CustomText {
                             content: part.entry.label + " · now"
-                            size: 13
+                            size: root.px(13)
                             weight: 600
                             customColor: Colors.primaryText
                         }
                         MaterialIconSymbol {
                             anchors.right: parent.right
                             content: wx.icon
-                            iconSize: 22
+                            iconSize: root.px(22)
                             fill: 1
                             customColor: Colors.primaryText
                         }
@@ -115,7 +112,7 @@ WidgetHost {
                                 content: wx.now + "°"
                                 family: root.display
                                 renderType: Text.QtRendering
-                                size: root.low ? 28 : 44
+                                size: root.px(root.low ? 28 : 44)
                                 weight: 400
                                 customColor: Colors.primaryText
                             }
@@ -123,7 +120,7 @@ WidgetHost {
                                 width: parent.width
                                 visible: !root.low
                                 content: wx.desc
-                                size: 12
+                                size: root.px(12)
                                 weight: 500
                                 customColor: Colors.primaryText
                             }
@@ -137,7 +134,7 @@ WidgetHost {
             anchors.centerIn: parent
             visible: !wx.ready
             content: ServiceWeather.hasError ? "No weather" : "Loading…"
-            size: 13
+            size: root.px(13)
             weight: 600
             customColor: Colors.outline
         }

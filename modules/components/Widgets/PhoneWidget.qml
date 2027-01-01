@@ -30,7 +30,7 @@ WidgetHost {
         property real endR: 6
         signal activated
         Layout.fillWidth: true
-        Layout.preferredHeight: 40
+        Layout.preferredHeight: root.px(40)
         topLeftRadius: gb.startR
         bottomLeftRadius: gb.startR
         topRightRadius: gb.endR
@@ -41,7 +41,7 @@ WidgetHost {
         MaterialIconSymbol {
             anchors.centerIn: parent
             content: gb.icon
-            iconSize: 20
+            iconSize: root.px(20)
             customColor: Colors.secondaryContainerText
         }
         MouseArea {
@@ -55,29 +55,33 @@ WidgetHost {
         CustomToolTip { content: gb.tip; visible: gbArea.containsMouse }
     }
 
+    readonly property bool stacked: root.compact && root.rows > 2
+
     WidgetCard {
         anchors.fill: parent
 
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: parent.pad
-            spacing: 10
+            spacing: root.px(10)
 
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                spacing: 14
+                columns: root.stacked ? 1 : 2
+                columnSpacing: root.px(14)
+                rowSpacing: root.px(12)
 
                 Rectangle {
                     Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     id: body
-                    Layout.preferredWidth: 58
-                    Layout.preferredHeight: Math.min(100, parent.height)
-                    Layout.alignment: Qt.AlignVCenter
-                    radius: 18
+                    Layout.preferredWidth: root.px(root.stacked ? 74 : 58)
+                    Layout.preferredHeight: root.stacked ? root.px(118) : Math.min(root.px(100), parent.height)
+                    Layout.alignment: Qt.AlignCenter
+                    radius: root.px(18)
                     color: Colors.surfaceContainerHighest
 
-                    readonly property real inset: 4
+                    readonly property real inset: root.px(4)
                     readonly property real innerH: body.height - body.inset * 2
                     readonly property real level: root.known ? Math.max(0, Math.min(1, root.battery / 100)) : 0
 
@@ -101,9 +105,9 @@ WidgetHost {
                     Shape {
                         id: wave
                         x: body.inset
-                        y: phoneBatteryFill.y - 4
+                        y: phoneBatteryFill.y - root.px(4)
                         width: body.width - body.inset * 2
-                        height: 5
+                        height: root.px(5)
                         visible: phoneBatteryFill.height > body.innerH * 0.12 && phoneBatteryFill.height < body.innerH * 0.9
                         preferredRendererType: Shape.CurveRenderer
 
@@ -128,20 +132,20 @@ WidgetHost {
                     Rectangle {
                         Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: 7
-                        width: 16
-                        height: 4
-                        radius: 2
+                        y: root.px(7)
+                        width: root.px(16)
+                        height: root.px(4)
+                        radius: root.px(2)
                         color: Colors.outlineVariant
                     }
 
                     MaterialIconSymbol {
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 10
+                        anchors.bottomMargin: root.px(10)
                         visible: !root.known || root.charging
                         content: !root.known ? (root.paired ? "phonelink_off" : "phonelink_setup") : "bolt"
-                        iconSize: 18
+                        iconSize: root.px(18)
                         customColor: !root.known ? Colors.outline : (root.low ? Colors.errorText : Colors.primaryText)
                     }
                 }
@@ -149,54 +153,58 @@ WidgetHost {
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.alignment: Qt.AlignVCenter
-                    spacing: 2
+                    spacing: root.px(2)
 
                     CustomText {
                         Layout.fillWidth: true
+                        horizontalAlignment: root.stacked ? Text.AlignHCenter : Text.AlignLeft
                         content: root.known ? root.battery + "%" : "—"
                         family: root.display
                         renderType: Text.QtRendering
-                        size: root.battery >= 100 ? 28 : 34
+                        size: root.px(root.battery >= 100 ? 28 : 34)
                         weight: 400
                         customColor: root.low ? Colors.error : Colors.surfaceText
                     }
                     CustomText {
                         Layout.fillWidth: true
+                        horizontalAlignment: root.stacked ? Text.AlignHCenter : Text.AlignLeft
                         content: root.name
-                        size: 12
+                        size: root.px(12)
                         weight: 700
                     }
                     CustomText {
                         Layout.fillWidth: true
+                        horizontalAlignment: root.stacked ? Text.AlignHCenter : Text.AlignLeft
                         content: !root.paired ? "Pair with KDE Connect"
                                : !root.near ? "Not nearby"
                                : root.charging ? "Charging · nearby" : "Nearby"
-                        size: 11
+                        size: root.px(11)
                         weight: 500
                         customColor: Colors.surfaceVariantText
                     }
                     Rectangle {
                         Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                        Layout.topMargin: 4
+                        Layout.topMargin: root.px(4)
+                        Layout.alignment: root.stacked ? Qt.AlignHCenter : Qt.AlignLeft
                         visible: root.near && root.notifs > 0
-                        implicitWidth: notifRow.implicitWidth + 16
-                        implicitHeight: 22
-                        radius: 11
+                        implicitWidth: notifRow.implicitWidth + root.px(16)
+                        implicitHeight: root.px(22)
+                        radius: root.px(11)
                         color: Colors.tertiaryContainer
                         Row {
                             id: notifRow
                             anchors.centerIn: parent
-                            spacing: 4
+                            spacing: root.px(4)
                             MaterialIconSymbol {
                                 anchors.verticalCenter: parent.verticalCenter
                                 content: "notifications"
-                                iconSize: 14
+                                iconSize: root.px(14)
                                 customColor: Colors.tertiaryContainerText
                             }
                             CustomText {
                                 anchors.verticalCenter: parent.verticalCenter
                                 content: root.notifs.toString()
-                                size: 11
+                                size: root.px(11)
                                 weight: 700
                                 customColor: Colors.tertiaryContainerText
                             }
@@ -207,10 +215,10 @@ WidgetHost {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 2
-                GroupButton { icon: "ring_volume"; tip: "Ring phone"; startR: 20; onActivated: ServicePhone.ring() }
+                spacing: root.px(2)
+                GroupButton { icon: "ring_volume"; tip: "Ring phone"; startR: root.px(20); onActivated: ServicePhone.ring() }
                 GroupButton { icon: "upload_file"; tip: "Send a file"; onActivated: GlobalStates.phoneOpen = true }
-                GroupButton { icon: "content_paste_go"; tip: "Send clipboard"; endR: 20; onActivated: ServicePhone.sendClipboard() }
+                GroupButton { icon: "content_paste_go"; tip: "Send clipboard"; endR: root.px(20); onActivated: ServicePhone.sendClipboard() }
             }
         }
     }

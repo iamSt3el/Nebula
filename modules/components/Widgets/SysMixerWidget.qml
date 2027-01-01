@@ -9,10 +9,6 @@ WidgetHost {
     configKey: "sysMixer"
     tile: WidgetSizes.wide
     defaultPos: Qt.point(145, 605)
-    resizable: true
-    readonly property bool narrow: width < 300
-    minSpan: Qt.size(2, 1.5)
-    maxSpan: Qt.size(6, 3)
 
     SysNowData {
         id: sys
@@ -24,34 +20,34 @@ WidgetHost {
         anchors.fill: parent
 
         CustomText {
-            x: 18
-            y: 14
+            x: root.px(18)
+            y: root.px(14)
             content: "Threads"
-            size: 15
+            size: root.px(15)
             weight: 500
         }
         CustomText {
             anchors.right: parent.right
-            anchors.rightMargin: 18
-            y: 16
-            visible: !root.narrow
+            anchors.rightMargin: root.px(18)
+            y: root.px(16)
+            visible: !root.compact
             content: sys.cores.length > 0 ? "busiest: " + (sys.topCore + 1) + " at " + sys.cores[sys.topCore] + "%" : ""
-            size: 12
+            size: root.px(12)
             customColor: Colors.surfaceVariantText
         }
 
         Item {
             id: deck
-            x: 18
-            y: 46
-            width: parent.width - 36
-            height: parent.height - 46 - 12
+            x: root.px(18)
+            y: root.px(46)
+            width: parent.width - root.px(36)
+            height: parent.height - root.px(46) - root.px(12)
 
             readonly property int count: Math.max(1, sys.cores.length)
             readonly property real colW: width / count
-            readonly property real trackW: Math.max(6, Math.min(18, colW - 10))
-            readonly property real handleW: Math.min(colW - 2, trackW + 8)
-            readonly property real travel: height - 20 - 12
+            readonly property real trackW: Math.max(6, Math.min(18, colW - root.px(10)))
+            readonly property real handleW: Math.min(colW - 2, trackW + root.px(8))
+            readonly property real travel: height - root.px(20) - root.px(12)
 
             Repeater {
                 model: (sys.cores ?? []).length
@@ -78,18 +74,18 @@ WidgetHost {
                         color: Colors.surfaceContainerHigh
                         topLeftRadius: width / 2
                         topRightRadius: width / 2
-                        bottomLeftRadius: 3
-                        bottomRightRadius: 3
+                        bottomLeftRadius: root.px(3)
+                        bottomRightRadius: root.px(3)
 
                         Behavior on height { SpatialAnim {} }
                     }
                     Rectangle {
                         Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: ch.restH + 4
+                        y: ch.restH + root.px(4)
                         width: deck.handleW
-                        height: 4
-                        radius: 2
+                        height: root.px(4)
+                        radius: root.px(2)
                         color: ch.peakCore ? Colors.surfaceText : Colors.surfaceVariantText
 
                         Behavior on y { SpatialAnim {} }
@@ -97,12 +93,12 @@ WidgetHost {
                     Rectangle {
                         Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: ch.restH + 12
+                        y: ch.restH + root.px(12)
                         width: deck.trackW
                         height: deck.travel - ch.restH
                         color: ch.peakCore ? Colors.primary : Colors.outline
-                        topLeftRadius: 3
-                        topRightRadius: 3
+                        topLeftRadius: root.px(3)
+                        topRightRadius: root.px(3)
                         bottomLeftRadius: width / 2
                         bottomRightRadius: width / 2
 
@@ -114,7 +110,7 @@ WidgetHost {
                         anchors.bottom: parent.bottom
                         visible: deck.colW >= 16
                         content: ch.index + 1
-                        size: 11
+                        size: root.px(11)
                         weight: 600
                         customColor: ch.peakCore ? Colors.primary : Colors.surfaceVariantText
                     }

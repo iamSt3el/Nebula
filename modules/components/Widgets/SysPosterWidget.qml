@@ -11,9 +11,7 @@ WidgetHost {
     configKey: "sysPoster"
     tile: WidgetSizes.tall
     defaultPos: Qt.point(805, 605)
-    resizable: true
-    minSpan: Qt.size(2, 2)
-    maxSpan: Qt.size(3, 4)
+    readonly property bool listed: !root.compact || root.height / root.k >= 280
     readonly property color ink: Colors.tertiaryContainerText
     readonly property var facts: [
         { label: "Memory", value: sys.mem }, { label: "GPU", value: sys.gpu }, { label: "Disk", value: sys.disk }
@@ -47,21 +45,21 @@ WidgetHost {
         }
 
         Row {
-            x: 18
-            y: 16
-            spacing: 6
+            x: root.px(18)
+            y: root.px(16)
+            spacing: root.px(6)
 
             MaterialIconSymbol {
                 anchors.verticalCenter: parent.verticalCenter
                 content: "memory"
-                iconSize: 18
+                iconSize: root.px(18)
                 fill: 1
                 customColor: root.ink
             }
             CustomText {
                 anchors.verticalCenter: parent.verticalCenter
                 content: "CPU"
-                size: 13
+                size: root.px(13)
                 weight: 700
                 font.letterSpacing: 0.6
                 customColor: root.ink
@@ -70,12 +68,12 @@ WidgetHost {
 
         Column {
             id: list
-            opacity: root.height >= 280 ? 1 : 0
-            anchors.left: parent.left
-            anchors.right: parent.right
+            opacity: root.listed ? 1 : 0
+            x: root.compact ? root.px(14) : root.width / 2 + root.px(6)
+            width: root.width - x - root.px(14)
             anchors.bottom: parent.bottom
-            anchors.margins: 14
-            spacing: 3
+            anchors.bottomMargin: root.px(14)
+            spacing: root.px(3)
 
             Repeater {
                 model: root.facts
@@ -86,26 +84,26 @@ WidgetHost {
                     required property int index
 
                     width: list.width
-                    height: 32
+                    height: root.px(32)
                     color: Qt.alpha(root.ink, 0.12)
-                    topLeftRadius: fact.index === 0 ? 14 : 5
+                    topLeftRadius: root.px(fact.index === 0 ? 14 : 5)
                     topRightRadius: topLeftRadius
-                    bottomLeftRadius: fact.index === root.facts.length - 1 ? 14 : 5
+                    bottomLeftRadius: root.px(fact.index === root.facts.length - 1 ? 14 : 5)
                     bottomRightRadius: bottomLeftRadius
 
                     CustomText {
-                        x: 12
+                        x: root.px(12)
                         anchors.verticalCenter: parent.verticalCenter
                         content: fact.modelData.label
-                        size: 13
+                        size: root.px(13)
                         customColor: root.ink
                     }
                     CustomText {
                         anchors.right: parent.right
-                        anchors.rightMargin: 12
+                        anchors.rightMargin: root.px(12)
                         anchors.verticalCenter: parent.verticalCenter
                         content: fact.modelData.value + "%"
-                        size: 13
+                        size: root.px(13)
                         weight: 700
                         customColor: root.ink
                     }
@@ -116,16 +114,16 @@ WidgetHost {
         Column {
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.bottom: root.height >= 280 ? list.top : parent.bottom
-            anchors.leftMargin: 18
-            anchors.rightMargin: 14
-            anchors.bottomMargin: root.height >= 280 ? 12 : 16
+            anchors.bottom: root.listed && root.compact ? list.top : parent.bottom
+            anchors.leftMargin: root.px(18)
+            anchors.rightMargin: root.compact ? root.px(14) : root.width / 2
+            anchors.bottomMargin: root.px(root.listed && root.compact ? 12 : 16)
 
             CustomText {
                 content: sys.cpu + "%"
                 family: root.display
                 renderType: Text.QtRendering
-                size: 68
+                size: root.px(root.compact || root.width / root.k >= 400 ? 68 : 58)
                 weight: 400
                 lineHeight: 0.92
                 customColor: root.ink
@@ -133,7 +131,7 @@ WidgetHost {
             CustomText {
                 width: parent.width
                 content: sys.temp > 0 ? sys.cpuName + " at " + sys.temp + "°" : sys.cpuName
-                size: 15
+                size: root.px(root.compact || root.width / root.k >= 400 ? 15 : 13)
                 weight: 700
                 customColor: root.ink
             }

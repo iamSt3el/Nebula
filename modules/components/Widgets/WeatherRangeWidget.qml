@@ -7,11 +7,9 @@ import qs.modules.customComponents
 WidgetHost {
     id: root
     configKey: "weatherRange"
+    sizing: "square"
     tile: WidgetSizes.small
     defaultPos: Qt.point(145, 275)
-    resizable: true
-    minSpan: Qt.size(2, 2)
-    maxSpan: Qt.size(4, 4)
 
     readonly property string display: SettingsConfig.general?.displayFont || "Titan One"
     readonly property real spanDeg: Math.max(1, wx.hi - wx.lo)
@@ -28,27 +26,27 @@ WidgetHost {
         WidgetWavyGauge {
             opacity: wx.ready ? 1 : 0
             anchors.fill: parent
-            anchors.margins: 14
+            anchors.margins: root.px(14)
             progress: (wx.now - wx.lo) / root.spanDeg
         }
 
         Column {
             opacity: wx.ready ? 1 : 0
             anchors.centerIn: parent
-            spacing: 2
+            spacing: root.px(2)
 
             CustomText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 content: wx.now + "°"
                 family: root.display
                 renderType: Text.QtRendering
-                size: 46
+                size: root.px(46)
                 weight: 400
             }
             CustomText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 content: "of " + wx.lo + "° to " + wx.hi + "°"
-                size: 12
+                size: root.px(12)
                 customColor: Colors.surfaceVariantText
             }
         }
@@ -57,9 +55,9 @@ WidgetHost {
             opacity: wx.ready ? 1 : 0
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 12
+            anchors.bottomMargin: root.px(12)
             content: "TODAY"
-            size: 11
+            size: root.px(11)
             weight: 600
             font.letterSpacing: 0.6
             customColor: Colors.surfaceVariantText
@@ -69,7 +67,7 @@ WidgetHost {
             anchors.centerIn: parent
             visible: !wx.ready
             content: ServiceWeather.hasError ? "No weather" : "Loading…"
-            size: 13
+            size: root.px(13)
             weight: 600
             customColor: Colors.outline
         }

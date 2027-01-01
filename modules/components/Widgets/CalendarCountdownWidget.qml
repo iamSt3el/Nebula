@@ -8,11 +8,9 @@ import "../../MatrialShapes/" as MaterialShapes
 WidgetHost {
     id: root
     configKey: "calendarCountdown"
+    sizing: "square"
     tile: WidgetSizes.small
     defaultPos: Qt.point(915, 605)
-    resizable: true
-    minSpan: Qt.size(2, 2)
-    maxSpan: Qt.size(3, 3)
 
     readonly property string display: SettingsConfig.general?.displayFont || "Titan One"
 
@@ -28,7 +26,7 @@ WidgetHost {
         Item {
             id: badge
             visible: !!cal.next
-            y: 12
+            y: root.px(12)
             width: Math.round(Math.min(card.width, card.height) * 0.64)
             height: width
             anchors.horizontalCenter: parent.horizontalCenter
@@ -47,7 +45,7 @@ WidgetHost {
                     content: cal.next ? cal.next.days : ""
                     family: root.display
                     renderType: Text.QtRendering
-                    size: 44
+                    size: root.px(44)
                     weight: 400
                     lineHeight: 0.95
                     customColor: Colors.primaryText
@@ -55,7 +53,7 @@ WidgetHost {
                 CustomText {
                     anchors.horizontalCenter: parent.horizontalCenter
                     content: cal.next && cal.next.days === 1 ? "day" : "days"
-                    size: 12
+                    size: root.px(12)
                     weight: 600
                     customColor: Colors.primaryText
                 }
@@ -67,22 +65,22 @@ WidgetHost {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.margins: 12
-            anchors.bottomMargin: 14
+            anchors.margins: root.px(12)
+            anchors.bottomMargin: root.px(14)
             spacing: 1
 
             CustomText {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 content: cal.next ? "to " + cal.next.name : ""
-                size: 14
+                size: root.px(14)
                 weight: 500
             }
             CustomText {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 content: cal.next ? cal.shortDate(cal.next.date) : ""
-                size: 12
+                size: root.px(12)
                 customColor: Colors.surfaceVariantText
             }
         }
@@ -90,12 +88,12 @@ WidgetHost {
         CustomText {
             anchors.centerIn: parent
             visible: !cal.next
-            width: parent.width - 32
+            width: parent.width - root.px(32)
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             elide: Text.ElideNone
             content: "No more holidays this year"
-            size: 13
+            size: root.px(13)
             weight: 600
             customColor: Colors.outline
         }

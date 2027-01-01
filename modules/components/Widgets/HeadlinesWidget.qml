@@ -10,15 +10,13 @@ WidgetHost {
     id: root
     configKey: "headlines"
     tile: WidgetSizes.wide
-    resizable: true
-    minSpan: Qt.size(3, 2)
-    maxSpan: Qt.size(6, 5)
     defaultPos: Qt.point(620, 900)
 
     readonly property string display: SettingsConfig.general?.displayFont || "Titan One"
     readonly property real pad: WidgetSizes.padFor(root.width)
-    readonly property int leadLines: root.height > WidgetSizes.span(2) + 1 ? 3 : 2
-    readonly property int follows: Math.max(0, Math.floor((root.height - root.pad * 2 - 22 - 10 - root.leadLines * 21 - 10 + 2) / 38))
+    readonly property int leadLines: root.compact ? (root.rows > 2 ? 4 : 6) : root.height / root.k > WidgetSizes.span(2) + 1 ? 3 : 2
+    readonly property int follows: root.compact && root.rows < 3 ? 0
+        : Math.max(0, Math.floor((root.height / root.k - root.pad * 2 / root.k - 22 - 10 - root.leadLines * (root.compact ? 17 : 21) - 10 + 2) / 38))
     readonly property int pageSize: 1 + root.follows
 
     readonly property var sampleHeadlines: [
@@ -75,28 +73,28 @@ WidgetHost {
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: root.pad
-            spacing: 10
+            spacing: root.px(10)
             visible: root.items.length > 0
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 6
+                spacing: root.px(6)
 
                 Rectangle {
                     Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                    implicitWidth: chipRow.implicitWidth + 16
-                    implicitHeight: 22
-                    radius: 11
+                    implicitWidth: chipRow.implicitWidth + root.px(16)
+                    implicitHeight: root.px(22)
+                    radius: root.px(11)
                     color: Colors.tertiaryContainer
 
                     Row {
                         id: chipRow
                         anchors.centerIn: parent
-                        spacing: 4
+                        spacing: root.px(4)
                         MaterialIconSymbol {
                             anchors.verticalCenter: parent.verticalCenter
                             content: "public"
-                            iconSize: 13
+                            iconSize: root.px(13)
                             customColor: Colors.tertiaryContainerText
                         }
                         CustomText {
@@ -104,7 +102,7 @@ WidgetHost {
                             width: Math.min(implicitWidth, root.width * 0.42)
                             content: (root.preview ? "World News"
                                      : (ServiceNews.channelTitle.length > 0 ? ServiceNews.channelTitle : "Headlines")).toUpperCase()
-                            size: 10
+                            size: root.px(10)
                             weight: 800
                             font.letterSpacing: 0.3
                             elide: Text.ElideRight
@@ -114,8 +112,9 @@ WidgetHost {
                 }
 
                 CustomText {
+                    visible: !root.compact
                     content: root.age
-                    size: 11
+                    size: root.px(11)
                     weight: 500
                     customColor: Colors.surfaceVariantText
                 }
@@ -123,16 +122,16 @@ WidgetHost {
                 Item { Layout.fillWidth: true }
 
                 Row {
-                    spacing: 3
-                    visible: root.pageCount > 1
+                    spacing: root.px(3)
+                    visible: root.pageCount > 1 && (!root.compact || root.pageCount < 4)
                     Repeater {
                         model: root.pageCount
                         delegate: Rectangle {
                             required property int index
                             anchors.verticalCenter: parent.verticalCenter
-                            width: index === root.pageIndex ? 16 : 5
-                            height: 5
-                            radius: 2.5
+                            width: root.px(index === root.pageIndex ? 16 : 5)
+                            height: root.px(5)
+                            radius: root.px(2.5)
                             color: index === root.pageIndex ? Colors.primary : Colors.outlineVariant
                             Behavior on width { SpatialAnim { speed: "fast" } }
                         }
@@ -143,7 +142,7 @@ WidgetHost {
                     active: !root.preview && ServiceNews.isLoading
                     visible: active
                     sourceComponent: CustomCircularLoader {
-                        size: 14; trackWidth: 2
+                        size: root.px(14); trackWidth: 2
                         waveAmplitude: 0
                         highlightColor: Colors.outline
                     }
@@ -152,11 +151,11 @@ WidgetHost {
                 MaterialIconSymbol {
                     visible: !root.preview && !ServiceNews.isLoading
                     content: "refresh"
-                    iconSize: 16
+                    iconSize: root.px(16)
                     customColor: Colors.outline
                     MouseArea {
                         anchors.fill: parent
-                        anchors.margins: -5
+                        anchors.margins: root.px(-5)
                         cursorShape: Qt.PointingHandCursor
                         onClicked: ServiceNews.refresh()
                     }
@@ -171,7 +170,7 @@ WidgetHost {
                     id: leadText
                     width: parent.width
                     content: root.leadItem ? root.leadItem.title : ""
-                    size: 17
+                    size: root.px(root.compact ? 14 : 17)
                     weight: 800
                     wrapMode: Text.WordWrap
                     maximumLineCount: root.leadLines
@@ -191,7 +190,7 @@ WidgetHost {
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 2
+                spacing: root.px(2)
                 visible: root.followItems.length > 0
 
                 Repeater {
@@ -201,25 +200,25 @@ WidgetHost {
                         required property var modelData
                         required property int index
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 36
+                        Layout.preferredHeight: root.px(36)
                         readonly property bool first: row.index === 0
                         readonly property bool last: row.index === root.followItems.length - 1
-                        topLeftRadius: row.first ? 12 : 4
-                        topRightRadius: row.first ? 12 : 4
-                        bottomLeftRadius: row.last ? 12 : 4
-                        bottomRightRadius: row.last ? 12 : 4
+                        topLeftRadius: root.px(row.first ? 12 : 4)
+                        topRightRadius: root.px(row.first ? 12 : 4)
+                        bottomLeftRadius: root.px(row.last ? 12 : 4)
+                        bottomRightRadius: root.px(row.last ? 12 : 4)
                         color: rowArea.containsMouse ? Colors.surfaceContainerHighest : Colors.surfaceContainerHigh
                         Behavior on color { EffectsColorAnim {} }
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 10
-                            spacing: 8
+                            anchors.leftMargin: root.px(10)
+                            anchors.rightMargin: root.px(10)
+                            spacing: root.px(8)
                             CustomText {
                                 content: (row.index + 2).toString()
                                 family: root.display
-                                size: 13
+                                size: root.px(13)
                                 weight: 400
                                 customColor: Colors.primary
                             }
@@ -230,7 +229,7 @@ WidgetHost {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: parent.width
                                     content: row.modelData.title
-                                    size: 11
+                                    size: root.px(11)
                                     weight: 600
                                     wrapMode: Text.WordWrap
                                     maximumLineCount: 2
@@ -254,19 +253,19 @@ WidgetHost {
 
         ColumnLayout {
             anchors.centerIn: parent
-            spacing: 6
+            spacing: root.px(6)
             visible: root.items.length === 0
 
             MaterialIconSymbol {
                 Layout.alignment: Qt.AlignHCenter
                 content: ServiceNews.hasError ? "cloud_off" : "hourglass_empty"
-                iconSize: 20
+                iconSize: root.px(20)
                 customColor: Colors.outline
             }
             CustomText {
                 Layout.alignment: Qt.AlignHCenter
                 content: ServiceNews.hasError ? "Couldn't load feed" : "Loading headlines…"
-                size: 12
+                size: root.px(12)
                 customColor: Colors.outline
             }
         }

@@ -99,11 +99,12 @@ EditSurfacePane {
 
         EditPill {
             box: 40
-            icon: pane.host.target !== null && pane.host.target.turned ? "crop_landscape" : "crop_portrait"
+            icon: pane.host.target !== null && pane.host.target.upright ? "crop_landscape" : "crop_portrait"
             visible: pane.host.target !== null && pane.host.target.turnable
-            lit: pane.host.target !== null && pane.host.target.turned
-            usable: !pane.host.locked
-            tip: pane.host.target !== null && pane.host.target.turned ? "Turn back to landscape · T" : "Turn to portrait · T"
+            usable: !pane.host.locked && pane.host.target !== null && pane.host.target.canTurn
+            tip: pane.host.target === null ? ""
+                : !pane.host.target.canTurn ? "Square: same size both ways"
+                : pane.host.target.portrait ? "Turn to landscape · T" : "Turn to portrait · T"
             onClicked: if (pane.host.target) pane.host.target.turn()
         }
         EditPill {

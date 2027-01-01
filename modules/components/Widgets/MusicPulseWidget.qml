@@ -9,9 +9,9 @@ import qs.modules.components.Bar
 WidgetHost {
     id: root
     configKey: "musicPulse"
+    sizing: "bar"
     tile: Qt.size(WidgetSizes.span(2), WidgetSizes.span(1))
     defaultPos: Qt.point(145, 935)
-    turnable: true
     backdropRadius: Math.min(root.width, root.height) / 2
 
     MusicNow { id: m; preview: root.preview }
@@ -36,13 +36,13 @@ WidgetHost {
 
         GridLayout {
             anchors.fill: parent
-            anchors.leftMargin: root.turned ? 10 : 12
-            anchors.rightMargin: root.turned ? 10 : 16
-            anchors.topMargin: root.turned ? 12 : 0
-            anchors.bottomMargin: root.turned ? 18 : 0
-            flow: root.turned ? GridLayout.TopToBottom : GridLayout.LeftToRight
-            rows: root.turned ? 2 : 1
-            columns: root.turned ? 1 : 2
+            anchors.leftMargin: root.portrait ? 10 : 12
+            anchors.rightMargin: root.portrait ? 10 : 16
+            anchors.topMargin: root.portrait ? 12 : 0
+            anchors.bottomMargin: root.portrait ? 18 : 0
+            flow: root.portrait ? GridLayout.TopToBottom : GridLayout.LeftToRight
+            rows: root.portrait ? 2 : 1
+            columns: root.portrait ? 1 : 2
             rowSpacing: 10
             columnSpacing: 12
 
@@ -67,9 +67,9 @@ WidgetHost {
                 CustomText {
                     id: titleText
                     Layout.fillWidth: true
-                    horizontalAlignment: root.turned ? Text.AlignHCenter : Text.AlignLeft
-                    wrapMode: root.turned ? Text.WordWrap : Text.NoWrap
-                    maximumLineCount: root.turned ? 2 : 1
+                    horizontalAlignment: root.portrait ? Text.AlignHCenter : Text.AlignLeft
+                    wrapMode: root.portrait ? Text.WordWrap : Text.NoWrap
+                    maximumLineCount: root.portrait ? 2 : 1
                     content: m.hasTrack ? m.title : "Nothing playing"
                     size: 14
                     weight: 600
@@ -79,7 +79,9 @@ WidgetHost {
                     id: artistText
                     Layout.fillWidth: true
                     visible: m.hasTrack
-                    horizontalAlignment: root.turned ? Text.AlignHCenter : Text.AlignLeft
+                    horizontalAlignment: root.portrait ? Text.AlignHCenter : Text.AlignLeft
+                    wrapMode: root.portrait ? Text.WordWrap : Text.NoWrap
+                    maximumLineCount: root.portrait ? 2 : 1
                     content: m.artist
                     size: 12
                     customColor: Colors.surfaceVariantText
@@ -87,12 +89,28 @@ WidgetHost {
                 CustomText {
                     Layout.fillWidth: true
                     visible: m.hasTrack
-                    horizontalAlignment: root.turned ? Text.AlignHCenter : Text.AlignLeft
-                    content: root.turned ? m.elapsedText
+                    horizontalAlignment: root.portrait ? Text.AlignHCenter : Text.AlignLeft
+                    content: root.portrait ? m.elapsedText
                         : m.playing ? m.elapsedText + " / " + m.lengthText : "Paused · " + m.elapsedText
                     size: 11
                     weight: 600
                     customColor: m.playing ? Colors.primary : Colors.outline
+                }
+
+                M3WavyProgressBar {
+                    Layout.fillWidth: true
+                    Layout.topMargin: root.portrait ? 8 : 3
+                    Layout.preferredHeight: 12
+                    visible: m.hasTrack && Math.max(root.width, root.height) >= (root.portrait ? 300 : 400)
+                    progress: m.progress
+                    activeThickness: 4
+                    trackThickness: 4
+                    stopSize: 4
+                    trackGap: 4
+                    waveAmplitude: m.playing ? 3 : 0
+                    wavelength: 18
+                    activeColor: Colors.primary
+                    trackColor: Colors.secondaryContainer
                 }
             }
         }

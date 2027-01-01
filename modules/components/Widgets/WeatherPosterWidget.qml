@@ -62,33 +62,33 @@ WidgetHost {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.margins: 20
+            anchors.margins: root.px(20)
             spacing: 0
             visible: root.ready
 
             CustomText {
                 content: root.temp
                 family: root.display
-                size: 84
+                size: root.px(84)
                 weight: 400
                 lineHeight: 0.9
                 customColor: Colors.tertiaryContainerText
             }
             CustomText {
                 Layout.fillWidth: true
-                Layout.topMargin: 8
+                Layout.topMargin: root.px(8)
                 content: root.condition
-                size: 20
+                size: root.px(20)
                 weight: 800
                 elide: Text.ElideRight
                 customColor: Colors.tertiaryContainerText
             }
             CustomText {
                 Layout.fillWidth: true
-                Layout.topMargin: 2
+                Layout.topMargin: root.px(2)
                 visible: root.range !== ""
                 content: root.range
-                size: 13
+                size: root.px(13)
                 weight: 600
                 elide: Text.ElideRight
                 customColor: Colors.tertiaryContainerText
@@ -99,7 +99,7 @@ WidgetHost {
             anchors.centerIn: parent
             visible: !root.ready
             content: ServiceWeather.hasError ? "No weather" : "Loading…"
-            size: 13
+            size: root.px(13)
             weight: 600
             customColor: Colors.tertiaryContainerText
         }

@@ -7,13 +7,11 @@ import qs.modules.customComponents
 WidgetHost {
     id: root
     configKey: "clock"
+    sizing: "square"
     tile: Qt.size(WidgetSizes.span(3), WidgetSizes.span(3))
     defaultPos: Qt.point(100, 100)
     backdrop: false
     outlined: false
-    resizable: true
-    minSpan: Qt.size(2, 2)
-    maxSpan: Qt.size(5, 5)
 
     ClockParts { id: t }
 

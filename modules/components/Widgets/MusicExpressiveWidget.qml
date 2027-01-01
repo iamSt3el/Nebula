@@ -10,15 +10,8 @@ WidgetHost {
     id: root
     configKey: "musicExpressive"
     tile: Qt.size(WidgetSizes.span(3), WidgetSizes.span(2))
-    resizable: true
-    readonly property real sw: designStage.stageWidth
-    readonly property real sh: designStage.stageHeight
-    minSpan: Qt.size(3, 2)
-    maxSpan: Qt.size(5, 2)
-    backdropRadius: WidgetSizes.radius * designStage.k
     defaultPos: Qt.point(145, 605)
 
-    readonly property bool narrow: root.sw < 400
     readonly property string display: SettingsConfig.general?.displayFont || "Titan One"
 
     MusicNow { id: m; preview: root.preview }
@@ -27,162 +20,164 @@ WidgetHost {
     }
 
 
-    WidgetDesignStage {
-        id: designStage
+    readonly property bool tall: root.compact && root.rows > 2
+    readonly property real textX: root.tall ? root.px(16) : art.x + art.width + root.px(root.compact ? 12 : 16)
+    readonly property real textW: root.width - root.textX - root.px(16)
+    readonly property real barX: root.compact ? root.px(16) : root.textX
+    readonly property real barW: root.width - root.barX - root.px(16)
+
+    WidgetCard {
         anchors.fill: parent
-        design: Qt.size(310, 200)
 
-        WidgetCard {
-            anchors.fill: parent
+        MusicArt {
+            id: art
+            x: root.px(14)
+            y: root.px(14)
+            width: root.tall ? root.width - root.px(28)
+                 : root.compact ? root.px(62) : Math.min(root.height - root.px(28), root.width * 0.4)
+            height: root.tall ? root.height - root.px(182) : width
+            radius: root.px(root.compact && !root.tall ? 18 : 24)
+            source: m.artUrl
+        }
 
-            MusicArt {
-                id: art
-                x: 14
-                y: 14
-                width: Math.min(parent.height - 28, parent.width * 0.4)
-                height: width
-                radius: 24
-                source: m.artUrl
+        Rectangle {
+            Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
+            id: chip
+            visible: !root.compact && chipText.content !== ""
+            x: root.textX
+            y: root.px(16)
+            width: Math.min(root.textW, chipText.implicitWidth + root.px(18))
+            height: root.px(22)
+            radius: root.px(11)
+            color: Colors.secondaryContainer
+
+            CustomText {
+                id: chipText
+                anchors.centerIn: parent
+                width: Math.min(implicitWidth, root.textW - root.px(18))
+                content: [m.source, m.albumShown].filter(s => s !== "").join(" · ").toUpperCase()
+                size: root.px(10)
+                weight: 700
+                font.letterSpacing: 0.8
+                customColor: Colors.secondaryContainerText
+            }
+        }
+
+        CustomText {
+            id: title
+            x: root.textX
+            y: root.tall ? art.y + art.height + root.px(10) : root.px(root.compact ? 24 : 46)
+            width: root.textW
+            content: m.title
+            family: root.display
+            renderType: Text.QtRendering
+            size: root.px(root.compact ? 18 : 21)
+            weight: 400
+        }
+        CustomText {
+            id: artistText
+            x: root.textX
+            anchors.top: title.bottom
+            width: root.textW
+            content: m.artist
+            size: root.px(root.compact ? 12 : 13)
+            customColor: Colors.surfaceVariantText
+        }
+
+        M3WavyProgressBar {
+            id: wave
+            x: root.barX
+            y: root.tall ? title.y + root.px(48) : root.px(root.compact ? 90 : 100)
+            width: root.barW
+            height: root.px(14)
+            progress: m.progress
+            activeThickness: 4 * root.k
+            trackThickness: 4 * root.k
+            stopSize: root.px(4)
+            trackGap: root.px(4)
+            waveAmplitude: m.playing ? 3 * root.k : 0
+            wavelength: root.px(18)
+            activeColor: Colors.primary
+            trackColor: Colors.secondaryContainer
+
+            MouseArea {
+                anchors.fill: parent
+                anchors.margins: root.px(-6)
+                enabled: m.canSeek
+                cursorShape: m.canSeek ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: mouse => m.seek(mouse.x / width)
+            }
+        }
+
+        CustomText {
+            x: root.barX
+            y: wave.y + root.px(14)
+            content: m.elapsedText
+            size: root.px(10)
+            customColor: Colors.outline
+        }
+        CustomText {
+            x: root.barX + root.barW - width
+            y: wave.y + root.px(14)
+            content: m.lengthText
+            size: root.px(10)
+            customColor: Colors.outline
+        }
+
+        Row {
+            x: root.barX + (root.barW - width) / 2
+            y: root.height - height - root.px(10)
+            spacing: root.px(root.compact ? 4 : 6)
+
+            MusicButton {
+                width: root.px(36)
+                height: root.px(36)
+                anchors.verticalCenter: parent.verticalCenter
+                icon: "skip_previous"
+                iconSize: root.px(24)
+                onClicked: m.previous()
             }
 
             Item {
-                anchors.left: art.right
-                anchors.leftMargin: 16
-                anchors.right: parent.right
-                anchors.rightMargin: 16
-                anchors.top: parent.top
-                anchors.topMargin: 16
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 10
+                width: root.px(root.compact ? 50 : 60)
+                height: width
 
-                Rectangle {
-                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-                    id: chip
-                    visible: chipText.content !== ""
-                    width: Math.min(parent.width, chipText.implicitWidth + 18)
-                    height: 22
-                    radius: 11
-                    color: Colors.secondaryContainer
-                    CustomText {
-                        id: chipText
-                        anchors.centerIn: parent
-                        width: Math.min(implicitWidth, chip.parent.width - 18)
-                        content: [m.source, m.albumShown].filter(s => s !== "").join(" · ").toUpperCase()
-                        size: 10
-                        weight: 700
-                        font.letterSpacing: 0.8
-                        customColor: Colors.secondaryContainerText
-                    }
+                HiResShape {
+                    k: root.k
+                    anchors.fill: parent
+                    polygon: ShapeLibrary.get(m.playing ? "cookie9" : "circle")
+                    color: Colors.primary
                 }
-
-                CustomText {
-                    id: title
-                    y: 30
-                    width: parent.width
-                    content: m.title
-                    family: root.display
-                    renderType: Text.QtRendering
-                    size: root.narrow ? 18 : 21
-                    weight: 400
+                MaterialIconSymbol {
+                    anchors.centerIn: parent
+                    content: m.playing ? "pause" : "play_arrow"
+                    iconSize: root.px(28)
+                    customColor: Colors.primaryText
                 }
-                CustomText {
-                    id: artistText
-                    anchors.top: title.bottom
-                    width: parent.width
-                    content: m.artist
-                    size: 13
-                    customColor: Colors.surfaceVariantText
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: m.toggle()
                 }
+            }
 
-                M3WavyProgressBar {
-                    id: wave
-                    y: 84
-                    readonly property real res: Math.max(1, designStage.k)
-                    width: parent.width * res
-                    height: 14 * res
-                    scale: 1 / res
-                    transformOrigin: Item.TopLeft
-                    progress: m.progress
-                    activeThickness: 4 * res
-                    trackThickness: 4 * res
-                    stopSize: 4 * res
-                    trackGap: 4 * res
-                    waveAmplitude: m.playing ? 3 * res : 0
-                    wavelength: 18 * res
-                    activeColor: Colors.primary
-                    trackColor: Colors.secondaryContainer
-
-                    MouseArea {
-                        anchors.fill: parent
-                        anchors.margins: -6
-                        enabled: m.canSeek
-                        cursorShape: m.canSeek ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: mouse => m.seek(mouse.x / width)
-                    }
-                }
-                CustomText {
-                    y: wave.y + 14
-                    content: m.elapsedText
-                    size: 10
-                    customColor: Colors.outline
-                }
-                CustomText {
-                    y: wave.y + 14
-                    anchors.right: parent.right
-                    content: m.lengthText
-                    size: 10
-                    customColor: Colors.outline
-                }
-
-                Row {
-                    anchors.bottom: parent.bottom
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: 6
-
-                    MusicButton {
-                        anchors.verticalCenter: parent.verticalCenter
-                        icon: "skip_previous"
-                        iconSize: 24
-                        onClicked: m.previous()
-                    }
-
-                    Item {
-                        width: root.narrow ? 50 : 60
-                        height: width
-                        HiResShape {
-                            k: designStage.k
-                            anchors.fill: parent
-                            polygon: ShapeLibrary.get(m.playing ? "cookie9" : "circle")
-                            color: Colors.primary
-                        }
-                        MaterialIconSymbol {
-                            anchors.centerIn: parent
-                            content: m.playing ? "pause" : "play_arrow"
-                            iconSize: 28
-                            customColor: Colors.primaryText
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: m.toggle()
-                        }
-                    }
-
-                    MusicButton {
-                        anchors.verticalCenter: parent.verticalCenter
-                        icon: "skip_next"
-                        iconSize: 24
-                        onClicked: m.next()
-                    }
-                    MusicButton {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: !root.narrow
-                        icon: "shuffle"
-                        iconSize: 20
-                        fg: m.shuffle ? Colors.tertiary : Colors.outline
-                        onClicked: m.toggleShuffle()
-                    }
-                }
+            MusicButton {
+                width: root.px(36)
+                height: root.px(36)
+                anchors.verticalCenter: parent.verticalCenter
+                icon: "skip_next"
+                iconSize: root.px(24)
+                onClicked: m.next()
+            }
+            MusicButton {
+                width: root.px(30)
+                height: root.px(36)
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.width / root.k >= 400
+                icon: "shuffle"
+                iconSize: root.px(18)
+                fg: m.shuffle ? Colors.tertiary : Colors.outline
+                onClicked: m.toggleShuffle()
             }
         }
     }

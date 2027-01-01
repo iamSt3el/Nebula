@@ -8,21 +8,28 @@ import qs.modules.customComponents
 WidgetHost {
     id: root
     configKey: "musicTicket"
-    tile: Qt.size(WidgetSizes.span(4), WidgetSizes.span(1.5))
-    resizable: true
-    readonly property real sw: designStage.stageWidth
-    readonly property real sh: designStage.stageHeight
-    minSpan: Qt.size(4, 1.5)
-    maxSpan: Qt.size(6, 2)
+    tile: Qt.size(WidgetSizes.span(4), WidgetSizes.span(2))
     defaultPos: Qt.point(585, 605)
     backdrop: false
 
     readonly property string display: SettingsConfig.general?.displayFont || "Titan One"
-    readonly property bool compact: root.sh < 180
-    readonly property real stub: root.compact ? 118 : 142
-    readonly property real perf: root.sw - root.stub
-    readonly property real notch: 11
-    readonly property real r: 22
+    readonly property bool wide: root.width / root.k >= 400
+    readonly property bool tall: root.compact && root.rows > 2
+    readonly property real stub: root.px(root.compact ? 88 : root.wide ? 142 : 122)
+    readonly property real perf: (root.compact ? root.height : root.width) - root.stub
+    readonly property real notch: root.px(11)
+    readonly property real r: WidgetSizes.radius
+    readonly property real inset: root.px(root.compact ? 16 : 20)
+    readonly property string outline: {
+        const w = root.width, h = root.height, p = root.perf, n = root.notch, r = root.r
+        const turn = (x, y) => ` A ${r} ${r} 0 0 1 ${x} ${y}`
+        const bite = (x, y) => ` A ${n} ${n} 0 0 0 ${x} ${y}`
+        return root.compact
+            ? `M ${r} 0 H ${w - r}` + turn(w, r) + ` V ${p - n}` + bite(w, p + n) + ` V ${h - r}` + turn(w - r, h)
+                + ` H ${r}` + turn(0, h - r) + ` V ${p + n}` + bite(0, p - n) + ` V ${r}` + turn(r, 0) + " Z"
+            : `M ${r} 0 H ${p - n}` + bite(p + n, 0) + ` H ${w - r}` + turn(w, r) + ` V ${h - r}` + turn(w - r, h)
+                + ` H ${p + n}` + bite(p - n, h) + ` H ${r}` + turn(0, h - r) + ` V ${r}` + turn(r, 0) + " Z"
+    }
     readonly property color paper: Colors.surfaceContainerLowest
     readonly property color ink: Colors.surfaceText
     readonly property color accent: Colors.primary
@@ -39,138 +46,152 @@ WidgetHost {
         property string k: ""
         property string v: ""
         spacing: 1
-        CustomText { content: fld.k; size: 9; weight: 700; font.letterSpacing: 1.4; customColor: Colors.primary }
-        CustomText { content: fld.v; size: 12; weight: 600; customColor: Colors.surfaceText; width: fld.width }
+
+        CustomText { content: fld.k; size: root.px(9); weight: 700; font.letterSpacing: 1.4; customColor: Colors.primary }
+        CustomText { content: fld.v; size: root.px(12); weight: 600; customColor: Colors.surfaceText; width: fld.width }
     }
 
-    WidgetDesignStage {
-        id: designStage
+    Shape {
         anchors.fill: parent
-        design: Qt.size(420, 145)
+        preferredRendererType: Shape.CurveRenderer
 
-        Shape {
-            anchors.fill: parent
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath {
-                fillColor: root.paper
-                strokeColor: Colors.outlineVariant
-                strokeWidth: 1
-                startX: root.r; startY: 0
-                PathLine { x: root.perf - root.notch; y: 0 }
-                PathArc { x: root.perf + root.notch; y: 0; radiusX: root.notch; radiusY: root.notch; direction: PathArc.Counterclockwise }
-                PathLine { x: root.sw - root.r; y: 0 }
-                PathArc { x: root.sw; y: root.r; radiusX: root.r; radiusY: root.r }
-                PathLine { x: root.sw; y: root.sh - root.r }
-                PathArc { x: root.sw - root.r; y: root.sh; radiusX: root.r; radiusY: root.r }
-                PathLine { x: root.perf + root.notch; y: root.sh }
-                PathArc { x: root.perf - root.notch; y: root.sh; radiusX: root.notch; radiusY: root.notch; direction: PathArc.Counterclockwise }
-                PathLine { x: root.r; y: root.sh }
-                PathArc { x: 0; y: root.sh - root.r; radiusX: root.r; radiusY: root.r }
-                PathLine { x: 0; y: root.r }
-                PathArc { x: root.r; y: 0; radiusX: root.r; radiusY: root.r }
-            }
-            ShapePath {
-                strokeColor: Qt.alpha(root.ink, 0.35)
-                strokeWidth: 2
-                strokeStyle: ShapePath.DashLine
-                dashPattern: [2, 2]
-                fillColor: "transparent"
-                startX: root.perf; startY: root.notch + 6
-                PathLine { x: root.perf; y: root.sh - root.notch - 6 }
+        ShapePath {
+            fillColor: root.paper
+            strokeColor: Colors.outlineVariant
+            strokeWidth: 1
+            PathSvg { path: root.outline }
+        }
+        ShapePath {
+            strokeColor: Qt.alpha(root.ink, 0.35)
+            strokeWidth: 2
+            strokeStyle: ShapePath.DashLine
+            dashPattern: [2, 2]
+            fillColor: "transparent"
+            startX: root.compact ? root.notch + 6 : root.perf
+            startY: root.compact ? root.perf : root.notch + 6
+            PathLine {
+                x: root.compact ? root.width - root.notch - 6 : root.perf
+                y: root.compact ? root.perf : root.height - root.notch - 6
             }
         }
+    }
 
-        Item {
-            x: 22
-            y: root.compact ? 14 : 18
-            width: root.perf - 44
-            height: root.sh - y * 2
+    Item {
+        id: main
+        x: root.inset
+        y: root.px(root.compact ? 14 : 18)
+        width: (root.compact ? root.width : root.perf) - root.inset * 2
+        height: (root.compact ? root.perf : root.height) - y * 2
 
-            CustomText {
-                content: "ADMIT ONE · " + (m.playing ? "NOW PLAYING" : "PAUSED")
-                size: 10
-                weight: 700
-                font.letterSpacing: 2
-                customColor: root.accent
-            }
-            CustomText {
-                id: title
-                y: root.compact ? 16 : 20
-                width: parent.width
-                content: m.title
-                family: root.display
-                renderType: Text.QtRendering
-                size: root.compact ? 22 : 28
-                weight: 400
-                customColor: root.ink
-            }
-            CustomText {
-                id: artistText
-                anchors.top: title.bottom
-                width: parent.width
-                content: m.artist
-                size: 14
-                weight: 500
-                customColor: root.ink
-            }
-            Row {
-                id: fields
-                anchors.bottom: parent.bottom
-                width: parent.width
-                spacing: 14
-                Field { width: (fields.width - 28) * 0.45; k: "ALBUM"; v: m.albumShown !== "" ? m.albumShown : "—" }
-                Field { width: (fields.width - 28) * 0.35; k: "PLAYER"; v: m.source !== "" ? m.source : "—" }
-                Field { width: (fields.width - 28) * 0.2; k: "LENGTH"; v: m.lengthText }
-            }
+        CustomText {
+            id: admit
+            width: parent.width
+            content: root.wide || root.tall ? "ADMIT ONE" + (root.wide ? m.playing ? " · NOW PLAYING" : " · PAUSED" : "") : m.playing ? "NOW PLAYING" : "PAUSED"
+            size: root.px(10)
+            weight: 700
+            font.letterSpacing: 2
+            customColor: root.accent
+        }
+        CustomText {
+            id: title
+            y: admit.height + root.px(4)
+            width: parent.width
+            content: m.title
+            family: root.display
+            renderType: Text.QtRendering
+            size: root.px(root.wide ? 28 : 22)
+            weight: 400
+            customColor: root.ink
+        }
+        CustomText {
+            id: artistText
+            anchors.top: title.bottom
+            width: parent.width
+            content: m.artist
+            size: root.px(root.compact ? 12 : 14)
+            weight: 500
+            customColor: root.ink
+        }
+
+        Row {
+            visible: !root.compact
+            y: main.height - height
+            width: parent.width
+            spacing: root.px(14)
+
+            Field { width: (main.width - root.px(14)) * (root.wide ? 0.42 : 0.62); k: "ALBUM"; v: m.albumShown !== "" ? m.albumShown : "—" }
+            Field { visible: root.wide; width: main.width * 0.28; k: "PLAYER"; v: m.source !== "" ? m.source : "—" }
+            Field { width: main.width * (root.wide ? 0.2 : 0.3); k: "LENGTH"; v: m.lengthText }
         }
 
         Column {
-            x: root.perf + 12
-            y: root.compact ? 10 : 16
-            width: root.stub - 24
-            height: root.sh - y * 2
-            spacing: root.compact ? 3 : 6
+            visible: root.tall
+            y: main.height - height
+            width: parent.width
+            spacing: root.px(6)
 
-            CustomText {
-                anchors.horizontalCenter: parent.horizontalCenter
-                content: "TIME"
-                size: 9
-                weight: 700
-                font.letterSpacing: 1.6
-                customColor: root.accent
-            }
-            CustomText {
-                anchors.horizontalCenter: parent.horizontalCenter
-                content: m.elapsedText
-                family: root.display
-                renderType: Text.QtRendering
-                size: root.compact ? 22 : 28
-                weight: 400
-                customColor: root.accent
-            }
+            Field { width: parent.width; k: "ALBUM"; v: m.albumShown !== "" ? m.albumShown : "—" }
             Row {
-                anchors.horizontalCenter: parent.horizontalCenter
-                height: root.compact ? 20 : 30
-                spacing: root.compact ? 1.5 : 2
-                Repeater {
-                    model: root.bars
-                    delegate: Rectangle {
-                        required property int modelData
-                        required property int index
-                        width: root.compact ? Math.max(1, modelData * 0.8) : modelData
-                        height: parent.height
-                        color: index / root.bars.length < m.progress ? root.ink : Qt.alpha(root.ink, 0.3)
-                    }
+                width: parent.width
+                Field { width: parent.width * 0.6; k: "PLAYER"; v: m.source !== "" ? m.source : "—" }
+                Field { width: parent.width * 0.4; k: "LENGTH"; v: m.lengthText }
+            }
+        }
+    }
+
+    Column {
+        x: root.compact ? 0 : root.perf
+        y: root.compact ? root.perf + (root.stub - height) / 2 : (root.height - height) / 2
+        width: root.compact ? root.width : root.stub
+        spacing: root.px(root.compact ? 6 : 8)
+
+        CustomText {
+            visible: !root.compact
+            anchors.horizontalCenter: parent.horizontalCenter
+            content: "TIME"
+            size: root.px(9)
+            weight: 700
+            font.letterSpacing: 1.6
+            customColor: root.accent
+        }
+        CustomText {
+            visible: !root.compact
+            anchors.horizontalCenter: parent.horizontalCenter
+            content: m.elapsedText
+            family: root.display
+            renderType: Text.QtRendering
+            size: root.px(28)
+            weight: 400
+            customColor: root.accent
+        }
+
+        Row {
+            id: code
+            anchors.horizontalCenter: parent.horizontalCenter
+            height: root.px(root.compact ? 22 : 30)
+            readonly property real unit: (root.compact ? root.width - root.inset * 2 : root.stub - root.px(24)) / 120
+            spacing: code.unit * 2
+
+            Repeater {
+                model: root.bars
+
+                delegate: Rectangle {
+                    required property int modelData
+                    required property int index
+                    width: Math.max(1, modelData * code.unit)
+                    height: code.height
+                    color: index / root.bars.length < m.progress ? root.ink : Qt.alpha(root.ink, 0.3)
                 }
             }
-            Item { width: 1; height: root.compact ? 0 : 4 }
-            Row {
-                anchors.horizontalCenter: parent.horizontalCenter
-                spacing: 2
-                MusicButton { width: 34; height: 34; icon: "skip_previous"; iconSize: 18; fg: root.ink; onClicked: m.previous() }
-                MusicButton { width: 34; height: 34; icon: m.playing ? "pause" : "play_arrow"; iconSize: 18; fg: root.paper; bg: root.ink; onClicked: m.toggle() }
-                MusicButton { width: 34; height: 34; icon: "skip_next"; iconSize: 18; fg: root.ink; onClicked: m.next() }
-            }
+        }
+
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: root.px(root.compact ? 8 : 2)
+
+            MusicButton { width: root.px(34); height: root.px(34); icon: "skip_previous"; iconSize: root.px(18); fg: root.ink; onClicked: m.previous() }
+            MusicButton { width: root.px(34); height: root.px(34); icon: m.playing ? "pause" : "play_arrow"; iconSize: root.px(18); fg: root.paper; bg: root.ink; onClicked: m.toggle() }
+            MusicButton { width: root.px(34); height: root.px(34); icon: "skip_next"; iconSize: root.px(18); fg: root.ink; onClicked: m.next() }
         }
     }
 }

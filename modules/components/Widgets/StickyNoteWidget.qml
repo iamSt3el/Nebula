@@ -12,13 +12,10 @@ WidgetHost {
     id: root
     configKey: "stickyNote"
     tile: WidgetSizes.small
-    resizable: true
-    minSpan: Qt.size(2, 2)
-    maxSpan: Qt.size(5, 5)
     defaultPos: Qt.point(620, 660)
 
     readonly property string savedText: SettingsConfig.widgets.stickyNoteText ?? ""
-    readonly property real fold: 44
+    readonly property real fold: root.px(44)
 
     onSavedTextChanged: if (!area.activeFocus && area.text !== savedText) area.text = savedText
 
@@ -44,7 +41,7 @@ WidgetHost {
         id: paper
         anchors.fill: parent
         color: Colors.tertiaryContainer
-        bottomRightRadius: root.fold + 12
+        bottomRightRadius: root.fold + root.px(12)
 
         Rectangle {
             Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
@@ -63,17 +60,17 @@ WidgetHost {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.margins: parent.pad
-            spacing: 8
+            spacing: root.px(8)
 
             MaterialShapes.ShapeCanvas {
-                Layout.preferredWidth: 22
-                Layout.preferredHeight: 22
+                Layout.preferredWidth: root.px(22)
+                Layout.preferredHeight: root.px(22)
                 roundedPolygon: ShapeLibrary.get("sunny")
                 color: Colors.tertiaryContainerText
             }
             CustomText {
                 content: "NOTE"
-                size: 12
+                size: root.px(12)
                 weight: 800
                 font.letterSpacing: 0.5
                 customColor: Colors.tertiaryContainerText
@@ -83,7 +80,7 @@ WidgetHost {
 
             MaterialIconSymbol {
                 content: "close"
-                iconSize: 16
+                iconSize: root.px(16)
                 customColor: Colors.tertiaryContainerText
                 visible: area.text.length > 0 && !root.preview
                 opacity: clearArea.containsMouse ? 1 : 0.6
@@ -91,7 +88,7 @@ WidgetHost {
                 MouseArea {
                     id: clearArea
                     anchors.fill: parent
-                    anchors.margins: -5
+                    anchors.margins: root.px(-5)
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: { area.text = ""; saveTimer.restart() }
@@ -104,9 +101,9 @@ WidgetHost {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.topMargin: 4
-            anchors.leftMargin: paper.pad - 6
-            anchors.rightMargin: 10
+            anchors.topMargin: root.px(4)
+            anchors.leftMargin: root.px(paper.pad - 6)
+            anchors.rightMargin: root.px(10)
             anchors.bottomMargin: root.fold * 0.5
             clip: true
 
@@ -115,7 +112,7 @@ WidgetHost {
                 readOnly: root.preview
                 background: null
                 wrapMode: TextArea.Wrap
-                font.pixelSize: 16
+                font.pixelSize: root.px(16)
                 font.weight: 600
                 font.family: SettingsConfig.general.defaultFont ?? "Rubik"
                 color: Colors.tertiaryContainerText

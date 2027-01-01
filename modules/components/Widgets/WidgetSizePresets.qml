@@ -10,22 +10,14 @@ Rectangle {
     signal picked(int cols, int rows)
 
     readonly property var t: sizeGroup.target
-    readonly property bool sizable: t !== null && t.resizable
-        && (t.spanMin.width !== t.spanMax.width || t.spanMin.height !== t.spanMax.height)
+    readonly property var rule: sizeGroup.t !== null ? WidgetSizes.rules[sizeGroup.t.sizing] ?? null : null
+    readonly property bool sizable: sizeGroup.rule !== null
     readonly property var presets: {
-        if (!sizable)
+        if (!sizeGroup.sizable)
             return []
-        const home = Qt.size(Math.max(t.spanMin.width, Math.min(t.spanMax.width, t.homeSpan.width)),
-                             Math.max(t.spanMin.height, Math.min(t.spanMax.height, t.homeSpan.height)))
-        const m = { label: "M", c: home.width, r: home.height }
-        const sm = { label: "S", c: t.spanMin.width, r: t.spanMin.height }
-        const lg = { label: "L", c: Math.min(t.spanMax.width, home.width + 1),
-                     r: Math.min(t.spanMax.height, home.height + 1) }
-        const out = []
-        if (sm.c !== m.c || sm.r !== m.r) out.push(sm)
-        out.push(m)
-        if (lg.c !== m.c || lg.r !== m.r) out.push(lg)
-        return out
+        const names = sizeGroup.rule.steps.length > 3 ? ["S", "M", "L", "XL"] : ["S", "M", "L"]
+        const flip = sizeGroup.t.upright
+        return sizeGroup.rule.steps.map((s, i) => ({ label: names[i], c: s[flip ? 1 : 0], r: s[flip ? 0 : 1] }))
     }
 
     Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
@@ -72,7 +64,7 @@ Rectangle {
                 }
 
                 CustomToolTip {
-                    content: ({ S: "Small", M: "Medium", L: "Large" })[preset.modelData.label] + " · " + preset.modelData.c + "×" + preset.modelData.r + " cells"
+                    content: ({ S: "Small", M: "Medium", L: "Large", XL: "Extra large" })[preset.modelData.label] + " · " + preset.modelData.c + "×" + preset.modelData.r + " cells"
                     visible: presetArea.containsMouse
                 }
             }

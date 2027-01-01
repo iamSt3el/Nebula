@@ -13,7 +13,7 @@ import "../../MatrialShapes/shape-library.js" as ShapeLibrary
 WidgetHost {
     id: root
     configKey: "worldClock"
-    tile: Qt.size(WidgetSizes.span(3), WidgetSizes.span(1.5))
+    tile: Qt.size(WidgetSizes.span(3), WidgetSizes.span(2))
     defaultPos: Qt.point(880, 440)
 
     readonly property var defaultZones: [
@@ -149,15 +149,18 @@ WidgetHost {
     WidgetCard {
         anchors.fill: parent
 
-        RowLayout {
+        GridLayout {
+            columns: root.portrait ? 1 : root.zones.length
             anchors.fill: parent
             anchors.margins: parent.pad
-            spacing: 0
+            columnSpacing: 0
+            rowSpacing: root.px(4)
 
             Repeater {
                 model: root.zones
 
-                delegate: ColumnLayout {
+                delegate: GridLayout {
+                    columns: root.portrait ? 2 : 1
                     id: city
                     required property var modelData
                     readonly property var time: {
@@ -169,7 +172,8 @@ WidgetHost {
 
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    spacing: 6
+                    columnSpacing: root.px(8)
+                    rowSpacing: root.px(6)
 
                     Item {
                         Layout.fillWidth: true
@@ -190,17 +194,18 @@ WidgetHost {
                             content: city.time
                                 ? String(city.time.h).padStart(2, "0") + ":" + String(city.time.m).padStart(2, "0")
                                 : "--:--"
-                            size: 15
+                            size: root.px(root.compact && !root.portrait ? 12 : 15)
                             weight: 700
                             customColor: city.day ? Colors.primaryContainerText : Colors.surfaceText
                         }
                     }
 
                     CustomText {
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.maximumWidth: parent.width
+                        Layout.alignment: root.portrait ? Qt.AlignVCenter : Qt.AlignHCenter
+                        Layout.preferredWidth: root.portrait ? root.width * 0.34 : -1
+                        Layout.maximumWidth: city.width
                         content: city.modelData.label
-                        size: 12
+                        size: root.px(12)
                         customColor: Colors.outline
                         elide: Text.ElideRight
                     }

@@ -9,6 +9,7 @@ import "../../MatrialShapes/" as MaterialShapes
 WidgetHost {
     id: root
     configKey: "musicDisc"
+    sizing: "square"
     tile: Qt.size(WidgetSizes.span(2), WidgetSizes.span(2))
     defaultPos: Qt.point(475, 165)
 
@@ -23,17 +24,17 @@ WidgetHost {
 
         Item {
             id: disc
-            width: 140
-            height: 140
+            width: root.px(140)
+            height: root.px(140)
             anchors.horizontalCenter: parent.horizontalCenter
-            y: 10
+            y: root.px(10)
 
             MaterialShapes.ShapeCanvas {
                 anchors.fill: parent
                 roundedPolygon: art.shape
                 color: "transparent"
                 strokeProgress: m.progress
-                strokeWidth: 4
+                strokeWidth: root.px(4)
                 strokeColor: m.playing ? Colors.primary : Colors.outline
                 strokeTrackColor: Colors.surfaceContainerHighest
             }
@@ -41,8 +42,8 @@ WidgetHost {
             MusicShapeArt {
                 id: art
                 anchors.centerIn: parent
-                width: 116
-                height: 116
+                width: root.px(116)
+                height: root.px(116)
                 decode: 256
                 round: !m.playing
                 dim: m.playing ? 0 : 1
@@ -61,8 +62,8 @@ WidgetHost {
                 icon: "play_arrow"
                 shape: "sunny"
                 pressShape: "cookie9"
-                side: 56
-                iconSize: 28
+                side: root.px(56)
+                iconSize: root.px(28)
                 tone: Colors.primary
                 iconColor: Colors.primaryText
                 onTapped: m.toggle()
@@ -70,12 +71,12 @@ WidgetHost {
         }
 
         MusicShapeButton {
-            x: 12
-            y: parent.height - 44
+            x: root.px(12)
+            y: parent.height - root.px(44)
             icon: "skip_previous"
             shape: "clover4"
-            side: 34
-            iconSize: 18
+            side: root.px(34)
+            iconSize: root.px(18)
             tone: Colors.secondaryContainer
             iconColor: Colors.secondaryContainerText
             usable: m.hasTrack
@@ -83,9 +84,9 @@ WidgetHost {
         }
 
         Column {
-            x: 50
-            y: parent.height - 42
-            width: parent.width - 100
+            x: root.px(50)
+            y: parent.height - root.px(42)
+            width: parent.width - root.px(100)
             spacing: 1
 
             CustomText {
@@ -93,7 +94,7 @@ WidgetHost {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 content: m.hasTrack ? m.title : "Nothing playing"
-                size: 13
+                size: root.px(13)
                 weight: 600
                 customColor: m.playing ? Colors.surfaceText : Colors.surfaceVariantText
             }
@@ -102,18 +103,18 @@ WidgetHost {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 content: !m.hasTrack ? "" : m.playing ? m.artist : "Paused · " + m.elapsedText
-                size: 11
+                size: root.px(11)
                 customColor: m.playing ? Colors.surfaceVariantText : Colors.outline
             }
         }
 
         MusicShapeButton {
-            x: parent.width - 46
-            y: parent.height - 44
+            x: parent.width - root.px(46)
+            y: parent.height - root.px(44)
             icon: "skip_next"
             shape: "clover4"
-            side: 34
-            iconSize: 18
+            side: root.px(34)
+            iconSize: root.px(18)
             tone: Colors.secondaryContainer
             iconColor: Colors.secondaryContainerText
             usable: m.hasTrack

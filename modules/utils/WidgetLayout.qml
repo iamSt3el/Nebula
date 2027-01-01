@@ -77,17 +77,21 @@ Singleton {
         return root.nearestFree(null, x, y, w, h)
     }
 
-    function fitSpan(self, x, y, c, r, minC, minR) {
+    function fitSpan(self, x, y, sizing, c, r, roomC, roomR) {
         const S = WidgetSizes
+        const want = S.fit(sizing, c, r, self.portrait)
+        const options = S.allowed(sizing)
         let best = null
-        for (let cc = c; cc >= minC; cc--) {
-            for (let rr = r; rr >= minR; rr -= 0.5) {
-                if (root.isFree(self, x, y, S.span(cc), S.span(rr))) {
-                    if (!best || cc * rr > best.c * best.r) best = { c: cc, r: rr }
-                    break
-                }
+        let bestD = Infinity
+        for (let i = 0; i < options.length; i++) {
+            const o = options[i]
+            if (o.width > roomC || o.height > roomR) continue
+            const d = (o.width - want.width) * (o.width - want.width) + (o.height - want.height) * (o.height - want.height)
+            if (d < bestD && root.isFree(self, x, y, S.span(o.width), S.span(o.height))) {
+                best = o
+                bestD = d
             }
         }
-        return best
+        return best ?? want
     }
 }

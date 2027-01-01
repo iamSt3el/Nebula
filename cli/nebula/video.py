@@ -125,6 +125,14 @@ def prepare(src: str, height: int, fps: int, convert: bool, cached_only: bool = 
     return str(out)
 
 
+def ready(src: str) -> str:
+    try:
+        made = [f for f in CACHE.glob(f"{_key(src)}-*.mp4") if _fresh(f)]
+    except OSError:
+        return src
+    return str(max(made, key=lambda f: f.stat().st_mtime)) if made else src
+
+
 def clean(keep: str, spare: int = 4) -> None:
     if not CACHE.is_dir():
         return

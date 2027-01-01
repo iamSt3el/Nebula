@@ -12,15 +12,12 @@ WidgetHost {
 
     configKey: "profileDay"
     tile: Qt.size(WidgetSizes.span(4), WidgetSizes.span(2))
-    resizable: true
-    minSpan: Qt.size(4, 2)
-    maxSpan: Qt.size(6, 2)
     defaultPos: Qt.point(365, 165)
 
     readonly property string display: SettingsConfig.general?.displayFont || "Titan One"
     readonly property var stats: [
         { k: "screen time", v: ServiceProfile.span(ServiceProfile.screenMs) },
-        { k: ServiceProfile.commitsToday === 1 ? "commit today" : "commits today", v: String(ServiceProfile.commitsToday) },
+        { k: root.width / root.k < 400 ? "commits" : ServiceProfile.commitsToday === 1 ? "commit today" : "commits today", v: String(ServiceProfile.commitsToday) },
         { k: "uptime", v: ServiceProfile.uptimeText }
     ]
 
@@ -31,17 +28,17 @@ WidgetHost {
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: card.pad
-            anchors.topMargin: 16
-            anchors.bottomMargin: 14
-            spacing: 8
+            anchors.topMargin: root.px(16)
+            anchors.bottomMargin: root.px(14)
+            spacing: root.px(8)
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 12
+                spacing: root.px(12)
 
                 ProfileShapeAvatar {
-                    Layout.preferredWidth: 46
-                    Layout.preferredHeight: 46
+                    Layout.preferredWidth: root.px(46)
+                    Layout.preferredHeight: root.px(46)
                     shape: "cookie6"
                 }
 
@@ -51,7 +48,7 @@ WidgetHost {
 
                     CustomText {
                         content: ServiceProfile.greeting
-                        size: 12
+                        size: root.px(12)
                         weight: 600
                         customColor: Colors.surfaceVariantText
                     }
@@ -59,7 +56,7 @@ WidgetHost {
                     CustomText {
                         Layout.fillWidth: true
                         content: ServiceProfile.name
-                        size: 20
+                        size: root.px(20)
                         weight: 400
                         family: root.display
                         renderType: Text.QtRendering
@@ -68,12 +65,13 @@ WidgetHost {
                 }
 
                 ColumnLayout {
+                    visible: !root.compact
                     spacing: 0
 
                     CustomText {
                         Layout.alignment: Qt.AlignRight
                         content: Qt.formatTime(new Date(ServiceProfile.now), "h:mm")
-                        size: 36
+                        size: root.px(36)
                         weight: 400
                         family: root.display
                         renderType: Text.QtRendering
@@ -81,19 +79,43 @@ WidgetHost {
 
                     CustomText {
                         Layout.alignment: Qt.AlignRight
-                        Layout.topMargin: -2
+                        Layout.topMargin: root.px(-2)
                         content: Qt.formatTime(new Date(ServiceProfile.now), "AP") + " · " + Qt.formatDate(new Date(ServiceProfile.now), "ddd d MMM")
-                        size: 11
+                        size: root.px(11)
                         weight: 600
                         customColor: Colors.surfaceVariantText
                     }
                 }
             }
 
-            ProfileFacts {
+            ColumnLayout {
+                visible: root.compact
                 Layout.fillWidth: true
+                spacing: 0
+
+                CustomText {
+                    content: Qt.formatTime(new Date(ServiceProfile.now), "h:mm")
+                    size: root.px(42)
+                    weight: 400
+                    family: root.display
+                    renderType: Text.QtRendering
+                }
+                CustomText {
+                    Layout.topMargin: root.px(-2)
+                    content: Qt.formatTime(new Date(ServiceProfile.now), "AP") + " · " + Qt.formatDate(new Date(ServiceProfile.now), "ddd d MMM")
+                    size: root.px(11)
+                    weight: 600
+                    customColor: Colors.surfaceVariantText
+                }
+            }
+
+            ProfileFacts {
+                visible: !root.compact || root.rows > 2
+                Layout.fillWidth: true
+                k: root.k
                 tileHeight: 46
-                facts: root.stats
+                list: root.compact
+                facts: root.compact && root.rows < 4 ? root.stats.slice(0, 2) : root.stats
             }
 
             Item { Layout.fillHeight: true }
@@ -101,12 +123,12 @@ WidgetHost {
             Item {
                 id: bar
                 Layout.fillWidth: true
-                implicitHeight: 14
+                implicitHeight: root.px(14)
 
                 Rectangle {
                     Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                     anchors.fill: parent
-                    radius: 7
+                    radius: root.px(7)
                     color: Colors.surfaceContainerHighest
                 }
 
@@ -119,7 +141,7 @@ WidgetHost {
                         x: modelData.x * bar.width
                         width: Math.max(6, modelData.w * bar.width)
                         height: bar.height
-                        radius: 7
+                        radius: root.px(7)
                         color: index === ServiceProfile.timeline.length - 1 ? Colors.primary : Colors.primaryContainer
                     }
                 }
@@ -127,8 +149,8 @@ WidgetHost {
                 MaterialShapes.ShapeCanvas {
                     x: Math.round(ServiceProfile.dayFrac * bar.width - width / 2)
                     y: Math.round((bar.height - height) / 2)
-                    width: 24
-                    height: 24
+                    width: root.px(24)
+                    height: root.px(24)
                     roundedPolygon: ShapeLibrary.get("sunny")
                     color: Colors.tertiary
                 }
@@ -136,9 +158,10 @@ WidgetHost {
 
             Item {
                 id: axis
+                visible: !root.compact || root.rows > 2
                 Layout.fillWidth: true
-                Layout.topMargin: -2
-                implicitHeight: 13
+                Layout.topMargin: root.px(-2)
+                implicitHeight: root.px(13)
 
                 Repeater {
                     model: ["12 AM", "Noon", "12 AM"]
@@ -148,7 +171,7 @@ WidgetHost {
                         required property int index
                         x: Math.max(0, Math.min(axis.width - width, index / 2 * axis.width - width / 2))
                         content: modelData
-                        size: 11
+                        size: root.px(11)
                         weight: 600
                         customColor: Colors.surfaceVariantText
                     }

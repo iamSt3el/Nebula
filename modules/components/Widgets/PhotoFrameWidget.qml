@@ -13,10 +13,8 @@ import "../../MatrialShapes/shape-library.js" as ShapeLibrary
 ShapeWidget {
     id: root
     configKey: "photoFrame"
+    sizing: "square"
     tile: WidgetSizes.small
-    resizable: true
-    minSpan: Qt.size(2, 2)
-    maxSpan: Qt.size(4, 4)
     defaultPos: Qt.point(440, 440)
     faceColor: Colors.primaryContainer
 

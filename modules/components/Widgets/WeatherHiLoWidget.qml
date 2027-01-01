@@ -10,9 +10,7 @@ WidgetHost {
     configKey: "weatherHiLo"
     tile: WidgetSizes.small
     defaultPos: Qt.point(365, 275)
-    resizable: true
-    minSpan: Qt.size(2, 2)
-    maxSpan: Qt.size(4, 4)
+    design: Qt.size(200, 200)
 
     readonly property string display: SettingsConfig.general?.displayFont || "Titan One"
     readonly property real side: Math.min(width, height)
@@ -27,10 +25,17 @@ WidgetHost {
         anchors.fill: parent
 
         Item {
+            id: box
+            anchors.centerIn: parent
+            width: Math.min(parent.width, root.side * 1.55)
+            height: Math.min(parent.height, root.side * 1.55)
+        }
+
+        Item {
             id: big
             opacity: wx.ready ? 1 : 0
-            x: 10
-            y: 10
+            x: box.x + root.px(10)
+            y: box.y + root.px(10)
             width: Math.round(root.side * 0.7)
             height: width
 
@@ -46,7 +51,7 @@ WidgetHost {
                 CustomText {
                     anchors.horizontalCenter: parent.horizontalCenter
                     content: "High"
-                    size: 12
+                    size: root.px(12)
                     weight: 600
                     customColor: Colors.primaryText
                 }
@@ -55,7 +60,7 @@ WidgetHost {
                     content: wx.hi + "°"
                     family: root.display
                     renderType: Text.QtRendering
-                    size: 42
+                    size: root.px(42)
                     weight: 400
                     customColor: Colors.primaryText
                 }
@@ -67,12 +72,12 @@ WidgetHost {
             opacity: wx.ready ? 1 : 0
             width: Math.round(root.side * 0.5)
             height: width
-            x: card.width - width - 8
-            y: card.height - height - 8
+            x: box.x + box.width - width - root.px(8)
+            y: box.y + box.height - height - root.px(8)
 
             MaterialShapes.ShapeCanvas {
                 anchors.fill: parent
-                anchors.margins: -5
+                anchors.margins: root.px(-5)
                 roundedPolygon: "cookie9"
                 color: Colors.surface
             }
@@ -89,7 +94,7 @@ WidgetHost {
                 CustomText {
                     anchors.horizontalCenter: parent.horizontalCenter
                     content: "Low"
-                    size: 11
+                    size: root.px(11)
                     weight: 600
                     customColor: Colors.secondaryContainerText
                 }
@@ -98,7 +103,7 @@ WidgetHost {
                     content: wx.lo + "°"
                     family: root.display
                     renderType: Text.QtRendering
-                    size: 26
+                    size: root.px(26)
                     weight: 400
                     customColor: Colors.secondaryContainerText
                 }
@@ -109,7 +114,7 @@ WidgetHost {
             anchors.centerIn: parent
             visible: !wx.ready
             content: ServiceWeather.hasError ? "No weather" : "Loading…"
-            size: 13
+            size: root.px(13)
             weight: 600
             customColor: Colors.outline
         }

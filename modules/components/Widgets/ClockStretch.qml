@@ -11,9 +11,6 @@ WidgetHost {
     defaultPos: Qt.point(100, 100)
     backdrop: false
     outlined: false
-    resizable: true
-    minSpan: Qt.size(3, 1)
-    maxSpan: Qt.size(8, 3)
 
     ClockParts { id: t }
 
