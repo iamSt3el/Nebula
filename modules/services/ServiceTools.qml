@@ -7,17 +7,37 @@ import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
 import QtQuick
 import qs.modules.settings
-import WfRecorder
 
 
 Singleton{
     id: root
 
-    // Recording state — sourced directly from the C++ plugin
-    readonly property bool   isRecording:   WfRecorder.recording
-    readonly property string recordingMode: WfRecorder.mode
-    readonly property int    recordingSeconds: WfRecorder.elapsed
-    readonly property string lastFilename:  WfRecorder.filename
+    property var recorder: null
+    readonly property bool recorderBuilt: Plugins.checked && Plugins.ready("recorder")
+    readonly property bool isRecording: root.recorder?.recording ?? false
+    readonly property string recordingMode: root.recorder?.mode ?? ""
+    readonly property int recordingSeconds: root.recorder?.elapsed ?? 0
+    readonly property string lastFilename: root.recorder?.filename ?? ""
+
+    onRecorderBuiltChanged: root._linkRecorder()
+    Component.onCompleted: root._linkRecorder()
+
+    function _linkRecorder() {
+        if (root.recorder || !root.recorderBuilt)
+            return
+        const c = Qt.createComponent("RecorderLink.qml")
+        if (c.status === Component.Ready)
+            root.recorder = c.createObject(root)
+        else
+            console.warn("[ServiceTools] screen recorder did not load:", c.errorString().trim())
+    }
+
+    function _askForRecorder() {
+        ServiceNotification.sendNotification("Screen recording isn't ready yet",
+            "Build it once in Settings, Recording", "Recording", "camera-video")
+        GlobalStates.showSettings(6, "recording")
+        GlobalStates.settingsOpen = true
+    }
 
     property int  recordingBytes: 0
     property var  recordingMarks: []
@@ -137,8 +157,8 @@ Singleton{
 
     // Send stop notification when recording finishes
     Connections {
-        target: WfRecorder
-        function onRecordingStopped(duration) {
+        target: root.recorder
+        function onFinished(duration) {
             const path = root.lastFilename
             const dur  = Math.floor(duration / 60) + ":" + String(duration % 60).padStart(2, "0")
             const safe = "'" + path.replace(/'/g, "'\\''") + "'"
@@ -153,10 +173,10 @@ Singleton{
                 'esac'
             ])
         }
-        function onRecordingError(message) {
+        function onFailed(reason, kept) {
             ServiceNotification.sendNotification(
-                "Recording Error",
-                message,
+                kept ? "Recording ended early" : "Recording didn't work",
+                (kept ? "What was recorded so far is saved. " : "") + (/^Assertion|^$/.test(reason) ? "The recorder stopped on its own" : reason),
                 "Recording",
                 "dialog-error"
             )
@@ -620,8 +640,8 @@ Singleton{
     }
 
     function toggleRecording(mode, geometry) {
-        if (WfRecorder.recording) {
-            WfRecorder.stop()
+        if (root.isRecording) {
+            root.stopRecording()
             return
         }
 
@@ -641,31 +661,42 @@ Singleton{
         const source = Pipewire.defaultAudioSource?.name ?? ""
         const monitorRef = sink !== "" ? q(sink + ".monitor") : `"$(pactl get-default-sink).monitor"`
         const sourceRef = source !== "" ? q(source) : `"$(pactl get-default-source)"`
-        const cmd = `mkdir -p ${q(dir)} && wf-recorder --codec ${q(rec.codec)} --pixel-format ${q(rec.pixelFormat)} -r ${q(rec.framerate)} ${target} -f ${q(filename)}`
+        const silent = `wf-recorder --codec ${q(rec.codec)} --pixel-format ${q(rec.pixelFormat)} -r ${q(rec.framerate)} ${target} -f ${q(filename)}`
+        const open = `mkdir -p ${q(dir)} || exit 1; `
         if (!rec.audioEnabled)
-            return cmd
-        const audioCodecFlags = ` --audio-codec ${q(rec.audioCodec)} --audio-bitrate ${q(rec.audioBitrate)} --sample-rate ${q(rec.audioSampleRate)}`
+            return open + silent
+        const flags = ` --audio-codec ${q(rec.audioCodec)} --audio-bitrate ${q(rec.audioBitrate)} --sample-rate ${q(rec.audioSampleRate)}`
+        const system = silent + ` --audio=${monitorRef}` + flags
+        const mixed = `NULL_MOD=$(pactl load-module module-null-sink sink_name=qsrec_combined sink_properties=device.description=QuickshellCombined) && ` +
+            `SYS_MOD=$(pactl load-module module-loopback source=${monitorRef} sink=qsrec_combined latency_msec=1) && ` +
+            `MIC_MOD=$(pactl load-module module-loopback source=${sourceRef} sink=qsrec_combined latency_msec=1) && ` +
+            silent + ` --audio=qsrec_combined.monitor` + flags +
+            ` ; pactl unload-module $MIC_MOD ; pactl unload-module $SYS_MOD ; pactl unload-module $NULL_MOD`
+        const server = `pactl info >/dev/null 2>&1 || { systemctl --user start pipewire-pulse.socket; i=0; ` +
+            `until pactl info >/dev/null 2>&1 || [ $i -ge 15 ]; do sleep 0.1; i=$((i+1)); done; }; `
+        const hasSink = `pactl list short sinks 2>/dev/null | grep -q .`
+        const hasMic = `pactl list short sources 2>/dev/null | grep -qv '\\.monitor'`
+        const mute = `notify-send -a Recording -i audio-volume-muted 'Recording without sound' ` +
+            q(rec.audioSource === "system" ? "Nothing on this computer is playing sound out" : "No microphone was found") + `; ` + silent
         if (rec.audioSource === "system")
-            return cmd + ` --audio=${monitorRef}` + audioCodecFlags
+            return open + server + `if ${hasSink}; then ${system}; else ${mute}; fi`
         if (rec.audioSource === "both")
-            // Create a temporary virtual combined sink, loopback both sources into it,
-            // run wf-recorder, then unload modules on exit (; runs even if wf-recorder fails)
-            return `NULL_MOD=$(pactl load-module module-null-sink sink_name=qsrec_combined sink_properties=device.description=QuickshellCombined) && ` +
-                   `SYS_MOD=$(pactl load-module module-loopback source=${monitorRef} sink=qsrec_combined latency_msec=1) && ` +
-                   `MIC_MOD=$(pactl load-module module-loopback source=${sourceRef} sink=qsrec_combined latency_msec=1) && ` +
-                   cmd + ` --audio=qsrec_combined.monitor` + audioCodecFlags +
-                   ` ; pactl unload-module $MIC_MOD ; pactl unload-module $SYS_MOD ; pactl unload-module $NULL_MOD`
-        return cmd + ` --audio` + audioCodecFlags
+            return open + server + `if ${hasSink} && ${hasMic}; then ${mixed}; elif ${hasSink}; then ${system}; else ${mute}; fi`
+        return open + server + `if ${hasMic}; then ${silent} --audio${flags}; else ${mute}; fi`
     }
 
     function _startRecording(mode, target) {
+        if (!root.recorder) {
+            root._askForRecorder()
+            return
+        }
         const filename = root.generateFilename()
-        WfRecorder.start(root._recordCommand(target, filename), mode, filename)
+        root.recorder.start(root._recordCommand(target, filename), mode, filename)
         ServiceNotification.sendNotification("Recording Started", "Recording " + mode, "Recording", "camera-video")
     }
 
     function stopRecording() {
-        WfRecorder.stop()
+        root.recorder?.stop()
     }
 
     function takeScreenshot(mode, output, now) {
@@ -721,6 +752,7 @@ Singleton{
     }
 
     function getFormattedRecordingTime() {
-        return WfRecorder.formattedTime()
+        const s = root.recordingSeconds
+        return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0")
     }
 }

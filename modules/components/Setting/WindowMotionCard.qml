@@ -10,6 +10,7 @@ StageCard {
     readonly property var general: SettingsConfig.general ?? ({})
     readonly property bool workspaceOn: card.general.genieWorkspace ?? true
     readonly property bool moveOn: card.general.genieMove ?? true
+    readonly property bool built: Plugins.ready("motion")
 
     function patch(p) {
         SettingsConfig.general = Object.assign({}, SettingsConfig.general, p)
@@ -17,8 +18,11 @@ StageCard {
 
     icon: "auto_awesome"
     title: "Window motion"
-    subtitle: "Windows open out of what you clicked and close back into the dock"
+    subtitle: card.built ? "Windows open out of what you clicked and close back into the dock"
+        : card.target !== "" ? "Needs to be built first. Open it to build"
+        : "Build it below, then turn it on"
     switchable: true
+    switchEnabled: card.built
     checked: Features.genie
     onToggled: on => Features.set("genie", on)
 

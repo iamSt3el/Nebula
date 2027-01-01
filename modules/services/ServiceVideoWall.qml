@@ -34,7 +34,8 @@ Singleton {
 
     readonly property string source: WallpaperTheme.sourceWallpaper
     readonly property bool sourceIsVideo: root.isVideo(root.source)
-    readonly property bool wanted: root.sourceIsVideo && root.enabled && SettingsConfig.settingsReady
+    readonly property bool built: Plugins.ready("video")
+    readonly property bool wanted: root.sourceIsVideo && root.enabled && root.built && SettingsConfig.settingsReady
         && !SettingsConfig.greeterMode
 
     readonly property int targetHeight: {
@@ -114,6 +115,17 @@ Singleton {
     onShouldPlayChanged: if (!root.handing) root.send(root.shouldPlay ? "play" : "pause")
     onSpeedChanged: root.send("speed " + root.speed)
     onSleepAfterChanged: root.send("sleepafter " + root.sleepAfter)
+
+    Connections {
+        target: Plugins
+        function onBuilt(id) {
+            if (id !== "video")
+                return
+            root.failedFor = ""
+            root.errorText = ""
+            root.sync()
+        }
+    }
 
     function wallpaperSettled() {
         if (root.snapshot !== "" && !root.handing) {

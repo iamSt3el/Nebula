@@ -7,7 +7,7 @@
 #include <QQmlEngine>
 #include <QJSEngine>
 
-class WfRecorder : public QObject
+class ScreenRecorder : public QObject
 {
     Q_OBJECT
     QML_ELEMENT
@@ -19,13 +19,12 @@ class WfRecorder : public QObject
     Q_PROPERTY(QString filename  READ filename    NOTIFY filenameChanged)
 
 public:
-    explicit WfRecorder(QObject *parent = nullptr);
+    explicit ScreenRecorder(QObject *parent = nullptr);
 
-    static WfRecorder *create(QQmlEngine *, QJSEngine *) {
-        // Single C++-owned instance — survives engine reloads without double-free.
-        static WfRecorder *instance = nullptr;
+    static ScreenRecorder *create(QQmlEngine *, QJSEngine *) {
+        static ScreenRecorder *instance = nullptr;
         if (!instance) {
-            instance = new WfRecorder();
+            instance = new ScreenRecorder();
             QJSEngine::setObjectOwnership(instance, QJSEngine::CppOwnership);
         }
         return instance;
@@ -48,20 +47,23 @@ signals:
     void modeChanged();
     void filenameChanged();
     void recordingStopped(int duration);
-    void recordingError(const QString &message);
+    void recordingFailed(const QString &reason, bool kept);
 
 private slots:
     void onStarted();
     void onFinished(int exitCode, QProcess::ExitStatus status);
     void onError(QProcess::ProcessError error);
     void onTick();
+    void onOutput();
 
 private:
+    QString   lastLine() const;
     QProcess *m_process  = nullptr;
     QTimer   *m_timer    = nullptr;
     int       m_elapsed  = 0;
     QString   m_mode;
     QString   m_filename;
+    QByteArray m_tail;
     bool      m_recording = false;
-    bool      m_stopping  = false;   // true when we sent SIGINT intentionally
+    bool      m_stopping  = false;
 };

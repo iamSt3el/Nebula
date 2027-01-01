@@ -42,7 +42,8 @@ REPO_URL="https://github.com/iamSt3el/Nebula.git"
 LEGACY_DIR="$XDG_CONFIG_HOME/quickshell"
 INSTALL_DIR="${NEBULA_INSTALL_DIR:-$LEGACY_DIR/nebula}"
 VENV_DIR="$XDG_STATE_HOME/quickshell/.venv"
-PLUGIN_DIR="$INSTALL_DIR/plugins/WfRecorder"
+RECORDER_DIR="$INSTALL_DIR/plugins/ScreenRecorder"
+MOTION_DIR="$INSTALL_DIR/plugins/WindowMotion"
 NEBULA_PLUGIN_DIR="$INSTALL_DIR/plugins/Nebula"
 VIDEOWALL_DIR="$INSTALL_DIR/plugins/VideoWall"
 LAUNCHER_DIR="$INSTALL_DIR/cli/launcher"
@@ -431,10 +432,8 @@ if [[ $MODE == boot ]]; then
   install_pkgs quickshell qt6-base qt6-declarative qt6-wayland qt6-svg qt6-shadertools qt6-5compat qt6-imageformats \
     gcc make pkgconf cmake extra-cmake-modules python fontconfig $(symbols_font)
   step "Interface plugins"
-  for dir in "$NEBULA_PLUGIN_DIR" "$PLUGIN_DIR"; do
-    v bash "$dir/build.sh" || die "The setup window can't open without this plugin. Run again with --no-wizard to see each step in the terminal."
-    ok "$(basename "$dir") built"
-  done
+  v bash "$NEBULA_PLUGIN_DIR/build.sh" || die "The setup window can't open without this plugin. Run again with --no-wizard to see each step in the terminal."
+  ok "Nebula built"
 fi
 
 # ── pacman packages ───────────────────────────────────────────────────────────
@@ -555,15 +554,16 @@ fi
 
 fi
 
-# ── WfRecorder plugin ─────────────────────────────────────────────────────────
+# ── plugins ───────────────────────────────────────────────────────────────────
 if want plugins; then
 group plugins
-step "WfRecorder plugin"
-if [[ -f "$PLUGIN_DIR/build.sh" ]]; then
-  install_pkgs gcc make pkgconf cmake extra-cmake-modules wayland-protocols
-  v bash "$PLUGIN_DIR/build.sh" && ok "Plugin built"
+step "Screen recorder"
+install_pkgs gcc make pkgconf cmake extra-cmake-modules wayland-protocols
+if v bash "$RECORDER_DIR/build.sh"; then
+  rm -rf "$HOME/.local/lib/qt6/qml/WfRecorder"
+  ok "Screen recorder built"
 else
-  warn "No build.sh at $PLUGIN_DIR — skipping (screen recording may not work)"
+  warn "The screen recorder failed to build — build it later in Settings, Recording"
 fi
 
 # ── Nebula plugin (stats, sparklines, material shapes) ────────────────────────
@@ -580,6 +580,11 @@ if [[ -f "$VIDEOWALL_DIR/build.sh" ]]; then
   v bash "$VIDEOWALL_DIR/build.sh" && ok "Engine built" || warn "Video wallpaper engine failed to build — videos show as still frames"
 else
   warn "No build.sh at $VIDEOWALL_DIR — videos show as still frames"
+fi
+
+if [[ -e "$HOME/.local/lib/hyprland/window-motion.so" || -e "$HOME/.local/lib/hyprland/genie.so" ]]; then
+  step "Window motion"
+  v bash "$MOTION_DIR/build.sh" && ok "Window motion built" || warn "Window motion failed to build — build it again in Settings, Window motion"
 fi
 
 fi

@@ -12,10 +12,9 @@ import qs.modules.utils
 Singleton {
     id: root
 
-    readonly property string pluginPath: Paths.home + "/.local/lib/hyprland/genie.so"
-    readonly property string ctlPath: Quickshell.shellDir + "/plugins/HyprGenie/genie-ctl.sh"
+    readonly property string ctlPath: Quickshell.shellDir + "/plugins/WindowMotion/motion-ctl.sh"
+    readonly property bool wanted: Features.genie && Plugins.checked
     property bool loaded: false
-    property bool missing: false
     property bool _triedLoad: false
     readonly property bool ready: true
 
@@ -286,11 +285,12 @@ Singleton {
         command: [root.ctlPath, "load"]
         stdout: StdioCollector {
             onStreamFinished: {
-                root.missing = text.trim() !== "ok"
-                if (root.missing)
-                    console.warn("ServiceGenie: plugin did not load:", text.trim())
-                else
+                if (text.trim() === "ok") {
                     root.refresh()
+                    return
+                }
+                console.warn("ServiceGenie: window motion did not load:", text.trim())
+                Plugins.markOld("motion")
             }
         }
     }
@@ -325,5 +325,15 @@ Singleton {
         }
     }
 
-    Component.onCompleted: root.refresh()
+    onWantedChanged: root._start()
+    Component.onCompleted: root._start()
+
+    function _start() {
+        if (root.wanted) {
+            root._triedLoad = false
+            root.refresh()
+        } else {
+            root.loaded = false
+        }
+    }
 }

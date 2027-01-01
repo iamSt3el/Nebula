@@ -484,7 +484,8 @@ Item {
             StageCard {
                 icon: "videocam"
                 title: "Recording"
-                subtitle: [root.rec.codec, (root.rec.muxer ?? "").toUpperCase(), (root.rec.framerate ?? "") + " fps"].filter(v => !!v).join(" · ")
+                subtitle: !Plugins.ready("recorder") ? "Needs to be built first. Open it to build"
+                    : [root.rec.codec, (root.rec.muxer ?? "").toUpperCase(), (root.rec.framerate ?? "") + " fps"].filter(v => !!v).join(" · ")
                 more: 8
                 target: "recording"
 
@@ -1096,7 +1097,13 @@ Item {
                 stageId: "recording"
                 title: "Recording"
 
-                StageHeading { text: "Video"; Layout.topMargin: 0 }
+                PluginBuildRow {
+                    plugin: "recorder"
+                    name: "Screen recording"
+                    unlocks: "record your screen"
+                }
+
+                StageHeading { text: "Video"; Layout.topMargin: Plugins.ready("recorder") ? 0 : 11 }
 
                 StageDropdownRow {
                     title: "Codec"

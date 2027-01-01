@@ -17,7 +17,6 @@ StageLazy {
     readonly property int genieCloseMs: wm.general.genieCloseMs ?? 360
     readonly property bool genieWsOn: wm.general.genieWorkspace ?? true
     readonly property string genieWsStyle: ServiceGenie.workspaceStyle
-    readonly property bool geniePluginMissing: Features.genie && ServiceGenie.missing
 
     function patchGeneral(p) {
         SettingsConfig.general = Object.assign({}, SettingsConfig.general, p)
@@ -34,11 +33,10 @@ StageLazy {
             compact: !wm.full
         }
 
-        StageNote {
-            visible: wm.geniePluginMissing
-            alert: true
-            title: "Hyprland plugin not installed"
-            content: "Build it with plugins/HyprGenie/build.sh, then turn Window motion off and on again."
+        PluginBuildRow {
+            plugin: "motion"
+            name: "Window motion"
+            unlocks: "unlock the switch"
         }
 
         StageHeading { text: "Opening" }

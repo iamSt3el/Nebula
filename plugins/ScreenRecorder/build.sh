@@ -2,7 +2,16 @@
 set -e
 cd "$(dirname "$0")"
 
-echo "==> Building WfRecorder QML plugin..."
+_CXX=$(command -v g++ 2>/dev/null || command -v clang++ 2>/dev/null || true)
+need=()
+[[ -n "$_CXX" ]] || need+=(gcc)
+command -v cmake >/dev/null || need+=(cmake)
+command -v make >/dev/null || need+=(make)
+if [[ ${#need[@]} -gt 0 ]]; then
+  echo "NEEDS ${need[*]}"; exit 3
+fi
+
+echo "==> Building the screen recorder..."
 src="$(pwd -P)"
 cache="build/CMakeCache.txt"
 if [[ -f "$cache" ]]; then
@@ -14,16 +23,11 @@ if [[ -f "$cache" ]]; then
 fi
 mkdir -p build && cd build
 
-_CXX=$(command -v g++ 2>/dev/null || command -v clang++ 2>/dev/null || true)
-if [[ -z "$_CXX" ]]; then
-  echo "ERROR: no C++ compiler found (g++ or clang++)" >&2; exit 1
-fi
-
 cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER="$_CXX"
-make -j"$(nproc)"
+make -j2
 
-echo "==> Installing to ~/.local/lib/qt6/qml/WfRecorder/ ..."
+echo "==> Installing to ~/.local/lib/qt6/qml/ScreenRecorder/ ..."
 mkdir -p "$HOME/.local/lib/qt6/qml"
 cmake --install .
 
-echo "==> Done. Restart Quickshell to pick up the plugin."
+echo "==> Done"

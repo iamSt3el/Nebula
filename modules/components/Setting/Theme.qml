@@ -106,6 +106,8 @@ Item {
         const v = ServiceVideoWall
         if (!v.sourceIsVideo)
             return "The wallpaper is an image"
+        if (!v.built)
+            return "Showing the still frame until the video player is built"
         if (v.errorText !== "")
             return v.errorText
         if (!v.enabled)
@@ -562,7 +564,7 @@ Item {
                     subtitle: root.videoStatus
 
                     M3Button {
-                        visible: ServiceVideoWall.sourceIsVideo
+                        visible: ServiceVideoWall.sourceIsVideo && ServiceVideoWall.built
                         icon: ServiceVideoWall.enabled && ServiceVideoWall.playing ? "pause" : "play_arrow"
                         label: ServiceVideoWall.enabled && ServiceVideoWall.playing ? "Pause" : "Play"
                         onClicked: ServiceVideoWall.togglePlay()
@@ -576,12 +578,19 @@ Item {
                     }
                 }
 
+                PluginBuildRow {
+                    plugin: "video"
+                    name: "The video player"
+                    unlocks: "play videos as wallpapers"
+                }
+
                 StageHeading { text: "Playback" }
 
                 StageSwitchRow {
+                    locked: !ServiceVideoWall.built
                     title: "Play video"
-                    subtitle: "Off shows the still frame, which also sets your colours"
-                    checked: ServiceVideoWall.enabled
+                    subtitle: ServiceVideoWall.built ? "Off shows the still frame, which also sets your colours" : "Build the video player first"
+                    checked: ServiceVideoWall.enabled && ServiceVideoWall.built
                     onToggled: on => root.patchGeneral({ videoWallpaper: on })
                 }
 

@@ -76,7 +76,7 @@ Singleton {
         { id: "notes", name: "Desk notes", icon: "sticky_note_2", group: "Desktop", fresh: true,
           description: "Notes that tuck into the screen edge and slide out when you need them",
           bar: [], widgets: [] },
-        { id: "genie", name: "Window motion", icon: "auto_awesome", group: "Desktop", fresh: false, optIn: true,
+        { id: "genie", name: "Window motion", icon: "auto_awesome", group: "Desktop", fresh: false, optIn: true, plugin: "motion",
           brief: "Windows open out of what you clicked. Loads a Hyprland plugin",
           description: "Windows open out of the dock icon or launcher result you clicked and close back into the dock, with matching workspace switches and window moves. Loads a Hyprland plugin",
           bar: [], widgets: [] }
@@ -147,19 +147,24 @@ Singleton {
     readonly property bool soundFx: root.states.soundFx
     readonly property bool soundscape: root.states.soundscape
     readonly property bool notes: root.states.notes
-    readonly property bool genie: root.states.genie
+    readonly property bool genie: root.states.genie && root.built("genie")
     readonly property bool hyprDisplays: root.states.hyprDisplays
     readonly property bool hyprWindows: root.states.hyprWindows
     readonly property bool hyprInput: root.states.hyprInput
     readonly property bool hyprBinds: root.states.hyprBinds
 
+    function built(id) {
+        const p = root.byId[id]?.plugin
+        return !p || Plugins.ready(p)
+    }
+
     function on(id) {
-        return root.states[id] ?? true
+        return (root.states[id] ?? true) && root.built(id)
     }
 
     function set(id, value) {
         const f = root.byId[id]
-        if (!f)
+        if (!f || (value && !root.built(id)))
             return
         if (f.hypr) {
             const hypr = SettingsConfig.hypr ?? {}
@@ -246,7 +251,7 @@ Singleton {
         if (id === "clipboard")
             Quickshell.execDetached(["pkill", "-xf", root._clipWatch.join(" ")])
         if (id === "genie")
-            Quickshell.execDetached([Quickshell.shellDir + "/plugins/HyprGenie/genie-ctl.sh", "unload"])
+            Quickshell.execDetached([Quickshell.shellDir + "/plugins/WindowMotion/motion-ctl.sh", "unload"])
         root.reloadPending = true
         root._maybeReload()
     }

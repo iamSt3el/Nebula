@@ -4164,8 +4164,8 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     const std::string HASH        = __hyprland_api_get_hash();
     const std::string CLIENT_HASH = __hyprland_api_get_client_hash();
     if (HASH != CLIENT_HASH) {
-        HyprlandAPI::addNotification(PHANDLE, "[genie] built for a different Hyprland, rebuild the plugin", CHyprColor{1.0, 0.3, 0.3, 1.0}, 6000);
-        throw std::runtime_error("[genie] version mismatch");
+        HyprlandAPI::addNotification(PHANDLE, "Window motion was made for another Hyprland version. Build it again in Settings, Features, Window motion", CHyprColor{1.0, 0.3, 0.3, 1.0}, 6000);
+        throw std::runtime_error("[window motion] made for another Hyprland version");
     }
 
     auto& ev = Event::bus()->m_events;
@@ -4186,7 +4186,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
                                                         .handler = [](const IPC::Socket1::SRequest& r) { return IPC::Socket1::SResponse{onCommand(r.command)}; },
                                                     });
 
-    return {"genie", "Windows open from and close into their dock icon", "Nebula", "0.1"};
+    return {"Window motion", "Windows open from and close into their dock icon", "Nebula", "0.1"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {

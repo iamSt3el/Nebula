@@ -299,6 +299,9 @@ Item {
                     readonly property string status: {
                         const v = videoPage.vw
                         if (!v.sourceIsVideo) return "The wallpaper is an image. Pick one from Videos to play it"
+                        if (Plugins.building === "video") return "Building the video player · " + Plugins.elapsed + " s"
+                        if (!v.built) return (Plugins.errors.video ?? "") !== "" ? "The video player didn't build. See Settings, Video wallpaper"
+                            : "The video player isn't built yet, so videos show as a still frame"
                         if (v.errorText !== "") return v.errorText
                         if (!v.enabled) return "Showing the still frame"
                         if (v.engineState === "playing") return v.converting ? "Playing · converting in the background" : "Playing"
@@ -314,20 +317,36 @@ Item {
                         topRadius: 20
                         title: videoPage.vw.sourceIsVideo ? videoPage.vw.source.split("/").pop() : "No video in use"
                         sub: videoPage.status
-                        trailing: M3IconButton {
-                            visible: videoPage.vw.sourceIsVideo
-                            implicitWidth: 40
-                            implicitHeight: 40
-                            icon: videoPage.vw.enabled && videoPage.vw.playing ? "pause" : "play_arrow"
-                            onClicked: videoPage.vw.togglePlay()
+                        trailing: videoPage.vw.built ? playButton : buildButton
+
+                        Component {
+                            id: playButton
+                            M3IconButton {
+                                visible: videoPage.vw.sourceIsVideo
+                                implicitWidth: 40
+                                implicitHeight: 40
+                                icon: videoPage.vw.enabled && videoPage.vw.playing ? "pause" : "play_arrow"
+                                onClicked: videoPage.vw.togglePlay()
+                            }
+                        }
+
+                        Component {
+                            id: buildButton
+                            M3Button {
+                                enabledButton: Plugins.building === ""
+                                icon: "construction"
+                                label: "Build"
+                                onClicked: Plugins.build("video")
+                            }
                         }
                     }
 
                     SettingCard {
                         title: "Play video"
+                        locked: !videoPage.vw.built
                         sub: "Off shows the still frame, which also sets your colours"
                         trailing: CustomToogle {
-                            isToggleOn: videoPage.vw.enabled
+                            isToggleOn: videoPage.vw.enabled && videoPage.vw.built
                             onToggled: state => videoPage.patch({ videoWallpaper: state })
                         }
                     }

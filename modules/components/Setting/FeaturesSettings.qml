@@ -40,6 +40,8 @@ Item {
     function subtitleOf(f) {
         if (Features.missingTool(f.id))
             return Features.needs(f.id)
+        if (!Features.built(f.id))
+            return "Needs to be built first. Open it to build"
         return f.id === "genie" ? root.genieSummary : f.brief ?? f.description
     }
 
@@ -139,6 +141,8 @@ Item {
 
                             CustomToogle {
                                 isToggleOn: featRow.on
+                                enabled: Features.built(featRow.fid)
+                                opacity: enabled ? 1 : 0.38
                                 onToggled: state => Features.set(featRow.fid, state)
                             }
                         }

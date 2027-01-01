@@ -5,12 +5,18 @@ cd "$(dirname "$0")"
 echo "==> Building nebula-videowall..."
 
 _CC=$(command -v cc 2>/dev/null || command -v gcc 2>/dev/null || command -v clang 2>/dev/null || true)
-if [[ -z "$_CC" ]]; then
-  echo "ERROR: no C compiler found (cc, gcc or clang)" >&2; exit 1
-fi
 PKGS="wayland-client libavformat libavcodec libavutil libva"
-if ! pkg-config --exists $PKGS; then
-  echo "ERROR: missing development files for: $PKGS" >&2; exit 1
+need=()
+[[ -n "$_CC" ]] || need+=(gcc)
+command -v pkg-config >/dev/null || need+=(pkgconf)
+command -v wayland-scanner >/dev/null || need+=(wayland)
+if command -v pkg-config >/dev/null; then
+  pkg-config --exists wayland-protocols || need+=(wayland-protocols)
+  pkg-config --exists libavformat libavcodec libavutil || need+=(ffmpeg)
+  pkg-config --exists libva || need+=(libva)
+fi
+if [[ ${#need[@]} -gt 0 ]]; then
+  echo "NEEDS ${need[*]}"; exit 3
 fi
 
 WP="$(pkg-config --variable=pkgdatadir wayland-protocols)"

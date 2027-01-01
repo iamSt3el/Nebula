@@ -158,6 +158,7 @@ Rectangle {
         CustomToogle {
             visible: card.switchable
             enabled: card.switchEnabled
+            opacity: card.switchEnabled ? 1 : 0.38
             isToggleOn: card.checked
             onToggled: state => card.toggled(state)
         }

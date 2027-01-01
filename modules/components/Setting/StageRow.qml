@@ -6,7 +6,8 @@ import qs.modules.customComponents
 CustomCard {
     id: row
 
-    padV: !row.dense ? 14 : belowCol.children.length > 0 ? 12 : 8
+    property bool belowShown: belowCol.children.length > 0
+    padV: !row.dense ? 14 : row.belowShown ? 12 : 8
 
     property string icon: ""
     property string title: ""
@@ -205,7 +206,7 @@ CustomCard {
             id: belowCol
             Layout.fillWidth: true
             spacing: 8
-            visible: belowCol.children.length > 0
+            visible: row.belowShown
         }
     }
 

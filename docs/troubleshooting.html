@@ -36,7 +36,7 @@
 <h2 id="recording">Screen recording or shapes don't work</h2>
 <p>Recording and the stats and shapes plugin are compiled plugins, found through <code>QML_IMPORT_PATH</code>. Check that it is set in the shell's environment and rebuild the plugins:</p>
 <pre class="code"><code>echo $QML_IMPORT_PATH
-bash ~/.config/quickshell/nebula/plugins/WfRecorder/build.sh
+bash ~/.config/quickshell/nebula/plugins/ScreenRecorder/build.sh
 bash ~/.config/quickshell/nebula/plugins/Nebula/build.sh</code></pre>
 <p>The variable comes from <code>~/.config/hypr/nebula/environment.lua</code>. Log out and back in after the first install so Hyprland picks it up.</p>
 

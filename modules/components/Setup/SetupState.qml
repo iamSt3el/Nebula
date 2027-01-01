@@ -122,7 +122,7 @@ Item {
         if (has("fonts"))
             out.push({ id: "fonts", label: "Fonts", sub: "Rubik, Titan One, Google Sans Flex", groups: ["fonts"], secs: 20 })
         if (pick(["python", "plugins"]).length > 0)
-            out.push({ id: "build", label: has("plugins") ? "Rebuild plugins" : "Python", sub: pick(["python", "plugins"]).map(g => g === "python" ? "Python venv" : "WfRecorder, Nebula, video wallpapers").join(", "), groups: pick(["python", "plugins"]), secs: has("plugins") ? 90 : 30 })
+            out.push({ id: "build", label: has("plugins") ? "Rebuild plugins" : "Python", sub: pick(["python", "plugins"]).map(g => g === "python" ? "Python venv" : "Nebula, screen recording, video wallpapers").join(", "), groups: pick(["python", "plugins"]), secs: has("plugins") ? 90 : 30 })
         if (has("system"))
             out.push({ id: "system", label: "Command and services", sub: "nebula command, app entry, services", groups: ["system"], secs: 15 })
         if (has("hypr"))
@@ -142,7 +142,7 @@ Item {
                 out.push({ id: "sysupdate", label: "Update the system", sub: "pacman -Syu", groups: ["sysupdate"], secs: 120 })
             out.push({ id: "packages", label: "Install packages", sub: "pacman, and grimblast from the AUR", groups: ["base", "packages"], secs: 180 })
             out.push({ id: "fonts", label: "Fonts", sub: "Rubik, Titan One, Google Sans Flex", groups: ["fonts"], secs: 20 })
-            out.push({ id: "build", label: "Python and plugins", sub: "Nebula, WfRecorder, video wallpapers", groups: ["python", "plugins"], secs: 90 })
+            out.push({ id: "build", label: "Python and plugins", sub: "Nebula, screen recording, video wallpapers", groups: ["python", "plugins"], secs: 90 })
             out.push({ id: "system", label: "Command and services", sub: "nebula command, services, groups", groups: ["system"], secs: 15 })
             out.push({ id: "hypr", label: "Hyprland files", sub: root.ownConfig ? "nebula/ and require lines" + (root.keys ? ", with shortcuts" : "") : "Starter config, yours backed up", groups: ["hypr"], secs: 2 })
         } else if (root.keysOffered && root.keys) {

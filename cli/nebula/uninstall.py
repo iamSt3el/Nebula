@@ -10,7 +10,9 @@ from nebula.paths import CONFIG_DIR, HOME, SHELL_DIR, STATE_DIR
 
 CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "quickshell"
 VENV_DIR = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local" / "state") / "quickshell" / ".venv"
-PLUGINS = [HOME / ".local/lib/qt6/qml/Nebula", HOME / ".local/lib/qt6/qml/WfRecorder"]
+PLUGINS = [HOME / ".local/lib/qt6/qml/Nebula", HOME / ".local/lib/qt6/qml/ScreenRecorder",
+           HOME / ".local/lib/qt6/qml/WfRecorder"]
+MOTION = HOME / ".local/lib/hyprland"
 LOCAL_BIN = HOME / ".local/bin/nebula"
 DATA_DIR = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")
 APP_FILES = (DATA_DIR / "applications/nebula-settings.desktop",
@@ -125,6 +127,7 @@ def run(purge: bool = False, assume_yes: bool = False) -> int:
     rc_edits = _rc_edits()
     restores = _restores()
     plugins = [p for p in PLUGINS if p.exists()]
+    plugins += sorted(p for n in ("window-motion*", "genie*.so") for p in MOTION.glob(n))
     local_bin = LOCAL_BIN.is_symlink() and str(SHELL_DIR) in os.path.realpath(LOCAL_BIN)
     app_files = [f for f in APP_FILES if f.exists()]
     purge_dirs = [d for d in (CONFIG_DIR, STATE_DIR, CACHE_DIR, VENV_DIR, hypr.HYPR / "nebula", SHELL_DIR)
@@ -177,7 +180,10 @@ def run(purge: bool = False, assume_yes: bool = False) -> int:
     for bak, path in restores:
         os.replace(bak, path)
     for p in plugins:
-        shutil.rmtree(p, ignore_errors=True)
+        if p.is_dir() and not p.is_symlink():
+            shutil.rmtree(p, ignore_errors=True)
+        else:
+            p.unlink(missing_ok=True)
     if local_bin:
         LOCAL_BIN.unlink()
     for f in app_files:

@@ -126,7 +126,7 @@ Item {
             }
 
             WindowMotionCard {
-                more: 15 + (workspaceStyle === "carousel" ? 1 : workspaceStyle === "glide" ? 0 : -1)
+                more: 15 + (ServiceGenie.workspaceStyle === "carousel" ? 1 : ServiceGenie.workspaceStyle === "glide" ? 0 : -1)
                 target: "windowMotion"
             }
 
