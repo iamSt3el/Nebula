@@ -6,6 +6,7 @@ import Quickshell.Hyprland
 import QtQuick
 import qs.modules.settings
 import qs.modules.services
+import qs.modules.utils
 
 Scope {
     id: root
@@ -95,7 +96,7 @@ Scope {
 
     Timer {
         id: deskGuard
-        interval: 250
+        interval: 500
         onTriggered: root.engage()
     }
 
@@ -193,7 +194,25 @@ Scope {
 
         WlSessionLockSurface {
             id: lockSurface
-            color: "black"
+            readonly property string wallUrl: KindleMode.wallpaper === "blank" ? "" : WallpaperTheme.wallpaperScreen || WallpaperTheme.wallpaper
+            readonly property var wall: root.screenLocked && root.deskUrl(lockSurface.screen?.name) === "" ? wallPlace.wall() : null
+            color: Colors.surface
+
+            LockHandoff {
+                id: wallPlace
+                shellScreen: lockSurface.screen
+            }
+
+            Image {
+                x: lockSurface.wall?.x ?? 0
+                width: lockSurface.wall?.width ?? parent.width
+                height: parent.height
+                source: lockSurface.wall ? lockSurface.wallUrl : ""
+                fillMode: lockSurface.wall?.fillMode ?? Image.PreserveAspectCrop
+                asynchronous: false
+                cache: true
+                visible: lockSurface.wall !== null
+            }
 
             Image {
                 anchors.fill: parent
