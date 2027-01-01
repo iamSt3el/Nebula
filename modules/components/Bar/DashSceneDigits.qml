@@ -20,14 +20,14 @@ Text {
         return { "wght": 820, "ROND": 100, "opsz": 144, "wdth": w }
     }
 
-    x: root.holdColon && root.colonAt > 0
+    x: Math.round(root.holdColon && root.colonAt > 0
         ? root.box.x + root.colonX - head.advanceWidth - colon.advanceWidth / 2
-        : root.box.x + (root.box.width - ink.tightBoundingRect.width) / 2 - ink.tightBoundingRect.x
-    y: root.box.y + (root.box.height - ink.tightBoundingRect.height) / 2 - ink.tightBoundingRect.y - root.baselineOffset
+        : root.box.x + (root.box.width - ink.tightBoundingRect.width) / 2 - ink.tightBoundingRect.x)
+    y: Math.round(root.box.y + (root.box.height - ink.tightBoundingRect.height) / 2 - ink.tightBoundingRect.y - root.baselineOffset)
     font.family: "Google Sans Flex"
     font.variableAxes: root.axes(root.axis)
     font.pixelSize: Math.max(8, Math.floor(root.px * root.squeeze))
-    renderType: Text.QtRendering
+    renderType: Text.NativeRendering
 
     TextMetrics { id: ink; font: root.font; text: root.text }
     TextMetrics { id: head; font: root.font; text: root.colonAt > 0 ? root.text.slice(0, root.colonAt) : "" }

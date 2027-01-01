@@ -10,10 +10,11 @@ from PIL import Image, ImageFilter
 
 from nebula import depth
 
-VERSION = 2
+VERSION = 3
 KEEP = 12
 SHARP = 2
 RIM = 1.2
+EDGE = (7.1, 9.9)
 W, H = 460, 680
 Q = 4
 SHEET = 498
@@ -383,13 +384,13 @@ def gaps(raw, px):
     return soft(far_from(solid, 24) / 24, 1.4 * px) * 24 / px
 
 
-def rim(rgb, raw, px):
+def rim(rgb, raw, px, edge=(7.6, 9.4)):
     far = gaps(raw, px)
     fill = plate(rgb.astype(np.float32), (far > 2.5).astype(np.float32))
     dim = 0.24 * np.exp(-np.clip(far - 1, 0, None) / 3.2)
     skin = (1 - step(far, 1.2, 4.2))[..., None]
     out = fill * (1 - dim[..., None]) * (1 - skin) + rgb * skin
-    return out, 1 - step(far, 7.6, 9.4)
+    return out, 1 - step(far, *edge)
 
 
 def frame(im, p, sc):
@@ -420,7 +421,7 @@ def cutout(pic, dep, p, fine=None):
         if match < 0.45:
             return None, None
     rgb = np.asarray(pic)[part]
-    near, a = rim(rgb, matte(rgb, near[part], cut), RIM)
+    near, a = rim(rgb, matte(rgb, near[part], cut), RIM, EDGE)
     out = np.dstack([near, a * 255]).clip(0, 255).round().astype(np.uint8)
     return Image.fromarray(out, "RGBA"), [x0 / SHARP, y0 / SHARP, (x1 - x0) / SHARP, (y1 - y0) / SHARP]
 
