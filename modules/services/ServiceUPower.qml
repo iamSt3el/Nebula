@@ -82,10 +82,12 @@ Singleton{
     readonly property var cell: UPower.devices.values.find(d => d && d.isLaptopBattery) ?? null
     readonly property int logBucketMs: 300000
     readonly property int logBucketMax: 288
+    readonly property real logChargeRate: 1
     property bool logLoaded: false
     property bool logPlugged: false
     property real logSince: 0
     property real logStartLevel: 0
+    property real logLevel: 0
     property var logBuckets: []
     property var profileDraw: ({})
 
@@ -118,9 +120,13 @@ Singleton{
         if (root.logSince <= 0 || root.logPlugged !== !UPower.onBattery)
             root.rollLog()
         const rate = Math.abs(root.cell.changeRate)
-        if (rate < 0.05)
-            return
         const now = Date.now()
+        const level = root.cell.percentage
+        if (root.logPlugged && rate >= root.logChargeRate && level < root.logLevel - 0.015)
+            root.rollLog()
+        root.logLevel = level
+        if (rate < (root.logPlugged && root.logBuckets.length === 0 ? root.logChargeRate : 0.05))
+            return
         const buckets = root.logBuckets.slice()
         const last = buckets.length > 0 ? buckets[buckets.length - 1] : null
         if (last && now - last[0] < root.logBucketMs)
@@ -150,6 +156,7 @@ Singleton{
             plugged: root.logPlugged,
             since: root.logSince,
             startLevel: root.logStartLevel,
+            level: root.logLevel,
             buckets: root.logBuckets,
             profileDraw: root.profileDraw
         }))
@@ -167,7 +174,11 @@ Singleton{
                 root.logPlugged = !!d.plugged
                 root.logSince = Number(d.since) || 0
                 root.logStartLevel = Number(d.startLevel) || 0
-                root.logBuckets = Array.isArray(d.buckets) ? d.buckets.filter(b => Array.isArray(b) && b.length === 4) : []
+                root.logLevel = Number(d.level) || 0
+                const buckets = Array.isArray(d.buckets) ? d.buckets.filter(b => Array.isArray(b) && b.length === 4) : []
+                while (root.logPlugged && buckets.length > 1 && buckets[0][1] / Math.max(1, buckets[0][2]) < root.logChargeRate)
+                    buckets.shift()
+                root.logBuckets = buckets
                 root.profileDraw = d.profileDraw && typeof d.profileDraw === "object" ? d.profileDraw : {}
             } catch (e) {
                 root.logBuckets = []

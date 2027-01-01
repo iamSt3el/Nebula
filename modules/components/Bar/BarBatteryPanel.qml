@@ -507,6 +507,7 @@ Item {
                         tickHeight: 0
                         bottomOffset: 0
                         cornerRadius: 5
+                        flatBars: true
                     }
 
                     Column {

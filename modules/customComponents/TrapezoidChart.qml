@@ -47,6 +47,7 @@ Item {
     property real bottomOffset: 2
     property real tickHeight: 4
     property real barAlpha: 1.0
+    property bool flatBars: false
 
     function bucket(arr, slots) {
         if (!arr || slots <= 0 || arr.length <= slots + 1) return arr ?? []
@@ -89,6 +90,7 @@ Item {
     onBackColorChanged: canvas.requestPaint()
     onGridColorChanged: canvas.requestPaint()
     onLabelColorChanged: canvas.requestPaint()
+    onFlatBarsChanged: canvas.requestPaint()
     onWidthChanged: canvas.requestPaint()
     onHeightChanged: canvas.requestPaint()
 
@@ -126,6 +128,15 @@ Item {
             ctx.fill()
         }
 
+        function collapses(w, topL, topR, bottom, radius) {
+            const run = Math.abs(topL - topR)
+            const rr = Math.min(radius, w / 2)
+            if (run <= w || bottom - Math.max(topL, topR) >= rr * 2)
+                return false
+            const edge = Math.hypot(w, run)
+            return rr * ((edge + run) / w + w / (edge + run)) > edge * 0.98
+        }
+
         function drawSeries(ctx, series, lo, hi, plotW, bottom, top, color, blend) {
             const n = series.length
             if (n < 2) return
@@ -151,8 +162,14 @@ Item {
             for (var i = 0; i < slots; i++) {
                 const l = i * unit + root.slotInset
                 const r = (i + 1) * unit - root.slotInset
-                canvas.trapezoid(ctx, l, r, yAt(series[i]), yAt(series[i + 1]),
-                                 bottom, root.cornerRadius)
+                const prev = yAt(series[i])
+                const own = yAt(series[i + 1])
+                if (root.flatBars || canvas.collapses(r - l, prev, own, bottom, root.cornerRadius)) {
+                    const flat = series[i + 1] > lo ? Math.min(own, bottom - (r - l)) : bottom
+                    canvas.trapezoid(ctx, l, r, flat, flat, bottom, root.cornerRadius)
+                } else {
+                    canvas.trapezoid(ctx, l, r, prev, own, bottom, root.cornerRadius)
+                }
             }
         }
 
