@@ -53,7 +53,7 @@ Colours and wallpaper
 Shell
   nebula start [--foreground]      start the shell (plus the clipboard watcher)
   nebula stop | restart            stop or restart the shell
-  nebula setup [--close]           open the setup window (look, features, terminal, shortcuts)
+  nebula setup [--close]           open the setup window (look, shortcuts, login, terminal)
   nebula setup --update            open the setup window to update Nebula
   nebula update                    pull the latest Nebula from GitHub, refresh packages and plugins, restart
   nebula update check [--json]     see whether there is a newer Nebula on GitHub
@@ -313,6 +313,7 @@ def cmd_setup(a) -> int:
         return subprocess.run([qs, "kill", "-p", config], capture_output=True).returncode
     env = dict(os.environ)
     _add_plugins(env)
+    env.pop("NEBULA_SETUP_MODE", None)
     if a.update:
         env["NEBULA_SETUP_MODE"] = "update"
     return subprocess.run([qs, "-n", "-d", "-p", config], env=env,

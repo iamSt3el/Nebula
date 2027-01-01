@@ -40,9 +40,9 @@
 <h2 id="python">Python</h2>
 <p>Python lives outside the code, at <code>~/.local/state/quickshell/.venv</code>, and the shell finds it through the <code>NEBULA_VENV</code> variable. To make it by hand:</p>
 <pre class="code"><code>uv venv --prompt nebula ~/.local/state/quickshell/.venv -p 3.12
-uv pip install materialyoucolor Pillow fonttools skia-pathops \
+uv pip install materialyoucolor Pillow fonttools skia-pathops numpy onnxruntime \
     --python ~/.local/state/quickshell/.venv/bin/python</code></pre>
-<div class="table"><table><thead><tr><th>Package</th><th>Used for</th></tr></thead><tbody><tr><td><code>materialyoucolor</code></td><td>The palette from your wallpaper</td></tr><tr><td><code>Pillow</code></td><td>Wallpaper thumbnails and colour work</td></tr><tr><td><code>fonttools</code>, <code>skia-pathops</code></td><td>Building the clock font</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Package</th><th>Used for</th></tr></thead><tbody><tr><td><code>materialyoucolor</code></td><td>The palette from your wallpaper</td></tr><tr><td><code>Pillow</code></td><td>Wallpaper thumbnails and colour work</td></tr><tr><td><code>fonttools</code>, <code>skia-pathops</code></td><td>Building the clock font</td></tr><tr><td><code>numpy</code>, <code>onnxruntime</code></td><td>Cutouts on the lock screen, dashboard and wallpaper clock</td></tr></tbody></table></div>
 
 <h2 id="check">Checking what's missing</h2>
 <pre class="code"><code>nebula doctor</code></pre>

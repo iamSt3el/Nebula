@@ -542,7 +542,7 @@ if "$VENV_DIR/bin/python" -c 'import sys; sys.exit(sys.version_info[:2] != (3, 1
 else
   v uv venv --clear --prompt nebula "$VENV_DIR" -p 3.12
 fi
-v uv pip install materialyoucolor Pillow fonttools skia-pathops --python "$VENV_DIR/bin/python" \
+v uv pip install materialyoucolor Pillow fonttools skia-pathops numpy onnxruntime --python "$VENV_DIR/bin/python" \
   && ok "Python venv ready at $VENV_DIR"
 CLOCK_FONT_SRC="$FONTS_DIR/GoogleSansFlex[ROND,opsz,slnt,wdth,wght].ttf"
 [[ -f "$CLOCK_FONT_SRC" ]] || CLOCK_FONT_SRC="$(fc-list -f '%{file}\n' 'Google Sans Flex' | grep -m1 'GoogleSansFlex\[')"
@@ -630,7 +630,7 @@ ok "Wallpapers → $WALLPAPER_DIR"
 
 # ── services ──────────────────────────────────────────────────────────────────
 step "Systemd services"
-for svc in pipewire wireplumber; do
+for svc in pipewire pipewire-pulse.socket wireplumber; do
   systemctl --user enable --now "$svc" 2>/dev/null && ok "$svc (user)" || warn "Could not enable $svc"
 done
 OTHER_NET=""

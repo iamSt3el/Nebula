@@ -31,8 +31,6 @@ Item {
     property string hyprVersion: ""
     property bool hasLua: false
     property bool confOnly: false
-    property string freeSpace: ""
-    property string configSize: ""
     property bool keysActive: false
     property bool hasKittyConf: false
     property bool hasStarship: false
@@ -43,15 +41,8 @@ Item {
 
     readonly property bool otherDm: root.currentDm !== "" && root.currentDm !== "greetd"
     readonly property string dmName: ({ sddm: "SDDM", gdm: "GDM", lightdm: "LightDM", ly: "Ly", lxdm: "LXDM" })[root.currentDm] ?? root.currentDm
-    readonly property string loginDetail: !root.probed ? "Checking…"
-        : root.hasLogin ? (root.login ? "On, files refreshed" : "On")
-        : root.otherDm ? "Replaces " + root.dmName + " from the next boot"
-        : "greetd, from the next boot"
-
     readonly property bool hyprOld: root.hyprVersion !== "" && root.versionLess(root.hyprVersion, "0.56")
 
-    property bool backup: false
-    property bool sysUpdate: false
     property string hyprChoice: "keep"
     property bool keys: false
     property bool keysTouched: false
@@ -71,18 +62,10 @@ Item {
     property bool featsReady: false
 
     readonly property bool ownConfig: root.hasLua && root.hyprChoice === "keep"
-    readonly property bool updateNeeded: root.sysUpdate || root.hyprOld
     readonly property bool lookChanged: root.wallpaper !== root.startWallpaper || root.mode !== root.startMode || root.scheme !== root.startScheme
 
     readonly property var hiddenFeatures: ["books"]
     readonly property var featureList: Features.list.filter(f => !f.hypr && root.hiddenFeatures.indexOf(f.id) < 0)
-    readonly property int featuresOn: root.featureList.filter(f => !!root.feats[f.id]).length
-
-    readonly property var tones: [
-        { value: "scheme-neutral", label: "Calm", icon: "water_drop" },
-        { value: "scheme-content", label: "Balanced", icon: "contrast" },
-        { value: "scheme-vibrant", label: "Vivid", icon: "palette" }
-    ]
 
     function versionLess(a, b) {
         const x = a.split(".").map(n => parseInt(n) || 0)
@@ -92,12 +75,6 @@ Item {
                 return (x[i] ?? 0) < (y[i] ?? 0)
         }
         return false
-    }
-
-    function setFeature(id, on) {
-        const next = Object.assign({}, root.feats)
-        next[id] = on
-        root.feats = next
     }
 
     function setKeys(on) {
@@ -136,9 +113,7 @@ Item {
             return root.updatePlan()
         const out = []
         if (root.installMode) {
-            if (root.backup)
-                out.push({ id: "backup", label: "Back up ~/.config", sub: (root.configSize !== "" ? root.configSize + " to " : "To ") + "~/nebula-backup", groups: ["backup"], secs: 40 })
-            if (root.updateNeeded)
+            if (root.hyprOld)
                 out.push({ id: "sysupdate", label: "Update the system", sub: "pacman -Syu", groups: ["sysupdate"], secs: 120 })
             out.push({ id: "packages", label: "Install packages", sub: "pacman, and grimblast from the AUR", groups: ["base", "packages"], secs: 180 })
             out.push({ id: "fonts", label: "Fonts", sub: "Rubik, Titan One, Google Sans Flex", groups: ["fonts"], secs: 20 })
@@ -168,7 +143,7 @@ Item {
         return out
     }
 
-    readonly property var groupSecs: ({ sysupdate: 120, base: 5, packages: 175, fonts: 20, python: 30, plugins: 60, system: 15, hypr: 2, terminal: 2, login: 20 })
+    readonly property var groupSecs: ({ sysupdate: 120, base: 5, packages: 175, fonts: 20, python: 30, plugins: 60, system: 15, hypr: 2, terminal: 2, login: 20, keys: 2, pull: 10, restart: 5, look: 10 })
     readonly property var lateGroups: ["hypr", "terminal", "login"]
     readonly property var firstGroups: root.runGroups.filter(g => root.lateGroups.indexOf(g) < 0)
     readonly property bool asksKeys: root.ownConfig && !root.keysActive
@@ -191,7 +166,7 @@ Item {
                 "greeter=" + (root.greeter ? 1 : 0)].join(" ")
     }
 
-    function save() {
+    function saveFeatures() {
         const plain = {}
         const keyed = {}
         for (const f of root.featureList) {
@@ -204,13 +179,17 @@ Item {
             }
         }
         const saved = SettingsConfig.features ?? {}
-        if (root.installMode)
-            for (const id of root.hiddenFeatures)
-                if (saved[id] === undefined && Features.byId[id])
-                    plain[id] = Features.byId[id].fresh
+        for (const id of root.hiddenFeatures)
+            if (saved[id] === undefined && Features.byId[id])
+                plain[id] = Features.byId[id].fresh
         SettingsConfig.features = Object.assign({}, saved, plain)
         for (const section in keyed)
             SettingsConfig[section] = Object.assign({}, SettingsConfig[section] ?? {}, keyed[section])
+    }
+
+    function save() {
+        if (root.installMode)
+            root.saveFeatures()
         SettingsConfig.theme = Object.assign({}, SettingsConfig.theme ?? {}, { matugenScheme: root.scheme, matugenTheme: root.mode })
     }
 
@@ -244,7 +223,7 @@ Item {
 
     readonly property bool keysReady: root.scanned && root.probed
     onKeysReadyChanged: {
-        if (root.keysReady && !root.keysTouched)
+        if (root.installMode && root.keysReady && !root.keysTouched)
             root.keys = root.conflicts.length === 0
     }
 
@@ -312,7 +291,6 @@ Item {
             'command -v Hyprland >/dev/null && echo "hypr=$(Hyprland --version 2>/dev/null | sed -n "s/^Hyprland \\([0-9][0-9.]*\\).*/\\1/p" | head -n1)"',
             '[ -f "$h/hypr/hyprland.lua" ] && echo lua=1',
             '[ -f "$h/hypr/hyprland.conf" ] && [ ! -f "$h/hypr/hyprland.lua" ] && echo conf=1',
-            'echo "free=$(df -h --output=avail "$HOME" 2>/dev/null | tail -n1 | tr -d " ")"',
             '[ -f "$h/kitty/kitty.conf" ] && echo kitty=1',
             '[ -f "$h/starship.toml" ] && echo star=1',
             'grep -qs nebula-fetch "$HOME/.bashrc" "$HOME/.zshrc" && echo greet=1',
@@ -332,7 +310,6 @@ Item {
                 root.hyprVersion = v.hypr ?? ""
                 root.hasLua = v.lua === "1"
                 root.confOnly = v.conf === "1"
-                root.freeSpace = v.free ?? ""
                 root.hasKittyConf = v.kitty === "1"
                 root.hasStarship = v.star === "1"
                 root.hasGreeter = v.greet === "1"
@@ -363,14 +340,6 @@ Item {
                 }
                 root.updReady = true
             }
-        }
-    }
-
-    Process {
-        running: root.installMode
-        command: ["du", "-sh", root.home + "/.config"]
-        stdout: StdioCollector {
-            onStreamFinished: root.configSize = text.trim().split(/\s+/)[0] ?? ""
         }
     }
 

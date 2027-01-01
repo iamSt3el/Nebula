@@ -47,7 +47,7 @@ fonts, builds two small plugins, then opens the install window. Type your passwo
 starts. While it works it asks a few questions: your wallpaper, dark or light, Nebula's shortcuts
 and its login screen. Answer them, or press **Choose for me**. You can hide the window and carry
 on; it comes back when Nebula is ready. Features, layouts and the rest are in Settings afterwards,
-and `nebula setup` opens the full setup window. To answer the questions in the
+and `nebula setup` opens the same window again to change your answers. To answer the questions in the
 terminal instead, run the script with `--no-wizard`; `-f` installs everything without asking.
 
 The installer pulls the packages, builds the plugins, sets up Python, and compiles the
@@ -112,7 +112,7 @@ The shell does its background work through one command, and you can use it too:
 
 ```bash
 nebula start                          # or stop, restart
-nebula setup                          # the setup window again
+nebula setup                          # change the wallpaper, shortcuts, login or terminal look
 nebula update                         # get the latest Nebula (check: only look)
 nebula wallpaper set ~/wallpaper/forest.png
 nebula scheme set --mode light        # or --variant vibrant

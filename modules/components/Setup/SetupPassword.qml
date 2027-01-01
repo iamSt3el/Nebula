@@ -10,6 +10,7 @@ Rectangle {
     property bool open: false
     readonly property bool checking: sudo.checking
     property string error: ""
+    property string reason: ""
 
     signal accepted(string password)
 
@@ -88,7 +89,7 @@ Rectangle {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone
-                content: "pacman needs your password to install packages. Nebula hands it to sudo for this install only and deletes it when the install ends."
+                content: root.reason
                 size: 14
                 weight: 400
                 customColor: Colors.surfaceVariantText

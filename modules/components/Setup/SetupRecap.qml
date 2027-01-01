@@ -11,6 +11,9 @@ SetupPage {
     property bool locked: false
     property bool ready: false
     property bool waiting: false
+    property bool review: false
+    property bool changed: false
+    property bool applied: false
 
     signal edit(string what)
 
@@ -23,7 +26,7 @@ SetupPage {
 
     CustomText {
         id: title
-        content: root.ready ? "This is what you get" : "That's everything"
+        content: root.review ? (root.applied ? "This is what you have" : root.changed ? "What you get" : "What you have now") : root.ready ? "This is what you get" : "That's everything"
         size: 22
         weight: 600
     }
@@ -41,7 +44,7 @@ SetupPage {
                 { what: "picture", icon: "image", text: root.pictureName },
                 { what: "shade", icon: root.setup.mode === "light" ? "light_mode" : "dark_mode", text: root.setup.mode === "light" ? "Light colours" : "Dark colours" },
                 { what: "keys", icon: "keyboard", text: !root.setup.ownConfig ? "Nebula's Hyprland config and shortcuts" : root.setup.keysActive || root.setup.keys ? "Nebula's shortcuts next to yours" : "Only your own shortcuts" },
-                { what: "login", icon: "login", text: root.setup.login ? "Nebula's login screen" : root.setup.otherDm ? root.setup.dmName + " stays your login screen" : "Your login stays as it is" },
+                { what: "login", icon: "login", text: root.setup.login || root.setup.hasLogin ? "Nebula's login screen" : root.setup.otherDm ? root.setup.dmName + " stays your login screen" : "Your login stays as it is" },
                 { what: "terminal", icon: "terminal", text: root.terminal }
             ]
 
@@ -117,7 +120,8 @@ SetupPage {
         wrapMode: Text.Wrap
         elide: Text.ElideNone
         lineHeight: 1.15
-        content: root.ready ? "All of it can be changed later in Settings. Log out and back in once, so your new groups and shell settings apply."
+        content: root.review ? (root.locked ? "" : root.setup.ownTerminal && root.setup.terminalOn ? "Your own terminal files are backed up first. Nothing changes until you press Apply." : "Nothing changes until you press Apply.")
+               : root.ready ? "All of it can be changed later in Settings. Log out and back in once, so your new groups and shell settings apply."
                : root.waiting ? "Press Finish and Nebula sets these up. It takes a few seconds."
                : root.setup.ownTerminal && root.setup.terminalOn ? "Your own terminal files are backed up first. You can hide this window, it comes back when Nebula is ready."
                : "You can hide this window. It comes back when Nebula is ready."

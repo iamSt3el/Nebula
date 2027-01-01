@@ -10,7 +10,8 @@ import qs.modules.customComponents
 Item {
     id: root
 
-    property string phase: "start"
+    property string job: "install"
+    property string phase: root.installing ? "start" : "review"
     property int at: 0
     property bool editing: false
     property bool small: false
@@ -25,14 +26,25 @@ Item {
     property int secsLeft: setup.planSecs
     property double began: 0
     property int tookSecs: 0
+    property string stage: ""
+    property double stageSince: 0
+    property bool pulled: false
+    property bool settled: false
+    property bool closing: false
+    property string heldPassword: ""
 
-    readonly property bool wantsKeyboard: root.phase === "start" && !root.browsing
+    readonly property bool installing: root.job === "install"
+    readonly property bool updating: root.job === "update"
+    readonly property bool changing: root.job === "setup"
+    readonly property bool wantsKeyboard: (root.phase === "start" && !root.browsing) || password.open
+    readonly property bool busy: root.phase === "work" || root.phase === "starting"
+    readonly property bool dirty: setup.lookChanged || setup.runGroups.length > 0
     readonly property Item hit: backdrop.covering ? root : card
     readonly property bool working: root.phase !== "start"
     readonly property bool trouble: runner.waitingForAnswer || root.phase === "failed"
     readonly property var questions: ["picture", "shade"].concat(setup.asksKeys ? ["keys"] : [], setup.asksLogin ? ["login"] : [])
-    readonly property bool answered: root.at >= root.questions.length
-    readonly property string page: root.trouble ? "trouble" : root.details ? "details" : root.answered ? "recap" : root.questions[root.at]
+    readonly property bool answered: (!root.installing && !root.editing) || root.at >= root.questions.length
+    readonly property string page: root.trouble ? "trouble" : root.details ? "details" : root.updating ? "news" : !root.installing && !(setup.probed && setup.lookReady) ? "" : root.answered ? "recap" : root.questions[root.at]
     readonly property int unanswered: Math.max(0, root.questions.length - root.at)
 
     readonly property string assets: setup.shellDir + "/assets/wallpapers"
@@ -41,6 +53,10 @@ Item {
         { name: "Train", path: root.assets + "/nebula-train.jpg" }
     ]
     readonly property string picture: setup.wallpaper !== "" ? setup.wallpaper : root.starters[0].path
+    readonly property var starterNow: root.starters.find(s => setup.fileName(s.path) === setup.fileName(root.picture)) ?? null
+    readonly property var tailSteps: root.updating ? ["restart"] : root.changing ? ["look"] : []
+    readonly property var allSteps: (root.updating && !setup.unfinished ? ["pull"] : []).concat(setup.runGroups, root.tailSteps)
+    readonly property int allSecs: root.allSteps.reduce((a, g) => a + (setup.groupSecs[g] ?? 10), 0)
     readonly property var starterTints: {
         try {
             return JSON.parse(tintFile.text())
@@ -55,10 +71,11 @@ Item {
     readonly property var steps: ({
         backup: "Backing up your config", sysupdate: "Updating your system", base: "Checking the basics", packages: "Checking packages",
         fonts: "Getting fonts", python: "Setting up Python", plugins: "Building the plugins", system: "Adding the nebula command",
-        hypr: "Adding Nebula to Hyprland", terminal: "Setting up your terminal", login: "Setting up the login screen"
+        hypr: "Adding Nebula to Hyprland", terminal: "Setting up your terminal", login: "Setting up the login screen",
+        keys: "Adding the shortcuts", pull: "Getting the new version", restart: "Restarting Nebula", look: "Setting your wallpaper and colours"
     })
     readonly property string step: {
-        const g = runner.current
+        const g = root.stage !== "" ? root.stage : runner.current
         if (g === "packages" && runner.pkgTotal > 0) {
             if (runner.pkgPlaced > 0)
                 return "Installing packages, " + runner.pkgPlaced + " of " + runner.pkgTotal
@@ -66,21 +83,39 @@ Item {
         }
         return root.steps[g] ?? "Getting started"
     }
-    readonly property string title: root.startError !== "" ? "Nebula didn't start"
+    readonly property string title: root.startError !== "" && !root.installing ? (root.updating ? "Update stopped" : "Setup stopped")
+        : root.startError !== "" ? "Nebula didn't start"
         : runner.waitingForAnswer ? "One step failed"
-        : root.phase === "failed" ? "Setup stopped"
+        : root.phase === "failed" ? (root.updating ? "Update stopped" : "Setup stopped")
+        : root.phase === "review" ? (root.updating ? "Update Nebula" : "Nebula setup")
+        : root.phase === "ready" && !root.installing ? (root.updating ? "Nebula is up to date" : "All set")
+        : root.phase === "work" && root.changing ? "Applying"
         : root.phase === "ready" ? "Nebula is ready"
         : root.phase === "starting" || root.phase === "leaving" ? "Starting Nebula"
         : runner.asking ? (root.answered || root.editing ? "Ready to finish" : "Almost ready")
         : runner.replied ? "Finishing up"
         : root.timeLeft(root.secsLeft)
-    readonly property string subtitle: root.startError !== "" ? "Everything is installed"
+    readonly property string subtitle: root.startError !== "" ? (root.updating ? "Your settings are safe" : root.changing ? "The rest stays as it was" : "Everything is installed")
         : runner.waitingForAnswer ? (runner.current === "packages" ? "Installing packages" : root.steps[runner.current] ?? "")
-        : root.phase === "failed" ? "What is already installed stays"
+        : root.phase === "failed" ? (root.installing ? "What is already installed stays" : "What is already done stays")
+        : root.phase === "review" ? root.reviewText
+        : root.phase === "ready" && root.updating ? "Done in " + root.tookText(root.tookSecs)
+        : root.phase === "ready" && root.changing ? "Your changes are in place"
         : root.phase === "ready" ? "Installed in " + root.tookText(root.tookSecs)
         : root.phase === "starting" || root.phase === "leaving" ? "Your desktop is loading"
         : runner.asking ? (root.answered || root.editing ? "Check your answers first" : root.unanswered === 1 ? "One more question" : root.unanswered + " more questions")
         : root.step
+
+    readonly property string reviewText: {
+        if (root.changing)
+            return root.dirty ? "Press Apply when you're done" : "Change what you like"
+        if (!setup.updReady)
+            return "Asking GitHub"
+        if (!setup.canUpdate)
+            return setup.behind > 0 || (setup.upd.error ?? "") !== "" || !setup.upd.repo ? (setup.upd.version ? "You have version " + setup.upd.version : "Not connected to GitHub") : "You have the latest version"
+        const time = root.allSecs < 60 ? "under a minute" : "about " + Math.round(root.allSecs / 60) + " min"
+        return (setup.unfinished ? "Takes " : setup.behind + (setup.behind === 1 ? " change, " : " changes, ")) + time
+    }
 
     signal closed
 
@@ -113,18 +148,98 @@ Item {
         root.measure()
     }
 
+    function apply() {
+        if (setup.needsPassword && !setup.passwordless)
+            password.show()
+        else
+            root.carryOut("")
+    }
+
+    function enter(stage) {
+        root.stage = stage
+        root.stageSince = Date.now()
+        root.measure()
+    }
+
+    function carryOut(pw) {
+        root.startError = ""
+        root.details = false
+        root.editing = false
+        root.phase = "work"
+        root.began = Date.now()
+        root.shown = 0
+        if (root.updating && !setup.unfinished && !root.pulled) {
+            root.heldPassword = pw
+            root.enter("pull")
+            puller.running = true
+            return
+        }
+        root.runSteps(pw)
+    }
+
+    function runSteps(pw) {
+        root.stage = ""
+        if (setup.runGroups.length === 0) {
+            root.settle()
+            return
+        }
+        runner.start(setup.runGroups, setup.runArgs(), pw)
+        root.measure()
+    }
+
+    function settle() {
+        if (root.updating) {
+            root.enter("restart")
+            restarter.running = true
+            return
+        }
+        if (!setup.lookChanged) {
+            root.complete()
+            return
+        }
+        root.enter("look")
+        setup.save()
+        placer.running = true
+    }
+
+    function complete() {
+        root.stage = ""
+        root.small = false
+        root.tookSecs = Math.round((Date.now() - root.began) / 1000)
+        root.shown = 1
+        root.phase = "ready"
+        mark.playAfter("done")
+    }
+
+    function stopWith(message) {
+        root.stage = ""
+        root.small = false
+        root.startError = message
+        root.phase = "failed"
+    }
+
+    function dismiss() {
+        root.closing = true
+        goodbye.start()
+    }
+
+    function openSettings() {
+        Quickshell.execDetached([setup.cli, "ipc", "settings", "open"])
+        root.dismiss()
+    }
+
     function measure() {
         let total = 0
         let done = 0
         let rest = 0
-        for (const g of setup.runGroups) {
+        for (const g of root.allSteps) {
             const secs = setup.groupSecs[g] ?? 10
-            const state = runner.states[g] ?? ""
+            const state = g === "pull" && root.pulled ? "done" : runner.states[g] ?? ""
             total += secs
             if (state === "done") {
                 done += secs
-            } else if (g === runner.current) {
-                const t = (Date.now() - runner.since) / 1000
+            } else if (g === (root.stage !== "" ? root.stage : runner.current)) {
+                const t = (Date.now() - (root.stage !== "" ? root.stageSince : runner.since)) / 1000
                 const byCount = g === "packages" && runner.pkgTotal > 0
                 const f = byCount ? runner.pkgShare : Math.min(0.95, 1 - Math.exp(-1.6 * t / secs)) * (g === "packages" ? 0.05 : 1)
                 done += secs * f
@@ -179,10 +294,16 @@ Item {
         if (set) {
             Colors.beginShift()
             WallpaperTheme._assign(set)
-        } else if (root.picture === root.own && !mixer.running) {
-            mixer.target = root.own
-            mixer.running = true
+        } else if (root.picture === root.own) {
+            root.mix()
         }
+    }
+
+    function mix() {
+        if (mixer.running)
+            return
+        mixer.target = root.own
+        mixer.running = true
     }
 
     function shade(mode) {
@@ -201,18 +322,32 @@ Item {
 
     onTintsChanged: if (root.chosen && root.tints) root.paint()
 
-    Keys.onEscapePressed: if (root.phase === "start" && !sudo.checking) root.closed()
+    Keys.onEscapePressed: {
+        if (root.phase === "start" && !sudo.checking)
+            root.closed()
+        else if (!root.installing && !root.busy && !password.open)
+            root.dismiss()
+    }
+
+    Component.onCompleted: Qt.callLater(() => root.settled = true)
 
     Timer {
         interval: 500
         repeat: true
-        running: runner.running && !runner.asking && !runner.waitingForAnswer
+        running: root.stage !== "" || (runner.running && !runner.asking && !runner.waitingForAnswer)
         onTriggered: root.measure()
     }
 
     SetupState {
         id: setup
-        installMode: true
+        installMode: root.installing
+        updateMode: root.updating
+        onLookReadyChanged: {
+            if (root.changing && setup.lookReady && setup.wallpaper !== "" && !root.starterNow) {
+                root.own = setup.wallpaper
+                root.mix()
+            }
+        }
     }
 
     SetupSudo {
@@ -241,6 +376,10 @@ Item {
                 root.paint()
         }
         onEnded: ok => {
+            if (ok && !root.installing) {
+                root.settle()
+                return
+            }
             root.small = false
             root.tookSecs = Math.round((Date.now() - root.began) / 1000)
             if (ok) {
@@ -297,13 +436,53 @@ Item {
 
     Process {
         id: painter
-        onExited: starter.running = true
+        stderr: StdioCollector { id: paintSaid }
+        onExited: code => {
+            if (root.installing)
+                starter.running = true
+            else if (code === 0)
+                root.complete()
+            else
+                root.stopWith(paintSaid.text.trim() !== "" ? paintSaid.text.trim() : "The wallpaper couldn't be set.")
+        }
+    }
+
+    Process {
+        id: puller
+
+        command: [setup.cli, "update", "pull"]
+        stderr: StdioCollector { id: pullSaid }
+        onExited: code => {
+            const pw = root.heldPassword
+            root.heldPassword = ""
+            if (code !== 0) {
+                root.stopWith(pullSaid.text.trim() !== "" ? pullSaid.text.trim() : "Could not get the new version.")
+                return
+            }
+            root.pulled = true
+            root.runSteps(pw)
+        }
+    }
+
+    Process {
+        id: restarter
+
+        command: [setup.cli, "restart"]
+        environment: ({ NEBULA_SETUP_MODE: null })
+        stderr: StdioCollector { id: restartSaid }
+        onExited: code => {
+            if (code === 0)
+                root.complete()
+            else
+                root.stopWith(restartSaid.text.trim() !== "" ? restartSaid.text.trim() : "Nebula is updated but didn't restart.")
+        }
     }
 
     Process {
         id: starter
 
         command: [setup.cli, "start"]
+        environment: ({ NEBULA_SETUP_MODE: null })
         stderr: StdioCollector { id: startSaid }
         onExited: code => {
             if (code === 0) {
@@ -349,7 +528,7 @@ Item {
 
         anchors.fill: parent
         picture: root.chosen ? root.picture : ""
-        shown: !root.small && root.phase !== "leaving"
+        shown: !root.small && !root.closing && root.phase !== "leaving" && (root.installing || root.phase !== "ready")
     }
 
     RectangularShadow {
@@ -364,25 +543,26 @@ Item {
     Rectangle {
         id: card
 
+        readonly property int rise: root.installing ? 24 : 80
         readonly property int wantW: root.small ? 276 : root.working ? 640 : 520
         readonly property int wantH: Math.min(root.height - 32, root.small ? 76 : root.working ? 640 : 448)
 
         x: root.small ? root.width - card.wantW - 24 : Math.round((root.width - card.wantW) / 2)
-        y: root.small ? root.height - card.wantH - 24 : Math.round((root.height - card.wantH) / 2)
+        y: root.small ? root.height - card.wantH - card.rise : Math.round((root.height - card.wantH) / 2)
         width: card.wantW
         height: card.wantH
         radius: root.small ? 38 : 44
         color: Colors.surfaceContainer
-        opacity: root.phase === "leaving" ? 0 : 1
+        opacity: root.phase === "leaving" || root.closing || !root.settled ? 0 : 1
         clip: true
 
         Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
         Behavior on opacity { NumberAnimation { duration: M3Motion.scaled(260) } }
-        Behavior on x { enabled: root.working; SpatialAnim { speed: "move" } }
-        Behavior on y { enabled: root.working; SpatialAnim { speed: "move" } }
-        Behavior on width { enabled: root.working; SpatialAnim { speed: "move" } }
-        Behavior on height { enabled: root.working; SpatialAnim { speed: "move" } }
-        Behavior on radius { enabled: root.working; SpatialAnim { speed: "move" } }
+        Behavior on x { enabled: root.working && root.settled; SpatialAnim { speed: "move" } }
+        Behavior on y { enabled: root.working && root.settled; SpatialAnim { speed: "move" } }
+        Behavior on width { enabled: root.working && root.settled; SpatialAnim { speed: "move" } }
+        Behavior on height { enabled: root.working && root.settled; SpatialAnim { speed: "move" } }
+        Behavior on radius { enabled: root.working && root.settled; SpatialAnim { speed: "move" } }
 
         Item {
             id: hello
@@ -628,18 +808,23 @@ Item {
                     trackWidth: 8
                     waveAmplitude: 3
                     wavelength: 24
+                    opacity: root.phase === "review" ? 0 : 1
                     value: root.shown
                     highlightColor: root.trouble ? Colors.error : Colors.primary
+
+                    Behavior on opacity { NumberAnimation { duration: M3Motion.scaled(200) } }
                 }
 
                 NebulaLogo {
                     id: mark
 
                     anchors.centerIn: parent
-                    width: 46
-                    height: 46
+                    width: root.phase === "review" ? 84 : 46
+                    height: width
                     tonal: true
-                    working: (runner.running && !runner.asking && !runner.waitingForAnswer) || root.phase === "starting"
+                    working: root.stage !== "" || (runner.running && !runner.asking && !runner.waitingForAnswer) || root.phase === "starting"
+
+                    Behavior on width { enabled: root.settled; SpatialAnim { speed: "move" } }
                 }
             }
 
@@ -682,6 +867,7 @@ Item {
                 spacing: 4
 
                 M3IconButton {
+                    visible: runner.started
                     width: 44
                     height: 44
                     color: root.details ? Colors.secondaryContainer : "transparent"
@@ -692,7 +878,7 @@ Item {
                 }
 
                 M3IconButton {
-                    visible: root.phase === "work" && !root.trouble
+                    visible: root.phase === "work" && !root.trouble && !root.changing
                     width: 44
                     height: 44
                     color: "transparent"
@@ -700,6 +886,17 @@ Item {
                     iconSize: 22
                     tip: "Hide this window"
                     onClicked: root.small = true
+                }
+
+                M3IconButton {
+                    visible: !root.installing && !root.busy
+                    width: 44
+                    height: 44
+                    color: "transparent"
+                    icon: "close"
+                    iconSize: 22
+                    tip: "Close"
+                    onClicked: root.dismiss()
                 }
             }
 
@@ -729,8 +926,8 @@ Item {
                         anchors.fill: parent
                         shown: root.working && root.page === "picture"
                         starters: root.starters
-                        own: root.own !== "" ? root.own : setup.wallpaper !== "" && !root.starters.some(s => s.path === setup.wallpaper) ? setup.wallpaper : ""
-                        chosen: root.chosen || setup.startWallpaper !== "" ? setup.wallpaper : ""
+                        own: root.own !== "" ? root.own : setup.wallpaper !== "" && !root.starterNow ? setup.wallpaper : ""
+                        chosen: !root.chosen && setup.startWallpaper === "" ? "" : root.starterNow?.path ?? setup.wallpaper
                         onPicked: path => root.pick(path, true)
                         onBrowse: {
                             root.browsing = true
@@ -773,14 +970,21 @@ Item {
                         shown: root.page === "recap"
                         setup: setup
                         asked: root.questions
-                        pictureName: {
-                            const s = root.starters.find(w => w.path === root.picture)
-                            return s ? "The " + s.name + " wallpaper" : setup.fileName(root.picture)
-                        }
-                        locked: runner.replied || root.phase !== "work"
-                        ready: root.phase !== "work"
+                        pictureName: root.starterNow ? "The " + root.starterNow.name + " wallpaper" : setup.fileName(root.picture)
+                        review: !root.installing
+                        changed: root.dirty
+                        applied: root.phase === "ready"
+                        locked: root.installing ? runner.replied || root.phase !== "work" : root.phase !== "review"
+                        ready: root.installing && root.phase !== "work"
                         waiting: runner.asking
                         onEdit: what => root.edit(what)
+                    }
+
+                    SetupNews {
+                        anchors.fill: parent
+                        shown: root.page === "news"
+                        setup: setup
+                        finished: root.phase === "ready"
                     }
 
                     SetupTrouble {
@@ -789,13 +993,14 @@ Item {
                         runner: runner
                         home: setup.home
                         canRetry: runner.waitingForAnswer
-                        headline: root.startError !== "" ? "Starting it didn't work"
-                                : runner.waitingForAnswer ? "This command failed" : "The installer stopped"
+                        headline: root.startError !== "" ? (root.installing ? "Starting it didn't work" : "This didn't work")
+                                : runner.waitingForAnswer ? "This command failed" : root.installing ? "The installer stopped" : "It stopped early"
                         reason: root.startError !== "" ? root.startError : runner.waitingForAnswer ? runner.failedCommand : runner.fatal
-                        advice: root.startError !== "" ? "Run nebula start in a terminal to see what it says."
+                        advice: root.startError !== "" ? (root.installing ? "Run nebula start in a terminal to see what it says." : "Check the message above, then try again.")
                               : runner.waitingForAnswer ? "Often it's the network. Try again, or skip it and carry on."
-                              : "Run the install command again to carry on. It skips what is already there."
-                        onClosing: root.closed()
+                              : root.installing ? "Run the install command again to carry on. It skips what is already there."
+                              : "Open this window again to carry on. It only does what is left."
+                        onClosing: root.installing ? root.closed() : root.dismiss()
                     }
 
                     SetupPage {
@@ -854,13 +1059,65 @@ Item {
                 CustomText {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: content !== ""
-                    content: root.trouble || root.details ? ""
+                    content: root.trouble || root.details || !root.installing ? ""
                            : !root.answered ? (root.editing ? "" : "Question " + (root.at + 1) + " of " + root.questions.length)
                            : runner.warnings.length > 0 && root.phase === "ready"
                              ? (runner.warnings.length === 1 ? "One thing to look at in the details" : runner.warnings.length + " things to look at in the details") : ""
                     size: 15
                     weight: 400
                     customColor: root.answered ? Colors.tertiary : Colors.surfaceVariantText
+                }
+
+                M3Button {
+                    anchors {
+                        left: parent.left
+                        leftMargin: -12
+                        verticalCenter: parent.verticalCenter
+                    }
+                    visible: root.editing && !root.trouble && !root.details
+                    variant: "text"
+                    icon: "arrow_back"
+                    label: "Back"
+                    onClicked: {
+                        root.editing = false
+                        root.at = root.questions.length
+                    }
+                }
+
+                M3Button {
+                    anchors {
+                        left: parent.left
+                        leftMargin: -12
+                        verticalCenter: parent.verticalCenter
+                    }
+                    visible: root.changing && root.page === "recap" && !root.busy
+                    variant: "text"
+                    icon: "tune"
+                    label: "More in Settings"
+                    onClicked: root.openSettings()
+                }
+
+                M3Button {
+                    anchors {
+                        right: parent.right
+                        verticalCenter: parent.verticalCenter
+                    }
+                    visible: root.phase === "review" && !root.editing && !root.details && !(root.updating && setup.updReady && !setup.canUpdate)
+                    size: "medium"
+                    label: root.updating ? "Update" : "Apply"
+                    enabledButton: root.updating ? setup.ready : root.page === "recap" && root.dirty
+                    onClicked: root.apply()
+                }
+
+                M3Button {
+                    anchors {
+                        right: parent.right
+                        verticalCenter: parent.verticalCenter
+                    }
+                    visible: !root.installing && !root.details && (root.phase === "ready" || (root.updating && root.phase === "review" && setup.updReady && !setup.canUpdate))
+                    size: "medium"
+                    label: root.phase === "ready" ? "Done" : "Close"
+                    onClicked: root.dismiss()
                 }
 
                 M3Button {
@@ -890,12 +1147,22 @@ Item {
                         right: parent.right
                         verticalCenter: parent.verticalCenter
                     }
-                    visible: root.phase === "ready" || root.startError !== ""
+                    visible: (root.installing && root.phase === "ready") || root.startError !== ""
                     size: "medium"
                     label: root.startError !== "" ? "Try again" : "Start Nebula"
-                    onClicked: root.launch()
+                    onClicked: root.installing ? root.launch() : root.apply()
                 }
             }
+        }
+
+        SetupPassword {
+            id: password
+
+            anchors.fill: parent
+            radius: card.radius
+            reason: root.updating ? "Nebula needs it to install what changed. It's used for this update only and deleted afterwards."
+                                  : "Nebula needs it to set up the login screen. It's used once and deleted afterwards."
+            onAccepted: pw => root.carryOut(pw)
         }
     }
 }

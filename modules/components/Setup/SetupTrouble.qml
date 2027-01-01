@@ -55,6 +55,7 @@ SetupPage {
             bottom: tip.top
             bottomMargin: 14
         }
+        visible: root.lastLines.length > 0
         radius: 16
         color: Colors.surfaceContainerLowest
         clip: true
