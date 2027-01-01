@@ -1,5 +1,4 @@
 import Quickshell
-import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import qs.modules.utils
@@ -9,9 +8,8 @@ Rectangle {
     id: root
 
     property bool open: false
-    property bool checking: false
+    readonly property bool checking: sudo.checking
     property string error: ""
-    property string _pending: ""
 
     signal accepted(string password)
 
@@ -26,9 +24,7 @@ Rectangle {
         if (root.checking || field.text === "")
             return
         root.error = ""
-        root.checking = true
-        root._pending = field.text
-        check.running = true
+        sudo.check(field.text)
     }
 
     color: Qt.alpha(Colors.scrim, root.open ? 0.55 : 0)
@@ -192,35 +188,15 @@ Rectangle {
         }
     }
 
-    Process {
-        id: check
-
-        command: ["sudo", "-k", "-S", "-p", "", "true"]
-        stdinEnabled: true
-
-        onStarted: {
-            check.write(root._pending + "\n")
-            check.stdinEnabled = false
+    SetupSudo {
+        id: sudo
+        onAccepted: pw => {
+            root.open = false
+            field.text = ""
+            root.accepted(pw)
         }
-
-        stderr: StdioCollector {
-            id: checkErr
-        }
-
-        onExited: code => {
-            root.checking = false
-            const pw = root._pending
-            root._pending = ""
-            if (code === 0) {
-                root.open = false
-                field.text = ""
-                root.accepted(pw)
-                return
-            }
-            const msg = checkErr.text.trim()
-            root.error = msg.indexOf("not in the sudoers") >= 0 || msg.indexOf("not allowed") >= 0
-                ? "This user can't use sudo, so Nebula can't install packages."
-                : "That password didn't work. Try again."
+        onRefused: message => {
+            root.error = message
             field.text = ""
             field.forceActiveFocus()
         }

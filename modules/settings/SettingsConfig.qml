@@ -53,13 +53,31 @@ Singleton {
         if (!root.greeterMode) {
             root.freshInstall = true
             settingsAdapter.features = Features.freshDefaults()
-            settingsAdapter.general = Features.freshGeneral(settingsAdapter.general)
+            const first = root.firstLayout()
+            settingsAdapter.general = Object.assign(Features.freshGeneral(settingsAdapter.general), first.general ?? {})
+            if (first.bar)
+                settingsAdapter.bar = first.bar
             settingsAdapter.hypr = Object.assign({}, settingsAdapter.hypr ?? {}, { targets: {
                 displays: { mode: "off", file: "" }, windows: { mode: "off", file: "" },
                 input: { mode: "off", file: "" }, binds: { mode: "off", file: "" } } })
         }
         root.settingsReady = true
         writeTimer.restart()
+    }
+
+    function firstLayout() {
+        try {
+            return JSON.parse(layoutFile.text()).sections.bar ?? {}
+        } catch (e) {
+            return {}
+        }
+    }
+
+    FileView {
+        id: layoutFile
+        path: Quickshell.shellDir + "/assets/layouts/bottom.json"
+        preload: false
+        blockLoading: true
     }
 
     Process {

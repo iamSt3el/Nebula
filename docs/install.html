@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Install · Nebula</title>
-<meta name="description" content="How to install the Nebula desktop shell on Arch Linux: one command, then a setup window where you choose what goes in.">
+<meta name="description" content="How to install the Nebula desktop shell on Arch Linux: one command, one password, and a few questions while it works.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,18 +27,18 @@
 <main>
 <p class="crumb">Getting started</p>
 <h1>Install</h1>
-<p class="lede">Nebula runs on Arch Linux with Hyprland. One command gets the basics in place, then a setup window asks what you want and installs it while you watch.</p>
+<p class="lede">Nebula runs on Arch Linux with Hyprland. One command gets the basics in place, then a window installs the rest and asks you a few questions while it works.</p>
 
 <h2 id="one-command">One command</h2>
 <p>Run this from a terminal inside Hyprland:</p>
 <pre class="code"><code>bash &lt;(curl -fsSL https://raw.githubusercontent.com/iamSt3el/Nebula/master/install.sh)</code></pre>
-<p>The script updates your system, installs Quickshell and the fonts, builds two small plugins, then opens the setup window. Nothing else changes until you press Install there.</p>
+<p>The script updates your system, installs Quickshell and the fonts, builds two small plugins, then opens the install window. Nothing else changes until you press Install there.</p>
 
-<h2 id="setup-window">The setup window</h2>
-<p>The window shows everything on one page, with the plan on the right. As you change a choice, the plan and its time estimate update.</p>
-<div class="table"><table><thead><tr><th>Card</th><th>What you choose</th></tr></thead><tbody><tr><td>System</td><td>Whether to back up <code>~/.config</code> first and whether to update the system. It also shows your Hyprland version and free space.</td></tr><tr><td>Look</td><td>Your wallpaper, light or dark, and how strong the colours are: Calm, Balanced or Vivid.</td></tr><tr><td>Hyprland</td><td>Keep your own <code>hyprland.lua</code> or start from Nebula's. If you keep yours, you also choose whether to add Nebula's shortcuts. Any that clash with yours are listed first.</td></tr><tr><td>Terminal</td><td>The kitty theme and font, the Starship prompt, and a fastfetch greeting in your palette. Existing files are backed up.</td></tr><tr><td>Features</td><td>Which optional parts are on, such as clipboard history, the phone panel, weather, headlines or sound effects. You can change these later in Settings.</td></tr></tbody></table></div>
-<p>Press <b>Install</b> and it asks for your password once, before the packages. Each step ticks off as it finishes. If one fails, you can retry it, skip it or stop, and <b>Details</b> shows the full log.</p>
-<p>Open the same window later with <code>nebula setup</code> to change the look, the features or the terminal setup.</p>
+<h2 id="setup-window">The install window</h2>
+<p>Type your password and press <b>Install</b>. It starts straight away, shows how long is left, and asks these questions in the meantime. Press <b>Choose for me</b> to skip the rest.</p>
+<div class="table"><table><thead><tr><th>Question</th><th>What it does</th></tr></thead><tbody><tr><td>Which wallpaper?</td><td>One of the two that come with Nebula, or your own. The window takes its colours right away.</td></tr><tr><td>Dark or light?</td><td>Shown with the real colours from your wallpaper.</td></tr><tr><td>Add Nebula's shortcuts?</td><td>Only asked if you have your own <code>hyprland.lua</code>. It marks the keys you already use.</td></tr><tr><td>Use Nebula's login screen?</td><td>It replaces your current login screen from the next start. If you have one, keeping it is the default.</td></tr><tr><td>Terminal look</td><td>On the last page: the kitty theme, the Starship prompt and a fastfetch greeting. Any you already have set up are left alone unless you turn this on, and then they are backed up first.</td></tr></tbody></table></div>
+<p>You can hide the window while it works; it shrinks to a small timer in the corner and comes back when Nebula is ready or needs you. If a step fails, you can try it again, skip it or stop, and the terminal button shows the full log.</p>
+<p>Nothing is final. Change any answer on the last page, or later in Settings. <code>nebula setup</code> opens the full setup window with the look, the features and the terminal setup.</p>
 
 <h2 id="flags">Flags</h2>
 <div class="table"><table><thead><tr><th>Flag</th><th>Effect</th></tr></thead><tbody><tr><td><code>--no-wizard</code></td><td>Ask the questions in the terminal instead of opening the window.</td></tr><tr><td><code>-f</code>, <code>--force</code></td><td>Install everything without asking.</td></tr><tr><td><code>-s</code>, <code>--skip-sysupdate</code></td><td>Skip <code>pacman -Syu</code>.</td></tr></tbody></table></div>
@@ -65,7 +65,7 @@ nebula uninstall --purge   # also delete settings, history and the code</code></
 
 <div class="pager"><span></span><a class="next" href="updating.html"><span>Next</span>Updating</a></div>
 </main>
-<nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#one-command">One command</a></li><li><a href="#setup-window">The setup window</a></li><li><a href="#flags">Flags</a></li><li><a href="#what-it-does">What it does</a></li><li><a href="#after">When it finishes</a></li><li><a href="#remove">Removing it</a></li></ul></nav>
+<nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#one-command">One command</a></li><li><a href="#setup-window">The install window</a></li><li><a href="#flags">Flags</a></li><li><a href="#what-it-does">What it does</a></li><li><a href="#after">When it finishes</a></li><li><a href="#remove">Removing it</a></li></ul></nav>
 </div>
 <footer>
 <div class="wrap">

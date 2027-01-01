@@ -39,6 +39,7 @@ Item {
     property bool hasGreeter: false
     property string currentDm: ""
     property bool hasLogin: false
+    property bool passwordless: false
 
     readonly property bool otherDm: root.currentDm !== "" && root.currentDm !== "greetd"
     readonly property string dmName: ({ sddm: "SDDM", gdm: "GDM", lightdm: "LightDM", ly: "Ly", lxdm: "LXDM" })[root.currentDm] ?? root.currentDm
@@ -167,6 +168,52 @@ Item {
         return out
     }
 
+    readonly property var groupSecs: ({ sysupdate: 120, base: 5, packages: 175, fonts: 20, python: 30, plugins: 60, system: 15, hypr: 2, terminal: 2, login: 20 })
+    readonly property var lateGroups: ["hypr", "terminal", "login"]
+    readonly property var firstGroups: root.runGroups.filter(g => root.lateGroups.indexOf(g) < 0)
+    readonly property bool asksKeys: root.ownConfig && !root.keysActive
+    readonly property bool asksLogin: !root.hasLogin
+    readonly property bool ownTerminal: root.hasKittyConf || root.hasStarship || root.hasGreeter
+    readonly property bool terminalOn: root.kitty || root.starship || root.greeter
+
+    function setTerminal(on) {
+        root.kitty = on
+        root.starship = on
+        root.greeter = on
+    }
+
+    function answers() {
+        return ["steps=" + root.runGroups.filter(g => root.lateGroups.indexOf(g) >= 0).join(","),
+                "hypr=" + (root.ownConfig ? "keep" : "starter"),
+                "keys=" + (root.keys ? 1 : 0),
+                "kitty=" + (root.kitty ? 1 : 0),
+                "starship=" + (root.starship ? 1 : 0),
+                "greeter=" + (root.greeter ? 1 : 0)].join(" ")
+    }
+
+    function save() {
+        const plain = {}
+        const keyed = {}
+        for (const f of root.featureList) {
+            const on = !!root.feats[f.id]
+            if (f.key) {
+                keyed[f.key[0]] = keyed[f.key[0]] ?? {}
+                keyed[f.key[0]][f.key[1]] = on
+            } else {
+                plain[f.id] = on
+            }
+        }
+        const saved = SettingsConfig.features ?? {}
+        if (root.installMode)
+            for (const id of root.hiddenFeatures)
+                if (saved[id] === undefined && Features.byId[id])
+                    plain[id] = Features.byId[id].fresh
+        SettingsConfig.features = Object.assign({}, saved, plain)
+        for (const section in keyed)
+            SettingsConfig[section] = Object.assign({}, SettingsConfig[section] ?? {}, keyed[section])
+        SettingsConfig.theme = Object.assign({}, SettingsConfig.theme ?? {}, { matugenScheme: root.scheme, matugenTheme: root.mode })
+    }
+
     readonly property int planSecs: root.plan.reduce((a, r) => a + r.secs, 0)
 
     function runArgs() {
@@ -207,11 +254,9 @@ Item {
         if (!root.hasLua)
             root.hyprChoice = "starter"
         root.login = root.installMode && !root.otherDm
-        if (!root.installMode) {
-            root.kitty = false
-            root.starship = false
-            root.greeter = false
-        }
+        root.kitty = root.installMode && !root.hasKittyConf
+        root.starship = root.installMode && !root.hasStarship
+        root.greeter = root.installMode && !root.hasGreeter
     }
 
     function initLook(text) {
@@ -273,6 +318,7 @@ Item {
             'grep -qs nebula-fetch "$HOME/.bashrc" "$HOME/.zshrc" && echo greet=1',
             'dm=/etc/systemd/system/display-manager.service; [ -e "$dm" ] && echo "dm=$(basename "$(readlink -f "$dm")" .service)"',
             'grep -qs nebula-sway /etc/greetd/config.toml && echo login=1',
+            'sudo -k -n true 2>/dev/null && echo nopw=1',
             '"$1" hypr status "$h/hypr/nebula/keybinds.lua" 2>/dev/null | grep -q \'"required": true\' && echo keys=1',
             'exit 0'].join("\n"), "sh", root.cli]
         stdout: StdioCollector {
@@ -293,6 +339,7 @@ Item {
                 root.currentDm = v.dm ?? ""
                 root.hasLogin = v.login === "1"
                 root.keysActive = v.keys === "1"
+                root.passwordless = v.nopw === "1"
                 root.probed = true
             }
         }

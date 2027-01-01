@@ -13,6 +13,7 @@ ShellRoot {
     id: shellRoot
 
     property var chosenScreen: null
+    readonly property bool installing: Quickshell.env("NEBULA_SETUP_MODE") === "install"
 
     function pickScreen() {
         if (shellRoot.chosenScreen)
@@ -34,26 +35,60 @@ ShellRoot {
         shellRoot.pickScreen()
     }
 
-    PanelWindow {
-        id: panel
+    LazyLoader {
+        active: shellRoot.installing
 
-        screen: shellRoot.chosenScreen ?? Quickshell.screens[0]
-        implicitWidth: 1120
-        implicitHeight: 720
-        color: "transparent"
-        exclusionMode: ExclusionMode.Ignore
+        PanelWindow {
+            id: stage
 
-        WlrLayershell.namespace: "nebula-setup"
-        WlrLayershell.layer: WlrLayer.Top
-        WlrLayershell.keyboardFocus: content.wantsKeyboard ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+            screen: shellRoot.chosenScreen ?? Quickshell.screens[0]
+            anchors {
+                left: true
+                right: true
+                top: true
+                bottom: true
+            }
+            color: "transparent"
+            exclusionMode: ExclusionMode.Ignore
+            mask: Region { item: install.hit }
 
-        SetupContent {
-            id: content
+            WlrLayershell.namespace: "nebula-setup"
+            WlrLayershell.layer: install.browsing ? WlrLayer.Bottom : WlrLayer.Top
+            WlrLayershell.keyboardFocus: install.wantsKeyboard ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
 
-            anchors.fill: parent
-            installMode: Quickshell.env("NEBULA_SETUP_MODE") === "install"
-            updateMode: Quickshell.env("NEBULA_SETUP_MODE") === "update"
-            onClosed: Qt.quit()
+            SetupInstall {
+                id: install
+
+                anchors.fill: parent
+                focus: true
+                onClosed: Qt.quit()
+            }
+        }
+    }
+
+    LazyLoader {
+        active: !shellRoot.installing
+
+        PanelWindow {
+            id: panel
+
+            screen: shellRoot.chosenScreen ?? Quickshell.screens[0]
+            implicitWidth: 1120
+            implicitHeight: 720
+            color: "transparent"
+            exclusionMode: ExclusionMode.Ignore
+
+            WlrLayershell.namespace: "nebula-setup"
+            WlrLayershell.layer: WlrLayer.Top
+            WlrLayershell.keyboardFocus: content.wantsKeyboard ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+
+            SetupContent {
+                id: content
+
+                anchors.fill: parent
+                updateMode: Quickshell.env("NEBULA_SETUP_MODE") === "update"
+                onClosed: Qt.quit()
+            }
         }
     }
 }

@@ -43,11 +43,11 @@ bash <(curl -fsSL https://raw.githubusercontent.com/iamSt3el/Nebula/master/insta
 ```
 
 Run it from a terminal inside Hyprland. It updates your system, installs Quickshell and the
-fonts, builds two small plugins, then opens a setup window where you pick everything else: whether to back up `~/.config`, keep
-your own Hyprland config or start from the starter one, Nebula's shortcuts, the kitty theme,
-Starship and the greeter, your wallpaper and colours, and which features are on. Press
-Install and the window shows each step as it runs. It asks for your password once, before
-the packages. Open the same window later with `nebula setup`. To answer the questions in the
+fonts, builds two small plugins, then opens the install window. Type your password once and it
+starts. While it works it asks a few questions: your wallpaper, dark or light, Nebula's shortcuts
+and its login screen. Answer them, or press **Choose for me**. You can hide the window and carry
+on; it comes back when Nebula is ready. Features, layouts and the rest are in Settings afterwards,
+and `nebula setup` opens the full setup window. To answer the questions in the
 terminal instead, run the script with `--no-wizard`; `-f` installs everything without asking.
 
 The installer pulls the packages, builds the plugins, sets up Python, and compiles the
@@ -55,7 +55,7 @@ The installer pulls the packages, builds the plugins, sets up Python, and compil
 `~/.config/hypr/nebula/` with what the shell needs (its shortcuts, layer rules, environment
 and `nebula start`) and one `require` line per file in your `hyprland.lua`. If you have
 your own `hyprland.lua`, nothing else is touched. Nebula's shortcuts are added only if you
-switch them on in the setup window, which lists any that clash with yours; you can also
+say yes to them in the install window, which tells you how many clash with yours; you can also
 require `~/.config/hypr/nebula/keybinds.lua` yourself later.
 Without one, it copies a starter config
 (`hyprland.lua` plus `lua/` with monitors, settings, animations, rules and keybinds),

@@ -13,6 +13,15 @@ Item {
     property int failedCode: 0
     property string fatal: ""
     property bool finished: false
+    property bool asking: false
+    property bool replied: false
+    property double since: 0
+    property int pkgTotal: 0
+    property int pkgGot: 0
+    property int pkgPlaced: 0
+    property int pkgRuns: 0
+    property real pkgShare: 0
+    readonly property string current: root._current
     property bool started: false
     property int exitCode: -1
     readonly property bool running: proc.running
@@ -25,6 +34,35 @@ Item {
 
     signal ended(bool ok)
 
+    function reply(text) {
+        if (!proc.running)
+            return
+        root.asking = false
+        root.replied = true
+        proc.write(text + "\n")
+    }
+
+    function _packageLine(text) {
+        const total = /^Packages \((\d+)\)/.exec(text)
+        if (total) {
+            root.pkgTotal = parseInt(total[1])
+            root.pkgGot = 0
+            root.pkgPlaced = 0
+            root.pkgRuns += 1
+            return
+        }
+        if (root.pkgTotal === 0)
+            return
+        if (/ downloading\.\.\.$/.test(text))
+            root.pkgGot = Math.min(root.pkgTotal, root.pkgGot + 1)
+        else if (/^(installing|upgrading|reinstalling|downgrading) \S+\.\.\.$/.test(text))
+            root.pkgPlaced = Math.min(root.pkgTotal, root.pkgPlaced + 1)
+        else
+            return
+        const part = root.pkgPlaced > 0 ? 0.6 + 0.4 * root.pkgPlaced / root.pkgTotal : 0.6 * root.pkgGot / root.pkgTotal
+        root.pkgShare = Math.max(root.pkgShare, root.pkgRuns === 1 ? 0.85 * part : 0.85 + 0.1 * part)
+    }
+
     function start(groups, args, password) {
         root.states = ({})
         root.warnings = []
@@ -32,6 +70,14 @@ Item {
         root.fatal = ""
         root.finished = false
         root.exitCode = -1
+        root.asking = false
+        root.replied = false
+        root.since = Date.now()
+        root.pkgTotal = 0
+        root.pkgGot = 0
+        root.pkgPlaced = 0
+        root.pkgRuns = 0
+        root.pkgShare = 0
         root._current = ""
         root.log.clear()
         root._password = password
@@ -83,6 +129,7 @@ Item {
 
     function _line(text) {
         if (!text.startsWith("@@")) {
+            root._packageLine(text)
             if (text.trim() !== "")
                 root._append(text.replace(/\x1b\[[0-9;]*[A-Za-z]/g, ""), text.indexOf("✓") >= 0 ? "ok" : "out")
             return
@@ -93,12 +140,18 @@ Item {
         if (tag === "group") {
             root._setState(root._current, "done")
             root._current = rest
+            root.since = Date.now()
+            root.pkgTotal = 0
             root._setState(rest, "running")
         } else if (tag === "fail") {
             const sp2 = rest.indexOf(" ")
             root.failedCode = parseInt(rest.slice(0, sp2)) || 1
             root.failedCommand = rest.slice(sp2 + 1)
             root._setState(root._current, "failed")
+        } else if (tag === "answers") {
+            root._setState(root._current, "done")
+            root._current = ""
+            root.asking = true
         } else if (tag === "warn") {
             root.warnings = root.warnings.concat([rest])
         } else if (tag === "die") {
@@ -114,7 +167,7 @@ Item {
         id: proc
 
         stdinEnabled: true
-        environment: ({ NEBULA_INSTALL_DIR: Quickshell.shellDir })
+        environment: ({ NEBULA_INSTALL_DIR: Quickshell.shellDir, LC_ALL: "C.UTF-8" })
 
         onStarted: {
             proc.write(root._password + "\n")
@@ -132,6 +185,7 @@ Item {
         onExited: code => {
             root.exitCode = code
             root.failedCommand = ""
+            root.asking = false
             if (!root.finished) {
                 root._setState(root._current, "failed")
                 if (root.fatal === "")

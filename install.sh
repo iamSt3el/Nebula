@@ -60,6 +60,7 @@ UPDATE=false
 W_STEPS=""
 W_HYPR=keep
 W_KEYS=0
+W_LATER=false
 T_KITTY=true
 T_STAR=true
 T_GREET=true
@@ -75,6 +76,7 @@ while [[ $# -gt 0 ]]; do
     --steps)              W_STEPS=",$2,"; shift ;;
     --hypr)               W_HYPR="$2"; shift ;;
     --keys)               W_KEYS="$2"; shift ;;
+    --later)              W_LATER=true ;;
     --kitty)              [[ $2 == 1 ]] && T_KITTY=true || T_KITTY=false; shift ;;
     --starship)           [[ $2 == 1 ]] && T_STAR=true || T_STAR=false; shift ;;
     --greeter)            [[ $2 == 1 ]] && T_GREET=true || T_GREET=false; shift ;;
@@ -121,7 +123,7 @@ if $WIZARD_RUN; then
     mkdir -p "$W_TMP/bin"
     printf '%s\n' "$W_PW" > "$W_TMP/pw"
     printf '#!/bin/sh\ncat "%s"\n' "$W_TMP/pw" > "$W_TMP/askpass"
-    printf '#!/bin/sh\nexec /usr/bin/sudo -A "$@"\n' > "$W_TMP/bin/sudo"
+    printf '#!/bin/sh\n[ "$1" = pacman ] && set -- stdbuf -oL "$@"\nexec /usr/bin/sudo -A "$@"\n' > "$W_TMP/bin/sudo"
     chmod 700 "$W_TMP/askpass" "$W_TMP/bin/sudo"
     export SUDO_ASKPASS="$W_TMP/askpass"
     export PATH="$W_TMP/bin:$PATH"
@@ -515,7 +517,7 @@ fi
 if [[ $MODE == boot ]]; then
   has qs || die "Quickshell did not install. Run again with --no-wizard to see each step in the terminal."
   echo ""
-  info "Opening the setup window. Choose what to install there."
+  info "Opening the setup window. It asks for your password and does the rest."
   info "If it doesn't open, run: bash install.sh --no-wizard"
   BOOT_LOG="$(mktemp -t nebula-setup.XXXXXX.log)"
   if QML_IMPORT_PATH="$HOME/.local/lib/qt6/qml:${QML_IMPORT_PATH:-}" NEBULA_SETUP_MODE=install NEBULA_INSTALL_DIR="$INSTALL_DIR" qs -n -p "$INSTALL_DIR/setup.qml" >"$BOOT_LOG" 2>&1; then
@@ -617,7 +619,7 @@ step "Wallpaper directory"
 WALLPAPER_DIR="$HOME/wallpaper"
 [[ -d "$WALLPAPER_DIR" ]] || { mkdir -p "$WALLPAPER_DIR"; ok "Created $WALLPAPER_DIR"; }
 if [[ -z "$(ls -A "$WALLPAPER_DIR" 2>/dev/null)" ]]; then
-  cp "$INSTALL_DIR/assets/wallpapers/nebula-default.jpg" "$WALLPAPER_DIR/" && ok "Added a starter wallpaper"
+  cp "$INSTALL_DIR/assets/wallpapers/"*.jpg "$WALLPAPER_DIR/" && ok "Added the starter wallpapers"
 fi
 ok "Wallpapers → $WALLPAPER_DIR"
 
@@ -699,6 +701,21 @@ else
 fi
 ok "Templates in $MATUGEN_DIR/templates"
 
+fi
+
+if $W_LATER; then
+  echo "@@answers"
+  IFS= read -r -u 3 W_ANSWERS || die "The setup window closed before the last steps."
+  for pair in $W_ANSWERS; do
+    case ${pair%%=*} in
+      steps)    W_STEPS="$W_STEPS${pair#*=}," ;;
+      hypr)     W_HYPR="${pair#*=}" ;;
+      keys)     W_KEYS="${pair#*=}" ;;
+      kitty)    [[ ${pair#*=} == 1 ]] && T_KITTY=true || T_KITTY=false ;;
+      starship) [[ ${pair#*=} == 1 ]] && T_STAR=true || T_STAR=false ;;
+      greeter)  [[ ${pair#*=} == 1 ]] && T_GREET=true || T_GREET=false ;;
+    esac
+  done
 fi
 
 # ── Hyprland config ───────────────────────────────────────────────────────────

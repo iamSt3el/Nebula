@@ -77,29 +77,6 @@ Rectangle {
         runner.start(setup.runGroups, setup.runArgs(), pw)
     }
 
-    function saveSettings() {
-        const plain = {}
-        const keyed = {}
-        for (const f of setup.featureList) {
-            const on = !!setup.feats[f.id]
-            if (f.key) {
-                keyed[f.key[0]] = keyed[f.key[0]] ?? {}
-                keyed[f.key[0]][f.key[1]] = on
-            } else {
-                plain[f.id] = on
-            }
-        }
-        const saved = SettingsConfig.features ?? {}
-        if (root.installMode)
-            for (const id of setup.hiddenFeatures)
-                if (saved[id] === undefined && Features.byId[id])
-                    plain[id] = Features.byId[id].fresh
-        SettingsConfig.features = Object.assign({}, saved, plain)
-        for (const section in keyed)
-            SettingsConfig[section] = Object.assign({}, SettingsConfig[section] ?? {}, keyed[section])
-        SettingsConfig.theme = Object.assign({}, SettingsConfig.theme ?? {}, { matugenScheme: setup.scheme, matugenTheme: setup.mode })
-    }
-
     function applyAll() {
         root.phase = "applying"
         root.applyState = "running"
@@ -107,7 +84,7 @@ Rectangle {
             restartProc.running = true
             return
         }
-        root.saveSettings()
+        setup.save()
         if (setup.wallpaper !== "" && (root.installMode || setup.lookChanged)) {
             wallProc.command = [setup.cli, "wallpaper", "set", setup.wallpaper, "--scheme", setup.scheme, "--mode", setup.mode]
             wallProc.running = true
