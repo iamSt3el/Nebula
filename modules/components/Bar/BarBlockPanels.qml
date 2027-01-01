@@ -20,6 +20,7 @@ Item {
     visible: false
 
     readonly property Component tuckOsd: tuckOsdComp
+    readonly property bool dashScene: panels.block.hasItem(BarLayout.panelHostItem("dashboard")) && ServiceDashScene.on
 
     function forKind(kind) {
         if (!Features.barItemOn(kind))
@@ -97,13 +98,18 @@ Item {
     Component {
         id: trayComp
         Item {
+            implicitWidth: trayGrid.implicitWidth + 28
+            implicitHeight: trayGrid.implicitHeight + 28
             SystemTray {
-                anchors.centerIn: parent
+                id: trayGrid
+                x: 14
+                y: 14
                 columns: 6
                 spacing: 6
                 iconPx: 20
                 plate: 36
                 offset: panels.block.trayOffset
+                onMovingChanged: panels.block.flowPanel("tray", trayGrid.moving)
                 onMenuRequested: (it, src) => panels.block.openTrayMenu(it, null)
                 onActivated: panels.block.closePanel()
             }
@@ -171,6 +177,10 @@ Item {
         DashboardPanel {
             id: dash
             closer: () => panels.block.closePanel()
+            topLeftRadius: panels.block.contentCorner("tl", 28)
+            topRightRadius: panels.block.contentCorner("tr", 28)
+            bottomLeftRadius: panels.block.contentCorner("bl", 28)
+            bottomRightRadius: panels.block.contentCorner("br", 28)
             room: panels.block.heightRoom
             fixedH: BarLayout.panelH("dashboard")
             far: panels.block.far && !panels.block.vertical

@@ -9,19 +9,20 @@ Rectangle {
     property var info: ({})
     property string variant: "tile"
     property color offColor: Colors.surfaceContainerHigh
+    property color offInk: Colors.surfaceVariantText
     property bool expandable: false
     signal clicked()
     signal opened()
-    readonly property Item morphChip: chip
-    readonly property Item morphIcon: chipIcon
-    readonly property Item morphTitle: wideLabel
+    readonly property Item morphChip: root.variant === "wide" ? chip : null
+    readonly property Item morphIcon: root.variant === "wide" ? chipIcon : null
+    readonly property Item morphTitle: root.variant === "wide" ? wideLabel : null
 
     readonly property bool on: root.info.on ?? false
     readonly property color ink: root.on ? Colors.primaryText : Colors.surfaceText
     readonly property color subInk: root.on ? Colors.primaryText : Colors.surfaceVariantText
 
     implicitHeight: root.variant === "wide" ? 56 : root.variant === "icon" ? 48 : 60
-    radius: root.variant === "wide" ? height / 2 : area.pressed ? 12 : 18
+    radius: root.variant === "wide" ? height / 2 : area.pressed ? (root.variant === "icon" ? 10 : 12) : root.variant === "icon" ? (root.on ? 14 : height / 2) : 18
     color: root.on ? Colors.primary : root.offColor
     Behavior on color { EffectsColorAnim {} }
     Behavior on radius { SpatialAnim { speed: "fast" } }
@@ -96,7 +97,7 @@ Rectangle {
         content: root.info.icon ?? ""
         iconSize: 22
         fill: root.on ? 1 : 0
-        customColor: root.on ? Colors.primaryText : Colors.surfaceVariantText
+        customColor: root.on ? Colors.primaryText : root.offInk
     }
 
     RippleEffect {
@@ -105,7 +106,23 @@ Rectangle {
         radius: root.radius
         hoverColor: Qt.alpha(root.ink, 0.08)
         rippleColor: Qt.alpha(root.ink, 0.16)
-        onClicked: root.expandable && root.variant === "wide" ? root.opened() : root.clicked()
+        onClicked: {
+            if (hold.fired)
+                hold.fired = false
+            else if (root.expandable && root.variant === "wide")
+                root.opened()
+            else
+                root.clicked()
+        }
+        onRightClicked: if (root.expandable) root.opened()
+        onPressedChanged: {
+            if (!area.pressed) {
+                hold.stop()
+            } else if (root.expandable && root.variant === "icon") {
+                hold.fired = false
+                hold.restart()
+            }
+        }
     }
 
     RippleEffect {
@@ -120,8 +137,19 @@ Rectangle {
         onClicked: root.clicked()
     }
 
+    Timer {
+        id: hold
+        property bool fired: false
+        interval: 420
+        onTriggered: {
+            hold.fired = true
+            root.opened()
+        }
+    }
+
     CustomToolTip {
         content: (root.info.label ?? "") + (root.info.sub ? ": " + root.info.sub : "")
+        detail: root.expandable ? "Hold or right-click for more" : ""
         visible: root.variant === "icon" && area.containsMouse
     }
 }

@@ -35,7 +35,7 @@ QtObject {
     ]
 
     function pick(keys) {
-        return keys.map(k => root.all.find(t => t.key === k)).filter(t => !!t && (t.key !== "reading" || Features.reading))
+        return keys.map(k => root.all.find(t => t.key === k)).filter(t => !!t)
     }
 
     function fire(key) {

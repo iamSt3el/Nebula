@@ -6,8 +6,6 @@ import qs.modules.utils
 import qs.modules.settings
 import qs.modules.services
 import qs.modules.customComponents
-import "../../MatrialShapes/" as MaterialShapes
-import "../../MatrialShapes/material-shapes.js" as MatrialShapeFn
 
 Item {
     id: root
@@ -32,9 +30,6 @@ Item {
     readonly property bool showSliders: root.cfg.dashSliders ?? true
     readonly property bool showMedia: root.cfg.dashMedia ?? true
     readonly property bool showStats: root.cfg.dashStats ?? true
-    readonly property bool showNotifs: root.cfg.dashNotifs ?? true
-    readonly property real notifH: ServiceNotification.notificationsNumber > 0
-        ? Math.max(120, Math.min(420, notifList.contentHeight)) : 150
     readonly property real homeH: Math.max(96, homeCol.implicitHeight + 36)
 
     implicitWidth: 460
@@ -160,67 +155,6 @@ Item {
                         DashShapeStat { Layout.fillWidth: true; Layout.preferredWidth: 1; shape: "cookie6"; icon: "developer_board"; label: "GPU"; value: ServiceSystemInfo.gpuUsage }
                         DashShapeStat { Layout.fillWidth: true; Layout.preferredWidth: 1; shape: "squircle"; icon: "hard_drive"; label: "Disk"; value: ServiceSystemInfo.diskUsage }
                     }
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                visible: root.showNotifs
-                Layout.leftMargin: 4
-                Layout.topMargin: 2
-                spacing: 6
-                CustomText { content: "Notifications"; size: 15; weight: 800 }
-                CustomText { content: String(ServiceNotification.notificationsNumber); size: 12; weight: 700; customColor: Colors.outline }
-                Item { Layout.fillWidth: true }
-                CustomText {
-                    visible: ServiceNotification.notificationsNumber > 0
-                    content: "Clear all"
-                    size: 12
-                    weight: 800
-                    customColor: Colors.primary
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: ServiceNotification.clear()
-                    }
-                }
-            }
-
-            Item {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.preferredHeight: root.notifH
-                visible: root.showNotifs
-
-                NotificationList {
-                    id: notifList
-                    anchors.fill: parent
-                    visible: ServiceNotification.notificationsNumber > 0
-                }
-
-                ColumnLayout {
-                    anchors.centerIn: parent
-                    visible: ServiceNotification.notificationsNumber === 0
-                    spacing: 10
-
-                    Item {
-                        Layout.alignment: Qt.AlignHCenter
-                        implicitWidth: 56
-                        implicitHeight: 56
-                        MaterialShapes.ShapeCanvas {
-                            anchors.fill: parent
-                            roundedPolygon: MatrialShapeFn.getCookie9Sided()
-                            color: Colors.surfaceContainerHigh
-                        }
-                        MaterialIconSymbol {
-                            anchors.centerIn: parent
-                            content: "done_all"
-                            iconSize: 22
-                            customColor: Colors.primary
-                        }
-                    }
-                    CustomText { Layout.alignment: Qt.AlignHCenter; content: "You're all caught up"; size: 13; weight: 800 }
-                    CustomText { Layout.alignment: Qt.AlignHCenter; content: "New notifications will show up here"; size: 12; weight: 500; customColor: Colors.surfaceVariantText }
                 }
             }
         }

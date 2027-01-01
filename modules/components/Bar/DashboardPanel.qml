@@ -19,6 +19,10 @@ Item {
     property bool tabMoving: false
     property real tabShift: 0
     property real tabDepth: 0
+    property real topLeftRadius: 28
+    property real topRightRadius: 28
+    property real bottomLeftRadius: 28
+    property real bottomRightRadius: 28
     property bool tracking: false
     readonly property real topShift: root.vertical && root.tracking ? root.tabShift : 0
 
@@ -109,7 +113,7 @@ Item {
         Loader {
             id: content
             anchors.fill: parent
-            sourceComponent: sidebarComp
+            sourceComponent: ServiceDashScene.on ? windowComp : sidebarComp
         }
     }
 
@@ -125,13 +129,25 @@ Item {
         }
         onBusyChanged: root.endTrack()
         page: root.livePage === "wifi" ? wifiComp : root.livePage === "bluetooth" ? btComp
-            : root.livePage === "reading" && Features.reading ? readingComp : null
+            : root.livePage === "reading" ? readingComp : null
     }
 
     Component {
         id: sidebarComp
         DashSidebar {
             actions: root.actions
+            onOpened: key => root.page = key
+        }
+    }
+
+    Component {
+        id: windowComp
+        DashWindow {
+            actions: root.actions
+            topLeftRadius: root.topLeftRadius
+            topRightRadius: root.topRightRadius
+            bottomLeftRadius: root.bottomLeftRadius
+            bottomRightRadius: root.bottomRightRadius
             onOpened: key => root.page = key
         }
     }
