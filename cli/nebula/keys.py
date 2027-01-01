@@ -14,6 +14,8 @@ DIGIT = "#"
 SHIPPED = Path(__file__).resolve().parents[2] / "config/hypr/nebula/keybinds.lua"
 SETS = {"basics": hypr.HYPR / "nebula/basics.lua", "nebula": hypr.HYPR / "nebula/keybinds.lua"}
 NOTE = "-- Written by Nebula. `nebula keys remove basics` takes it out again.\n"
+UNBINDS = hypr.HYPR / "nebula/unbinds.lua"
+UNBINDS_NOTE = "-- Written by Nebula. Your own shortcuts on these keys are paused so Nebula's work.\n-- `nebula keys first off` brings them back.\n"
 
 ARROWS = (("left", "l"), ("right", "r"), ("up", "u"), ("down", "d"))
 STEPS = {"left": (-50, 0), "right": (50, 0), "up": (0, -50), "down": (0, 50)}
@@ -125,11 +127,11 @@ def modules(text: str) -> list:
     return re.findall(r"require\s*\(?\s*[\"']([\w./-]+)[\"']", text)
 
 
-def user_binds() -> list:
+def user_binds(paused: bool = False) -> list:
     todo, seen, texts = [hypr.MAIN], set(), []
     while todo:
         path = todo.pop(0)
-        if path in seen or path in SETS.values():
+        if path in seen or path in SETS.values() or (paused and path == UNBINDS):
             continue
         seen.add(path)
         try:
@@ -194,6 +196,35 @@ def reload_hyprland() -> None:
         subprocess.run(["hyprctl", "reload"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
 
 
+def nebula_keys() -> dict:
+    path = SETS["nebula"] if SETS["nebula"].exists() else SHIPPED
+    text = strip_comments(path.read_text())
+    names = {n: v for n, _, v in re.findall(r"(\w+)\s*=\s*([\"'])(.*?)\2", text)}
+    out = {}
+    for m in re.finditer(r"\bhl\.bind\s*\(", text):
+        args = call_args(text, m.end())
+        if len(args) > 1:
+            action = re.search(r"quickshell:(\w+)", args[1])
+            out[key_text(args[0], names)] = action.group(1) if action else ""
+    return out
+
+
+def is_first() -> bool:
+    return UNBINDS.exists() and hypr.is_required("nebula.unbinds")
+
+
+def first(on: bool) -> str:
+    if not on:
+        hypr.drop_require("nebula.unbinds")
+        UNBINDS.unlink(missing_ok=True)
+        return ""
+    if not is_on("nebula"):
+        return "Nebula's shortcuts are off. Turn them on with `nebula keys add nebula`."
+    hypr.write_atomic(UNBINDS, UNBINDS_NOTE + "\n" + "".join(f"hl.unbind({json.dumps(k)})\n" for k in nebula_keys()))
+    hypr.ensure_require("nebula.unbinds", before="nebula.keybinds")
+    return ""
+
+
 def add(which: str) -> str:
     path = SETS[which]
     if not hypr.MAIN.exists():
@@ -206,11 +237,13 @@ def add(which: str) -> str:
     elif not path.exists():
         hypr.write_atomic(path, SHIPPED.read_text())
     hypr.ensure_require(f"nebula.{path.stem}", before="nebula.binds")
-    return ""
+    return first(True) if which == "nebula" else ""
 
 
 def remove(which: str) -> str:
     path = SETS[which]
+    if which == "nebula":
+        first(False)
     hypr.drop_require(f"nebula.{path.stem}")
     if path.exists():
         if which == "nebula" and path.read_text() != SHIPPED.read_text():
@@ -221,12 +254,11 @@ def remove(which: str) -> str:
 
 
 def nebula_overlap() -> dict:
-    ours = {family(k): a for k, a in re.findall(r'hl\.bind\(\s*mod\s*\.\.\s*"\s*\+\s*([^"]+)"\s*,\s*hl\.dsp\.global\("quickshell:(\w+)"\)', SHIPPED.read_text())
-            for k in ["SUPER + " + k]}
-    own = user_binds()
+    ours = nebula_keys()
+    own = user_binds(paused=True)
     have = {m.group(1) for _, d, _ in own for m in [re.search(r"quickshell:(\w+)", d)] if m}
-    clash = [k for k, a in ours.items() if any(b[0] == k and f"quickshell:{a}" not in b[1] for b in own)]
-    return {"have": len(have & set(ours.values())), "clash": len(clash)}
+    shared = [k for k, a in ours.items() if any(b[0] == family(k) and not (a and f"quickshell:{a}" in b[1]) for b in own)]
+    return {"have": len(have & set(ours.values())), "clash": len(shared), "shared": shared, "first": is_first()}
 
 
 def state() -> dict:
@@ -243,6 +275,10 @@ def main(argv=None) -> None:
         s = state()
         for name in SETS:
             print(f"{name:8} {'on' if s[name]['on'] else 'off'}")
+        both = s["nebula"]["shared"] if s["nebula"]["on"] else []
+        if both:
+            print("\n" + ("Yours are paused on: " if s["nebula"]["first"] else "These do two things, yours and Nebula's: ") + ", ".join(both))
+            print("Bring yours back:    nebula keys first off" if s["nebula"]["first"] else "Let Nebula have them: nebula keys first on")
         print()
         words = {"add": "", "yours": "you have this already", "taken": "you use this key for something else"}
         for r in s["basics"]["rows"]:
@@ -252,8 +288,12 @@ def main(argv=None) -> None:
     if a == ["list", "--json"]:
         print(json.dumps(state()))
         return
-    if len(a) == 2 and a[0] in ("add", "remove") and a[1] in SETS:
-        problem = add(a[1]) if a[0] == "add" else remove(a[1])
+    if a == ["shared"]:
+        s = nebula_overlap()
+        print(", ".join(s["shared"]) if is_on("nebula") and not s["first"] else "")
+        return
+    if len(a) == 2 and ((a[0] in ("add", "remove") and a[1] in SETS) or (a[0] == "first" and a[1] in ("on", "off"))):
+        problem = first(a[1] == "on") if a[0] == "first" else add(a[1]) if a[0] == "add" else remove(a[1])
         if problem:
             print(f"nebula: {problem}", file=sys.stderr)
             sys.exit(1)
@@ -261,7 +301,7 @@ def main(argv=None) -> None:
             reload_hyprland()
         print(json.dumps(state()))
         return
-    print("usage: nebula keys [list [--json] | add basics|nebula | remove basics|nebula] [--no-reload]", file=sys.stderr)
+    print("usage: nebula keys [list [--json] | add basics|nebula | remove basics|nebula | first on|off] [--no-reload]", file=sys.stderr)
     sys.exit(2)
 
 

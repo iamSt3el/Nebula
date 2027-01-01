@@ -122,7 +122,7 @@ Singleton {
     function useSet(id, on) {
         if (setter.running)
             return
-        setter.command = [Quickshell.shellDir + "/bin/nebula", "keys", on ? "add" : "remove", id]
+        setter.command = [Quickshell.shellDir + "/bin/nebula", "keys"].concat(id === "first" ? ["first", on ? "on" : "off"] : [on ? "add" : "remove", id])
         setter.running = true
     }
 

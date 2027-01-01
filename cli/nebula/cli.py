@@ -59,6 +59,7 @@ Shell
   nebula keys                      list the basic shortcuts and which of them you have
   nebula keys add|remove basics    kitty, close window, workspaces and more, skipping keys you use
   nebula keys add|remove nebula    Nebula's own shortcuts
+  nebula keys first on|off         let Nebula have the keys you both use, or give them back
   nebula update                    pull the latest Nebula from GitHub, refresh packages and plugins, restart
   nebula update check [--json]     see whether there is a newer Nebula on GitHub
   nebula greeter [enable|disable]  use Nebula's login screen with greetd, or go back

@@ -779,6 +779,14 @@ $NEBULA_KEYS && HYPR_FILES+=(keybinds)
 for name in "${HYPR_FILES[@]}"; do
   "$INSTALL_DIR/bin/nebula" hypr require "$HYPR_DIR/nebula/$name.lua" >/dev/null || warn "Could not add $name.lua to hyprland.lua"
 done
+if $HYPR_OWN && $NEBULA_KEYS; then
+  if [[ $W_KEYS == 1 || -f "$HYPR_DIR/nebula/unbinds.lua" ]]; then
+    "$INSTALL_DIR/bin/nebula" keys first on >/dev/null || warn "Could not give Nebula the keys you both use. Try: $NEBULA_CMD keys first on"
+  else
+    SHARED_KEYS="$("$INSTALL_DIR/bin/nebula" keys shared 2>/dev/null)"
+    [[ -n "$SHARED_KEYS" ]] && warn "These keys do two things, yours and Nebula's: $SHARED_KEYS. To let Nebula have them, run: $NEBULA_CMD keys first on"
+  fi
+fi
 $NEBULA_KEYS || info "Nebula's shortcuts were not added, so they can't clash with yours. Add them yourself from $HYPR_DIR/nebula/keybinds.lua if you want them."
 if $HYPR_OWN && $ask && [[ ! -f "$HYPR_DIR/nebula/basics.lua" ]]; then
   echo -e "  Add basic shortcuts (kitty, close window, workspaces and more) on keys you don't use yet? [Y/n]"

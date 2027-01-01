@@ -76,8 +76,7 @@ SetupPage {
         wrapMode: Text.Wrap
         elide: Text.ElideNone
         content: root.clashes > 0 && root.setup.keys && !root.setup.keysActive
-               ? (root.clashes === 1 ? "You already use one of Nebula's keys, and it would do both things."
-                                     : "You already use " + root.clashes + " of Nebula's keys, and those would do both things.")
+               ? "Nebula takes over " + (root.clashes === 1 ? "a key" : root.clashes + " keys") + " you already use. Turn it off to get " + (root.clashes === 1 ? "it" : "them") + " back."
                : "Both bring more than this. Basics leave the keys you already use alone."
         size: 14
         weight: 400

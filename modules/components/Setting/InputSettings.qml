@@ -401,10 +401,25 @@ Item {
                     locked: nebulaSet.info === null || nebulaSet.had || ServiceKeybinds.setsBusy
                     title: "Nebula's shortcuts"
                     subtitle: nebulaSet.had ? "You already have these in your own config"
-                        : nebulaSet.info !== null && !nebulaSet.info.on && nebulaSet.info.clash > 0 ? "You already use " + nebulaSet.info.clash + " of these keys, and those would do both things"
+                        : nebulaSet.info !== null && !nebulaSet.info.on && nebulaSet.info.clash > 0 ? "Takes over " + (nebulaSet.info.clash === 1 ? "a key" : nebulaSet.info.clash + " keys") + " you use now. Yours come back when you turn this off"
                         : "Launcher, all windows, clipboard, wallpapers, settings and more"
                     checked: nebulaSet.info?.on ?? false
                     onToggled: on => ServiceKeybinds.useSet("nebula", on)
+                }
+
+                StageSwitchRow {
+                    id: firstSet
+                    readonly property var info: ServiceKeybinds.sets?.nebula ?? null
+                    readonly property var shared: firstSet.info?.shared ?? []
+                    readonly property string names: firstSet.shared.slice(0, 3).map(k => ServiceKeybinds.pretty(k)).join(", ")
+                        + (firstSet.shared.length > 3 ? " and " + (firstSet.shared.length - 3) + " more" : "")
+                    visible: root.bindsOn && (firstSet.info?.on ?? false) && firstSet.shared.length > 0
+                    locked: ServiceKeybinds.setsBusy
+                    title: "Nebula first on shared keys"
+                    subtitle: firstSet.checked ? "Your own shortcuts on " + firstSet.names + " are paused"
+                        : firstSet.names + (firstSet.shared.length === 1 ? " does" : " do") + " two things, yours and Nebula's"
+                    checked: firstSet.info?.first ?? false
+                    onToggled: on => ServiceKeybinds.useSet("first", on)
                 }
 
                 StageHeading {
