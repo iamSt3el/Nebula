@@ -179,6 +179,9 @@ Item {
 
                     Rectangle {
                         Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
+                        id: weatherTile
+                        readonly property bool hasReading: Features.weather && ServiceWeather.located && !ServiceWeather.notFound
+                                                           && !ServiceWeather.hasError && !!ServiceWeather.currentCondition
                         visible: Features.weather
                         Layout.fillWidth: true
                         Layout.preferredWidth: 3
@@ -187,6 +190,28 @@ Item {
                         color: Colors.tertiaryContainer
 
                         ColumnLayout {
+                            visible: !weatherTile.hasReading
+                            anchors.centerIn: parent
+                            spacing: 6
+
+                            MaterialIconSymbol {
+                                Layout.alignment: Qt.AlignHCenter
+                                content: !Features.weather || ServiceWeather.located ? "cloud_off" : "location_on"
+                                iconSize: 26
+                                fill: 1
+                                customColor: Colors.tertiaryContainerText
+                            }
+
+                            CustomText {
+                                Layout.alignment: Qt.AlignHCenter
+                                content: Features.weather ? ServiceWeather.emptyText : ""
+                                size: 12
+                                customColor: Colors.tertiaryContainerText
+                            }
+                        }
+
+                        ColumnLayout {
+                            visible: weatherTile.hasReading
                             anchors.fill: parent
                             anchors.margins: 14
                             spacing: 8
@@ -196,7 +221,6 @@ Item {
                                 spacing: 10
 
                                 CustomText {
-                                    visible: Features.weather && !ServiceWeather.hasError
                                     content: Features.weather ? ServiceWeather.temperature : ""
                                     family: SettingsConfig.general.displayFont ?? "Rubik"
                                     renderType: Text.QtRendering
@@ -206,7 +230,7 @@ Item {
 
                                 CustomText {
                                     Layout.fillWidth: true
-                                    content: !Features.weather ? "" : ServiceWeather.hasError ? "Couldn't load the weather" : ServiceWeather.description + " in " + ServiceWeather.cityName
+                                    content: Features.weather ? ServiceWeather.description + " in " + ServiceWeather.cityName : ""
                                     size: 12
                                     weight: 500
                                     elide: Text.ElideRight
