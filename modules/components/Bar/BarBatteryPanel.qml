@@ -40,7 +40,7 @@ Item {
     readonly property var endParts: Qt.formatDateTime(root.endsAt, "h:mm ap").split(" ")
     readonly property real nowAngle: ((clock.date.getHours() % 12) * 60 + clock.date.getMinutes()) / 720 * 360 - 90
     readonly property real spanTarget: root.plugged && !root.charging ? 360 : Math.min(360, root.hours / 12 * 360)
-    readonly property int moved: Math.round(Math.abs(root.cell.percentage - ServiceUPower.logStartLevel) * 100)
+    readonly property int moved: Math.max(0, Math.round((root.cell.percentage - ServiceUPower.logStartLevel) * (root.plugged ? 100 : -100)))
     readonly property bool logged: ServiceUPower.logValues.length > 0
 
     readonly property string chipLabel: root.charging ? "Charging" : root.full ? "Full"
@@ -269,10 +269,21 @@ Item {
                 readonly property real endX: 75 + 56 * Math.cos((root.nowAngle + ring.sweep) * Math.PI / 180)
                 readonly property real endY: 75 + 56 * Math.sin((root.nowAngle + ring.sweep) * Math.PI / 180)
                 readonly property bool whole: root.plugged && !root.charging
+                readonly property bool clockStyle: Settings.batteryRing === "clock"
+
+                BatteryChargeRing {
+                    anchors.fill: parent
+                    visible: !ring.clockStyle
+                    level: root.level
+                    charging: root.charging
+                    whole: root.full || ring.whole && root.level > 0.985
+                    ink: root.onTint
+                }
 
                 Canvas {
                     id: dial
                     anchors.fill: parent
+                    visible: ring.clockStyle
                     antialiasing: true
 
                     readonly property real sweep: ring.sweep
@@ -339,7 +350,7 @@ Item {
                 }
 
                 MaterialShapes.ShapeCanvas {
-                    visible: !ring.whole && ring.sweep > 8
+                    visible: ring.clockStyle && !ring.whole && ring.sweep > 8
                     x: ring.endX - width / 2
                     y: ring.endY - height / 2
                     width: 21
@@ -361,7 +372,7 @@ Item {
                             content: Math.round(root.level * 100)
                             family: SettingsConfig.general?.displayFont || "Titan One"
                             renderType: Text.QtRendering
-                            size: 32
+                            size: ring.clockStyle ? 32 : 38
                             weight: 400
                             customColor: root.onTint
                         }
@@ -370,7 +381,7 @@ Item {
                             content: "%"
                             family: pct.family
                             renderType: Text.QtRendering
-                            size: 16
+                            size: ring.clockStyle ? 16 : 19
                             weight: 400
                             customColor: root.onTint
                         }

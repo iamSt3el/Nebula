@@ -938,6 +938,19 @@ Item {
                     onToggled: on => root.patch({ panelSwapSlide: on })
                 }
 
+                StageChoiceRow {
+                    title: "Battery ring"
+                    subtitle: Settings.batteryRing === "clock"
+                        ? "The ring in the battery panel is a clock, from now to when it is full or empty"
+                        : "The ring in the battery panel shows how much charge there is"
+                    options: [
+                        { value: "charge", label: "Charge", icon: "battery_charging_full" },
+                        { value: "clock", label: "Clock", icon: "schedule" }
+                    ]
+                    current: Settings.batteryRing
+                    onPicked: v => root.patch({ batteryRing: v })
+                }
+
                 StageSwitchRow {
                     title: "Gliding hover"
                     subtitle: Settings.hoverGlide ? "One highlight slides from item to item in the bar, dock, launcher, menus and lists"

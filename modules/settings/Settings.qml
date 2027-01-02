@@ -186,6 +186,7 @@ Singleton{
     readonly property bool hoverGlide: SettingsConfig.general?.hoverGlide ?? (SettingsConfig.general?.barHoverGlide ?? true)
     readonly property bool panelSwapSlide: SettingsConfig.general?.panelSwapSlide ?? true
     readonly property bool panelZoom: SettingsConfig.general?.panelZoom ?? true
+    readonly property string batteryRing: SettingsConfig.general?.batteryRing ?? "charge"
 
     property var transitionTypes: [
         { name: "ink" },

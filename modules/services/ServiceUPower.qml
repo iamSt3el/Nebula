@@ -105,26 +105,34 @@ Singleton{
     }
 
     function rollLog() {
-        if (!root._ready || !root.logLoaded || !root.cell)
+        if (!root._ready || !root.logLoaded || !(root.cell?.percentage > 0))
             return
         root.logPlugged = !UPower.onBattery
         root.logSince = Date.now()
         root.logStartLevel = root.cell.percentage
+        root.logLevel = root.logStartLevel
         root.logBuckets = []
         root.saveLog()
     }
 
+    function logOutdated(level, rate) {
+        if (root.logPlugged)
+            return root.cell.state === UPowerDeviceState.Charging && rate >= root.logChargeRate
+                && level < Math.max(root.logLevel, root.logStartLevel) - 0.015
+        return level > Math.min(root.logLevel, root.logStartLevel) + 0.03
+    }
+
     function sampleLog() {
-        if (!root._ready || !root.logLoaded || !root.cell)
+        if (!root._ready || !root.logLoaded || !(root.cell?.percentage > 0))
             return
         if (root.logSince <= 0 || root.logPlugged !== !UPower.onBattery)
             root.rollLog()
         const rate = Math.abs(root.cell.changeRate)
         const now = Date.now()
         const level = root.cell.percentage
-        if (root.logPlugged && rate >= root.logChargeRate && level < root.logLevel - 0.015)
+        if (root.logOutdated(level, rate))
             root.rollLog()
-        root.logLevel = level
+        root.logLevel = root.logPlugged ? Math.max(root.logLevel, level) : Math.min(root.logLevel, level)
         if (rate < (root.logPlugged && root.logBuckets.length === 0 ? root.logChargeRate : 0.05))
             return
         const buckets = root.logBuckets.slice()
@@ -174,7 +182,7 @@ Singleton{
                 root.logPlugged = !!d.plugged
                 root.logSince = Number(d.since) || 0
                 root.logStartLevel = Number(d.startLevel) || 0
-                root.logLevel = Number(d.level) || 0
+                root.logLevel = Number(d.level) || root.logStartLevel
                 const buckets = Array.isArray(d.buckets) ? d.buckets.filter(b => Array.isArray(b) && b.length === 4) : []
                 while (root.logPlugged && buckets.length > 1 && buckets[0][1] / Math.max(1, buckets[0][2]) < root.logChargeRate)
                     buckets.shift()
