@@ -47,7 +47,9 @@ Scope {
 
             WlrLayershell.namespace: "quickshell:overview"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: win.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: win.shown && !win.closing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            property Region noInput: Region {}
+            mask: win.closing ? win.noInput : null
 
             screen: {
                 const name = Hyprland.focusedMonitor?.name ?? ""

@@ -39,6 +39,8 @@ Scope {
 
             readonly property bool shouldOpen: GlobalStates.toolsWidgetOpen
             property real clock: 0
+            property bool grabReady: false
+            onClockChanged: if (panelWindow.shouldOpen && panelWindow.clock > 50) panelWindow.grabReady = true
             readonly property real openEnd: 1200
             readonly property real closeEnd: 700
 
@@ -52,6 +54,7 @@ Scope {
             function play() {
                 const end = panelWindow.shouldOpen ? panelWindow.openEnd : panelWindow.closeEnd
                 clockAnim.stop()
+                panelWindow.grabReady = false
                 panelWindow.clock = 0
                 clockAnim.to = end
                 clockAnim.duration = M3Motion.scaled(!panelWindow.shouldOpen && GlobalStates.toolsWidgetHurry ? end * 0.3 : end)
@@ -67,7 +70,7 @@ Scope {
             anchors { top: true; bottom: true; left: true; right: true }
             WlrLayershell.namespace: "quickshell:toolsWidget"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+            WlrLayershell.keyboardFocus: panelWindow.shouldOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             exclusionMode: ExclusionMode.Normal
             color: "transparent"
             property Region allInput: Region { item: scrim }
@@ -90,7 +93,7 @@ Scope {
 
             HyprlandFocusGrab {
                 windows: [panelWindow]
-                active: panelWindow.shouldOpen
+                active: panelWindow.shouldOpen && panelWindow.grabReady
                 onCleared: GlobalStates.toolsWidgetOpen = false
             }
 

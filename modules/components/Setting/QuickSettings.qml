@@ -61,7 +61,9 @@ Scope {
             color: "transparent"
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "quickshell:quickSettings"
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+            WlrLayershell.keyboardFocus: win.closing ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
+            property Region noInput: Region {}
+            mask: win.closing ? win.noInput : null
 
             Connections {
                 target: GlobalStates
