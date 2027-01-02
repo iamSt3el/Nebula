@@ -51,7 +51,7 @@ WidgetHost {
 
             MouseArea {
                 anchors.fill: art
-                enabled: m.playing && m.hasTrack
+                enabled: m.playing && m.canToggle
                 cursorShape: Qt.PointingHandCursor
                 onClicked: m.toggle()
             }
@@ -66,6 +66,7 @@ WidgetHost {
                 iconSize: root.px(28)
                 tone: Colors.primary
                 iconColor: Colors.primaryText
+                usable: m.canToggle
                 onTapped: m.toggle()
             }
         }
@@ -79,7 +80,7 @@ WidgetHost {
             iconSize: root.px(18)
             tone: Colors.secondaryContainer
             iconColor: Colors.secondaryContainerText
-            usable: m.hasTrack
+            usable: m.canPrevious
             onTapped: m.previous()
         }
 
@@ -117,7 +118,7 @@ WidgetHost {
             iconSize: root.px(18)
             tone: Colors.secondaryContainer
             iconColor: Colors.secondaryContainerText
-            usable: m.hasTrack
+            usable: m.canNext
             onTapped: m.next()
         }
     }

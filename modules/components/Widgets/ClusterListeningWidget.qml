@@ -43,12 +43,12 @@ WidgetHost {
     readonly property int outputCount: root.outputs.length
     readonly property real volume: root.preview ? 0.64 : ServicePipewire.volume
 
-    readonly property bool canLoop: !root.preview && ServiceMusic.loopSupported
+    readonly property bool canLoop: root.preview || ServiceMusic.loopSupported
     readonly property int loopState: root.preview ? MprisLoopState.Playlist : ServiceMusic.loopState
     readonly property int playerCount: root.preview ? 1 : Mpris.players.values.length
 
     function nextLoop() {
-        if (!root.canLoop)
+        if (root.preview || !root.canLoop)
             return
         const s = root.loopState
         ServiceMusic.setLoopState(s === MprisLoopState.None ? MprisLoopState.Playlist
@@ -269,7 +269,7 @@ WidgetHost {
                     width: 56
                     height: 52
                     icon: "skip_previous"
-                    enabled: m.hasTrack
+                    enabled: m.canPrevious
                     onClicked: m.previous()
                 }
                 ClusterButton {
@@ -280,14 +280,14 @@ WidgetHost {
                     iconSize: 26
                     bg: Colors.primary
                     fg: Colors.primaryText
-                    enabled: m.hasTrack
+                    enabled: m.canToggle
                     onClicked: m.toggle()
                 }
                 ClusterButton {
                     width: 56
                     height: 52
                     icon: "skip_next"
-                    enabled: m.hasTrack
+                    enabled: m.canNext
                     onClicked: m.next()
                 }
                 Item {
@@ -301,7 +301,7 @@ WidgetHost {
                     iconSize: 20
                     bg: "transparent"
                     fg: m.shuffle ? Colors.tertiary : Colors.surfaceVariantText
-                    enabled: !root.preview && ServiceMusic.shuffleSupported
+                    enabled: m.canShuffle
                     onClicked: m.toggleShuffle()
                 }
             }
@@ -309,7 +309,7 @@ WidgetHost {
 
         MouseArea {
             anchors.fill: art
-            enabled: m.hasTrack
+            enabled: m.canToggle
             cursorShape: Qt.PointingHandCursor
             onClicked: m.toggle()
         }
@@ -652,7 +652,7 @@ WidgetHost {
             iconSize: cbArea.pressed ? cb.iconSize - 2 : cb.iconSize
             fill: 1
             customColor: cb.fg
-            opacity: cb.enabled ? 1 : 0.45
+            opacity: cb.enabled ? 1 : 0.5
             Behavior on iconSize { SpatialAnim { speed: "fast" } }
         }
 

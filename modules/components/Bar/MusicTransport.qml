@@ -32,7 +32,7 @@ RowLayout {
         implicitHeight: root.sideSize
         icon: "skip_previous"
         iconSize: Math.round(root.sideSize * 0.56)
-        opacity: ServiceMusic.canGoPrevious ? 1 : 0.35
+        opacity: ServiceMusic.canGoPrevious ? 1 : 0.5
         onClicked: if (ServiceMusic.canGoPrevious) ServiceMusic.previous()
     }
 
@@ -44,6 +44,7 @@ RowLayout {
         color: Colors.primary
         iconColor: Colors.primaryText
         iconHoverColor: Colors.primaryText
+        opacity: ServiceMusic.canTogglePlaying ? 1 : 0.5
         onClicked: if (ServiceMusic.canTogglePlaying) ServiceMusic.togglePlaying()
     }
 
@@ -52,7 +53,7 @@ RowLayout {
         implicitHeight: root.sideSize
         icon: "skip_next"
         iconSize: Math.round(root.sideSize * 0.56)
-        opacity: ServiceMusic.canGoNext ? 1 : 0.35
+        opacity: ServiceMusic.canGoNext ? 1 : 0.5
         onClicked: if (ServiceMusic.canGoNext) ServiceMusic.next()
     }
 
@@ -85,7 +86,7 @@ RowLayout {
         implicitHeight: 30
         radius: 15
         color: ti.on ? Qt.alpha(Colors.primary, 0.16) : Qt.alpha(Colors.primary, 0)
-        opacity: ti.enabled_ ? 1 : 0.3
+        opacity: ti.enabled_ ? 1 : 0.5
         Behavior on color { ColorAnimation { duration: 130 } }
 
         MaterialIconSymbol {

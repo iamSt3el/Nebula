@@ -189,9 +189,9 @@ WidgetHost {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: root.px(root.compact ? 8 : 2)
 
-            MusicButton { width: root.px(34); height: root.px(34); icon: "skip_previous"; iconSize: root.px(18); fg: root.ink; onClicked: m.previous() }
-            MusicButton { width: root.px(34); height: root.px(34); icon: m.playing ? "pause" : "play_arrow"; iconSize: root.px(18); fg: root.paper; bg: root.ink; onClicked: m.toggle() }
-            MusicButton { width: root.px(34); height: root.px(34); icon: "skip_next"; iconSize: root.px(18); fg: root.ink; onClicked: m.next() }
+            MusicButton { width: root.px(34); height: root.px(34); icon: "skip_previous"; iconSize: root.px(18); fg: root.ink; usable: m.canPrevious; onClicked: m.previous() }
+            MusicButton { width: root.px(34); height: root.px(34); icon: m.playing ? "pause" : "play_arrow"; iconSize: root.px(18); fg: root.paper; bg: root.ink; usable: m.canToggle; onClicked: m.toggle() }
+            MusicButton { width: root.px(34); height: root.px(34); icon: "skip_next"; iconSize: root.px(18); fg: root.ink; usable: m.canNext; onClicked: m.next() }
         }
     }
 }

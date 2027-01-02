@@ -104,7 +104,6 @@ Item {
             MusicIconToggle {
                 kind: "shuffle"
                 side: 32
-                visible: ServiceMusic.shuffleSupported
                 accent: root.ink
                 idle: Qt.alpha(root.ink, 0.7)
                 hoverInk: root.ink
@@ -113,7 +112,6 @@ Item {
             MusicIconToggle {
                 kind: "repeat"
                 side: 32
-                visible: ServiceMusic.loopSupported
                 accent: root.ink
                 idle: Qt.alpha(root.ink, 0.7)
                 hoverInk: root.ink

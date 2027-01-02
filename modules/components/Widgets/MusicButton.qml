@@ -15,6 +15,7 @@ Rectangle {
     property color bg: "transparent"
     property color hoverBg: Qt.alpha(root.fg, 0.12)
     property bool filled: false
+    property bool usable: true
     readonly property bool hovered: area.containsMouse
 
     signal clicked()
@@ -22,6 +23,7 @@ Rectangle {
     implicitWidth: 40
     implicitHeight: 40
     radius: height / 2
+    opacity: root.usable ? 1 : 0.5
     color: area.containsMouse && root.hoverBg.a > 0 && root.bg.a === 0 ? root.hoverBg : root.bg
 
 
@@ -54,6 +56,7 @@ Rectangle {
         id: area
         anchors.fill: parent
         hoverEnabled: true
+        enabled: root.usable
         cursorShape: Qt.PointingHandCursor
         onClicked: root.clicked()
     }

@@ -111,6 +111,7 @@ Item {
         property string icon: ""
         property bool primary: false
         property real side: 26
+        property bool usable: true
         readonly property string heroShape: "circle"
         readonly property color heroColor: btn.color
         readonly property string heroIcon: btn.icon
@@ -122,6 +123,7 @@ Item {
         implicitWidth: btn.side
         implicitHeight: btn.side
         radius: btn.side / 2
+        opacity: btn.usable ? 1 : 0.5
         color: btn.primary ? (btnArea.containsMouse ? Colors.primary : Colors.primaryContainer)
                            : (btnArea.containsMouse ? Qt.alpha(Colors.primary, 0.14) : "transparent")
         Behavior on color { EffectsColorAnim {} }
@@ -139,6 +141,7 @@ Item {
             id: btnArea
             anchors.fill: parent
             hoverEnabled: true
+            enabled: btn.usable
             cursorShape: Qt.PointingHandCursor
             onClicked: btn.tapped()
         }
@@ -220,15 +223,16 @@ Item {
                 HeroTag { key: "prev"; item: pillPrev; owner: root }
                 HeroTag { key: "play"; item: pillPlay; owner: root }
                 HeroTag { key: "next"; item: pillNext; owner: root }
-                Btn { id: pillPrev; icon: "skip_previous"; onTapped: ServiceMusic.previous() }
+                Btn { id: pillPrev; icon: "skip_previous"; usable: ServiceMusic.canGoPrevious; onTapped: ServiceMusic.previous() }
                 Btn {
                     id: pillPlay
                     icon: root.playing ? "pause" : "play_arrow"
                     primary: true
                     side: 28
+                    usable: ServiceMusic.canTogglePlaying
                     onTapped: ServiceMusic.togglePlaying()
                 }
-                Btn { id: pillNext; icon: "skip_next"; onTapped: ServiceMusic.next() }
+                Btn { id: pillNext; icon: "skip_next"; usable: ServiceMusic.canGoNext; onTapped: ServiceMusic.next() }
             }
         }
     }
@@ -241,6 +245,7 @@ Item {
         property bool last: false
         property real baseWidth: 34
         property real squeeze: 0
+        property bool usable: true
         readonly property string heroShape: "square"
         readonly property color heroColor: seg.color
         readonly property string heroIcon: seg.icon
@@ -255,6 +260,7 @@ Item {
         Behavior on inner { SpatialAnim { speed: "fast" } }
         Behavior on width { SpatialAnim { speed: "fast" } }
 
+        opacity: seg.usable ? 1 : 0.5
         width: seg.baseWidth + (seg.pressed ? 10 : 0) - seg.squeeze
         topLeftRadius: seg.inner
         bottomLeftRadius: seg.inner
@@ -278,6 +284,7 @@ Item {
             id: segArea
             anchors.fill: parent
             hoverEnabled: true
+            enabled: seg.usable
             cursorShape: Qt.PointingHandCursor
             onClicked: seg.tapped()
         }
@@ -333,6 +340,7 @@ Item {
                 height: split.segH
                 icon: "skip_previous"
                 squeeze: playSeg.pressed ? 5 : 0
+                usable: ServiceMusic.canGoPrevious
                 onTapped: ServiceMusic.previous()
             }
             SplitSeg {
@@ -343,6 +351,7 @@ Item {
                 selected: root.playing
                 icon: root.playing ? "pause" : "play_arrow"
                 squeeze: prevSeg.pressed || nextSeg.pressed ? 10 : 0
+                usable: ServiceMusic.canTogglePlaying
                 onTapped: ServiceMusic.togglePlaying()
             }
             SplitSeg {
@@ -351,6 +360,7 @@ Item {
                 last: true
                 icon: "skip_next"
                 squeeze: playSeg.pressed ? 5 : 0
+                usable: ServiceMusic.canGoNext
                 onTapped: ServiceMusic.next()
             }
         }

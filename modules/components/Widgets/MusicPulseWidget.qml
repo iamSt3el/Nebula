@@ -55,7 +55,7 @@ WidgetHost {
                 iconSize: 28
                 tone: m.playing ? Colors.primaryContainer : Colors.primary
                 iconColor: m.playing ? Colors.primaryContainerText : Colors.primaryText
-                usable: m.hasTrack
+                usable: m.canToggle
                 onTapped: m.toggle()
             }
 

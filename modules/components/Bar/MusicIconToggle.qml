@@ -21,7 +21,7 @@ Rectangle {
     implicitWidth: root.side
     implicitHeight: root.side
     radius: root.side / 2
-    opacity: root.usable ? 1 : 0.3
+    opacity: root.usable ? 1 : 0.5
     color: root.on ? Qt.alpha(root.accent, 0.16) : area.containsMouse ? root.hoverFill : Qt.alpha(root.hoverFill, 0)
     Behavior on color { EffectsColorAnim {} }
 

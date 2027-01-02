@@ -120,6 +120,7 @@ WidgetHost {
             iconSize: root.px(20)
             fg: root.ink
             bg: Qt.alpha(root.ink, 0.14)
+            usable: m.canPrevious
             onClicked: m.previous()
         }
         MusicButton {
@@ -131,6 +132,7 @@ WidgetHost {
             iconSize: root.px(20)
             fg: root.ink
             bg: Qt.alpha(root.ink, 0.14)
+            usable: m.canNext
             onClicked: m.next()
         }
 
@@ -156,6 +158,7 @@ WidgetHost {
         iconSize: root.px(root.compact ? 28 : 32)
         tone: Colors.secondary
         iconColor: Colors.secondaryText
+        usable: m.canToggle
         onTapped: m.toggle()
     }
 }

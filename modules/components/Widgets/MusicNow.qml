@@ -21,6 +21,10 @@ QtObject {
     readonly property real progress: root.length > 0 ? Math.max(0, Math.min(1, root.elapsed / root.length)) : 0
     readonly property bool playing: root.preview || ServiceMusic.isPlaying
     readonly property bool canSeek: !root.preview && (ServiceMusic.activePlayer?.canSeek ?? false) && root.length > 0
+    readonly property bool canToggle: root.preview || ServiceMusic.canTogglePlaying
+    readonly property bool canNext: root.preview || ServiceMusic.canGoNext
+    readonly property bool canPrevious: root.preview || ServiceMusic.canGoPrevious
+    readonly property bool canShuffle: root.preview || ServiceMusic.shuffleSupported
     readonly property string elapsedText: ServiceMusic.formatTime(root.elapsed)
     readonly property string lengthText: root.length > 0 ? ServiceMusic.formatTime(root.length) : "--:--"
     readonly property string remainingText: root.length > 0 ? "−" + ServiceMusic.formatTime(Math.max(0, root.length - root.elapsed)) : ""

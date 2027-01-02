@@ -22,7 +22,7 @@ Rectangle {
     implicitWidth: root.side
     implicitHeight: root.side
     radius: area.pressed ? Math.min(root.cornerRadius, root.side * 0.3) : root.cornerRadius
-    opacity: root.usable ? 1 : 0.4
+    opacity: root.usable ? 1 : 0.5
     color: root.filled
         ? (area.containsMouse ? Qt.lighter(Colors.primary, 1.08) : Colors.primary)
         : area.containsMouse ? (root.tone.a < 0.01 ? Colors.surfaceContainerHigh : Qt.lighter(root.tone, 1.18)) : root.tone

@@ -27,7 +27,7 @@ Item {
 
     implicitWidth: root.side
     implicitHeight: root.side
-    opacity: root.usable ? 1 : 0.4
+    opacity: root.usable ? 1 : 0.5
 
     MaterialShapes.ShapeCanvas {
         anchors.fill: parent

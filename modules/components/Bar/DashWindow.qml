@@ -286,7 +286,7 @@ Item {
                         icon: "skip_previous"
                         iconSize: 24
                         iconFill: 1
-                        opacity: ServiceMusic.canGoPrevious ? 1 : 0.35
+                        opacity: ServiceMusic.canGoPrevious ? 1 : 0.5
                         onClicked: if (ServiceMusic.canGoPrevious) ServiceMusic.previous()
                     }
                     MusicShapeButton {
@@ -306,7 +306,7 @@ Item {
                         icon: "skip_next"
                         iconSize: 24
                         iconFill: 1
-                        opacity: ServiceMusic.canGoNext ? 1 : 0.35
+                        opacity: ServiceMusic.canGoNext ? 1 : 0.5
                         onClicked: if (ServiceMusic.canGoNext) ServiceMusic.next()
                     }
                 }

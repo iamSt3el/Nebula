@@ -135,12 +135,14 @@ WidgetHost {
                 anchors.verticalCenter: parent.verticalCenter
                 icon: "skip_previous"
                 iconSize: root.px(24)
+                usable: m.canPrevious
                 onClicked: m.previous()
             }
 
             Item {
                 width: root.px(root.compact ? 50 : 60)
                 height: width
+                opacity: m.canToggle ? 1 : 0.5
 
                 HiResShape {
                     k: root.k
@@ -156,6 +158,7 @@ WidgetHost {
                 }
                 MouseArea {
                     anchors.fill: parent
+                    enabled: m.canToggle
                     cursorShape: Qt.PointingHandCursor
                     onClicked: m.toggle()
                 }
@@ -167,6 +170,7 @@ WidgetHost {
                 anchors.verticalCenter: parent.verticalCenter
                 icon: "skip_next"
                 iconSize: root.px(24)
+                usable: m.canNext
                 onClicked: m.next()
             }
             MusicButton {
@@ -177,6 +181,7 @@ WidgetHost {
                 icon: "shuffle"
                 iconSize: root.px(18)
                 fg: m.shuffle ? Colors.tertiary : Colors.outline
+                usable: m.canShuffle
                 onClicked: m.toggleShuffle()
             }
         }

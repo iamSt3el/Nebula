@@ -86,7 +86,7 @@ WidgetHost {
                 iconSize: 20
                 tone: Colors.secondaryContainer
                 iconColor: Colors.secondaryContainerText
-                usable: m.hasTrack
+                usable: m.canPrevious
                 onTapped: m.previous()
             }
 
@@ -101,7 +101,7 @@ WidgetHost {
                 iconSize: 28
                 tone: Colors.primary
                 iconColor: Colors.primaryText
-                usable: m.hasTrack
+                usable: m.canToggle
                 onTapped: m.toggle()
             }
 
@@ -116,7 +116,7 @@ WidgetHost {
                 iconSize: 20
                 tone: Colors.secondaryContainer
                 iconColor: Colors.secondaryContainerText
-                usable: m.hasTrack
+                usable: m.canNext
                 onTapped: m.next()
             }
 

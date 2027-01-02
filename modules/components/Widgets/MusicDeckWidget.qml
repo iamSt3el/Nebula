@@ -32,6 +32,7 @@ WidgetHost {
         id: side
         property string icon: ""
         property bool leading: true
+        property bool usable: true
         signal tapped
 
         Layout.preferredWidth: root.portrait ? -1 : Math.round(root.height * root.sideShare)
@@ -43,7 +44,7 @@ WidgetHost {
         bottomLeftRadius: (side.leading && !root.portrait) || (!side.leading && root.portrait) ? root.cap : root.inner
         bottomRightRadius: side.leading ? root.inner : root.cap
         color: sideArea.containsMouse ? Qt.lighter(Colors.secondaryContainer, 1.15) : Colors.secondaryContainer
-        opacity: m.hasTrack ? 1 : 0.5
+        opacity: side.usable ? 1 : 0.5
         Behavior on color { EffectsColorAnim { speed: "fast" } }
 
         MaterialIconSymbol {
@@ -58,7 +59,7 @@ WidgetHost {
             id: sideArea
             anchors.fill: parent
             hoverEnabled: true
-            enabled: m.hasTrack
+            enabled: side.usable
             cursorShape: Qt.PointingHandCursor
             onClicked: side.tapped()
         }
@@ -75,6 +76,7 @@ WidgetHost {
         Side {
             icon: "skip_previous"
             leading: true
+            usable: m.canPrevious
             onTapped: m.previous()
         }
 
@@ -179,7 +181,7 @@ WidgetHost {
 
             MouseArea {
                 anchors.fill: parent
-                enabled: m.hasTrack
+                enabled: m.canToggle
                 cursorShape: Qt.PointingHandCursor
                 onClicked: m.toggle()
             }
@@ -188,6 +190,7 @@ WidgetHost {
         Side {
             icon: "skip_next"
             leading: false
+            usable: m.canNext
             onTapped: m.next()
         }
     }
