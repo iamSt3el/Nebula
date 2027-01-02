@@ -939,6 +939,19 @@ Item {
                 }
 
                 StageChoiceRow {
+                    title: "Power panel"
+                    subtitle: Settings.powerPanelStyle === "slide"
+                        ? "Slide across to log out, restart or shut down"
+                        : "Log out, Restart and Shut down grow over the panel and ask once"
+                    options: [
+                        { value: "takeover", label: "Takeover", icon: "open_in_full" },
+                        { value: "slide", label: "Slide", icon: "keyboard_double_arrow_right" }
+                    ]
+                    current: Settings.powerPanelStyle
+                    onPicked: v => root.patch({ powerPanelStyle: v })
+                }
+
+                StageChoiceRow {
                     title: "Battery ring"
                     subtitle: Settings.batteryRing === "clock"
                         ? "The ring in the battery panel is a clock, from now to when it is full or empty"

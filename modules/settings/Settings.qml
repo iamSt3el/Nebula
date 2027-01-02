@@ -187,6 +187,7 @@ Singleton{
     readonly property bool panelSwapSlide: SettingsConfig.general?.panelSwapSlide ?? true
     readonly property bool panelZoom: SettingsConfig.general?.panelZoom ?? true
     readonly property string batteryRing: SettingsConfig.general?.batteryRing ?? "charge"
+    readonly property string powerPanelStyle: SettingsConfig.general?.powerPanelStyle ?? "takeover"
 
     property var transitionTypes: [
         { name: "ink" },
