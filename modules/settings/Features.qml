@@ -60,19 +60,6 @@ Singleton {
           description: "Background loops like rain and a café to mix while you work",
           tool: "mpv", pkg: "mpv", bar: ["soundscape"], widgets: [] },
 
-        { id: "hyprDisplays", name: "Displays", icon: "monitor", group: "Hyprland", fresh: false, hypr: "displays",
-          description: "Resolution, refresh rate, scale and arrangement of your screens",
-          bar: [], widgets: [] },
-        { id: "hyprWindows", name: "Windows", icon: "select_window", group: "Hyprland", fresh: false, hypr: "windows",
-          description: "Gaps, borders, rounding, blur and the tiling layout",
-          bar: [], widgets: [] },
-        { id: "hyprInput", name: "Keyboard & mouse", icon: "mouse", group: "Hyprland", fresh: false, hypr: "input",
-          description: "Keyboard layouts, key repeat, pointer speed, touchpad and cursor",
-          bar: [], widgets: [] },
-        { id: "hyprBinds", name: "Shortcuts", icon: "keyboard", group: "Hyprland", fresh: false, hypr: "binds",
-          description: "Change and add Hyprland keybinds",
-          bar: [], widgets: [] },
-
         { id: "notes", name: "Desk notes", icon: "sticky_note_2", group: "Desktop", fresh: true,
           description: "Notes that tuck into the screen edge and slide out when you need them",
           bar: [], widgets: [] },
@@ -120,10 +107,7 @@ Singleton {
         for (const f of root.list) {
             if (!ready)
                 out[f.id] = false
-            else if (f.hypr) {
-                const t = (SettingsConfig.hypr ?? {}).targets
-                out[f.id] = t === undefined || ((t[f.hypr] ?? {}).mode ?? "off") !== "off"
-            } else if (f.key)
+            else if (f.key)
                 out[f.id] = (SettingsConfig[f.key[0]] ?? {})[f.key[1]] ?? !f.instant
             else
                 out[f.id] = saved[f.id] ?? !f.optIn
@@ -148,10 +132,6 @@ Singleton {
     readonly property bool soundscape: root.states.soundscape
     readonly property bool notes: root.states.notes
     readonly property bool genie: root.states.genie && root.built("genie")
-    readonly property bool hyprDisplays: root.states.hyprDisplays
-    readonly property bool hyprWindows: root.states.hyprWindows
-    readonly property bool hyprInput: root.states.hyprInput
-    readonly property bool hyprBinds: root.states.hyprBinds
 
     function built(id) {
         const p = root.byId[id]?.plugin
@@ -166,19 +146,6 @@ Singleton {
         const f = root.byId[id]
         if (!f || (value && !root.built(id)))
             return
-        if (f.hypr) {
-            const hypr = SettingsConfig.hypr ?? {}
-            const all = {}
-            for (const g of root.list)
-                if (g.hypr)
-                    all[g.hypr] = (hypr.targets ?? {})[g.hypr] ?? { mode: hypr.targets === undefined ? "nebula" : "off", file: "" }
-            const prev = all[f.hypr]
-            all[f.hypr] = value
-                ? { mode: prev.lastMode && prev.lastMode !== "off" ? prev.lastMode : (prev.mode !== "off" ? prev.mode : "nebula"), file: prev.file ?? "" }
-                : { mode: "off", file: prev.file ?? "", lastMode: prev.mode }
-            SettingsConfig.hypr = Object.assign({}, hypr, { targets: all })
-            return
-        }
         if (f.key) {
             const patch = {}
             patch[f.key[1]] = value
@@ -204,7 +171,7 @@ Singleton {
     function freshDefaults() {
         const out = {}
         for (const f of root.list)
-            if (!f.key && !f.hypr)
+            if (!f.key)
                 out[f.id] = f.fresh
         return out
     }
@@ -246,7 +213,7 @@ Singleton {
     }
 
     function _turnedOff(id) {
-        if (!root.manageReload || root.byId[id]?.hypr || root.byId[id]?.instant)
+        if (!root.manageReload || root.byId[id]?.instant)
             return
         if (id === "clipboard")
             Quickshell.execDetached(["pkill", "-xf", root._clipWatch.join(" ")])

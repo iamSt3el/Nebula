@@ -35,8 +35,6 @@ Item {
 
     property string group: ""
     property string query: ""
-    readonly property bool inputOn: Features.hyprInput
-    readonly property bool bindsOn: Features.hyprBinds
     readonly property var entries: ServiceKeybinds.entries
     readonly property var groupNames: ServiceKeybinds.groupOrder.filter(g => root.entries.some(e => e.group === g))
     readonly property var changed: root.entries.filter(e => e.changed && !e.placeholder)
@@ -249,7 +247,6 @@ Item {
             stageId: "front"
 
             StageCard {
-                visible: root.inputOn
                 first: true
                 icon: "keyboard"
                 title: "Keyboard"
@@ -278,11 +275,10 @@ Item {
             }
 
             StageCard {
-                visible: root.inputOn
                 icon: "mouse"
                 title: "Mouse"
                 subtitle: ServiceHyprConfig.mouseName !== "" ? ServiceHyprConfig.mouseName : "Speed, acceleration and scrolling"
-                more: Features.hyprWindows ? 2 : 4
+                more: 2
                 target: "mouse"
 
                 HyprSliderRow {
@@ -299,7 +295,7 @@ Item {
             }
 
             StageCard {
-                visible: root.inputOn && ServiceHyprConfig.hasTouchpad
+                visible: ServiceHyprConfig.hasTouchpad
                 icon: "touchpad_mouse"
                 title: "Touchpad"
                 subtitle: ServiceHyprConfig.touchpadName !== "" ? ServiceHyprConfig.touchpadName : "Taps, fingers and swipes"
@@ -318,10 +314,9 @@ Item {
                 }
             }
 
-            StageGap { visible: root.inputOn; slim: true }
+            StageGap { slim: true }
 
             StageNavRow {
-                visible: root.bindsOn
                 icon: "keyboard_command_key"
                 title: "Shortcuts"
                 subtitle: "Find, change and add keyboard and mouse shortcuts"
@@ -330,14 +325,13 @@ Item {
             }
 
             StageNavRow {
-                visible: root.inputOn
                 icon: "arrow_selector_tool"
                 title: "Cursor"
                 subtitle: ServiceHyprConfig.cursorTheme + " · " + ServiceHyprConfig.cursorSize + " px"
                 target: "cursor"
             }
 
-            HyprTargetRow { area: "input"; visible: root.inputOn }
+            HyprTargetRow { area: "input" }
         }
 
         StageLazy {
@@ -358,7 +352,6 @@ Item {
                         return keys.slice(0, 3).map(k => ServiceKeybinds.pretty(k)).join(", ") + (keys.length > 3 ? " and " + (keys.length - 3) + " more" : "")
                     }
 
-                    visible: root.bindsOn
                     locked: setRow.info === null || ServiceKeybinds.setBusy
                     icon: "keyboard"
                     title: "Shortcuts to use"
@@ -372,10 +365,9 @@ Item {
                     Component.onCompleted: ServiceKeybinds.checkSet()
                 }
 
-                HyprTargetRow { area: "binds"; visible: root.bindsOn; fixed: ServiceKeybinds.paused }
+                HyprTargetRow { area: "binds"; fixed: ServiceKeybinds.paused }
 
                 StageFieldRow {
-                    visible: root.bindsOn
                     icon: "search"
                     title: "Find a shortcut"
                     subtitle: "An action, a key or part of a command"
@@ -386,13 +378,13 @@ Item {
                 }
 
                 StageHeading {
-                    visible: root.bindsOn && root.query !== ""
+                    visible: root.query !== ""
                     text: root.matches.length === 0 ? "Nothing matches" : "Matches"
                     aside: root.matches.length > 0 ? String(root.matches.length) : ""
                 }
 
                 Repeater {
-                    model: root.bindsOn ? root.matches : []
+                    model: root.matches
                     BindRow {
                         required property var modelData
                         entry: modelData
@@ -405,7 +397,6 @@ Item {
                 }
 
                 GridLayout {
-                    visible: root.bindsOn
                     Layout.fillWidth: true
                     columns: Math.max(1, root.groupNames.length)
                     columnSpacing: 6
@@ -457,10 +448,10 @@ Item {
                     }
                 }
 
-                StageGap { visible: root.bindsOn && root.changed.length > 0 }
+                StageGap { visible: root.changed.length > 0 }
 
                 Repeater {
-                    model: root.bindsOn && root.query === "" ? root.changed : []
+                    model: root.query === "" ? root.changed : []
                     BindRow {
                         required property var modelData
                         entry: modelData
@@ -475,7 +466,7 @@ Item {
                     Item { Layout.fillWidth: true }
 
                     M3Button {
-                        visible: root.bindsOn && root.changed.length > 0
+                        visible: root.changed.length > 0
                         variant: "tonal"
                         icon: "restart_alt"
                         label: "Reset all"
@@ -483,7 +474,6 @@ Item {
                     }
 
                     M3Button {
-                        visible: root.bindsOn
                         variant: "tonal"
                         icon: "add"
                         label: "Add shortcut"
@@ -497,12 +487,12 @@ Item {
                 }
 
                 StageEmpty {
-                    visible: root.bindsOn && root.mouseBinds.length === 0
+                    visible: root.mouseBinds.length === 0
                     content: "No mouse shortcuts yet."
                 }
 
                 Repeater {
-                    model: root.bindsOn ? root.mouseBinds : []
+                    model: root.mouseBinds
                     BindRow {
                         required property var modelData
                         entry: modelData
@@ -510,7 +500,6 @@ Item {
                 }
 
                 StageNote {
-                    visible: root.bindsOn
                     icon: "verified_user"
                     title: "Your own keybinds are safe"
                     content: "Changes go into " + ServiceHyprConfig.prettyPath(ServiceHyprConfig.fileOf("binds"))
@@ -640,33 +629,6 @@ Item {
                     title: "Natural scrolling"
                     subtitle: "Content moves with your fingers"
                     path: "input.natural_scroll"
-                }
-
-                StageHeading { visible: !Features.hyprWindows; text: "Focus" }
-
-                HyprChoiceRow {
-                    visible: !Features.hyprWindows
-                    title: "Focus follows the mouse"
-                    subtitle: "Hover focuses whatever is under the pointer; Click waits for a click"
-                    path: "input.follow_mouse"
-                    model: [
-                        { value: 0, label: "Click" },
-                        { value: 1, label: "Hover" },
-                        { value: 2, label: "Detached" },
-                        { value: 3, label: "Separate" }
-                    ]
-                }
-
-                HyprChoiceRow {
-                    visible: !Features.hyprWindows
-                    title: "After closing a window"
-                    subtitle: "Which window gets focus next"
-                    path: "input.focus_on_close"
-                    model: [
-                        { value: 0, label: "Next" },
-                        { value: 1, label: "Under pointer" },
-                        { value: 2, label: "Last used" }
-                    ]
                 }
             }
         }

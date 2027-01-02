@@ -13,7 +13,6 @@ Item {
         "Connect": "devices_other",
         "Information": "partly_cloudy_day",
         "Reading and sound": "auto_stories",
-        "Hyprland": "grid_view",
         "Desktop": "desktop_windows"
     })
     readonly property var general: SettingsConfig.general ?? ({})
@@ -55,11 +54,7 @@ Item {
         events: { page: 6, stage: "", label: "Online calendars" },
         visualiser: { page: 3, stage: "visualizer" },
         soundFx: { page: 1, stage: "soundEffects" },
-        notes: { page: 3, stage: "notesPlacement", label: "Desk notes", gated: true },
-        hyprDisplays: { page: 15, stage: "" },
-        hyprWindows: { page: 16, stage: "" },
-        hyprInput: { page: 17, stage: "" },
-        hyprBinds: { page: 17, stage: "shortcuts" }
+        notes: { page: 3, stage: "notesPlacement", label: "Desk notes", gated: true }
     })
 
     function patchGame(p) {
@@ -67,7 +62,7 @@ Item {
     }
 
     function canOpen(id) {
-        return root.links[id] !== undefined && (Features.on(id) || !Features.byId[id].hypr)
+        return root.links[id] !== undefined
     }
 
     function openLink(id) {
@@ -76,14 +71,6 @@ Item {
             return
         const deep = l.stage !== "" && (Features.on(id) || !l.gated)
         GlobalStates.showSettings(l.page, deep ? l.stage : "", deep ? "" : l.label ?? "", deep ? 20 : -1)
-    }
-
-    function openWindowMotion(from) {
-        if (Features.hyprWindows) {
-            GlobalStates.showSettings(16, "windowMotion", "", 20)
-        } else {
-            view.push("windowMotion", from)
-        }
     }
 
     StageView {
@@ -132,7 +119,7 @@ Item {
                             chevron: featRow.fid === "genie" || root.canOpen(featRow.fid)
                             onClicked: {
                                 if (featRow.fid === "genie")
-                                    root.openWindowMotion(featRow)
+                                    GlobalStates.showSettings(16, "windowMotion", "", 20)
                                 else if (root.canOpen(featRow.fid))
                                     root.openLink(featRow.fid)
                                 else
@@ -204,11 +191,6 @@ Item {
                     onToggled: on => root.patchGame({ hyprPerf: on })
                 }
             }
-        }
-
-        WindowMotionStage {
-            full: true
-            stageId: Features.hyprWindows ? "" : "windowMotion"
         }
     }
 }

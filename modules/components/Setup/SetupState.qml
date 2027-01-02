@@ -67,7 +67,7 @@ Item {
     readonly property bool lookChanged: root.wallpaper !== root.startWallpaper || root.mode !== root.startMode || root.scheme !== root.startScheme
 
     readonly property var hiddenFeatures: ["books"]
-    readonly property var featureList: Features.list.filter(f => !f.hypr && root.hiddenFeatures.indexOf(f.id) < 0)
+    readonly property var featureList: Features.list.filter(f => root.hiddenFeatures.indexOf(f.id) < 0)
 
     function versionLess(a, b) {
         const x = a.split(".").map(n => parseInt(n) || 0)

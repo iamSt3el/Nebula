@@ -133,7 +133,6 @@ Item {
             StageGap { slim: true }
 
             StageChoiceRow {
-                visible: Features.hyprInput
                 icon: "ads_click"
                 title: "Focus follows the mouse"
                 subtitle: "Click waits for a click, Hover focuses whatever is under the pointer"
@@ -146,15 +145,6 @@ Item {
                 current: ServiceHyprConfig.value("input.follow_mouse", 1)
                 target: "focus"
                 onPicked: v => ServiceHyprConfig.set("input.follow_mouse", v)
-            }
-
-            StageSwitchRow {
-                visible: !Features.hyprInput
-                icon: "ads_click"
-                title: "Let apps take focus"
-                subtitle: "Focus a window when its app asks for attention"
-                checked: !!ServiceHyprConfig.value("misc.focus_on_activate", false)
-                onToggled: on => ServiceHyprConfig.set("misc.focus_on_activate", on)
             }
 
             HyprTargetRow { area: "windows" }
@@ -309,7 +299,6 @@ Item {
                 title: "Focus"
 
                 HyprChoiceRow {
-                    visible: Features.hyprInput
                     title: "After closing a window"
                     subtitle: "Which window gets focus next"
                     path: "input.focus_on_close"

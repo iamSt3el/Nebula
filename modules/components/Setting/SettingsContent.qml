@@ -66,29 +66,19 @@ Item {
     transform: Translate { y: (1 - root.t) * 28 }
 
     // Section → page-index mapping
-    function hyprPageOn(p) {
-        switch (p) {
-        case 15: return Features.hyprDisplays
-        case 16: return Features.hyprWindows
-        case 17: return Features.hyprInput || Features.hyprBinds
-        case 18: return Features.hyprBinds
-        }
-        return true
-    }
-
     readonly property var navSections: [
         { label: "Look",    indices: [0, 3, 14] },
         { label: "System",  indices: [20, 1, 2, 12] },
-        { label: "Desktop", indices: [15, 16, 17].filter(p => root.hyprPageOn(p)) },
+        { label: "Desktop", indices: [15, 16, 17] },
         { label: "Connect", indices: [4, 5] },
         { label: "More",    indices: [6, 8] }
-    ].filter(g => g.indices.length > 0)
+    ]
 
     readonly property var merges: [
         { pages: [0], name: "Appearance", icon: "palette" },
         { pages: [3], name: "Widgets", icon: "widgets" },
         { pages: [12], name: "Lock & sleep", icon: "lock" },
-        { pages: [17], name: Features.hyprInput ? "Keyboard & mouse" : "Shortcuts", icon: "keyboard" },
+        { pages: [17], name: "Keyboard & mouse", icon: "keyboard" },
         { pages: [6], name: "Built-in apps", icon: "apps" },
         { pages: [8], name: "About", icon: "info" }
     ]
@@ -412,7 +402,7 @@ Item {
     property int pinnedSection: -1
 
     property bool indexWanted: false
-    onIndexWantedChanged: if (root.indexWanted && Features.hyprInput && !ServiceHyprConfig.optionsLoaded) ServiceHyprConfig.refresh()
+    onIndexWantedChanged: if (root.indexWanted && !ServiceHyprConfig.optionsLoaded) ServiceHyprConfig.refresh()
     property var searchIndex: []
     property string query: ""
     property bool searchOpen: false
@@ -434,7 +424,7 @@ Item {
             return []
         const out = []
         for (let p = 0; p < Settings.pages.length; p++) {
-            if (!root.hyprPageOn(p) || root.aliases[p] !== undefined)
+            if (root.aliases[p] !== undefined)
                 continue
             const m = root.mergeOf(p)
             const names = [Settings.pages[p].name].concat(m ? [m.name] : [])
@@ -447,7 +437,7 @@ Item {
             const e = root.searchIndex[i]
             const l = e.label.toLowerCase()
             const at = l.indexOf(q)
-            if (at < 0 || !root.hyprPageOn(e.page) || !e.needs.every(root.needMet))
+            if (at < 0 || !e.needs.every(root.needMet))
                 continue
             const key = [e.page, e.label, e.section, e.heading].join("|")
             if (seen[key])
@@ -623,10 +613,6 @@ Item {
             const m = /^(!?)Features\.(\w+)$/.exec(p)
             if (m)
                 out.push(m[1] + m[2])
-            else if (p === "root.inputOn")
-                out.push("hyprInput")
-            else if (p === "root.bindsOn")
-                out.push("hyprBinds")
             else if (p === "ServiceHyprConfig.hasTouchpad")
                 out.push("touchpad")
         }
@@ -851,11 +837,11 @@ Item {
 
     FileView {
         path: root.indexWanted ? Quickshell.shellDir + "/modules/components/Setting/WindowMotionStage.qml" : ""
-        onLoaded: root.indexPage(Features.hyprWindows ? 16 : 20, text())
+        onLoaded: root.indexPage(16, text())
     }
 
     FileView {
-        path: root.indexWanted && Features.hyprWindows ? Quickshell.shellDir + "/modules/components/Setting/WindowMotionCard.qml" : ""
+        path: root.indexWanted ? Quickshell.shellDir + "/modules/components/Setting/WindowMotionCard.qml" : ""
         onLoaded: root.indexPage(16, text())
     }
 

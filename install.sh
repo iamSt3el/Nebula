@@ -1194,7 +1194,7 @@ if $HYPR_OWN; then
 else
   echo -e "  ${BOLD}Hyprland${RESET}    ${CYAN}$HYPR_DIR/${RESET}  ${DIM}(starter hyprland.lua, lua/, nebula/)${RESET}"
 fi
-echo -e "  ${DIM}Hyprland pages in Settings are off until you turn them on in Settings › Features.${RESET}"
+echo -e "  ${DIM}Settings also has pages for your displays, windows, keyboard and shortcuts. They write nothing until you change something.${RESET}"
 echo -e "  ${DIM}Log out and back in to start Nebula with Hyprland.${RESET}"
 echo ""
 echo -e "  ${YELLOW}Nebula needs Hyprland 0.56+ with a Lua config.${RESET} ${DIM}hyprland.conf is not supported.${RESET}"

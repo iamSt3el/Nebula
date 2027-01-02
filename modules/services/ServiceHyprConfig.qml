@@ -81,15 +81,19 @@ Singleton {
     }
 
     readonly property var targets: {
-        const t = root.cfg.targets
         const out = {}
         for (const a of root.areas)
-            out[a] = t === undefined ? { mode: "nebula", file: "" } : (t[a] ?? { mode: "off", file: "" })
+            out[a] = root.settled((root.cfg.targets ?? {})[a])
         return out
     }
 
+    function settled(t) {
+        const file = (t?.mode === "off" ? t.lastMode : t?.mode) === "own" ? t.file ?? "" : ""
+        return { mode: file !== "" ? "own" : "nebula", file: file }
+    }
+
     function target(area) {
-        return root.targets[area] ?? { mode: "off", file: "" }
+        return root.targets[area] ?? { mode: "nebula", file: "" }
     }
 
     function fileOf(area) {
@@ -107,10 +111,9 @@ Singleton {
         if (prev.mode === "own" && prev.file !== "" && (mode !== "own" || file !== prev.file))
             root._queue(["remove", area, prev.file])
         const all = Object.assign({}, root.cfg.targets ?? root.targets)
-        all[area] = { mode: mode, file: mode === "own" ? file : "", lastMode: mode === "off" ? prev.mode : undefined }
+        all[area] = { mode: mode, file: mode === "own" ? file : "" }
         root._patch("targets", all)
-        if (mode !== "off")
-            root._markDirty(area)
+        root._markDirty(area)
         root._scheduleWrite(true)
     }
 
@@ -129,8 +132,6 @@ Singleton {
     }
 
     function rewrite(area) {
-        if (root.target(area).mode === "off")
-            return
         root._markDirty(area)
         root._scheduleWrite(true)
     }
@@ -445,15 +446,14 @@ Singleton {
         const ops = []
         for (const a of root.areas) {
             const t = root.target(a)
-            if (root._dirty[a] && t.mode !== "off" && (t.mode === "nebula" || t.file !== ""))
+            if (root._dirty[a])
                 ops.push(["write", a, t.mode, t.mode === "own" ? t.file : "", root.buildArea(a)])
         }
         root._dirty = {}
         const all = root._ops.concat(ops)
         root._ops = []
         for (const a of root.areas)
-            if (root.target(a).mode !== "off")
-                all.push(["status", a, root.fileOf(a)])
+            all.push(["status", a, root.fileOf(a)])
         writer.command = ["sh", "-c", root._script, "sh", root.cli].concat([].concat(...all))
         writer.running = true
     }
@@ -498,15 +498,14 @@ Singleton {
     }
 
     function _migrate() {
-        if (root.cfg.targets !== undefined || SettingsConfig.greeterMode)
+        const saved = root.cfg.targets
+        if (SettingsConfig.greeterMode || (saved !== undefined && !root.areas.some(a => (saved[a]?.mode ?? "off") === "off")))
             return
-        const all = {}
-        for (const a of root.areas) {
-            all[a] = { mode: "nebula", file: "" }
+        root._patch("targets", Object.assign({}, root.targets))
+        for (const a of root.areas)
             root._markDirty(a)
-        }
-        root._patch("targets", all)
-        root._queue(["retire"])
+        if (saved === undefined)
+            root._queue(["retire"])
         root._scheduleWrite(false)
     }
 
@@ -662,7 +661,7 @@ Singleton {
         const next = {}
         for (const a of root.areas) {
             next[a] = root.target(a).mode + "|" + root.target(a).file
-            if (prev[a] !== undefined && prev[a] !== next[a] && root.target(a).mode !== "off") {
+            if (prev[a] !== undefined && prev[a] !== next[a]) {
                 root._markDirty(a)
                 root._scheduleWrite(true)
             }
@@ -675,8 +674,7 @@ Singleton {
         if (root._settingsReady)
             root._migrate()
         for (const a of root.areas)
-            if (root.target(a).mode !== "off")
-                root._markDirty(a)
+            root._markDirty(a)
         root._scheduleWrite(false)
     }
 }

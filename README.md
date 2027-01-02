@@ -64,8 +64,8 @@ Without one, it copies a starter config
 (`hyprland.lua` plus `lua/` with monitors, settings, animations, rules and keybinds),
 offering to back up the folder first.
 
-The Displays, Windows, Keyboard & mouse and Shortcuts pages in Settings are off until you
-turn them on in Settings › Features. Each one saves either to a file Nebula owns in
+The Displays, Windows, Keyboard & mouse and Shortcuts pages in Settings write nothing until you
+change something on them. Each one then saves either to a file Nebula owns in
 `~/.config/hypr/nebula/`, or into a marked block at the end of a file of yours that you
 pick. Nebula never rewrites anything outside that block.
 

@@ -57,9 +57,6 @@ Singleton {
             settingsAdapter.general = Object.assign(Features.freshGeneral(settingsAdapter.general), first.general ?? {})
             if (first.bar)
                 settingsAdapter.bar = first.bar
-            settingsAdapter.hypr = Object.assign({}, settingsAdapter.hypr ?? {}, { targets: {
-                displays: { mode: "off", file: "" }, windows: { mode: "off", file: "" },
-                input: { mode: "off", file: "" }, binds: { mode: "off", file: "" } } })
         }
         root.settingsReady = true
         writeTimer.restart()

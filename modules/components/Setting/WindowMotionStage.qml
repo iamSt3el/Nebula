@@ -8,7 +8,6 @@ import qs.modules.customComponents
 StageLazy {
     id: wm
 
-    property bool full: false
 
     readonly property var general: SettingsConfig.general ?? ({})
     readonly property bool genieOpenOn: wm.general.genieOpen ?? true
@@ -30,7 +29,7 @@ StageLazy {
 
         WindowMotionCard {
             first: true
-            compact: !wm.full
+            compact: true
         }
 
         PluginBuildRow {

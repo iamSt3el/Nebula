@@ -139,6 +139,9 @@ def cmd_write(area: str, mode: str, file: str) -> int:
     body = sys.stdin.read()
     if mode == "nebula":
         path = nebula_file(area)
+        if not body.strip() and not path.exists():
+            print(json.dumps(status(path)))
+            return 0
         write_atomic(path, HEADER.format(area=area) + ("\n" + body.rstrip() + "\n" if body.strip() else ""))
         ensure_require(module_of(path))
     else:
