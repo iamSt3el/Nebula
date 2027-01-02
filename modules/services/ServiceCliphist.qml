@@ -24,13 +24,15 @@ Singleton {
         : Array.prototype.slice.call(root.entries)
 
     // Computed lazily on first search, invalidated when entries change (1500+ entries × Fuzzy.prepare is expensive)
-    property var _preppedEntries: null
-    onEntriesChanged: _preppedEntries = null
+    readonly property var _prep: ({ key: "", list: [] })
 
     function _ensurePrepared() {
-        if (!_preppedEntries)
-            _preppedEntries = entries.map(a => ({ content: Fuzzy.prepare(`${getEntryText(a)}`), entry: a }))
-        return _preppedEntries
+        const key = root.entries.length + "|" + (root.entries[0] ?? "")
+        if (root._prep.key !== key) {
+            root._prep.key = key
+            root._prep.list = entries.map(a => ({ content: Fuzzy.prepare(`${getEntryText(a)}`), entry: a }))
+        }
+        return root._prep.list
     }
 
     function fuzzyQuery(search: string): var {
@@ -67,6 +69,52 @@ Singleton {
         if (root.entryIsImage(entry))
             return "image"
         return /^https?:\/\/\S+$/.test(root.getEntryText(entry).trim()) ? "link" : "text"
+    }
+
+    function kindOf(entry) {
+        const k = root.entryKind(entry)
+        if (k !== "text")
+            return k
+        const t = root.getEntryText(entry).trim()
+        if (/^(#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\([\d.%,\/\s°deg]+\))$/i.test(t))
+            return "color"
+        if (/^(~\/|\/)[^\s]*$/.test(t))
+            return "path"
+        if (/[{};]|=>|^(\$ |sudo |git |cd |ls |qs |ssh |rsync |hyprctl |nebula |pacman |yay |npm |python3? )/.test(t))
+            return "code"
+        return "text"
+    }
+
+    function familyOf(entry) {
+        const k = root.kindOf(entry)
+        return k === "code" || k === "path" ? "text" : k
+    }
+
+    function kindIcon(kind) {
+        return { code: "code", path: "folder", color: "palette", link: "link", image: "image" }[kind] ?? "notes"
+    }
+
+    function colorOf(entry) {
+        const t = root.getEntryText(entry).trim()
+        const m = /^(rgb|hsl)a?\(([^)]*)\)$/i.exec(t)
+        if (!m)
+            return t
+        const p = m[2].split(/[\s,\/]+/).filter(v => v !== "")
+        const n = p.map(parseFloat)
+        const a = n[3] === undefined ? 1 : p[3].endsWith("%") ? n[3] / 100 : n[3]
+        return m[1].toLowerCase() === "hsl" ? Qt.hsla((((n[0] ?? 0) % 360) + 360) % 360 / 360, (n[1] ?? 0) / 100, (n[2] ?? 0) / 100, a)
+            : Qt.rgba((n[0] ?? 0) / 255, (n[1] ?? 0) / 255, (n[2] ?? 0) / 255, a)
+    }
+
+    function colorFacts(c) {
+        const v = [c.r, c.g, c.b].map(x => Math.round(x * 255))
+        return ["#" + v.map(x => x.toString(16).padStart(2, "0")).join(""), "rgb(" + v.join(", ") + ")",
+            "hsl(" + Math.round(Math.max(0, c.hslHue) * 360) + ", " + Math.round(c.hslSaturation * 100) + "%, " + Math.round(c.hslLightness * 100) + "%)"]
+    }
+
+    function copyJoined(entries) {
+        Quickshell.execDetached(["bash", "-c",
+            'n=0; for e in "$@"; do [ $n = 1 ] && printf "\\n"; n=1; printf "%s" "$e" | cliphist decode; done | wl-copy', "_"].concat(entries))
     }
 
     function imageInfo(entry) {

@@ -559,13 +559,6 @@ Item {
                 onToggled: on => Features.set("clipboard", on)
 
                 StageChoiceRow {
-                    title: "Panel style"
-                    options: [{ value: "list", label: "List + preview" }, { value: "fan", label: "Card fan" }, { value: "board", label: "Board" }]
-                    current: root.general.clipboardStyle ?? "list"
-                    onPicked: v => root.patchGeneral({ clipboardStyle: v })
-                }
-
-                StageChoiceRow {
                     title: "Clipboard opens"
                     subtitle: "Where the panel shows up"
                     options: [{ value: "dock", label: "From the item" }, { value: "center", label: "Centre panel" }]

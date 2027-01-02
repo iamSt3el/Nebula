@@ -19,7 +19,7 @@ EditKit.Card {
     readonly property string kind: stageCard.panel ? stageCard.panel.kind : ""
     readonly property var spec: stageCard.kind !== "" ? BarLayout.panelSpecs[stageCard.kind] ?? null : null
     readonly property var styleOpt: {
-        const map = { wallpaper: ["wallpaper", "style"], clipboard: ["clipboard", "style"],
+        const map = { wallpaper: ["wallpaper", "style"],
                       calendar: ["clock", "panel"], weather: ["weather", "panelStyle"], osd: ["osd", "style"],
                       notifPopup: ["popups", "look"] }
         const m = map[stageCard.kind]

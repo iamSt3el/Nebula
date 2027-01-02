@@ -52,7 +52,7 @@ QtObject {
         case "notifications": return 400
         case "dockPreview": return sizes.block.dockPreviewWidth
         case "dockMenu":  return 210
-        case "clipboard": return Appearance.size.wallpaperPanelWidth
+        case "clipboard": return Math.min(460, sizes.block.widthRoom)
         case "wallpaper": return Math.min(ServiceWallpaper.panelWidth, sizes.block.widthRoom)
         case "osd": {
             const n = Math.max(1, GlobalStates.osdKinds.length)
@@ -105,7 +105,7 @@ QtObject {
         case "phoneCall": return sizes.block.itemOf("phoneCall") ? sizes.block.itemOf("phoneCall").implicitHeight : 300
         case "dockPreview": return sizes.block.itemOf("dockPreview") ? sizes.block.itemOf("dockPreview").implicitHeight : 90
         case "dockMenu":  return sizes.block.itemOf("dockMenu") ? sizes.block.itemOf("dockMenu").implicitHeight : 150
-        case "clipboard": return Appearance.size.wallpaperPanelHeight
+        case "clipboard": return Math.min(sizes.block.itemOf("clipboard") ? sizes.block.itemOf("clipboard").implicitHeight : 660, sizes.heightCap("clipboard"))
         case "wallpaper": return ServiceWallpaper.panelHeight
         case "osd":       return sizes.block.vertical ? 330 : 64
         case "launcher":  return Math.max(320, Math.min(BarLayout.panelH("launcher"), sizes.block.heightRoom))

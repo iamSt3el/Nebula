@@ -22,7 +22,7 @@ LABELS = {"bar": "Bar and dock", "widgets": "Desktop widgets", "dashboard": "Das
 WIDGET_DATA = {"countdowns", "stickyNoteText"}
 DOCK_KEYS = ["dock", "dockAutoHide", "dockMusicPlayer", "dockSdf"]
 PANEL_PREFIXES = ("launcher", "notes")
-PANEL_KEYS = ["clipboardStyle", "notifPopupStyle", "barWeatherPanel"]
+PANEL_KEYS = ["notifPopupStyle", "barWeatherPanel"]
 
 
 def slug(name: str) -> str:
@@ -91,7 +91,6 @@ def summary(sections: dict) -> dict:
         info["dashboardItems"] = len(d.get("items") or [])
     p = sections.get("panels")
     if p is not None:
-        info["clipboardStyle"] = p.get("clipboardStyle", "")
         info["notifStyle"] = p.get("notifPopupStyle", "")
     ls = sections.get("lockscreen")
     if ls is not None:

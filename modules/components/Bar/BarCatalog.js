@@ -248,8 +248,6 @@ function build(env) {
                     { key: "windows", label: "Windows  w", type: "toggle", setting: "launcherWindows", default: true }] },
         { id: "clipboard",     label: "Clipboard",     icon: "content_paste",        group: "Launchers",
           options: [showLabelOpt,
-                    { key: "style", label: "Panel style", type: "choice", setting: "clipboardStyle", default: "list",
-                      choices: [{ value: "list", label: "List + preview", icon: "view_list" }, { value: "fan", label: "Card fan", icon: "style" }, { value: "board", label: "Board", icon: "dashboard" }] },
                     { key: "place", label: "Opens as", type: "choice", setting: "clipboardPanelMode", default: "dock",
                       choices: [{ value: "dock", label: "From the item", icon: "dock_to_bottom" }, { value: "center", label: "Centre panel", icon: "center_focus_strong" }] }] },
         { id: "tools",         label: "Tools",         icon: "screenshot_monitor",   group: "Launchers", options: [showLabelOpt] },

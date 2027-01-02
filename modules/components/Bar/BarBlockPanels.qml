@@ -58,8 +58,7 @@ Item {
         case "dockPreview": return dockPreviewComp
         case "dockMenu":  return dockMenuComp
         case "weather":   return BarLayout.opt("weather", "panelStyle") === "overview" ? weatherOverviewComp : weatherComp
-        case "clipboard": return (SettingsConfig.general.clipboardStyle ?? "list") === "fan" ? clipFanComp
-            : (SettingsConfig.general.clipboardStyle ?? "list") === "board" ? clipBoardComp : clipComp
+        case "clipboard": return clipComp
         case "wallpaper": return wallComp
         case "osd":       return osdComp
         case "launcher":  return launcherComp
@@ -247,27 +246,7 @@ Item {
     Component { id: weatherOverviewComp; WeatherPanelOverview { onClosed: panels.block.closePanel() } }
     Component {
         id: clipComp
-        ClipboardContent {
-            topLeftRadius: panels.block.contentCorner("tl", 20)
-            topRightRadius: panels.block.contentCorner("tr", 20)
-            bottomLeftRadius: panels.block.contentCorner("bl", 20)
-            bottomRightRadius: panels.block.contentCorner("br", 20)
-            onClosed: GlobalStates.clipboardOpen = false
-        }
-    }
-    Component {
-        id: clipFanComp
-        ClipboardFan {
-            topLeftRadius: panels.block.contentCorner("tl", 20)
-            topRightRadius: panels.block.contentCorner("tr", 20)
-            bottomLeftRadius: panels.block.contentCorner("bl", 20)
-            bottomRightRadius: panels.block.contentCorner("br", 20)
-            onClosed: GlobalStates.clipboardOpen = false
-        }
-    }
-    Component {
-        id: clipBoardComp
-        ClipboardBoard {
+        ClipboardStream {
             topLeftRadius: panels.block.contentCorner("tl", 20)
             topRightRadius: panels.block.contentCorner("tr", 20)
             bottomLeftRadius: panels.block.contentCorner("bl", 20)
