@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Launcher · Nebula</title>
-<meta name="description" content="The Nebula launcher: apps, a calculator, shell commands, emoji and window switching, picked by the first character you type.">
+<meta name="description" content="How to use the Nebula launcher: start apps, do sums, find emoji, run commands and switch windows.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,31 +25,48 @@
 <nav aria-label="Guides"><p>Getting started</p><ul><li><a href="install.html">Install</a></li><li><a href="updating.html">Updating</a></li><li><a href="hyprland.html">Hyprland setup</a></li><li><a href="keybindings.html">Keybindings</a></li><li><a href="dependencies.html">Dependencies</a></li></ul><p>Using Nebula</p><ul><li><a href="launcher.html" aria-current="page">Launcher</a></li><li><a href="widgets.html">Desktop widgets</a></li><li><a href="settings.html">Settings</a></li><li><a href="filedrop.html">Phone</a></li><li><a href="showcase.html">Showcase</a></li></ul><p>Going further</p><ul><li><a href="theming.html">Theming other apps</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li></ul></nav>
 </details>
 <main>
-<p class="crumb">Using Nebula</p>
 <h1>Launcher</h1>
-<p class="lede">One window finds apps, does sums, runs commands, finds emoji and switches windows. The first character you type decides which.</p>
+<p class="lede">Press one shortcut and start typing. The launcher opens apps, does sums, finds emoji, runs commands and takes you to open windows.</p>
 
-<h2 id="modes">Modes</h2>
-<div class="table"><table><thead><tr><th>Type</th><th>Mode</th><th>Example</th></tr></thead><tbody><tr><td><i>anything</i></td><td>Apps, with fuzzy search, so <code>frfx</code> finds Firefox</td><td><code>firefox</code></td></tr><tr><td><code>=</code></td><td>Calculator, with units and currencies</td><td><code>= 100 usd to inr</code></td></tr><tr><td><code>&gt;</code></td><td>Run a shell command</td><td><code>&gt; systemctl suspend</code></td></tr><tr><td><code>:</code></td><td>Emoji, copied when you pick one</td><td><code>:fire</code></td></tr><tr><td><code>w</code> and a space</td><td>Open windows, matched on their title</td><td><code>w term</code></td></tr></tbody></table></div>
-<p>Open it with <kbd>Super + Ctrl + Return</kbd> or from the bar. Arrow keys move, <kbd>Enter</kbd> opens, <kbd>Tab</kbd> filters and <kbd>Esc</kbd> closes.</p>
+<h2 id="open-app">Open an app</h2>
+<ol class="steps">
+<li class="split">
+<div>
+<h3>Open the launcher</h3>
+<p>Press <kbd>Super + Ctrl + Return</kbd>, or click the apps button in the bar.</p>
+</div>
+<figure class="shot"><a href="shots/launcher.webp" data-full><img src="shots/launcher.webp" width="1600" height="1113" loading="lazy" alt="The launcher, with your recent apps"></a></figure>
+</li>
+<li class="split">
+<div>
+<h3>Type a few letters</h3>
+<p>You don't need the whole name. Even <code>frfx</code> finds Firefox.</p>
+</div>
+<figure class="shot"><a href="shots/launcher-apps.webp" data-full><img src="shots/launcher-apps.webp" width="1600" height="1113" loading="lazy" alt="The launcher after typing fire"></a></figure>
+</li>
+<li>
+<h3>Press Enter</h3>
+<p>The highlighted app opens. Use the arrow keys to pick another one, or <kbd>Esc</kbd> to close.</p>
+</li>
+</ol>
 
-<h2 id="calculator">Calculator</h2>
-<p><code>=</code> hands the rest of the line to <a href="https://qalculate.github.io">libqalculate</a>, so units and currencies work along with arithmetic:</p>
-<pre class="code" data-lang="launcher"><code>= 100 usd to inr
-= 2^16
-= 45 kg to lb
-= 1920 * 0.15</code></pre>
+<h2 id="modes">Do more than open apps</h2>
+<p>The first thing you type changes what the launcher does.</p>
+<div class="table"><table><thead><tr><th>Start with</th><th>To</th><th>Example</th></tr></thead><tbody><tr><td><code>=</code></td><td>Work something out</td><td><code>= 5 miles to km</code></td></tr><tr><td><code>:</code></td><td>Find an emoji</td><td><code>:cat</code></td></tr><tr><td><code>&gt;</code></td><td>Run a command</td><td><code>&gt; nebula doctor</code></td></tr><tr><td><code>w</code> and a space</td><td>Go to an open window</td><td><code>w hypr</code></td></tr></tbody></table></div>
+<div class="pair">
+<figure><a href="shots/launcher-sum.webp" data-full><img src="shots/launcher-sum.webp" width="1600" height="696" loading="lazy" alt="Turning miles into kilometres in the launcher"></a><figcaption><b>Sums.</b> Units and money work too: <code>= 100 usd to inr</code>. Press Enter to copy the answer.</figcaption></figure>
+<figure><a href="shots/launcher-windows.webp" data-full><img src="shots/launcher-windows.webp" width="1600" height="696" loading="lazy" alt="Finding an open window in the launcher"></a><figcaption><b>Windows.</b> Type part of the title.</figcaption></figure>
+<figure><a href="shots/launcher-run.webp" data-full><img src="shots/launcher-run.webp" width="1600" height="696" loading="lazy" alt="Running a command from the launcher"></a><figcaption><b>Commands.</b> The second row runs it in a terminal and keeps the window open, so you can read what it says.</figcaption></figure>
+<figure><a href="shots/launcher-emoji.webp" data-full><img src="shots/launcher-emoji.webp" width="1600" height="696" loading="lazy" alt="Emoji results for cat"></a><figcaption><b>Emoji.</b> Press Enter to copy one, ready to paste.</figcaption></figure>
+</div>
+<aside class="note warn"><b>Commands run straight away</b><p>After <code>&gt;</code>, pressing Enter runs exactly what you typed. Nebula doesn't ask first.</p></aside>
 
-<h2 id="run">Shell commands</h2>
-<p><code>&gt;</code> runs the rest of the line as a shell command.</p>
-<aside class="note warn"><b>It runs what you type</b><p>There is no confirmation step. A command typed here runs the moment you press Enter, exactly as it would in a terminal.</p></aside>
-
-<h2 id="options">Options</h2>
-<p>In Zero-G, the edit mode, you can choose where the launcher opens and drag its edges to resize it. Each mode above can be turned off, and apps can be sorted alphabetically or by how often you open them.</p>
+<h2 id="options">Make it yours</h2>
+<p>Open <a href="widgets.html#bar">Zero-G</a> with <kbd>Super + Shift + E</kbd>. Click the apps button in the bar and open its options. You can choose where the launcher opens, sort apps by name or by how often you use them, and switch off the modes you don't need.</p>
 
 <div class="pager"><a class="prev" href="dependencies.html"><span>Previous</span>Dependencies</a><a class="next" href="widgets.html"><span>Next</span>Desktop widgets</a></div>
 </main>
-<nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#modes">Modes</a></li><li><a href="#calculator">Calculator</a></li><li><a href="#run">Shell commands</a></li><li><a href="#options">Options</a></li></ul></nav>
+<nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#open-app">Open an app</a></li><li><a href="#modes">Do more than open apps</a></li><li><a href="#options">Make it yours</a></li></ul></nav>
 </div>
 <footer>
 <div class="wrap">

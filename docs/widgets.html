@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Desktop widgets · Nebula</title>
-<meta name="description" content="Nebula&#x27;s desktop widgets: clocks, calendars, weather, music, system monitors and more, placed on a grid in Zero-G, the edit mode.">
+<meta name="description" content="How to add widgets to your desktop, move the bar, and save your layout in Nebula.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,30 +25,93 @@
 <nav aria-label="Guides"><p>Getting started</p><ul><li><a href="install.html">Install</a></li><li><a href="updating.html">Updating</a></li><li><a href="hyprland.html">Hyprland setup</a></li><li><a href="keybindings.html">Keybindings</a></li><li><a href="dependencies.html">Dependencies</a></li></ul><p>Using Nebula</p><ul><li><a href="launcher.html">Launcher</a></li><li><a href="widgets.html" aria-current="page">Desktop widgets</a></li><li><a href="settings.html">Settings</a></li><li><a href="filedrop.html">Phone</a></li><li><a href="showcase.html">Showcase</a></li></ul><p>Going further</p><ul><li><a href="theming.html">Theming other apps</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li></ul></nav>
 </details>
 <main>
-<p class="crumb">Using Nebula</p>
 <h1>Desktop widgets</h1>
-<p class="lede">Widgets sit on your desktop, under your windows. You place them in Zero-G, Nebula&#x27;s edit mode, and they take their colours from your wallpaper like the rest of the shell.</p>
+<p class="lede">Put a clock, the weather or your music on the desktop, and move the bar where you like it. You do both in Zero-G, Nebula's edit mode.</p>
+<figure class="shot"><a href="shots/desktop-widgets.webp" data-full><img src="shots/desktop-widgets.webp" width="1600" height="900" loading="lazy" alt="A desktop with a clock, calendar, weather, music and CPU widget"></a></figure>
 
-<h2 id="edit-mode">Placing widgets</h2>
-<p>Open Zero-G with <kbd>Super + Shift + E</kbd>, or right-click the desktop. Choose <b>Desktop</b>, then <b>Add</b> to browse the catalogue. Drag widgets to move them. They snap to a grid so they line up. Click a widget for its options. <b>Done</b> saves, and <b>Discard</b> puts everything back as it was.</p>
+<h2 id="add">Add a widget</h2>
+<ol class="steps">
+<li class="split">
+<div>
+<h3>Open Zero-G</h3>
+<p>Press <kbd>Super + Shift + E</kbd> and choose <b>Desktop</b>.</p>
+</div>
+<figure class="shot"><a href="shots/zerog-desktop.webp" data-full><img src="shots/zerog-desktop.webp" width="1600" height="747" loading="lazy" alt="Zero-G with its toolbar at the bottom"></a></figure>
+</li>
+<li class="split">
+<div>
+<h3>Press Add and click a widget</h3>
+<p>Pick a group at the top, then click the widget you want. It goes in the next free spot.</p>
+</div>
+<figure class="shot"><a href="shots/zerog-add.webp" data-full><img src="shots/zerog-add.webp" width="1600" height="867" loading="lazy" alt="The widget list, open on Productivity"></a></figure>
+</li>
+<li class="split">
+<div>
+<h3>Put it where you want it</h3>
+<p>Drag it. Widgets snap to a grid, so they line up by themselves. Click one to change its size, open its options or remove it.</p>
+</div>
+<figure class="shot"><a href="shots/zerog-pick.webp" data-full><img src="shots/zerog-pick.webp" width="1600" height="1057" loading="lazy" alt="A selected widget with its small toolbar"></a></figure>
+</li>
+<li>
+<h3>Press Done</h3>
+<p>Changed your mind? Press <b>Discard</b> and everything goes back to how it was.</p>
+</li>
+</ol>
 
-<h2 id="catalogue">The catalogue</h2>
-<div class="table"><table><thead><tr><th>Group</th><th>Widgets</th></tr></thead><tbody><tr><td>Clocks</td><td>Eight digital styles (Veil, Bloom, Orbit, Script, Stack, Condensed, Display, Stretch) and three analog ones</td></tr><tr><td>Calendar</td><td>Month, week, month ring, year bar, flip date, shape date, countdown, and a toolbar strip</td></tr><tr><td>Weather</td><td>Hourly, poster, range ring, high and low, daylight, tonight, now and next, day parts, and a toolbar strip</td></tr><tr><td>Music</td><td>Seven players: Expressive, Ticket, Split, Morph disc, Button deck, Rail and Pulse</td></tr><tr><td>System</td><td>Twenty monitors for CPU, memory, GPU, disks, network, temperature and top apps, from small rings to full posters</td></tr><tr><td>Personal</td><td>Your photo and name as a badge, your day, status, machine, rings, a photo frame, a year ago, your phone and countdowns</td></tr><tr><td>Productivity</td><td>Sticky note, pomodoro, word of the day, world clock and Claude Code usage</td></tr><tr><td>News</td><td>Headlines from the feeds you choose</td></tr></tbody></table></div>
-<p>Most widgets come in a small and a large size, and many have their own options, such as which city, which disk or which feed.</p>
+<h2 id="bar">Move the bar</h2>
+<ol class="steps">
+<li class="split">
+<div>
+<h3>Open Zero-G and choose Edges</h3>
+<p>You get a list of the four sides of your screen.</p>
+</div>
+<figure class="shot"><a href="shots/zerog-edges.webp" data-full><img src="shots/zerog-edges.webp" width="1600" height="1015" loading="lazy" alt="Zero-G showing the edges of the screen"></a></figure>
+</li>
+<li>
+<h3>Drag things around</h3>
+<p>Drag any item along the bar, or to another side. Press <b>Add</b> for more items, or pick a side from the list to change how it looks.</p>
+</li>
+<li>
+<h3>Press Done</h3>
+<p><b>Panels</b>, next to Add, sets how each panel looks and where it opens.</p>
+</li>
+</ol>
 
-<h2 id="layouts">Layouts</h2>
-<p>Your widget arrangement is part of a <b>layout</b>, together with the bar, the panel styles and the lock screen. Save layouts in Settings › Layouts and switch between them with <kbd>Super + Alt + [</kbd> and <kbd>]</kbd>.</p>
+<h2 id="layouts">Save your layout</h2>
+<p>A layout remembers the bar, the widgets, the panels and the lock screen. Save one before you start experimenting.</p>
+<ol class="steps">
+<li class="split">
+<div>
+<h3>Open Settings › Layouts</h3>
+<p>Press <b>Save</b> and give it a name. You can also try one of the ready-made ones.</p>
+</div>
+<figure class="shot"><a href="shots/settings-layouts.webp" data-full><img src="shots/settings-layouts.webp" width="1600" height="1042" loading="lazy" alt="The Layouts page in Settings"></a></figure>
+</li>
+<li>
+<h3>Switch whenever you like</h3>
+<p>Press <kbd>Super + Alt + ]</kbd> for the next layout and <kbd>Super + Alt + [</kbd> for the previous one.</p>
+</li>
+</ol>
+<p>Or from a terminal:</p>
 <pre class="code"><code>nebula layout save evening
 nebula layout load evening
 nebula layout undo</code></pre>
 
-<h2 id="look">How they look</h2>
-<p>Settings › Widgets controls how much wallpaper shows through the widget cards, and turns the music visualiser and sticky notes on or off.</p>
-<aside class="note info"><b>Some widgets need the network</b><p>Weather, headlines and holidays are fetched through Nebula's Python environment. If they stay on <i>Loading</i>, run <code>nebula doctor</code>, or see <a href='troubleshooting.html'>Troubleshooting</a>.</p></aside>
+<h2 id="catalogue">Which widgets there are</h2>
+<div class="table"><table><thead><tr><th>Group</th><th>What's in it</th></tr></thead><tbody><tr><td>Clocks</td><td>Eight digital ones and four with hands</td></tr><tr><td>Weather</td><td>Today by the hour, high and low, daylight, tonight and more</td></tr><tr><td>Calendar</td><td>Month, week, flip date, year bar and countdown</td></tr><tr><td>Music</td><td>Seven players</td></tr><tr><td>System</td><td>Twenty monitors for the processor, memory, graphics, disks, network and temperature</td></tr><tr><td>Personal</td><td>Your photo and name, your day, a photo frame, your phone and countdowns</td></tr><tr><td>Productivity</td><td>Sticky note, pomodoro, word of the day and world clock</td></tr><tr><td>News</td><td>Headlines from the sites you choose</td></tr></tbody></table></div>
+<p>Can't find one? Its feature may be off. Headlines and countdowns, for example, are switched on in Settings › <b>Features</b>.</p>
+
+<section class="split">
+<div>
+<h2 id="look">Change how they look</h2>
+<p>Settings › <b>Widgets</b> sets how much of the wallpaper shows through the cards. You can also turn on a music visualiser and desk notes there.</p>
+</div>
+<figure class="shot"><a href="shots/settings-widgets.webp" data-full><img src="shots/settings-widgets.webp" width="1600" height="1042" loading="lazy" alt="The Widgets page in Settings"></a></figure>
+</section>
 
 <div class="pager"><a class="prev" href="launcher.html"><span>Previous</span>Launcher</a><a class="next" href="settings.html"><span>Next</span>Settings</a></div>
 </main>
-<nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#edit-mode">Placing widgets</a></li><li><a href="#catalogue">The catalogue</a></li><li><a href="#layouts">Layouts</a></li><li><a href="#look">How they look</a></li></ul></nav>
+<nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#add">Add a widget</a></li><li><a href="#bar">Move the bar</a></li><li><a href="#layouts">Save your layout</a></li><li><a href="#catalogue">Which widgets there are</a></li><li><a href="#look">Change how they look</a></li></ul></nav>
 </div>
 <footer>
 <div class="wrap">

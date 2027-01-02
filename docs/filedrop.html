@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Phone · Nebula</title>
-<meta name="description" content="The Nebula phone panel: send files, links and your clipboard between your phone and PC with KDE Connect.">
+<meta name="description" content="How to connect your phone to Nebula with KDE Connect, send files both ways, and fix it when it is not found.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,29 +25,58 @@
 <nav aria-label="Guides"><p>Getting started</p><ul><li><a href="install.html">Install</a></li><li><a href="updating.html">Updating</a></li><li><a href="hyprland.html">Hyprland setup</a></li><li><a href="keybindings.html">Keybindings</a></li><li><a href="dependencies.html">Dependencies</a></li></ul><p>Using Nebula</p><ul><li><a href="launcher.html">Launcher</a></li><li><a href="widgets.html">Desktop widgets</a></li><li><a href="settings.html">Settings</a></li><li><a href="filedrop.html" aria-current="page">Phone</a></li><li><a href="showcase.html">Showcase</a></li></ul><p>Going further</p><ul><li><a href="theming.html">Theming other apps</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li></ul></nav>
 </details>
 <main>
-<p class="crumb">Using Nebula</p>
 <h1>Phone</h1>
-<p class="lede">The Phone panel sends files, links, text and your clipboard to your phone, and shows what the phone sends back. It works over KDE Connect, so once paired the phone reconnects whenever it's on the same Wi-Fi.</p>
+<p class="lede">Send files, links and text to your phone, and get them back the same way. It works over your own Wi-Fi with the free KDE Connect app.</p>
 
-<h2 id="setup">Setting it up</h2>
-<p>The installer adds KDE Connect and <code>sshfs</code>. Install the KDE Connect app on your phone from the Play Store, F-Droid or the App Store, then pair the two once. The panel's <b>Pair a phone</b> button opens KDE Connect on the PC if you haven't paired yet.</p>
-<p>Open the panel with <kbd>Super + Shift + F</kbd> or from the bar. The Phone feature has to be on in Settings › Features.</p>
+<h2 id="setup">Connect your phone</h2>
+<ol class="steps">
+<li>
+<h3>Turn it on</h3>
+<p>Go to Settings › <b>Features</b> and switch on <b>Phone</b>.</p>
+</li>
+<li>
+<h3>Get KDE Connect on your phone</h3>
+<p>It is in the Play Store, F-Droid and the App Store. On the computer, the installer has already added it.</p>
+</li>
+<li class="split">
+<div>
+<h3>Open the phone panel</h3>
+<p>Press <kbd>Super + Shift + F</kbd>. Your phone and computer need to be on the same Wi-Fi.</p>
+</div>
+<figure class="shot"><a href="shots/phone-none.webp" data-full><img src="shots/phone-none.webp" width="1600" height="833" loading="lazy" alt="The phone panel before a phone is connected"></a></figure>
+</li>
+<li>
+<h3>Pair them</h3>
+<p>Press <b>KDE Connect</b> in the panel, pick your phone and ask to pair. Then accept it on the phone. You only do this once.</p>
+</li>
+</ol>
 
-<h2 id="panel">What the panel does</h2>
+<section class="split">
+<div>
+<h2 id="send">Send something</h2>
 <ul>
-<li><b>Send files</b>: drop them on the panel or click to choose. Screenshots and recordings also have a <i>Send to phone</i> button.</li>
-<li><b>Send a link or text</b>: links open in the phone's browser, and plain text lands on its clipboard.</li>
-<li><b>Clipboard, Ring, Browse</b>: send the PC's clipboard, ring a lost phone, or open the phone's storage in your file manager.</li>
-<li><b>Recent</b>: what the phone sends appears here as it arrives. Files go to your Downloads folder.</li>
+<li><b>A file:</b> drop it on the panel, or click there to choose one. It lands in the phone's Downloads.</li>
+<li><b>A link or text:</b> type it at the bottom. Links open in the phone's browser.</li>
+<li><b>What you just copied:</b> press <b>Send this PC's clipboard</b>.</li>
+<li><b>A screenshot or recording:</b> press <b>Send to phone</b> right after you take it.</li>
 </ul>
-<p>There's also a Phone widget for the desktop that shows battery and signal, with quick buttons.</p>
+</div>
+<figure class="shot"><a href="shots/phone.webp" data-full><img src="shots/phone.webp" width="1600" height="1367" loading="lazy" alt="The phone panel, ready to send files to a Pixel 9"></a></figure>
+</section>
 
-<h2 id="nearby">Not nearby?</h2>
-<p>Open the KDE Connect app on the phone and check that both devices are on the same network. <b>Look again</b> makes KDE Connect search straight away. Guest networks that keep devices apart will block it.</p>
+<h2 id="receive">Get something back</h2>
+<p>Share it from your phone and choose KDE Connect. Files go to your Downloads folder, and everything that arrived is listed under <b>Activity</b>. Under <b>Files</b> you can look through the phone's own folders.</p>
+
+<h2 id="nearby">If your phone isn't found</h2>
+<ul>
+<li>Open the KDE Connect app on the phone.</li>
+<li>Check that both are on the same Wi-Fi. Guest networks often keep devices apart.</li>
+<li>Press <b>Look again</b> in the panel.</li>
+</ul>
 
 <div class="pager"><a class="prev" href="settings.html"><span>Previous</span>Settings</a><a class="next" href="showcase.html"><span>Next</span>Showcase</a></div>
 </main>
-<nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#setup">Setting it up</a></li><li><a href="#panel">What the panel does</a></li><li><a href="#nearby">Not nearby?</a></li></ul></nav>
+<nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#setup">Connect your phone</a></li><li><a href="#send">Send something</a></li><li><a href="#receive">Get something back</a></li><li><a href="#nearby">If your phone isn't found</a></li></ul></nav>
 </div>
 <footer>
 <div class="wrap">

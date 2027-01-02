@@ -25,47 +25,113 @@
 <nav aria-label="Guides"><p>Getting started</p><ul><li><a href="install.html" aria-current="page">Install</a></li><li><a href="updating.html">Updating</a></li><li><a href="hyprland.html">Hyprland setup</a></li><li><a href="keybindings.html">Keybindings</a></li><li><a href="dependencies.html">Dependencies</a></li></ul><p>Using Nebula</p><ul><li><a href="launcher.html">Launcher</a></li><li><a href="widgets.html">Desktop widgets</a></li><li><a href="settings.html">Settings</a></li><li><a href="filedrop.html">Phone</a></li><li><a href="showcase.html">Showcase</a></li></ul><p>Going further</p><ul><li><a href="theming.html">Theming other apps</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li></ul></nav>
 </details>
 <main>
-<p class="crumb">Getting started</p>
 <h1>Install</h1>
-<p class="lede">Nebula runs on Arch Linux with Hyprland. One command gets the basics in place, then a window installs the rest and asks you a few questions while it works.</p>
+<p class="lede">Paste one command, press Install, and answer a few questions while it works.</p>
 
-<h2 id="one-command">One command</h2>
-<p>Run this from a terminal inside Hyprland:</p>
-<pre class="code"><code>bash &lt;(curl -fsSL https://raw.githubusercontent.com/iamSt3el/Nebula/master/install.sh)</code></pre>
-<p>The script updates your system, installs Quickshell and the fonts, builds two small plugins, then opens the install window. Nothing else changes until you press Install there.</p>
-
-<h2 id="setup-window">The install window</h2>
-<p>Type your password and press <b>Install</b>. It starts straight away, shows how long is left, and asks these questions in the meantime. Press <b>Choose for me</b> to skip the rest.</p>
-<div class="table"><table><thead><tr><th>Question</th><th>What it does</th></tr></thead><tbody><tr><td>Which wallpaper?</td><td>One of the two that come with Nebula, or your own. The window takes its colours right away.</td></tr><tr><td>Dark or light?</td><td>Shown with the real colours from your wallpaper.</td></tr><tr><td>Which shortcuts do you want?</td><td>Only asked if you already have a <code>hyprland.lua</code>. <b>Nebula's</b> pauses the ones in your config and uses Nebula's set for apps, windows, workspaces and panels. <b>Both</b> keeps yours and adds Nebula's on keys you don't use. <b>Only mine</b> adds none.</td></tr><tr><td>Use Nebula's login screen?</td><td>It replaces your current login screen from the next start. If you have one, keeping it is the default.</td></tr><tr><td>Terminal look</td><td>On the last page: the kitty theme, the Starship prompt and a fastfetch greeting. Any you already have set up are left alone unless you turn this on, and then they are backed up first.</td></tr></tbody></table></div>
-<p>You can hide the window while it works; it shrinks to a small timer in the corner and comes back when Nebula is ready or needs you. If a step fails, you can try it again, skip it or stop, and the terminal button shows the full log.</p>
-<p>Nothing is final. Change any answer on the last page, or later in Settings. <code>nebula setup</code> opens the same window again, showing what you have now with a <b>Change</b> button for each part.</p>
-
-<h2 id="flags">Flags</h2>
-<div class="table"><table><thead><tr><th>Flag</th><th>Effect</th></tr></thead><tbody><tr><td><code>--no-wizard</code></td><td>Ask the questions in the terminal instead of opening the window.</td></tr><tr><td><code>-f</code>, <code>--force</code></td><td>Install everything without asking.</td></tr><tr><td><code>-s</code>, <code>--skip-sysupdate</code></td><td>Skip <code>pacman -Syu</code>.</td></tr></tbody></table></div>
-
-<h2 id="what-it-does">What it does</h2>
+<h2 id="before">Before you start</h2>
+<p>You need:</p>
 <ul>
-<li>Installs the pacman and AUR packages (see <a href="dependencies.html">Dependencies</a>). Only the screenshot tool comes from the AUR, and it is built without an AUR helper if you have none.</li>
-<li>Clones Nebula to <code>~/.config/quickshell/nebula</code>.</li>
-<li>Creates the Python environment at <code>~/.local/state/quickshell/.venv</code>.</li>
-<li>Builds the plugins: screen recording, the stats and shapes plugin, and the video wallpaper engine.</li>
-<li>Builds the <code>nebula</code> command and installs it to <code>/usr/local/bin</code>, and adds Nebula Settings to your app list.</li>
-<li>Turns on the pipewire, NetworkManager, bluetooth and upower services. If something else already runs your network, NetworkManager is left off and you are told how to switch.</li>
-<li>Adds Nebula's Hyprland files. See <a href="hyprland.html">Hyprland setup</a>.</li>
+<li>Arch Linux.</li>
+<li>Hyprland 0.56 or newer. It has to use the Lua config, <code>~/.config/hypr/hyprland.lua</code>.</li>
+<li>An internet connection and your password.</li>
 </ul>
-<aside class="note info"><b>Your Hyprland config stays yours</b><p>If you already have <code>~/.config/hypr/hyprland.lua</code>, Nebula puts its own files in <code>~/.config/hypr/nebula/</code> and adds one <code>require</code> line for each. Nothing else in your config is touched.</p></aside>
+<p>Do you only have the older <code>hyprland.conf</code>? That is fine. The installer backs up your folder and adds a starter <code>hyprland.lua</code> for you.</p>
 
-<h2 id="after">When it finishes</h2>
-<p>Nebula starts with the wallpaper and colours you picked. Log out and back in once so that new group memberships and environment variables take effect.</p>
-<aside class="note warn"><b>Hyprland 0.56 or newer, with a Lua config</b><p>Nebula sends its commands to Hyprland in Lua, which a <code>hyprland.conf</code> setup rejects. If you only have <code>hyprland.conf</code>, the installer adds a starter <code>hyprland.lua</code> next to it and backs up the folder first.</p></aside>
+<h2 id="install">Install it</h2>
+<ol class="steps">
+<li>
+<h3>Paste this into a terminal</h3>
+<p>Open a terminal inside Hyprland and run:</p>
+<pre class="code"><code>bash &lt;(curl -fsSL https://raw.githubusercontent.com/iamSt3el/Nebula/master/install.sh)</code></pre>
+<p>It updates your system and gets the few things the install window needs. Then the window opens.</p>
+</li>
+<li>
+<h3>Press Install</h3>
+<p>Want to know what goes on your computer first? Press <b>What it installs</b>. Every line opens to show its packages. Nothing in that list is installed until you press <b>Install</b>.</p>
+<div class="pair">
+<figure><a href="shots/install-start.webp" data-full><img src="shots/install-start.webp" width="1600" height="1183" loading="lazy" alt="The install window with the Install button"></a><figcaption>Where you start.</figcaption></figure>
+<figure><a href="shots/install-list.webp" data-full><img src="shots/install-list.webp" width="1600" height="1183" loading="lazy" alt="The list of everything Nebula installs"></a><figcaption>The full list, before anything happens.</figcaption></figure>
+</div>
+</li>
+<li>
+<h3>Answer the questions</h3>
+<p>The work has already started, so take your time. If you would rather not choose, press <b>Choose for me</b>.</p>
+<div class="pair five">
+<figure><a href="shots/install-wallpaper.webp" data-full><img src="shots/install-wallpaper.webp" width="1600" height="1183" loading="lazy" alt="Choosing a wallpaper"></a><figcaption><b>Which wallpaper?</b> Pick one of ours or your own. The colours of the whole desktop come from it.</figcaption></figure>
+<figure><a href="shots/install-shade.webp" data-full><img src="shots/install-shade.webp" width="1600" height="1183" loading="lazy" alt="Choosing dark or light"></a><figcaption><b>Dark or light?</b> You see both in your own colours.</figcaption></figure>
+<figure><a href="shots/install-weather.webp" data-full><img src="shots/install-weather.webp" width="1600" height="1183" loading="lazy" alt="Typing a town for the weather"></a><figcaption><b>Where is the weather for?</b> Type your town and pick it from the list. Press <b>Not now</b> to do it later.</figcaption></figure>
+<figure><a href="shots/install-shortcuts.webp" data-full><img src="shots/install-shortcuts.webp" width="1600" height="1183" loading="lazy" alt="Choosing which shortcuts to use"></a><figcaption><b>Which shortcuts do you want?</b> You only see this if you already have a <code>hyprland.lua</code>. Yours are never deleted. <a href="keybindings.html">More about shortcuts</a>.</figcaption></figure>
+<figure><a href="shots/install-login.webp" data-full><img src="shots/install-login.webp" width="1600" height="1183" loading="lazy" alt="Choosing the login screen"></a><figcaption><b>Use Nebula's login screen?</b> If you say yes, you see it the next time you start the computer.</figcaption></figure>
+</div>
+</li>
+<li class="split">
+<div>
+<h3>Check your answers</h3>
+<p>Near the end you see everything you chose. Press <b>Change</b> next to anything you want different, then press <b>Finish</b>.</p>
+<p>The last line is for your terminal: a theme for kitty, the Starship prompt and a greeting. If you already set those up yourself, they stay as they are unless you turn this on. Your old files are backed up first.</p>
+</div>
+<figure class="shot"><a href="shots/install-check.webp" data-full><img src="shots/install-check.webp" width="1600" height="1183" loading="lazy" alt="The list of answers with a Change button on each line"></a></figure>
+</li>
+<li class="split">
+<div>
+<h3>Start Nebula</h3>
+<p>Press <b>Start Nebula</b>. Later, log out and back in once, so that everything the installer set up takes effect.</p>
+</div>
+<figure class="shot"><a href="shots/install-ready.webp" data-full><img src="shots/install-ready.webp" width="1600" height="1183" loading="lazy" alt="The install window saying Nebula is ready"></a></figure>
+</li>
+</ol>
 
-<h2 id="remove">Removing it</h2>
-<pre class="code"><code>nebula uninstall           # take Nebula out of your session
-nebula uninstall --purge   # also delete settings, history and the code</code></pre>
+<h2 id="first">Try these first</h2>
+<p>Nebula is running. Here are five good places to begin:</p>
+<div class="table"><table><thead><tr><th>Press</th><th>To</th></tr></thead><tbody><tr><td><kbd>Super + Ctrl + Return</kbd></td><td>Open the <a href="launcher.html">launcher</a> and start an app</td></tr><tr><td><kbd>Super + W</kbd></td><td>Pick another <a href="theming.html#wallpaper">wallpaper</a></td></tr><tr><td><kbd>Super + Ctrl + S</kbd></td><td>Open <a href="settings.html">Settings</a></td></tr><tr><td><kbd>Super + Shift + E</kbd></td><td>Add <a href="widgets.html">widgets</a> and move the bar around</td></tr><tr><td><kbd>Super + L</kbd></td><td>Lock the screen</td></tr></tbody></table></div>
+<p>Did you choose to keep only your own shortcuts? Then these do nothing yet. See <a href="keybindings.html">Keybindings</a>.</p>
+
+<section class="split">
+<div>
+<h2 id="hide">Hide the window while it works</h2>
+<p>Press the shrink button at the top right. The window becomes a small timer in the corner and comes back when it is done or needs you. The list button next to it shows what is finished so far.</p>
+</div>
+<figure class="shot"><a href="shots/install-progress.webp" data-full><img src="shots/install-progress.webp" width="1600" height="1183" loading="lazy" alt="The list of parts, ticked off as they finish"></a></figure>
+</section>
+
+<section class="split">
+<div>
+<h2 id="failed">If a step fails</h2>
+<p>The window shows the command that failed and what it said. Then you choose:</p>
+<ul>
+<li><b>Try again</b>. This is often enough when the internet dropped for a moment.</li>
+<li><b>Skip this step</b>, and carry on without that part.</li>
+<li><b>Stop here</b>. You can run the install command again later. Parts that are done go quickly the second time.</li>
+</ul>
+</div>
+<figure class="shot"><a href="shots/install-failed.webp" data-full><img src="shots/install-failed.webp" width="1600" height="1183" loading="lazy" alt="The install window after a failed download"></a></figure>
+</section>
+
+<h2 id="later">Change your answers later</h2>
+<p>Run this to open the same window again. It shows what you have now, with a <b>Change</b> button for each part.</p>
+<pre class="code"><code>nebula setup</code></pre>
+
+<h2 id="changes">What it changes on your computer</h2>
+<ul>
+<li>Installs packages from Arch and one from the AUR. The <a href="dependencies.html">full list</a> says what each is for.</li>
+<li>Puts Nebula in <code>~/.config/quickshell/nebula</code> and its Python packages in <code>~/.local/state/quickshell/.venv</code>.</li>
+<li>Builds a few small plugins, and the <code>nebula</code> command in <code>/usr/local/bin</code>.</li>
+<li>Turns on sound, network, Bluetooth and battery services. If something else already runs your network, it leaves that alone and tells you how to switch.</li>
+<li>Adds its own files to your Hyprland folder. See <a href="hyprland.html">Hyprland setup</a>.</li>
+</ul>
+<aside class="note info"><b>Your Hyprland config stays yours</b><p>If you already have a <code>hyprland.lua</code>, Nebula keeps its files in <code>~/.config/hypr/nebula/</code> and adds one line to yours for each. It changes nothing else in there.</p></aside>
+
+<h2 id="options">Options for the install command</h2>
+<p>Most people need none of these. Add them after the command, for example <code>install.sh --no-wizard</code>.</p>
+<div class="table"><table><thead><tr><th>Option</th><th>What it does</th></tr></thead><tbody><tr><td><code>--no-wizard</code></td><td>Asks the questions in the terminal instead of a window</td></tr><tr><td><code>-f</code>, <code>--force</code></td><td>Installs everything without asking</td></tr><tr><td><code>-s</code>, <code>--skip-sysupdate</code></td><td>Skips the system update at the start</td></tr></tbody></table></div>
+
+<h2 id="remove">Remove Nebula</h2>
+<pre class="code"><code>nebula uninstall           # keep your settings
+nebula uninstall --purge   # delete them too, and the code</code></pre>
 
 <div class="pager"><span></span><a class="next" href="updating.html"><span>Next</span>Updating</a></div>
 </main>
-<nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#one-command">One command</a></li><li><a href="#setup-window">The install window</a></li><li><a href="#flags">Flags</a></li><li><a href="#what-it-does">What it does</a></li><li><a href="#after">When it finishes</a></li><li><a href="#remove">Removing it</a></li></ul></nav>
+<nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#before">Before you start</a></li><li><a href="#install">Install it</a></li><li><a href="#first">Try these first</a></li><li><a href="#hide">Hide the window while it works</a></li><li><a href="#failed">If a step fails</a></li><li><a href="#later">Change your answers later</a></li><li><a href="#changes">What it changes on your computer</a></li><li><a href="#options">Options for the install command</a></li><li><a href="#remove">Remove Nebula</a></li></ul></nav>
 </div>
 <footer>
 <div class="wrap">

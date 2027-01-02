@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dependencies · Nebula</title>
-<meta name="description" content="The pacman and AUR packages Nebula installs, the optional extras, and the Python environment.">
+<meta name="description" content="Every package Nebula uses and what it is for, and how to check whether one is missing.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,32 +25,37 @@
 <nav aria-label="Guides"><p>Getting started</p><ul><li><a href="install.html">Install</a></li><li><a href="updating.html">Updating</a></li><li><a href="hyprland.html">Hyprland setup</a></li><li><a href="keybindings.html">Keybindings</a></li><li><a href="dependencies.html" aria-current="page">Dependencies</a></li></ul><p>Using Nebula</p><ul><li><a href="launcher.html">Launcher</a></li><li><a href="widgets.html">Desktop widgets</a></li><li><a href="settings.html">Settings</a></li><li><a href="filedrop.html">Phone</a></li><li><a href="showcase.html">Showcase</a></li></ul><p>Going further</p><ul><li><a href="theming.html">Theming other apps</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li></ul></nav>
 </details>
 <main>
-<p class="crumb">Getting started</p>
 <h1>Dependencies</h1>
-<p class="lede">The installer handles all of this. These lists are for checking what a feature depends on, or for setting things up by hand.</p>
+<p class="lede">The installer takes care of all of this. Use this page to look up what a package is for, or when something is missing.</p>
 
+<h2 id="check">See what is missing</h2>
+<p>Run this in a terminal:</p>
+<pre class="code"><code>nebula doctor</code></pre>
+<p>It goes through everything Nebula needs, marks what is missing, and prints the command that installs it.</p>
+<section class="split">
+<div>
 <h2 id="packages">Packages</h2>
-<p>The full lists are at the top of the <code>packages</code> step in <a href="https://github.com/iamSt3el/Nebula/blob/master/install.sh"><code>install.sh</code></a>. Grouped:</p>
-<div class="table"><table><thead><tr><th>For</th><th>Packages</th></tr></thead><tbody><tr><td>Shell</td><td><code>quickshell</code>, <code>hyprland</code>, <code>hypridle</code>, <code>hyprpicker</code>, Qt 6 base, declarative, wayland, svg, multimedia, shadertools, 5compat and imageformats</td></tr><tr><td>Sound</td><td><code>pipewire</code>, <code>pipewire-pulse</code>, <code>wireplumber</code>, <code>cava</code>, <code>playerctl</code>, <code>sound-theme-freedesktop</code></td></tr><tr><td>System</td><td><code>networkmanager</code>, <code>bluez</code>, <code>upower</code>, <code>brightnessctl</code>, <code>libnotify</code>, <code>pciutils</code>, <code>pacman-contrib</code> for the update count</td></tr><tr><td>Screenshots and recording</td><td><code>grim</code>, <code>slurp</code>, <code>grimblast-git</code>, <code>swappy</code>, <code>wf-recorder</code>, <code>ffmpeg</code>, <code>tesseract</code> for Live Text</td></tr><tr><td>Clipboard</td><td><code>wl-clipboard</code>, <code>cliphist</code>, <code>wtype</code></td></tr><tr><td>Launcher</td><td><code>libqalculate</code> for the calculator</td></tr><tr><td>Phone</td><td><code>kdeconnect</code>, <code>sshfs</code>, <code>qrencode</code>, <code>python-gobject</code></td></tr><tr><td>Wallpapers</td><td><code>imagemagick</code>, <code>mpv</code> and <code>ffmpegthumbnailer</code> for video wallpapers</td></tr><tr><td>Colours</td><td><code>matugen</code></td></tr><tr><td>Fonts</td><td>Noto, Fira, JetBrains Mono, <code>ttf-material-symbols-variable</code>, plus Rubik, Titan One and Google Sans Flex, fetched from Google Fonts</td></tr><tr><td>Terminal</td><td><code>kitty</code>, <code>starship</code>, <code>fastfetch</code></td></tr><tr><td>Building plugins</td><td><code>gcc</code>, <code>make</code>, <code>cmake</code>, <code>extra-cmake-modules</code>, <code>wayland-protocols</code></td></tr></tbody></table></div>
+<p>This is everything, sorted by what it is for. You can see the same list in the install window before you press Install.</p>
+<p>The exact names are in <a href="https://github.com/iamSt3el/Nebula/blob/master/install.sh"><code>install.sh</code></a>.</p>
+</div>
+<figure class="shot"><a href="shots/install-list.webp" data-full><img src="shots/install-list.webp" width="1600" height="1183" loading="lazy" alt="The list of everything Nebula installs"></a></figure>
+</section>
+<div class="table"><table><thead><tr><th>For</th><th>Packages</th></tr></thead><tbody><tr><td>Shell</td><td><code>quickshell</code>, <code>hyprland</code>, <code>hypridle</code>, <code>hyprpicker</code>, Qt 6 base, declarative, wayland, svg, multimedia, shadertools, 5compat and imageformats</td></tr><tr><td>Sound</td><td><code>pipewire</code>, <code>pipewire-pulse</code>, <code>wireplumber</code>, <code>cava</code>, <code>playerctl</code>, <code>sound-theme-freedesktop</code></td></tr><tr><td>System</td><td><code>networkmanager</code>, <code>bluez</code>, <code>upower</code>, <code>brightnessctl</code>, <code>libnotify</code>, <code>pciutils</code>, and <code>pacman-contrib</code> for the update count</td></tr><tr><td>Screenshots and recording</td><td><code>grim</code>, <code>slurp</code>, <code>grimblast-git</code>, <code>swappy</code>, <code>wf-recorder</code>, <code>ffmpeg</code>, and <code>tesseract</code> to read text in pictures</td></tr><tr><td>Clipboard</td><td><code>wl-clipboard</code>, <code>cliphist</code>, <code>wtype</code></td></tr><tr><td>Launcher</td><td><code>libqalculate</code> for sums</td></tr><tr><td>Phone</td><td><code>kdeconnect</code>, <code>sshfs</code>, <code>qrencode</code>, <code>python-gobject</code></td></tr><tr><td>Wallpapers</td><td><code>imagemagick</code>, and <code>mpv</code> and <code>ffmpegthumbnailer</code> for videos</td></tr><tr><td>Colours</td><td><code>matugen</code></td></tr><tr><td>Fonts</td><td>Noto, Fira, JetBrains Mono, <code>ttf-material-symbols-variable</code>, plus Rubik, Titan One and Google Sans Flex from Google Fonts</td></tr><tr><td>Terminal</td><td><code>kitty</code>, <code>starship</code>, <code>fastfetch</code></td></tr><tr><td>Building plugins</td><td><code>gcc</code>, <code>make</code>, <code>cmake</code>, <code>extra-cmake-modules</code>, <code>wayland-protocols</code></td></tr></tbody></table></div>
 
-<h3 id="optional">Optional</h3>
-<p>Installed if they are available. A failure here is only a warning.</p>
-<div class="table"><table><thead><tr><th>Package</th><th>Used for</th></tr></thead><tbody><tr><td><code>ddcutil</code></td><td>Brightness on external monitors</td></tr><tr><td><code>papirus-icon-theme</code></td><td>Folder icons that follow the palette</td></tr><tr><td><code>qt6ct</code>, <code>adw-gtk-theme</code></td><td>Qt and GTK apps in your colours</td></tr><tr><td><code>yt-dlp</code></td><td>Video links as wallpapers</td></tr><tr><td><code>easyeffects</code></td><td>Sound effects and the equaliser</td></tr></tbody></table></div>
+<h2 id="optional">Nice to have</h2>
+<p>The installer tries these too. If one can't be installed, Nebula works without it.</p>
+<div class="table"><table><thead><tr><th>Package</th><th>What you get</th></tr></thead><tbody><tr><td><code>ddcutil</code></td><td>Brightness for external monitors</td></tr><tr><td><code>papirus-icon-theme</code></td><td>Folder icons in your colours</td></tr><tr><td><code>qt6ct</code>, <code>adw-gtk-theme</code></td><td>Your colours in Qt and GTK apps</td></tr><tr><td><code>yt-dlp</code></td><td>Video links as wallpapers</td></tr><tr><td><code>easyeffects</code></td><td>Sound effects and the equaliser</td></tr></tbody></table></div>
 
-<h2 id="python">Python</h2>
-<p>Python lives outside the code, at <code>~/.local/state/quickshell/.venv</code>, and the shell finds it through the <code>NEBULA_VENV</code> variable. To make it by hand:</p>
+<h2 id="python">Python packages</h2>
+<p>These live in their own folder, <code>~/.local/state/quickshell/.venv</code>, away from your system's Python. If the folder breaks, make it again:</p>
 <pre class="code"><code>uv venv --prompt nebula ~/.local/state/quickshell/.venv -p 3.12
 uv pip install materialyoucolor Pillow fonttools skia-pathops numpy onnxruntime \
     --python ~/.local/state/quickshell/.venv/bin/python</code></pre>
-<div class="table"><table><thead><tr><th>Package</th><th>Used for</th></tr></thead><tbody><tr><td><code>materialyoucolor</code></td><td>The palette from your wallpaper</td></tr><tr><td><code>Pillow</code></td><td>Wallpaper thumbnails and colour work</td></tr><tr><td><code>fonttools</code>, <code>skia-pathops</code></td><td>Building the clock font</td></tr><tr><td><code>numpy</code>, <code>onnxruntime</code></td><td>Cutouts on the lock screen, dashboard and wallpaper clock</td></tr></tbody></table></div>
-
-<h2 id="check">Checking what's missing</h2>
-<pre class="code"><code>nebula doctor</code></pre>
-<p>It lists everything Nebula needs, marks what is missing, and prints the command to install it.</p>
+<div class="table"><table><thead><tr><th>Package</th><th>Used for</th></tr></thead><tbody><tr><td><code>materialyoucolor</code></td><td>Getting colours from your wallpaper</td></tr><tr><td><code>Pillow</code></td><td>Small versions of your wallpapers</td></tr><tr><td><code>fonttools</code>, <code>skia-pathops</code></td><td>The clock font</td></tr><tr><td><code>numpy</code>, <code>onnxruntime</code></td><td>Putting the clock behind things in your wallpaper</td></tr></tbody></table></div>
 
 <div class="pager"><a class="prev" href="keybindings.html"><span>Previous</span>Keybindings</a><a class="next" href="launcher.html"><span>Next</span>Launcher</a></div>
 </main>
-<nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#packages">Packages</a></li><li><a href="#python">Python</a></li><li><a href="#check">Checking what's missing</a></li></ul></nav>
+<nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#check">See what is missing</a></li><li><a href="#packages">Packages</a></li><li><a href="#optional">Nice to have</a></li><li><a href="#python">Python packages</a></li></ul></nav>
 </div>
 <footer>
 <div class="wrap">

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Theming other apps · Nebula</title>
-<meta name="description" content="How Nebula takes a palette from your wallpaper and applies it to kitty, GTK, Qt, Firefox, tmux and other apps.">
+<meta name="description" content="How to change your wallpaper and colours in Nebula, and give other apps the same colours.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,27 +25,51 @@
 <nav aria-label="Guides"><p>Getting started</p><ul><li><a href="install.html">Install</a></li><li><a href="updating.html">Updating</a></li><li><a href="hyprland.html">Hyprland setup</a></li><li><a href="keybindings.html">Keybindings</a></li><li><a href="dependencies.html">Dependencies</a></li></ul><p>Using Nebula</p><ul><li><a href="launcher.html">Launcher</a></li><li><a href="widgets.html">Desktop widgets</a></li><li><a href="settings.html">Settings</a></li><li><a href="filedrop.html">Phone</a></li><li><a href="showcase.html">Showcase</a></li></ul><p>Going further</p><ul><li><a href="theming.html" aria-current="page">Theming other apps</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li></ul></nav>
 </details>
 <main>
-<p class="crumb">Going further</p>
 <h1>Theming other apps</h1>
-<p class="lede">Nebula takes a Material You palette from your wallpaper. Besides colouring the shell, it can apply the same palette to your terminal, your apps and your window borders.</p>
+<p class="lede">Pick a wallpaper and Nebula takes its colours from it. Your terminal, your apps and your window borders can follow along.</p>
 
-<h2 id="how">How it works</h2>
-<p>When you set a wallpaper, Nebula picks the palette and writes it to <code>~/.cache/quickshell/colors.json</code>. Anything that reads JSON can use that file directly. Then it fills in a template for each app it themes and reloads the app where it can.</p>
+<h2 id="wallpaper">Change your wallpaper</h2>
+<ol class="steps">
+<li class="split">
+<div>
+<h3>Open the wallpapers</h3>
+<p>Press <kbd>Super + W</kbd>.</p>
+</div>
+<figure class="shot"><a href="shots/wallpapers.webp" data-full><img src="shots/wallpapers.webp" width="1600" height="711" loading="lazy" alt="The wallpaper panel"></a></figure>
+</li>
+<li>
+<h3>Click one to try it</h3>
+<p>You see a preview on the right. Nothing changes yet.</p>
+</li>
+<li>
+<h3>Press Apply wallpaper</h3>
+<p>The picture and all the colours change together. Under <b>Online</b> you can search for more.</p>
+</li>
+</ol>
+
+<h2 id="dark-light">Dark or light</h2>
+<p>Go to Settings › <b>Appearance</b> and choose it next to <b>Colours</b>. <b>Colour scheme</b>, just below, sets how strong the colours are.</p>
+<div class="pair">
+<figure><a href="shots/desktop-dark.webp" data-full><img src="shots/desktop-dark.webp" width="1600" height="900" loading="lazy" alt="The desktop in dark colours"></a><figcaption>Dark</figcaption></figure>
+<figure><a href="shots/desktop-light.webp" data-full><img src="shots/desktop-light.webp" width="1600" height="900" loading="lazy" alt="The desktop in light colours"></a><figcaption>Light</figcaption></figure>
+</div>
+<p>You can do this from a terminal too. The last line lists other colours Nebula found in the picture:</p>
 <pre class="code"><code>nebula wallpaper set ~/wallpaper/forest.png
-nebula scheme set --mode light        # or --variant vibrant
-nebula scheme seeds ~/wallpaper/forest.png   # other colours to pick from</code></pre>
+nebula scheme set --mode light
+nebula scheme seeds ~/wallpaper/forest.png</code></pre>
 
-<h2 id="apps">Apps it can theme</h2>
-<div class="table"><table><thead><tr><th>Group</th><th>Apps</th></tr></thead><tbody><tr><td>Terminal</td><td>kitty, tmux, Starship, btop</td></tr><tr><td>Desktop</td><td>Hyprland borders, GTK 3 and 4, Qt5ct and Qt6ct, Papirus folder colours</td></tr><tr><td>Apps</td><td>Firefox and Zen through Pywalfox, Obsidian, Waybar, nwg-dock</td></tr></tbody></table></div>
-<p>Nebula only themes apps you have installed, and you choose which:</p>
-<pre class="code"><code>nebula apps                     # what&#x27;s installed and what follows the palette
-nebula apps disable gtk3 qt      # leave these alone
+<h2 id="apps">Give other apps your colours</h2>
+<p>Nebula does this for the apps you have installed:</p>
+<div class="table"><table><thead><tr><th>Where</th><th>Apps</th></tr></thead><tbody><tr><td>Terminal</td><td>kitty, tmux, Starship, btop</td></tr><tr><td>Desktop</td><td>Hyprland borders, GTK 3 and 4, Qt 5 and 6, Papirus folders</td></tr><tr><td>Apps</td><td>Firefox and Zen (with Pywalfox), Obsidian, Waybar, nwg-dock</td></tr></tbody></table></div>
+<p>You decide which ones:</p>
+<pre class="code"><code>nebula apps                   # see the list
+nebula apps disable gtk3 qt   # leave these alone
 nebula apps enable gtk3
-nebula apps reset               # theme everything that&#x27;s installed again</code></pre>
-<aside class="note info"><b>Your files are backed up</b><p>Some apps get a whole file, such as <code>starship.toml</code> or GTK's <code>gtk.css</code>. If you already had one, Nebula keeps a copy before replacing it and puts it back if you turn that app off.</p></aside>
+nebula apps reset             # back to all of them</code></pre>
+<aside class="note info"><b>Your own files are kept</b><p>For some apps Nebula replaces a whole file, such as <code>starship.toml</code>. It saves a copy of yours first and puts it back when you turn that app off.</p></aside>
 
-<h2 id="include">Including the colours</h2>
-<p>Most apps need a line in their own config to pick up the colour file:</p>
+<h2 id="include">If an app doesn't change</h2>
+<p>Some apps need one line in their own config before they use the colours:</p>
 <pre class="code" data-lang="config"><code># kitty.conf
 include colors.conf
 
@@ -54,11 +78,13 @@ include colors.conf
 
 -- hyprland.lua
 local colors = require(&quot;lua.colors&quot;)</code></pre>
-<p>The templates are in <a href="https://github.com/iamSt3el/Nebula/tree/master/config/matugen/templates"><code>config/matugen/templates/</code></a>. Terminal colours use an ANSI palette tuned to stay readable in light and dark.</p>
+
+<h2 id="own">Use the colours in your own scripts</h2>
+<p>They are in <code>~/.cache/quickshell/colors.json</code>. The templates for each app are in <a href="https://github.com/iamSt3el/Nebula/tree/master/config/matugen/templates"><code>config/matugen/templates/</code></a>.</p>
 
 <div class="pager"><a class="prev" href="showcase.html"><span>Previous</span>Showcase</a><a class="next" href="troubleshooting.html"><span>Next</span>Troubleshooting</a></div>
 </main>
-<nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#how">How it works</a></li><li><a href="#apps">Apps it can theme</a></li><li><a href="#include">Including the colours</a></li></ul></nav>
+<nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#wallpaper">Change your wallpaper</a></li><li><a href="#dark-light">Dark or light</a></li><li><a href="#apps">Give other apps your colours</a></li><li><a href="#include">If an app doesn't change</a></li><li><a href="#own">Use the colours in your own scripts</a></li></ul></nav>
 </div>
 <footer>
 <div class="wrap">

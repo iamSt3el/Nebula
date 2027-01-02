@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Troubleshooting · Nebula</title>
-<meta name="description" content="Known problems with the Nebula shell and how to fix them: missing plugins, Python, the greeter, and reading the shell&#x27;s log.">
+<meta name="description" content="Fixes for common Nebula problems: missing packages, failed steps, empty weather, recording, phone and login screen.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,55 +25,82 @@
 <nav aria-label="Guides"><p>Getting started</p><ul><li><a href="install.html">Install</a></li><li><a href="updating.html">Updating</a></li><li><a href="hyprland.html">Hyprland setup</a></li><li><a href="keybindings.html">Keybindings</a></li><li><a href="dependencies.html">Dependencies</a></li></ul><p>Using Nebula</p><ul><li><a href="launcher.html">Launcher</a></li><li><a href="widgets.html">Desktop widgets</a></li><li><a href="settings.html">Settings</a></li><li><a href="filedrop.html">Phone</a></li><li><a href="showcase.html">Showcase</a></li></ul><p>Going further</p><ul><li><a href="theming.html">Theming other apps</a></li><li><a href="troubleshooting.html" aria-current="page">Troubleshooting</a></li></ul></nav>
 </details>
 <main>
-<p class="crumb">Going further</p>
 <h1>Troubleshooting</h1>
-<p class="lede">Most problems come from something missing rather than something broken. Optional parts skip themselves quietly when what they need isn't there.</p>
+<p class="lede">Something not working? Start with the first step. It finds most problems.</p>
 
 <h2 id="doctor">Start here</h2>
+<ol class="steps">
+<li>
+<h3>Run the check</h3>
 <pre class="code"><code>nebula doctor</code></pre>
-<p>It checks every package Nebula needs and prints the command to install anything missing.</p>
+<p>It marks what is missing and prints the command that installs it.</p>
+</li>
+<li>
+<h3>Install what it says, then restart</h3>
+<pre class="code"><code>nebula restart</code></pre>
+</li>
+<li>
+<h3>Just installed Nebula?</h3>
+<p>Log out and back in once. Some things only work after that.</p>
+</li>
+</ol>
 
-<h2 id="recording">Screen recording or shapes don't work</h2>
-<p>Recording and the stats and shapes plugin are compiled plugins, found through <code>QML_IMPORT_PATH</code>. Check that it is set in the shell's environment and rebuild the plugins:</p>
-<pre class="code"><code>echo $QML_IMPORT_PATH
-bash ~/.config/quickshell/nebula/plugins/ScreenRecorder/build.sh
-bash ~/.config/quickshell/nebula/plugins/Nebula/build.sh</code></pre>
-<p>The variable comes from <code>~/.config/hypr/nebula/environment.lua</code>. Log out and back in after the first install so Hyprland picks it up.</p>
+<section class="split">
+<div>
+<h2 id="setup-failed">A step failed during the install</h2>
+<p>The window shows what went wrong. If it looks like a network problem, press <b>Try again</b>. Otherwise press <b>Skip this step</b> to go on, and run <code>nebula setup</code> later.</p>
+</div>
+<figure class="shot"><a href="shots/install-failed.webp" data-full><img src="shots/install-failed.webp" width="1600" height="1183" loading="lazy" alt="The install window after a failed download"></a></figure>
+</section>
 
-<h2 id="python">Weather, colours or holidays stay empty</h2>
-<p>These run through the Python environment that <code>NEBULA_VENV</code> points to:</p>
+<section class="split">
+<div>
+<h2 id="weather">The weather is empty or for the wrong place</h2>
+<p>Go to Settings › <b>Built-in apps</b> › <b>Weather</b> › <b>Location</b> and type your town.</p>
+</div>
+<figure class="shot"><a href="shots/settings-weather.webp" data-full><img src="shots/settings-weather.webp" width="1600" height="679" loading="lazy" alt="The Location page, set to Lisbon"></a></figure>
+</section>
+
+<h2 id="python">Weather, colours or holidays still don't load</h2>
+<p>These use Nebula's own Python. Check that it works:</p>
 <pre class="code"><code>echo $NEBULA_VENV
 &quot;$NEBULA_VENV/bin/python&quot; -c &quot;import materialyoucolor, PIL; print(&#x27;ok&#x27;)&quot;</code></pre>
-<p>If the import fails, reinstall the packages as shown in <a href="dependencies.html">Dependencies</a>. If the variable is empty, log out and back in.</p>
+<ul>
+<li>If the first line is empty, log out and back in.</li>
+<li>If you don't see <code>ok</code>, make the folder again. The commands are under <a href="dependencies.html#python">Python packages</a>.</li>
+</ul>
 
-<h2 id="setup-failed">A step failed in the setup window</h2>
-<p>The window shows the command that failed and its last lines. Fix what it reports, then press <b>Try again</b>. <b>Skip this step</b> carries on without it. You can run <code>nebula setup</code> or the install command again at any time. Steps that are already done finish quickly.</p>
+<h2 id="recording">Screen recording or shapes don't work</h2>
+<p>These need two small plugins. Build them again, then log out and back in:</p>
+<pre class="code"><code>bash ~/.config/quickshell/nebula/plugins/ScreenRecorder/build.sh
+bash ~/.config/quickshell/nebula/plugins/Nebula/build.sh</code></pre>
+<p>Still nothing? <code>echo $QML_IMPORT_PATH</code> should print a folder. If it is empty, check that <code>~/.config/hypr/nebula/environment.lua</code> is there and that your <code>hyprland.lua</code> loads it.</p>
 
 <h2 id="update-stopped">An update stops straight away</h2>
-<p>If you changed files inside <code>~/.config/quickshell/nebula</code>, the update won't overwrite them. Commit or stash your changes, then update again. See <a href="updating.html">Updating</a>.</p>
+<p>You have changed files inside <code>~/.config/quickshell/nebula</code>, and Nebula won't write over them. Commit or stash your changes, then update again.</p>
 
-<h2 id="phone">The Phone panel says "Not nearby"</h2>
-<p>Open the KDE Connect app on the phone, make sure both are on the same Wi-Fi, and press <b>Look again</b>. If no phone is paired, pair one from <code>kdeconnect-app</code> first.</p>
+<h2 id="phone">Your phone isn't found</h2>
+<p>Open the KDE Connect app on the phone, check that both are on the same Wi-Fi, and press <b>Look again</b>. See <a href="filedrop.html#setup">Connect your phone</a> if you haven't paired them yet.</p>
 
-<h2 id="greeter">The login greeter can't read your wallpaper</h2>
-<p>The greetd greeter runs as its own user, so it can't read files that only you can. Give it read access:</p>
+<h2 id="greeter">The login screen doesn't show your wallpaper</h2>
+<p>The login screen runs as a different user, so it needs permission to read your colours and settings:</p>
 <pre class="code"><code>setfacl -m u:greeter:rx ~/.cache/quickshell
 setfacl -m u:greeter:r  ~/.cache/quickshell/colors.json
 setfacl -m u:greeter:rx ~/.config/nebula
 setfacl -m u:greeter:r  ~/.config/nebula/settings.json</code></pre>
-<aside class="note warn"><b>A default ACL alone is not enough</b><p>A default ACL on its own leaves the mask at <code>---</code>, which blocks the access you just gave. Set the entries one by one as above. The greeter logs any path it couldn't read.</p></aside>
+<p>Run all four lines. Setting only a default permission on the folder is not enough.</p>
 
-<h2 id="log">Reading the shell's log</h2>
-<p>When something really is broken, run the shell in the foreground so its messages show in the terminal:</p>
+<h2 id="log">See what Nebula says</h2>
+<p>Run it in a terminal, so its messages show up there:</p>
 <pre class="code"><code>nebula stop
 nebula start --foreground</code></pre>
 
-<h2 id="stuck">Still stuck</h2>
-<p>Open an issue on <a href="https://github.com/iamSt3el/Nebula/issues">GitHub</a> with that output, your Hyprland version and what <code>nebula doctor</code> says.</p>
+<h2 id="stuck">Still stuck?</h2>
+<p>Open an issue on <a href="https://github.com/iamSt3el/Nebula/issues">GitHub</a>. Add those messages, your Hyprland version and what <code>nebula doctor</code> says.</p>
 
 <div class="pager"><a class="prev" href="theming.html"><span>Previous</span>Theming other apps</a><span></span></div>
 </main>
-<nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#doctor">Start here</a></li><li><a href="#recording">Screen recording or shapes don't work</a></li><li><a href="#python">Weather, colours or holidays stay empty</a></li><li><a href="#setup-failed">A step failed in the setup window</a></li><li><a href="#update-stopped">An update stops straight away</a></li><li><a href="#phone">The Phone panel says "Not nearby"</a></li><li><a href="#greeter">The login greeter can't read your wallpaper</a></li><li><a href="#log">Reading the shell's log</a></li><li><a href="#stuck">Still stuck</a></li></ul></nav>
+<nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#doctor">Start here</a></li><li><a href="#setup-failed">A step failed during the install</a></li><li><a href="#weather">The weather is empty or for the wrong place</a></li><li><a href="#python">Weather, colours or holidays still don't load</a></li><li><a href="#recording">Screen recording or shapes don't work</a></li><li><a href="#update-stopped">An update stops straight away</a></li><li><a href="#phone">Your phone isn't found</a></li><li><a href="#greeter">The login screen doesn't show your wallpaper</a></li><li><a href="#log">See what Nebula says</a></li><li><a href="#stuck">Still stuck?</a></li></ul></nav>
 </div>
 <footer>
 <div class="wrap">

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Updating · Nebula</title>
-<meta name="description" content="How Nebula tells you about new versions and how to update it from the notification, Settings or a terminal.">
+<meta name="description" content="How to update Nebula: press Update in the notification, in Settings, or run nebula update.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,50 +25,58 @@
 <nav aria-label="Guides"><p>Getting started</p><ul><li><a href="install.html">Install</a></li><li><a href="updating.html" aria-current="page">Updating</a></li><li><a href="hyprland.html">Hyprland setup</a></li><li><a href="keybindings.html">Keybindings</a></li><li><a href="dependencies.html">Dependencies</a></li></ul><p>Using Nebula</p><ul><li><a href="launcher.html">Launcher</a></li><li><a href="widgets.html">Desktop widgets</a></li><li><a href="settings.html">Settings</a></li><li><a href="filedrop.html">Phone</a></li><li><a href="showcase.html">Showcase</a></li></ul><p>Going further</p><ul><li><a href="theming.html">Theming other apps</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li></ul></nav>
 </details>
 <main>
-<p class="crumb">Getting started</p>
 <h1>Updating</h1>
-<p class="lede">Nebula checks GitHub for new versions and tells you when one is out. Updating takes one click and keeps your settings, layouts and wallpapers.</p>
+<p class="lede">Nebula tells you when there is a new version. You press Update, and your settings, layouts and wallpapers stay as they are.</p>
 
-<h2 id="notification">The notification</h2>
-<p>Nebula checks GitHub a minute or two after it starts, then every few hours. When there is a new version you get a notification such as <i>Nebula 1.2.0 is ready</i>, with two buttons:</p>
-<ul>
-<li><b>Update</b> opens the update window.</li>
-<li><b>Later</b> hides that version. You hear again when the next one comes out.</li>
-</ul>
-<p>To stop the notifications, turn off <b>Tell me about updates</b> in Settings › About.</p>
-
-<h2 id="window">The update window</h2>
-<p>The left side lists what changed. The right side is the plan:</p>
-<ol>
-<li><b>Get the new version</b> from GitHub.</li>
-<li>Redo only what the update touched: packages, plugins, the <code>nebula</code> command or <code>~/.config/hypr/nebula/</code>. A small update often has none of these.</li>
-<li><b>Restart Nebula</b> on the new version.</li>
+<h2 id="update">Update in three steps</h2>
+<ol class="steps">
+<li class="split">
+<div>
+<h3>Wait for the message</h3>
+<p>Nebula looks for a new version shortly after it starts, and again every few hours. When there is one, you get a message. Press <b>Update</b>, or <b>Later</b> if you don't want to hear about that version again.</p>
+</div>
+<figure class="shot"><a href="shots/update-note.webp" data-full><img src="shots/update-note.webp" width="1440" height="960" loading="lazy" alt="A notification saying Nebula 1.2.0 is ready"></a></figure>
+</li>
+<li class="split">
+<div>
+<h3>Read what's new, then press Update</h3>
+<p>The window lists the changes. Nothing happens until you press the button.</p>
+</div>
+<figure class="shot"><a href="shots/update-window.webp" data-full><img src="shots/update-window.webp" width="1600" height="1183" loading="lazy" alt="The update window with the list of changes"></a></figure>
+</li>
+<li>
+<h3>Wait for the restart</h3>
+<p>Nebula gets the new version, redoes only the parts that changed, and restarts itself. Your windows stay open. It asks for your password only if a step needs it, such as a new package.</p>
+</li>
 </ol>
-<p>It asks for your password only when a step needs it, such as installing packages or rebuilding plugins.</p>
 
-<h2 id="settings">From Settings</h2>
-<p>Settings › About has an <b>Updates</b> section. It shows whether you are up to date, lists the newest changes when you are not, and has <b>Check now</b> and <b>Update</b> buttons.</p>
+<section class="split">
+<div>
+<h2 id="settings">Check for yourself</h2>
+<p>Open Settings › <b>About</b> and scroll to <b>Updates</b>. You can look for a new version and install it from there. To stop the messages, turn off <b>Tell me about updates</b>.</p>
+</div>
+<figure class="shot"><a href="shots/settings-updates.webp" data-full><img src="shots/settings-updates.webp" width="1600" height="1042" loading="lazy" alt="The Updates part of the About page in Settings"></a></figure>
+</section>
 
-<h2 id="terminal">From a terminal</h2>
-<pre class="code"><code>nebula update          # show what&#x27;s new, ask once, then update and restart
+<h2 id="terminal">Update from a terminal</h2>
+<pre class="code"><code>nebula update          # see what&#x27;s new, then update
 nebula update check    # only look
 nebula update --yes    # don&#x27;t ask</code></pre>
-<p>It runs the same steps as the window. The terminal update asks for your password itself if a step needs it.</p>
 
 <h2 id="what-stays">What stays as it is</h2>
 <ul>
-<li>Your settings in <code>~/.config/nebula/</code>, including layouts and widgets.</li>
+<li>Your settings, layouts and widgets in <code>~/.config/nebula/</code>.</li>
 <li>Your wallpapers and colours.</li>
 <li>Your own <code>hyprland.lua</code>. Only the files in <code>~/.config/hypr/nebula/</code> are replaced.</li>
 </ul>
-<aside class="note warn"><b>Edited the Nebula folder?</b><p>If you changed files inside <code>~/.config/quickshell/nebula</code>, the update stops and asks you to commit or stash them first, so nothing you wrote is lost.</p></aside>
+<aside class="note warn"><b>Did you edit Nebula's own code?</b><p>If you changed files in <code>~/.config/quickshell/nebula</code>, the update stops and asks you to commit or stash them first, so your work isn't lost.</p></aside>
 
-<h2 id="older">Coming from an older install</h2>
-<p>Versions before 1.1.0 have no update check. Update once by hand, by running the install command again or running <code>git pull</code> in <code>~/.config/quickshell/nebula</code> and then <code>nebula restart</code>. After that, updates arrive as notifications.</p>
+<h2 id="older">If you installed before version 1.1.0</h2>
+<p>Those versions can't look for updates. Run the <a href="install.html#install">install command</a> once more. After that, updates arrive as messages.</p>
 
 <div class="pager"><a class="prev" href="install.html"><span>Previous</span>Install</a><a class="next" href="hyprland.html"><span>Next</span>Hyprland setup</a></div>
 </main>
-<nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#notification">The notification</a></li><li><a href="#window">The update window</a></li><li><a href="#settings">From Settings</a></li><li><a href="#terminal">From a terminal</a></li><li><a href="#what-stays">What stays as it is</a></li><li><a href="#older">Coming from an older install</a></li></ul></nav>
+<nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#update">Update in three steps</a></li><li><a href="#settings">Check for yourself</a></li><li><a href="#terminal">Update from a terminal</a></li><li><a href="#what-stays">What stays as it is</a></li><li><a href="#older">If you installed before version 1.1.0</a></li></ul></nav>
 </div>
 <footer>
 <div class="wrap">

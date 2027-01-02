@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hyprland setup · Nebula</title>
-<meta name="description" content="What Nebula adds to your Hyprland config, how to start the shell, and the Hyprland pages in Settings.">
+<meta name="description" content="What Nebula adds to your Hyprland config, how to change Hyprland from Settings, and how to start the shell.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,34 +25,52 @@
 <nav aria-label="Guides"><p>Getting started</p><ul><li><a href="install.html">Install</a></li><li><a href="updating.html">Updating</a></li><li><a href="hyprland.html" aria-current="page">Hyprland setup</a></li><li><a href="keybindings.html">Keybindings</a></li><li><a href="dependencies.html">Dependencies</a></li></ul><p>Using Nebula</p><ul><li><a href="launcher.html">Launcher</a></li><li><a href="widgets.html">Desktop widgets</a></li><li><a href="settings.html">Settings</a></li><li><a href="filedrop.html">Phone</a></li><li><a href="showcase.html">Showcase</a></li></ul><p>Going further</p><ul><li><a href="theming.html">Theming other apps</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li></ul></nav>
 </details>
 <main>
-<p class="crumb">Getting started</p>
 <h1>Hyprland setup</h1>
-<p class="lede">Nebula needs a few lines in your Hyprland config. The installer adds them as separate files, so your own config stays as you wrote it.</p>
+<p class="lede">The installer does all of this for you. Read on if you want to know what it added, or if you want to change Hyprland without editing files.</p>
+<aside class="note warn"><b>Nebula needs the Lua config</b><p>Use Hyprland 0.56 or newer with <code>~/.config/hypr/hyprland.lua</code>. With the older <code>hyprland.conf</code>, the overview and the window buttons don't work. Not sure which one you have? Run <code>nebula doctor</code>.</p></aside>
 
-<aside class="note warn"><b>Lua config only</b><p>Nebula needs <b>Hyprland 0.56 or newer configured in Lua</b> (<code>~/.config/hypr/hyprland.lua</code>). The shell sends window and workspace commands as Lua, which a <code>hyprland.conf</code> setup rejects, so the overview and window actions stop working. <code>nebula doctor</code> tells you which one you have.</p></aside>
+<h2 id="settings-pages">Change Hyprland from Settings</h2>
+<p>You don't have to edit any file for the common things.</p>
+<ol class="steps">
+<li>
+<h3>Open Settings</h3>
+<p>Press <kbd>Super + Ctrl + S</kbd>.</p>
+</li>
+<li>
+<h3>Pick a page</h3>
+<p><b>Displays</b> has position, scale and refresh rate. <b>Windows</b> has gaps, borders and corners. <b>Keyboard &amp; mouse</b> has layouts, speed, the touchpad and your shortcuts.</p>
+<div class="pair">
+<figure><a href="shots/settings-displays.webp" data-full><img src="shots/settings-displays.webp" width="1600" height="1042" loading="lazy" alt="The Displays page"></a><figcaption>Drag a display to move it.</figcaption></figure>
+<figure><a href="shots/settings-windows.webp" data-full><img src="shots/settings-windows.webp" width="1600" height="1042" loading="lazy" alt="The Windows page"></a><figcaption>The small windows at the top show the result.</figcaption></figure>
+</div>
+</li>
+<li>
+<h3>Change something</h3>
+<p>You see it straight away. Until you change something on these pages, they don't write anything.</p>
+</li>
+</ol>
+<p>Your changes go in a file of Nebula's own in <code>~/.config/hypr/nebula/</code>. If you prefer one of your own files, Nebula adds a marked block at the end and never touches the rest.</p>
 
-<h2 id="files">What the installer adds</h2>
-<p>Nebula's files go in <code>~/.config/hypr/nebula/</code>, and your <code>hyprland.lua</code> gets one <code>require</code> line for each:</p>
-<div class="table"><table><thead><tr><th>File</th><th>What it does</th></tr></thead><tbody><tr><td><code>environment.lua</code></td><td>Sets <code>QML_IMPORT_PATH</code> and <code>NEBULA_VENV</code>, which the shell needs to find its plugins and Python, plus the usual Qt and XDG variables.</td></tr><tr><td><code>autostart.lua</code></td><td>Starts the shell when Hyprland starts.</td></tr><tr><td><code>rules.lua</code></td><td>Layer rules for blur and transparency on Nebula's panels.</td></tr><tr><td><code>keybinds.lua</code></td><td>Nebula's shortcuts, added only if you chose them in the setup window. See <a href='keybindings.html'>Keybindings</a>.</td></tr></tbody></table></div>
+<h2 id="files">What the installer added</h2>
+<p>These files are in <code>~/.config/hypr/nebula/</code>:</p>
+<div class="table"><table><thead><tr><th>File</th><th>What it does</th></tr></thead><tbody><tr><td><code>environment.lua</code></td><td>Tells the shell where its plugins and Python are</td></tr><tr><td><code>autostart.lua</code></td><td>Starts Nebula when Hyprland starts</td></tr><tr><td><code>rules.lua</code></td><td>Blur and transparency for Nebula's panels</td></tr><tr><td><code>keybinds.lua</code></td><td>Nebula's shortcuts, if you chose them. See <a href="keybindings.html">Keybindings</a></td></tr></tbody></table></div>
+<p>Your <code>hyprland.lua</code> gets one line for each of them:</p>
 <pre class="code" data-lang="lua"><code>require(&quot;nebula.environment&quot;)
 require(&quot;nebula.autostart&quot;)
 require(&quot;nebula.rules&quot;)</code></pre>
-<p>Running the installer or an update again replaces these files, so keep your own changes in a file of your own.</p>
+<p>An update can replace these files. Keep your own changes in a file of your own.</p>
 
-<h2 id="starting">Starting the shell</h2>
-<p><code>autostart.lua</code> holds this one line. <code>nebula start</code> also starts the clipboard watcher and sets the environment the shell needs. With <code>--splash</code>, a short animation plays while the shell loads.</p>
+<h2 id="starter">If you had no config</h2>
+<p>The installer gives you a starter: <code>hyprland.lua</code> and a <code>lua/</code> folder with monitors, animations, rules and shortcuts. It is based on Hyprland's own defaults, and your old folder is backed up first.</p>
+
+<h2 id="starting">Start Nebula yourself</h2>
+<p><code>autostart.lua</code> has just this in it. If you write your own config, copy it there. <code>--splash</code> plays a short animation while the shell loads.</p>
 <pre class="code" data-lang="lua"><code>hl.on(&quot;hyprland.start&quot;, function()
     hl.exec_cmd(&quot;nebula start --splash&quot;)
 end)</code></pre>
 
-<h2 id="starter">No config yet?</h2>
-<p>If you have no <code>hyprland.lua</code>, the installer copies a starter config: <code>hyprland.lua</code> plus a <code>lua/</code> folder with monitors, settings, animations, rules and keybinds. It's built from Hyprland's own defaults. Your old folder is backed up first.</p>
-
-<h2 id="settings-pages">Hyprland pages in Settings</h2>
-<p>Settings has four pages that change Hyprland itself: <b>Displays</b>, <b>Windows</b>, <b>Keyboard &amp; mouse</b> and <b>Shortcuts</b>. They stay off until you turn them on in Settings › Features. Each one writes either to a file Nebula owns in <code>~/.config/hypr/nebula/</code>, or to a marked block at the end of a file of yours that you choose. Nebula never rewrites anything outside that block.</p>
-
-<h2 id="borders">Border colours</h2>
-<p>When the palette changes, Nebula writes <code>~/.config/hypr/lua/colors.lua</code> and applies the new border colours straight away. To use them in your own config:</p>
+<h2 id="borders">Window borders in your wallpaper's colours</h2>
+<p>Nebula writes its colours to <code>~/.config/hypr/lua/colors.lua</code> every time they change. To use them in your own config:</p>
 <pre class="code" data-lang="lua"><code>local colors = require(&quot;lua.colors&quot;)
 hl.config({ general = { col = {
     active_border   = colors.active_border,
@@ -61,7 +79,7 @@ hl.config({ general = { col = {
 
 <div class="pager"><a class="prev" href="updating.html"><span>Previous</span>Updating</a><a class="next" href="keybindings.html"><span>Next</span>Keybindings</a></div>
 </main>
-<nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#files">What the installer adds</a></li><li><a href="#starting">Starting the shell</a></li><li><a href="#starter">No config yet?</a></li><li><a href="#settings-pages">Hyprland pages in Settings</a></li><li><a href="#borders">Border colours</a></li></ul></nav>
+<nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#settings-pages">Change Hyprland from Settings</a></li><li><a href="#files">What the installer added</a></li><li><a href="#starter">If you had no config</a></li><li><a href="#starting">Start Nebula yourself</a></li><li><a href="#borders">Window borders in your wallpaper's colours</a></li></ul></nav>
 </div>
 <footer>
 <div class="wrap">

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Keybindings · Nebula</title>
-<meta name="description" content="Nebula&#x27;s default shortcuts, the names behind them, and how to bind your own keys.">
+<meta name="description" content="Every Nebula shortcut, how to change one in Settings, and how to keep your own.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,39 +25,66 @@
 <nav aria-label="Guides"><p>Getting started</p><ul><li><a href="install.html">Install</a></li><li><a href="updating.html">Updating</a></li><li><a href="hyprland.html">Hyprland setup</a></li><li><a href="keybindings.html" aria-current="page">Keybindings</a></li><li><a href="dependencies.html">Dependencies</a></li></ul><p>Using Nebula</p><ul><li><a href="launcher.html">Launcher</a></li><li><a href="widgets.html">Desktop widgets</a></li><li><a href="settings.html">Settings</a></li><li><a href="filedrop.html">Phone</a></li><li><a href="showcase.html">Showcase</a></li></ul><p>Going further</p><ul><li><a href="theming.html">Theming other apps</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li></ul></nav>
 </details>
 <main>
-<p class="crumb">Getting started</p>
 <h1>Keybindings</h1>
-<p class="lede">Nebula registers named shortcuts instead of grabbing keys, so you choose which keys trigger what. It also comes with a default set.</p>
+<p class="lede">These are the keys Nebula uses, and how to change them. Super is the key with the Windows logo on most keyboards.</p>
 
-<h2 id="defaults">The default keys</h2>
-<p>The setup window asks which shortcuts you want. Change it any time with <b>Shortcuts to use</b> in Settings › Keyboard &amp; mouse › Shortcuts, or with a command:</p>
+<h2 id="defaults">Open parts of Nebula</h2>
+<div class="cols">
+<div class="table"><table><thead><tr><th>Press</th><th>Opens</th></tr></thead><tbody><tr><td><kbd>Super + Ctrl + Return</kbd></td><td>Launcher</td></tr><tr><td><kbd>Super + `</kbd></td><td>Overview of all your windows</td></tr><tr><td><kbd>Super + V</kbd></td><td>Clipboard history</td></tr><tr><td><kbd>Super + Shift + V</kbd></td><td>A small clipboard at the pointer</td></tr><tr><td><kbd>Super + W</kbd></td><td>Wallpapers</td></tr><tr><td><kbd>Super + S</kbd></td><td>Screenshots and recording</td></tr><tr><td><kbd>Super + Ctrl + S</kbd></td><td>Settings</td></tr><tr><td><kbd>Super + Shift + E</kbd></td><td>Zero-G, where you edit the bar, dock and widgets</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Press</th><th>Opens</th></tr></thead><tbody><tr><td><kbd>Super + Shift + F</kbd></td><td>Phone panel</td></tr><tr><td><kbd>Super + O</kbd></td><td>Live Text, to copy text from anything on the screen</td></tr><tr><td><kbd>Super + N</kbd></td><td>A sticky note on the screen edge</td></tr><tr><td><kbd>Super + D</kbd></td><td>Word lens, which explains the selected text</td></tr><tr><td><kbd>Super + Shift + D</kbd></td><td>Word journal</td></tr><tr><td><kbd>Super + Alt + [ or ]</kbd></td><td>The previous or next layout</td></tr><tr><td><kbd>Super + L</kbd></td><td>Lock screen</td></tr><tr><td><kbd>Super + Shift + S</kbd></td><td>Power menu</td></tr></tbody></table></div>
+</div>
+
+<h2 id="basics">Windows and apps</h2>
+<div class="cols">
+<div class="table"><table><thead><tr><th>Press</th><th>Does</th></tr></thead><tbody><tr><td><kbd>Super + Return</kbd></td><td>Opens kitty</td></tr><tr><td><kbd>Super + E</kbd></td><td>Opens your files</td></tr><tr><td><kbd>Super + B</kbd></td><td>Opens your browser</td></tr><tr><td><kbd>Super + Q</kbd></td><td>Closes the window</td></tr><tr><td><kbd>Super + Shift + Q</kbd></td><td>Force quits the app</td></tr><tr><td><kbd>Super + F</kbd></td><td>Fullscreen</td></tr><tr><td><kbd>Super + T</kbd></td><td>Lets the window float</td></tr><tr><td><kbd>Super + J</kbd></td><td>Flips the split</td></tr><tr><td><kbd>Super + arrows</kbd></td><td>Goes to another window</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Press</th><th>Does</th></tr></thead><tbody><tr><td><kbd>Super + Alt + arrows</kbd></td><td>Swaps two windows</td></tr><tr><td><kbd>Super + Shift + arrows</kbd></td><td>Resizes the window</td></tr><tr><td><kbd>Super + drag</kbd></td><td>Moves a window. Use the right button to resize it</td></tr><tr><td><kbd>Alt + Tab</kbd></td><td>Switches windows</td></tr><tr><td><kbd>Super + 1 to 0</kbd></td><td>Goes to a workspace</td></tr><tr><td><kbd>Super + Shift + 1 to 0</kbd></td><td>Sends the window to a workspace</td></tr><tr><td><kbd>Super + Tab</kbd></td><td>Next workspace. Add Shift for the previous one</td></tr><tr><td><kbd>Super + scroll</kbd></td><td>Scrolls through workspaces</td></tr></tbody></table></div>
+</div>
+<p>The volume, brightness and media keys do what is printed on them.</p>
+
+<h2 id="change">Change a shortcut</h2>
+<ol class="steps">
+<li class="split">
+<div>
+<h3>Open the Shortcuts page</h3>
+<p>Go to Settings › <b>Keyboard &amp; mouse</b> › <b>Shortcuts</b>.</p>
+</div>
+<figure class="shot"><a href="shots/settings-shortcuts.webp" data-full><img src="shots/settings-shortcuts.webp" width="1600" height="1042" loading="lazy" alt="The Shortcuts page in Settings"></a></figure>
+</li>
+<li>
+<h3>Find it</h3>
+<p>Type what it does or which keys it uses in <b>Find a shortcut</b>.</p>
+</li>
+<li>
+<h3>Press the pencil and choose new keys</h3>
+<p>If something else already uses those keys, the page tells you. To make a new one, press <b>Add shortcut</b>.</p>
+</li>
+</ol>
+
+<h2 id="whose">Nebula's shortcuts, yours, or both</h2>
+<p>You choose this during the install. You can change it on the same page, under <b>Shortcuts to use</b>.</p>
+<div class="table"><table><thead><tr><th>Choice</th><th>What happens</th></tr></thead><tbody><tr><td>Nebula's only</td><td>The shortcuts in your Hyprland config are paused. They are not deleted, and they come back when you choose something else.</td></tr><tr><td>Both</td><td>Yours stay. Nebula leaves out every key you already use.</td></tr><tr><td>Only mine</td><td>Nebula adds none.</td></tr></tbody></table></div>
+<p>The same from a terminal:</p>
 <pre class="code"><code>nebula keys                 # what is in use now
-nebula keys use nebula      # only Nebula's, yours are paused
-nebula keys use both        # yours stay, Nebula's go on keys you don't use
+nebula keys use nebula      # only Nebula&#x27;s
+nebula keys use both        # yours and Nebula&#x27;s
 nebula keys use mine        # only yours</code></pre>
-<p>With <b>Nebula's only</b>, every shortcut in your Hyprland config is paused, not deleted. Your own lines are never edited: one line in <code>~/.config/hypr/nebula/unbinds.lua</code> does the pausing, and choosing <b>Both</b> or <b>Only mine</b> takes it away. Laptop lid actions keep working. To keep a shortcut of your own on top, add it in Settings or put it at the very end of <code>hyprland.lua</code>.</p>
-<p>These are the keys that open parts of Nebula:</p>
-<div class="table"><table><thead><tr><th>Keys</th><th>Does</th><th>Name</th></tr></thead><tbody><tr><td><kbd>Super + Ctrl + Return</kbd></td><td>Launcher</td><td><code>appLauncher</code></td></tr><tr><td><kbd>Super + `</kbd></td><td>Workspace overview</td><td><code>overview</code></td></tr><tr><td><kbd>Super + V</kbd></td><td>Clipboard history</td><td><code>clipboard</code></td></tr><tr><td><kbd>Super + Shift + V</kbd></td><td>Clipboard pocket at the pointer</td><td><code>clipboardPocket</code></td></tr><tr><td><kbd>Super + W</kbd></td><td>Wallpaper picker</td><td><code>wallpaperLauncher</code></td></tr><tr><td><kbd>Super + S</kbd></td><td>Screenshot and recording tools</td><td><code>toolsWidget</code></td></tr><tr><td><kbd>Super + Ctrl + S</kbd></td><td>Settings</td><td><code>settingOpen</code></td></tr><tr><td><kbd>Super + Shift + F</kbd></td><td>Phone panel</td><td><code>filedrop</code></td></tr><tr><td><kbd>Super + O</kbd></td><td>Live Text: select text on screen and copy it</td><td><code>ocr</code></td></tr><tr><td><kbd>Super + N</kbd></td><td>Add a sticky note on the screen edge</td><td><code>note</code></td></tr><tr><td><kbd>Super + Shift + E</kbd></td><td>Zero-G: edit the bar, dock and widgets</td><td><code>barEdit</code></td></tr><tr><td><kbd>Super + Alt + ]</kbd></td><td>Next saved layout</td><td><code>layoutNext</code></td></tr><tr><td><kbd>Super + Alt + [</kbd></td><td>Previous saved layout</td><td><code>layoutPrevious</code></td></tr><tr><td><kbd>Super + D</kbd></td><td>Word lens: explain or improve the selected text</td><td><code>words</code></td></tr><tr><td><kbd>Super + Shift + D</kbd></td><td>Word journal</td><td><code>wordJournal</code></td></tr><tr><td><kbd>Super + L</kbd></td><td>Lock the screen</td><td><code>lock</code></td></tr><tr><td><kbd>Super + Shift + S</kbd></td><td>Power menu: lock, sleep, log out, restart, power off</td><td><code>shutdown</code></td></tr></tbody></table></div>
-<p>These have no default key. Bind them if you want them:</p>
-<div class="table"><table><thead><tr><th>Name</th><th>Does</th></tr></thead><tbody><tr><td><code>minimize</code></td><td>Minimize the focused window into the dock</td></tr><tr><td><code>brightnessIncrease</code></td><td>Brightness up, with the on-screen display</td></tr><tr><td><code>brightnessDecrease</code></td><td>Brightness down, with the on-screen display</td></tr></tbody></table></div>
+<p>With Nebula's only, your laptop's lid still works as before. To keep one shortcut of your own on top, add it in Settings or put it at the very end of <code>hyprland.lua</code>.</p>
 
-<h2 id="basics">Basic shortcuts</h2>
-<p>Nebula's set also covers windows, workspaces and apps:</p>
-<div class="table"><table><thead><tr><th>Keys</th><th>Does</th></tr></thead><tbody><tr><td><kbd>Super + Return</kbd></td><td>Open kitty</td></tr><tr><td><kbd>Super + E</kbd></td><td>Open your files</td></tr><tr><td><kbd>Super + B</kbd></td><td>Open your default browser</td></tr><tr><td><kbd>Super + Q</kbd></td><td>Close the window</td></tr><tr><td><kbd>Super + Shift + Q</kbd></td><td>Force quit the app</td></tr><tr><td><kbd>Super + F</kbd></td><td>Fullscreen</td></tr><tr><td><kbd>Super + T</kbd></td><td>Float the window</td></tr><tr><td><kbd>Super + J</kbd></td><td>Flip the split</td></tr><tr><td><kbd>Super + arrows</kbd></td><td>Move to another window</td></tr><tr><td><kbd>Super + Alt + arrows</kbd></td><td>Swap two windows</td></tr><tr><td><kbd>Super + Shift + arrows</kbd></td><td>Resize the window</td></tr><tr><td><kbd>Super + drag</kbd></td><td>Move a window with the left button, resize it with the right</td></tr><tr><td><kbd>Alt + Tab</kbd></td><td>Switch windows</td></tr><tr><td><kbd>Super + 1 to 0</kbd></td><td>Switch workspace</td></tr><tr><td><kbd>Super + Shift + 1 to 0</kbd></td><td>Move a window to a workspace</td></tr><tr><td><kbd>Super + Tab</kbd></td><td>Next workspace, with Shift for the previous one</td></tr><tr><td><kbd>Super + scroll</kbd></td><td>Scroll through workspaces</td></tr><tr><td>Volume, brightness and media keys</td><td>What they say</td></tr></tbody></table></div>
-<p>With <b>Both</b>, Nebula reads your config first and leaves out every key you already use, so none of your own shortcuts change.</p>
-
-<h2 id="binding">Binding your own</h2>
-<p>Every shortcut is named <code>quickshell:&lt;name&gt;</code>. Bind it with Hyprland's <code>global</code> dispatcher:</p>
+<h2 id="binding">Write a shortcut by hand</h2>
+<p>Each part of Nebula has a name. Put <code>quickshell:</code> in front of it:</p>
 <pre class="code" data-lang="lua"><code>hl.bind(&quot;SUPER + V&quot;, hl.dsp.global(&quot;quickshell:clipboard&quot;))</code></pre>
-<p>If you turn on the Shortcuts page in Settings › Features, you can also change keys from Settings and see what clashes.</p>
+<div class="cols">
+<div class="table"><table><thead><tr><th>Name</th><th>Does</th></tr></thead><tbody><tr><td><code>appLauncher</code></td><td>Launcher</td></tr><tr><td><code>overview</code></td><td>Overview</td></tr><tr><td><code>clipboard</code></td><td>Clipboard history</td></tr><tr><td><code>clipboardPocket</code></td><td>Clipboard at the pointer</td></tr><tr><td><code>wallpaperLauncher</code></td><td>Wallpapers</td></tr><tr><td><code>toolsWidget</code></td><td>Screenshots and recording</td></tr><tr><td><code>settingOpen</code></td><td>Settings</td></tr><tr><td><code>barEdit</code></td><td>Zero-G</td></tr><tr><td><code>filedrop</code></td><td>Phone panel</td></tr><tr><td><code>ocr</code></td><td>Live Text</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Name</th><th>Does</th></tr></thead><tbody><tr><td><code>note</code></td><td>Sticky note</td></tr><tr><td><code>words</code></td><td>Word lens</td></tr><tr><td><code>wordJournal</code></td><td>Word journal</td></tr><tr><td><code>layoutNext</code></td><td>Next layout</td></tr><tr><td><code>layoutPrevious</code></td><td>Previous layout</td></tr><tr><td><code>lock</code></td><td>Lock screen</td></tr><tr><td><code>shutdown</code></td><td>Power menu</td></tr><tr><td><code>minimize</code></td><td>Minimise the window into the dock. Has no key yet</td></tr><tr><td><code>brightnessIncrease</code></td><td>Brightness up</td></tr><tr><td><code>brightnessDecrease</code></td><td>Brightness down</td></tr></tbody></table></div>
+</div>
 
-<h2 id="locked">Shortcuts on the lock screen</h2>
-<p>A normal bind does nothing once the session is locked. Add <code>locked = true</code> so it still fires. The lock and power menu binds above use this.</p>
+<h2 id="locked">Shortcuts that work on the lock screen</h2>
+<p>Most shortcuts stop while the screen is locked. Add <code>locked = true</code> to keep one working:</p>
 <pre class="code" data-lang="lua"><code>hl.bind(&quot;SUPER + L&quot;, hl.dsp.global(&quot;quickshell:lock&quot;), { locked = true })</code></pre>
 
 <div class="pager"><a class="prev" href="hyprland.html"><span>Previous</span>Hyprland setup</a><a class="next" href="dependencies.html"><span>Next</span>Dependencies</a></div>
 </main>
-<nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#defaults">The default keys</a></li><li><a href="#basics">Basic shortcuts</a></li><li><a href="#binding">Binding your own</a></li><li><a href="#locked">Shortcuts on the lock screen</a></li></ul></nav>
+<nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#defaults">Open parts of Nebula</a></li><li><a href="#basics">Windows and apps</a></li><li><a href="#change">Change a shortcut</a></li><li><a href="#whose">Nebula's shortcuts, yours, or both</a></li><li><a href="#binding">Write a shortcut by hand</a></li><li><a href="#locked">Shortcuts that work on the lock screen</a></li></ul></nav>
 </div>
 <footer>
 <div class="wrap">

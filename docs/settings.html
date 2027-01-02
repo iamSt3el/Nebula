@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Settings · Nebula</title>
-<meta name="description" content="The Nebula settings app: what each page covers, the features you can turn on or off, and where settings are saved.">
+<meta name="description" content="How to find your way around Nebula Settings: search, pages, features, your town for the weather, and backups.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,27 +25,67 @@
 <nav aria-label="Guides"><p>Getting started</p><ul><li><a href="install.html">Install</a></li><li><a href="updating.html">Updating</a></li><li><a href="hyprland.html">Hyprland setup</a></li><li><a href="keybindings.html">Keybindings</a></li><li><a href="dependencies.html">Dependencies</a></li></ul><p>Using Nebula</p><ul><li><a href="launcher.html">Launcher</a></li><li><a href="widgets.html">Desktop widgets</a></li><li><a href="settings.html" aria-current="page">Settings</a></li><li><a href="filedrop.html">Phone</a></li><li><a href="showcase.html">Showcase</a></li></ul><p>Going further</p><ul><li><a href="theming.html">Theming other apps</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li></ul></nav>
 </details>
 <main>
-<p class="crumb">Using Nebula</p>
 <h1>Settings</h1>
-<p class="lede">Nebula is set up from its own settings app rather than a config file. Changes apply straight away, with nothing to reload.</p>
+<p class="lede">Everything in Nebula is changed from one app. You see each change straight away, and there is no config file to learn.</p>
 
-<h2 id="opening">Opening it</h2>
-<p>Press <kbd>Super + Ctrl + S</kbd>, open <b>Nebula Settings</b> from your app list, or open it from the dashboard. A search field at the top finds any setting by name.</p>
+<section class="split">
+<div>
+<h2 id="open">Open Settings</h2>
+<p>Press <kbd>Super + Ctrl + S</kbd>, or open <b>Nebula Settings</b> from your app list.</p>
+</div>
+<figure class="shot"><a href="shots/settings.webp" data-full><img src="shots/settings.webp" width="1600" height="1042" loading="lazy" alt="Nebula Settings, open on Appearance"></a></figure>
+</section>
 
-<h2 id="pages">Pages</h2>
-<div class="table"><table><thead><tr><th>Group</th><th>Page</th><th>Covers</th></tr></thead><tbody><tr><td>Look</td><td>Appearance</td><td>Wallpaper and colours, light and dark, fonts and the bar</td></tr><tr><td></td><td>Widgets</td><td>Desktop widgets, the music visualiser and sticky notes</td></tr><tr><td></td><td>Layouts</td><td>Save, load, import and export whole-shell layouts</td></tr><tr><td>System</td><td>Sound</td><td>Output and input devices and volume</td></tr><tr><td></td><td>Notifications</td><td>Popups, grouping, sounds and do not disturb</td></tr><tr><td></td><td>Lock &amp; sleep</td><td>Lock screen style, idle and sleep</td></tr><tr><td></td><td>Features</td><td>Turn optional parts of the shell on or off</td></tr><tr><td>Desktop</td><td>Displays, Windows, Keyboard &amp; mouse</td><td>Hyprland settings, off until you turn them on in Features</td></tr><tr><td>Connect</td><td>Networking, Bluetooth</td><td>Wi-Fi, connections and devices</td></tr><tr><td>More</td><td>Built-in apps</td><td>Weather, screenshots and recording</td></tr><tr><td></td><td>About</td><td>Your computer, storage, updates and help</td></tr></tbody></table></div>
+<section class="split">
+<div>
+<h2 id="search">Find a setting</h2>
+<p>Press <kbd>Ctrl + K</kbd>, type what you are looking for, and press Enter. It takes you to the right page.</p>
+</div>
+<figure class="shot"><a href="shots/settings-search.webp" data-full><img src="shots/settings-search.webp" width="1600" height="1042" loading="lazy" alt="Searching for wallpaper in Settings"></a></figure>
+</section>
 
-<h2 id="features">Features</h2>
-<p>Optional parts of the shell can be turned off completely, so they cost nothing when you don't use them. Among them are the phone panel, clipboard history, weather, calendar events, headlines, countdowns, screen time, the reading filter, sound effects, desk notes and the window animations.</p>
+<h2 id="weather">Set your town for the weather</h2>
+<ol class="steps">
+<li>
+<h3>Go to Built-in apps › Weather › Location</h3>
+<p>You find Built-in apps near the bottom of the list on the left.</p>
+</li>
+<li class="split">
+<div>
+<h3>Type your town</h3>
+<p>If there is more than one with that name, add the country. A line below shows the weather it found.</p>
+</div>
+<figure class="shot"><a href="shots/settings-weather.webp" data-full><img src="shots/settings-weather.webp" width="1600" height="679" loading="lazy" alt="The Location page, set to Lisbon"></a></figure>
+</li>
+</ol>
 
-<h2 id="stored">Where it is saved</h2>
-<pre class="code" data-lang="path"><code>~/.config/nebula/settings.json</code></pre>
-<p>The file lives outside the code, so updates never overwrite it. Layouts are saved beside it in <code>~/.config/nebula/layouts/</code>. Back up that folder and you have backed up your whole setup.</p>
-<aside class="note warn"><b>Edit it with the shell stopped</b><p>The shell writes this file as you change settings, so edits made while it runs are overwritten. Run <code>nebula stop</code> first if you want to edit the JSON yourself.</p></aside>
+<section class="split">
+<div>
+<h2 id="features">Turn parts on or off</h2>
+<p>Settings › <b>Features</b> lists the optional parts of Nebula, such as the phone panel, clipboard history, headlines and countdowns. What you turn off doesn't run at all.</p>
+</div>
+<figure class="shot"><a href="shots/settings-features.webp" data-full><img src="shots/settings-features.webp" width="1600" height="836" loading="lazy" alt="The Features page in Settings"></a></figure>
+</section>
+
+<section class="split">
+<div>
+<h2 id="lock">Choose a lock screen</h2>
+<p>Settings › <b>Lock &amp; sleep</b> shows the lock screens with your own wallpaper. Click one to use it. The login screen can look the same, or have its own style. You also set here when the screen locks and when the computer sleeps.</p>
+</div>
+<figure class="shot"><a href="shots/settings-lock.webp" data-full><img src="shots/settings-lock.webp" width="1600" height="1042" loading="lazy" alt="The Lock and sleep page with four lock screens"></a></figure>
+</section>
+
+<h2 id="pages">What is on each page</h2>
+<div class="table"><table><thead><tr><th>Page</th><th>What you find there</th></tr></thead><tbody><tr><td>Appearance</td><td>Wallpaper, colours, dark and light, fonts and the bar</td></tr><tr><td>Widgets</td><td>Desktop widgets, the music visualiser and desk notes</td></tr><tr><td>Layouts</td><td>Save, switch, import and share layouts</td></tr><tr><td>Features</td><td>Optional parts, on or off</td></tr><tr><td>Sound</td><td>Speakers, microphones and volume</td></tr><tr><td>Notifications</td><td>Popups, sounds and do not disturb</td></tr><tr><td>Lock &amp; sleep</td><td>Lock screen, login screen, and when to sleep</td></tr><tr><td>Displays, Windows, Keyboard &amp; mouse</td><td>Hyprland's own settings. See <a href="hyprland.html">Hyprland setup</a></td></tr><tr><td>Networking, Bluetooth</td><td>Wi-Fi, connections and devices</td></tr><tr><td>Built-in apps</td><td>Weather, launcher, clipboard, screenshots and recording</td></tr><tr><td>About</td><td>Your computer, updates and help</td></tr></tbody></table></div>
+
+<h2 id="stored">Back up your settings</h2>
+<p>Copy this folder. It has all your settings and layouts:</p>
+<pre class="code" data-lang="folder"><code>~/.config/nebula/</code></pre>
+<p>Updates never touch it. If you want to edit <code>settings.json</code> by hand, run <code>nebula stop</code> first. Otherwise Nebula writes over your changes.</p>
 
 <div class="pager"><a class="prev" href="widgets.html"><span>Previous</span>Desktop widgets</a><a class="next" href="filedrop.html"><span>Next</span>Phone</a></div>
 </main>
-<nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#opening">Opening it</a></li><li><a href="#pages">Pages</a></li><li><a href="#features">Features</a></li><li><a href="#stored">Where it is saved</a></li></ul></nav>
+<nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#open">Open Settings</a></li><li><a href="#search">Find a setting</a></li><li><a href="#weather">Set your town for the weather</a></li><li><a href="#features">Turn parts on or off</a></li><li><a href="#lock">Choose a lock screen</a></li><li><a href="#pages">What is on each page</a></li><li><a href="#stored">Back up your settings</a></li></ul></nav>
 </div>
 <footer>
 <div class="wrap">
