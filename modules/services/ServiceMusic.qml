@@ -354,6 +354,11 @@ Singleton{
         if (this.canTogglePlaying) this.activePlayer.togglePlaying()
     }
 
+    function seekTo(fraction) {
+        if (this.activePlayer?.canSeek && this.trackLength > 0)
+            this.activePlayer.position = Math.max(0, Math.min(1, fraction)) * this.trackLength
+    }
+
     property bool canGoPrevious: this.activePlayer?.canGoPrevious ?? false
     function previous() {
         if (this.canGoPrevious) {

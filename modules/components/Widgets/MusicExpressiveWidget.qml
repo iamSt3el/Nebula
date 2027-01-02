@@ -95,17 +95,16 @@ WidgetHost {
             trackThickness: 4 * root.k
             stopSize: root.px(4)
             trackGap: root.px(4)
-            waveAmplitude: m.playing ? 3 * root.k : 0
+            waveAmplitude: m.playing && !m.dragging ? 3 * root.k : 0
             wavelength: root.px(18)
             activeColor: Colors.primary
             trackColor: Colors.secondaryContainer
 
-            MouseArea {
+            MusicScrub {
                 anchors.fill: parent
-                anchors.margins: root.px(-6)
-                enabled: m.canSeek
-                cursorShape: m.canSeek ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: mouse => m.seek(mouse.x / width)
+                anchors.margins: -inset
+                track: m
+                inset: root.px(6)
             }
         }
 

@@ -77,15 +77,15 @@ Item {
         preventStealing: true
 
         function frac(mx) {
-            return Math.max(0, Math.min(1, mx / seekTrack.width))
+            return Math.max(0, Math.min(1, (mx - 4) / seekTrack.width))
         }
 
         onPressed: e => { root.dragging = true; root.dragVal = frac(e.x) }
         onPositionChanged: e => { if (pressed) root.dragVal = frac(e.x) }
         onReleased: e => {
             root.dragging = false
-            if (root.total > 0)
-                ServiceMusic.activePlayer.position = frac(e.x) * root.total
+            ServiceMusic.seekTo(frac(e.x))
         }
+        onCanceled: root.dragging = false
     }
 }

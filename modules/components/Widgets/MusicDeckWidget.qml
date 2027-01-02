@@ -98,8 +98,8 @@ WidgetHost {
                 width: root.portrait ? center.width : center.width * m.progress
                 height: root.portrait ? center.height * m.progress : center.height
                 color: m.playing ? Colors.primaryContainer : Qt.darker(Colors.primary, 1.1)
-                Behavior on width { enabled: !root.portrait; SpatialAnim { speed: "slow" } }
-                Behavior on height { enabled: root.portrait; SpatialAnim { speed: "slow" } }
+                Behavior on width { enabled: !root.portrait && !m.dragging; SpatialAnim { speed: "slow" } }
+                Behavior on height { enabled: root.portrait && !m.dragging; SpatialAnim { speed: "slow" } }
             }
 
             GridLayout {
@@ -181,9 +181,30 @@ WidgetHost {
 
             MouseArea {
                 anchors.fill: parent
-                enabled: m.canToggle
+                enabled: m.canToggle || m.canSeek
+                preventStealing: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: m.toggle()
+
+                property real from: 0
+                property bool scrubbed: false
+
+                function along(e) {
+                    return root.portrait ? height - e.y : e.x
+                }
+
+                onPressed: e => {
+                    from = along(e)
+                    scrubbed = false
+                }
+                onPositionChanged: e => {
+                    if (!pressed || !m.canSeek || (!scrubbed && Math.abs(along(e) - from) < 8))
+                        return
+                    scrubbed = true
+                    m.drag(along(e) / (root.portrait ? height : width))
+                }
+                onReleased: m.drop()
+                onCanceled: m.dragTo = -1
+                onClicked: if (!scrubbed) m.toggle()
             }
         }
 

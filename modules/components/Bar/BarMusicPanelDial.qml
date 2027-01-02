@@ -189,8 +189,7 @@ Item {
             onReleased: e => {
                 if (root.dragging) {
                     root.dragging = false
-                    if (root.total > 0 && ServiceMusic.activePlayer)
-                        ServiceMusic.activePlayer.position = frac(e.x, e.y) * root.total
+                    ServiceMusic.seekTo(frac(e.x, e.y))
                 } else if (!onRing) {
                     ServiceMusic.togglePlaying()
                 }

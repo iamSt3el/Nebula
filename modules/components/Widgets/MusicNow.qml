@@ -17,7 +17,10 @@ QtObject {
     readonly property string artUrl: root.preview ? "" : (ServiceMusic.activeTrack?.artUrl ?? "")
     readonly property string source: root.preview ? "Spotify" : (ServiceMusic.activeTrack?.identity ?? "")
     readonly property real length: root.preview ? 222 : ServiceMusic.trackLength
-    readonly property real elapsed: root.preview ? 108 : (ServiceMusic.activePlayer?.position ?? 0)
+    property real dragTo: -1
+    readonly property bool dragging: root.dragTo >= 0
+    readonly property real elapsed: root.preview ? 108
+        : root.dragging ? root.dragTo * root.length : (ServiceMusic.activePlayer?.position ?? 0)
     readonly property real progress: root.length > 0 ? Math.max(0, Math.min(1, root.elapsed / root.length)) : 0
     readonly property bool playing: root.preview || ServiceMusic.isPlaying
     readonly property bool canSeek: !root.preview && (ServiceMusic.activePlayer?.canSeek ?? false) && root.length > 0
@@ -62,7 +65,18 @@ QtObject {
 
     function seek(fraction) {
         if (root.canSeek)
-            ServiceMusic.activePlayer.position = Math.max(0, Math.min(1, fraction)) * root.length
+            ServiceMusic.seekTo(fraction)
+    }
+
+    function drag(fraction) {
+        if (root.canSeek)
+            root.dragTo = Math.max(0, Math.min(1, fraction))
+    }
+
+    function drop() {
+        if (root.dragging)
+            root.seek(root.dragTo)
+        root.dragTo = -1
     }
 
     function toggleShuffle() {

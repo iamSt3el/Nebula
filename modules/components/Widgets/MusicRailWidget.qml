@@ -44,6 +44,7 @@ WidgetHost {
                 Layout.preferredHeight: 66
 
                 MaterialShapes.ShapeCanvas {
+                    id: ring
                     anchors.fill: parent
                     roundedPolygon: "circle"
                     color: "transparent"
@@ -61,6 +62,17 @@ WidgetHost {
                     decode: 128
                     round: true
                     dim: m.playing ? 0 : 1
+                }
+
+                MusicRingSeek {
+                    anchors.fill: parent
+                    ring: ring
+                    enabled: m.canSeek
+                    shown: m.progress
+                    reach: 10
+                    dot: 10
+                    onAtChanged: m.dragTo = at
+                    onDropped: f => m.seek(f)
                 }
             }
 

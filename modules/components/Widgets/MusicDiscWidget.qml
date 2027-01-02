@@ -30,6 +30,7 @@ WidgetHost {
             y: root.px(10)
 
             MaterialShapes.ShapeCanvas {
+                id: ring
                 anchors.fill: parent
                 roundedPolygon: art.shape
                 color: "transparent"
@@ -69,6 +70,17 @@ WidgetHost {
                 usable: m.canToggle
                 onTapped: m.toggle()
             }
+
+            MusicRingSeek {
+                anchors.fill: parent
+                ring: ring
+                enabled: m.canSeek
+                shown: m.progress
+                reach: root.px(10)
+                dot: root.px(12)
+                onAtChanged: m.dragTo = at
+                onDropped: f => m.seek(f)
+            }
         }
 
         MusicShapeButton {
@@ -103,7 +115,7 @@ WidgetHost {
                 id: artistText
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
-                content: !m.hasTrack ? "" : m.playing ? m.artist : "Paused · " + m.elapsedText
+                content: !m.hasTrack ? "" : m.dragging ? m.elapsedText + " / " + m.lengthText : m.playing ? m.artist : "Paused · " + m.elapsedText
                 size: root.px(11)
                 customColor: m.playing ? Colors.surfaceVariantText : Colors.outline
             }

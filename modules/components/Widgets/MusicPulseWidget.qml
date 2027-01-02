@@ -107,10 +107,17 @@ WidgetHost {
                     trackThickness: 4
                     stopSize: 4
                     trackGap: 4
-                    waveAmplitude: m.playing ? 3 : 0
+                    waveAmplitude: m.playing && !m.dragging ? 3 : 0
                     wavelength: 18
                     activeColor: Colors.primary
                     trackColor: Colors.secondaryContainer
+
+                    MusicScrub {
+                        anchors.fill: parent
+                        anchors.margins: -inset
+                        track: m
+                        inset: 6
+                    }
                 }
             }
         }

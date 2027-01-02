@@ -234,6 +234,7 @@ Item {
                     id: seek
                     anchors.fill: parent
                     anchors.margins: -8
+                    inset: 8
                 }
             }
 

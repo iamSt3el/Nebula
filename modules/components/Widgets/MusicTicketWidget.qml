@@ -165,23 +165,34 @@ WidgetHost {
             customColor: root.accent
         }
 
-        Row {
-            id: code
+        Item {
             anchors.horizontalCenter: parent.horizontalCenter
-            height: root.px(root.compact ? 22 : 30)
-            readonly property real unit: (root.compact ? root.width - root.inset * 2 : root.stub - root.px(24)) / 120
-            spacing: code.unit * 2
+            width: code.width
+            height: code.height
 
-            Repeater {
-                model: root.bars
+            Row {
+                id: code
+                height: root.px(root.compact ? 22 : 30)
+                readonly property real unit: (root.compact ? root.width - root.inset * 2 : root.stub - root.px(24)) / 120
+                spacing: code.unit * 2
 
-                delegate: Rectangle {
-                    required property int modelData
-                    required property int index
-                    width: Math.max(1, modelData * code.unit)
-                    height: code.height
-                    color: index / root.bars.length < m.progress ? root.ink : Qt.alpha(root.ink, 0.3)
+                Repeater {
+                    model: root.bars
+
+                    delegate: Rectangle {
+                        required property int modelData
+                        width: Math.max(1, modelData * code.unit)
+                        height: code.height
+                        color: x + width / 2 < m.progress * code.width ? root.ink : Qt.alpha(root.ink, 0.3)
+                    }
                 }
+            }
+
+            MusicScrub {
+                anchors.fill: parent
+                anchors.margins: -inset
+                track: m
+                inset: root.px(4)
             }
         }
 

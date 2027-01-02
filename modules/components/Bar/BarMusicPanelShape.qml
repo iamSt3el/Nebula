@@ -14,6 +14,7 @@ Item {
     readonly property real elapsed: ServiceMusic.activePlayer?.position ?? 0
     readonly property real total: ServiceMusic.trackLength
     readonly property real progress: root.total > 0 ? Math.max(0, Math.min(1, root.elapsed / root.total)) : 0
+    readonly property real shownElapsed: ringSeek.dragging ? ringSeek.at * root.total : root.elapsed
     readonly property string displayFamily: SettingsConfig.general?.displayFont || "Titan One"
 
     MusicEmptyState {
@@ -33,10 +34,11 @@ Item {
             Layout.alignment: Qt.AlignVCenter
 
             MaterialShapes.ShapeCanvas {
+                id: ring
                 anchors.fill: parent
                 roundedPolygon: art.shape
                 color: "transparent"
-                strokeProgress: root.progress * shapeSweep.value
+                strokeProgress: ringSeek.shown
                 strokeWidth: 4
                 strokeColor: Colors.primary
                 strokeTrackColor: Colors.surfaceContainerHighest
@@ -60,6 +62,16 @@ Item {
                 cursorShape: Qt.PointingHandCursor
                 enabled: ServiceMusic.canTogglePlaying
                 onClicked: ServiceMusic.togglePlaying()
+            }
+
+            MusicRingSeek {
+                id: ringSeek
+                anchors.fill: parent
+                ring: ring
+                enabled: (ServiceMusic.activePlayer?.canSeek ?? false) && root.total > 0
+                shown: ringSeek.dragging ? ringSeek.at : root.progress * shapeSweep.value
+                dot: 14
+                onDropped: f => ServiceMusic.seekTo(f)
             }
         }
 
@@ -98,7 +110,7 @@ Item {
                 Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 Layout.topMargin: 6
                 textFormat: Text.StyledText
-                text: "<font color=\"" + Colors.primary + "\">" + ServiceMusic.formatTime(root.elapsed)
+                text: "<font color=\"" + Colors.primary + "\">" + ServiceMusic.formatTime(root.shownElapsed)
                     + "</font> of " + ServiceMusic.formatTime(root.total)
                 font.family: SettingsConfig.general.defaultFont ?? "Rubik"
                 font.pixelSize: 12

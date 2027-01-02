@@ -10,6 +10,7 @@ MouseArea {
         ? Math.max(0, Math.min(1, root.elapsed / root.total)) : 0
     readonly property bool canSeek: ServiceMusic.activePlayer?.canSeek ?? false
 
+    property real inset: 0
     property bool dragging: false
     property real dragVal: 0
     readonly property real shown: root.dragging ? root.dragVal : root.progress * sweep.value
@@ -23,7 +24,8 @@ MouseArea {
     OpenSweep { id: sweep }
 
     function frac(mx) {
-        return root.width > 0 ? Math.max(0, Math.min(1, mx / root.width)) : 0
+        const track = root.width - root.inset * 2
+        return track > 0 ? Math.max(0, Math.min(1, (mx - root.inset) / track)) : 0
     }
 
     onPressed: e => {
@@ -36,8 +38,7 @@ MouseArea {
     }
     onReleased: e => {
         root.dragging = false
-        if (root.total > 0 && ServiceMusic.activePlayer)
-            ServiceMusic.activePlayer.position = root.frac(e.x) * root.total
+        ServiceMusic.seekTo(root.frac(e.x))
     }
     onCanceled: root.dragging = false
 }
