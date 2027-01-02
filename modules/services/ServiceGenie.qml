@@ -68,7 +68,7 @@ Singleton {
     function armFrom(from, fallback, appId, entry) {
         if (!root.loaded)
             return
-        const r = (root.style === "handoff" ? root.rectOf(fallback) : null) ?? root.rectOf(from) ?? root.rectOf(fallback)
+        const r = root.rectOf(from) ?? root.rectOf(fallback)
         const keys = root.keysFor(appId, entry ?? ServiceApps.entryFor(appId))
         if (r && keys.length > 0)
             Quickshell.execDetached(["hyprctl", "genie", "from"].concat(r.map(String), keys))
@@ -83,8 +83,9 @@ Singleton {
 
     readonly property string style: {
         const s = (SettingsConfig.general ?? {}).genieStyle
-        return ["shape", "handoff", "beam"].includes(s) ? s : "genie"
+        return ["shape", "split"].includes(s) ? s : "genie"
     }
+    readonly property bool inPlace: root.style === "split"
     readonly property string workspaceStyle: {
         const s = (SettingsConfig.general ?? {}).genieWorkspaceStyle
         return ["glide", "carousel", "reshape", "curtain"].includes(s) ? s : "dot"
@@ -228,7 +229,7 @@ Singleton {
                 "genie set minimize " + ((g.genieMinimize ?? true) ? 1 : 0),
                 "genie set tiled " + ((g.genieTiled ?? true) ? 1 : 0),
                 "genie set style " + root.style,
-                "genie set beam " + String(Colors.primary).replace("#", "").slice(-6),
+                "genie set tones " + [Colors.primary, Colors.primaryContainer, Colors.tertiary, Colors.secondaryContainer].map(c => String(c).replace("#", "").slice(-6)).join(" "),
                 "genie set workspace " + ((g.genieWorkspace ?? true) ? 1 : 0),
                 "genie set ws_ms " + Math.round(g.genieWorkspaceMs ?? 500),
                 "genie set ws_style " + root.workspaceStyle,

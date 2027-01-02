@@ -64,8 +64,20 @@ namespace {
         int   dragStyle = 0;
         CHyprColor container{0.16, 0.16, 0.15, 1.0};
         CHyprColor accent{0.8, 0.75, 0.9, 1.0};
-        CHyprColor beam{0.91, 0.78, 0.67, 1.0};
+        std::array<CHyprColor, 4> tones{CHyprColor{1.0, 0.7, 0.71, 1.0}, CHyprColor{0.86, 0.49, 0.51, 1.0}, CHyprColor{0.92, 0.76, 0.36, 1.0}, CHyprColor{0.38, 0.24, 0.24, 1.0}};
     } g_cfg;
+
+    enum eStyle : uint8_t {
+        STYLE_GENIE = 0,
+        STYLE_SHAPE,
+        STYLE_SPLIT,
+    };
+
+    constexpr std::array<const char*, 3> STYLE_NAMES{"genie", "shape", "split"};
+
+    bool inPlace(int style) {
+        return style >= STYLE_SPLIT;
+    }
 
     struct SIcon {
         std::vector<std::string> keys;
@@ -465,46 +477,87 @@ void main() {
 }
 )";
 
-    const std::string BEAM_SRC = FRAG_HEAD + R"(
-uniform vec4 full;
+    const std::string SPLIT_SRC = FRAG_HEAD + R"(
 uniform vec4 geo;
-uniform vec4 band;
-uniform vec2 lim;
-uniform vec4 cone;
-uniform vec4 glow;
-uniform int vertical;
+uniform vec4 cur;
+uniform vec2 grid;
+uniform vec2 corner;
+uniform vec3 prog;
+uniform vec4 tone[4];
 uniform int matte;
 
+float hash(vec2 p) {
+    p = fract(p * vec2(0.1031, 0.11369) + 0.137);
+    p += dot(p, p.yx + 33.33);
+    return fract((p.x + p.y) * p.x * 7.13);
+}
+
+float rrect(vec2 p, vec2 h, float r, float n) {
+    r      = min(r, min(h.x, h.y));
+    vec2 k = abs(p) - (h - r);
+    vec2 m = max(k, 0.0);
+    float l = m.x + m.y > 0.0 ? pow(pow(m.x, n) + pow(m.y, n), 1.0 / n) : 0.0;
+    return l + min(max(k.x, k.y), 0.0) - r;
+}
+
+float splitAt(int k, vec2 id, vec2 c) {
+    float f = float(k);
+    return 0.2 + 0.43 * f / (prog.y - 1.0) + min(1.0, f) * (0.134 * length(c / geo.zw * 2.0 - 1.0) + 0.03 * (hash(id + f * 17.0) - 0.5));
+}
+
 void main() {
-    vec2  p   = box.xy + v_pos * box.zw;
-    float a   = vertical == 1 ? p.y : p.x;
-    float x   = vertical == 1 ? p.x : p.y;
-    float glo = vertical == 1 ? geo.x : geo.y;
-    float gsz = vertical == 1 ? geo.z : geo.w;
-    float inF = step(full.x, p.x) * step(p.x, full.x + full.z) * step(full.y, p.y) * step(p.y, full.y + full.w);
-    float bc  = clamp(a - band.x + 0.5, 0.0, 1.0) * clamp(band.y - a + 0.5, 0.0, 1.0);
-    vec4  col = inF * bc > 0.0 ? texture(tex, (p - texOrigin) / texSize) * (inF * bc) : vec4(0.0);
-    if (matte == 1) {
-        fragColor = col * alpha;
+    vec2  p    = box.xy + v_pos * box.zw;
+    vec2  zoom = geo.zw / cur.zw;
+    vec2  q    = (p - cur.xy) * zoom;
+    float z    = max(zoom.x, zoom.y);
+    float cov  = clamp(0.5 - rrect(q - geo.zw * 0.5, geo.zw * 0.5, corner.x, corner.y) / z, 0.0, 1.0);
+    if (cov <= 0.0 && prog.z <= 0.0) {
+        fragColor = vec4(0.0);
         return;
     }
-    col *= mix(0.55, 1.0, band.z);
-    float gx    = clamp(x - glo + 0.5, 0.0, 1.0) * clamp(glo + gsz - x + 0.5, 0.0, 1.0);
-    float light = 0.0;
-    if (cone.z > 0.0) {
-        float t = (a - cone.x) / (cone.w - cone.x);
-        if (t >= 0.0 && t <= 1.0) {
-            float hw = mix(cone.z, gsz * 0.5, t);
-            float cx = mix(cone.y, glo + gsz * 0.5, t);
-            light += clamp(hw - abs(x - cx) + 0.5, 0.0, 1.0) * mix(0.5, 0.1, t);
-        }
+    int   last = int(prog.y);
+    int   k    = 0;
+    vec2  id   = vec2(0.0);
+    vec2  ts   = geo.zw;
+    vec2  c    = ts * 0.5;
+    float born = 0.0;
+    for (int i = 0; i < 7; ++i) {
+        if (k >= last)
+            break;
+        float s = splitAt(k, id, c);
+        if (prog.x < s)
+            break;
+        vec2 g = grid * exp2(float(k));
+        born   = s;
+        ts     = geo.zw / g;
+        id     = clamp(floor(q / ts), vec2(0.0), g - 1.0);
+        c      = (id + 0.5) * ts;
+        ++k;
     }
-    if (band.x > lim.x + 0.5)
-        light += gx * clamp(1.0 - abs(a - band.x) / glow.w, 0.0, 1.0) * 0.9;
-    if (band.y < lim.y - 0.5)
-        light += gx * clamp(1.0 - abs(a - band.y) / glow.w, 0.0, 1.0) * 0.9;
-    light *= band.w;
-    fragColor = (col + vec4(glow.rgb * light, light * 0.35)) * alpha;
+    float a   = clamp((prog.x - born) / 0.13, 0.0, 1.0);
+    float fin = k >= last ? a : 0.0;
+    float sz  = k == 0 ? 1.0 : mix(mix(0.66, 0.94, 1.0 - pow(1.0 - a, 3.0)), 1.0, fin);
+    float r   = min(ts.x, ts.y) * 0.5 * sz * (k == 0 ? 0.34 : 0.42) * (1.0 - fin);
+    float one = clamp(0.5 - rrect(q - c, ts * 0.5 * sz, r, 2.0) / z, 0.0, 1.0);
+    cov      *= mix(one, 1.0, smoothstep(0.55, 1.0, fin));
+    vec4 live = sampleArea(geo.xy + q, zoom);
+    vec4 col  = live;
+    if (matte == 0 && fin < 1.0) {
+        float x    = pow(clamp(float(k) / (prog.y - 1.0), 0.0, 1.0), 1.2);
+        float tint = 1.0 - x * x * (3.0 - 2.0 * x);
+        float h    = hash(id + float(k) * 3.0 + 7.0);
+        vec4  role = k == 0 || h < 0.45 ? tone[0] : (h < 0.72 ? tone[1] : (h < 0.86 ? tone[2] : tone[3]));
+        vec4  avg  = vec4(0.0);
+        if (tint < 1.0) {
+            for (int i = 0; i < 16; ++i) {
+                vec2 o = (vec2(float(i % 4), float(i / 4)) + 0.5) / 4.0 - 0.5;
+                avg += texture(tex, (geo.xy + c + o * ts - texOrigin) / texSize);
+            }
+            avg /= 16.0;
+        }
+        col = mix(mix(avg, role, tint), live, fin);
+    }
+    fragColor = (col * cov + live * (prog.z * (1.0 - cov))) * alpha;
 }
 )";
 
@@ -525,7 +578,7 @@ void main() {
         }
     };
 
-    SGLProg     g_genieProg, g_genie2Prog, g_shapeProg, g_beamProg;
+    SGLProg     g_genieProg, g_genie2Prog, g_shapeProg, g_splitProg;
     std::string g_glError;
 
     GLuint      compileShader(GLenum type, const std::string& src) {
@@ -1102,9 +1155,7 @@ void main() {
 
     void drawShape(SP<Render::ITexture> tex, const CBox& fullPx, const CBox& geoPx, const CBox& iconPx, double t, bool opening, const PHLMONITOR& m, bool flip, bool matte,
                    const SCorner& corner);
-    void drawHandoff(SP<Render::ITexture> tex, const CBox& fullPx, const CBox& geoPx, const CBox& iconPx, double t, bool opening, const PHLMONITOR& m, bool flip, bool matte,
-                     const SCorner& corner);
-    void drawBeam(SP<Render::ITexture> tex, const CBox& fullPx, const CBox& geoPx, const CBox& iconPx, double t, bool opening, const PHLMONITOR& m, bool flip, bool matte);
+    void drawSplit(SP<Render::ITexture> tex, const CBox& fullPx, const CBox& geoPx, double u, const PHLMONITOR& m, bool flip, bool matte, const SCorner& corner);
     SCorner cornerOf(const PHLWINDOW& w, const PHLMONITOR& m) {
         return SCorner{.radius = w->presentation().rounding() * m->m_scale, .power = std::max(1.0F, w->presentation().roundingPower()),
                        .border = w->presentation().borderSize() * m->m_scale};
@@ -1197,12 +1248,10 @@ void main() {
             const auto ANIM = m_anim.lock();
             const CBox WIN  = windowPixelBox(w, m);
             const CBox ICON = toMonitorPixels(ANIM->icon, m);
-            if (ANIM->style == 1)
+            if (ANIM->style == STYLE_SHAPE)
                 drawShape(tex, WIN, windowGeoPx(w, m), ICON, ANIM->t, true, m, false, matte, cornerOf(w, m));
-            else if (ANIM->style == 2)
-                drawHandoff(tex, WIN, windowGeoPx(w, m), ICON, ANIM->t, true, m, false, matte, cornerOf(w, m));
-            else if (ANIM->style == 3)
-                drawBeam(tex, WIN, windowGeoPx(w, m), ICON, ANIM->t, true, m, false, matte);
+            else if (ANIM->style == STYLE_SPLIT)
+                drawSplit(tex, WIN, windowGeoPx(w, m), ANIM->t, m, false, matte, cornerOf(w, m));
             else
                 drawGenie(tex, WIN, ICON, ANIM->c, m, false, true);
         }
@@ -1221,12 +1270,10 @@ void main() {
             const auto ANIM    = m_anim.lock();
             const auto MONITOR = ctx.m_data.pMonitor.lock();
             if (ANIM && !ANIM->done && ANIM->snapshot && MONITOR && ANIM->monitor == MONITOR) {
-                if (ANIM->style == 1)
+                if (ANIM->style == STYLE_SHAPE)
                     drawShape(ANIM->snapshot->getTexture(), ANIM->source, ANIM->geoPx, toMonitorPixels(ANIM->icon, MONITOR), ANIM->t, false, MONITOR, true, false, ANIM->corner);
-                else if (ANIM->style == 2)
-                    drawHandoff(ANIM->snapshot->getTexture(), ANIM->source, ANIM->geoPx, toMonitorPixels(ANIM->icon, MONITOR), ANIM->t, false, MONITOR, true, false, ANIM->corner);
-                else if (ANIM->style == 3)
-                    drawBeam(ANIM->snapshot->getTexture(), ANIM->source, ANIM->geoPx, toMonitorPixels(ANIM->icon, MONITOR), ANIM->t, false, MONITOR, true, false);
+                else if (ANIM->style == STYLE_SPLIT)
+                    drawSplit(ANIM->snapshot->getTexture(), ANIM->source, ANIM->geoPx, 1.0 - ANIM->t, MONITOR, true, false, ANIM->corner);
                 else
                     drawGenie(ANIM->snapshot->getTexture(), ANIM->source, toMonitorPixels(ANIM->icon, MONITOR), ANIM->c, MONITOR, true, false);
             }
@@ -1393,6 +1440,17 @@ void main() {
         return nullptr;
     }
 
+    CBox      windowGeoLogical(const PHLWINDOW& w);
+
+    std::optional<CBox> endFor(const PHLWINDOW& w, const PHLMONITOR& m) {
+        if (!m)
+            return std::nullopt;
+        if (inPlace(g_cfg.style))
+            return windowGeoLogical(w);
+        const auto ICON = iconForWindow(w);
+        return ICON && iconOnMonitor(*ICON, m) ? ICON : std::nullopt;
+    }
+
     SP<SAnim> startOpen(const PHLWINDOW& w, const CBox& icon, const PHLMONITOR& monitor, int warpMs);
 
     void openTiledFromDock(const PHLWINDOW& w) {
@@ -1419,6 +1477,13 @@ void main() {
         auto it = std::ranges::find_if(g_arms, [&](const SArm& a) { return windowMatches(w, a.keys); });
         if (it == g_arms.end() && g_arms.size() == 1 && g_arms.front().fromDock && NOW - g_arms.front().at < std::chrono::milliseconds(3000))
             it = g_arms.begin();
+        if (inPlace(g_cfg.style)) {
+            if (it != g_arms.end())
+                g_arms.erase(it);
+            if (const auto MONITOR = w->m_monitor.lock())
+                startOpen(w, windowGeoLogical(w), MONITOR, 0);
+            return;
+        }
         if (it == g_arms.end()) {
             if (g_cfg.tiled && !w->isFloating())
                 openTiledFromDock(w);
@@ -1473,8 +1538,8 @@ void main() {
         }
 
         const auto MONITOR = w->m_monitor.lock();
-        const auto ICON    = iconForWindow(w);
-        const bool ANIMATE = g_cfg.minimize && ICON && MONITOR && iconOnMonitor(*ICON, MONITOR) && animatable(w);
+        const auto ICON    = endFor(w, MONITOR);
+        const bool ANIMATE = g_cfg.minimize && ICON && animatable(w);
 
         if (ANIMATE) {
             const auto SNAPSHOT = g_pHyprRenderer->makeSnapshotFB(w);
@@ -1525,8 +1590,8 @@ void main() {
         dispatchLua(std::format("hl.dsp.focus({{ window = \"address:{}\" }})", ADDR));
 
         const auto MONITOR = w->m_monitor.lock();
-        const auto ICON    = iconForWindow(w);
-        if (g_cfg.minimize && ICON && MONITOR && iconOnMonitor(*ICON, MONITOR) && animatable(w))
+        const auto ICON    = endFor(w, MONITOR);
+        if (g_cfg.minimize && ICON && animatable(w))
             startOpen(w, *ICON, MONITOR, 120);
 
         return "ok";
@@ -1755,87 +1820,52 @@ void main() {
             emit(runX0, runX1, runY, maxY);
     }
 
-    void drawHandoff(SP<Render::ITexture> tex, const CBox& fullPx, const CBox& geoPx, const CBox& iconPx, double t, bool opening, const PHLMONITOR& m, bool flip, bool matte,
-                     const SCorner& corner) {
-        if (!tex || geoPx.w < 1 || geoPx.h < 1)
-            return;
-        if (!opening && t >= 1.0)
+    void drawSplit(SP<Render::ITexture> tex, const CBox& fullPx, const CBox& geoPx, double u, const PHLMONITOR& m, bool flip, bool matte, const SCorner& corner) {
+        if (!tex || geoPx.w < 1 || geoPx.h < 1 || u <= 0.0)
             return;
 
-        const double U  = opening ? clamp01(t) : 1.0 - clamp01(t);
-        const double TX = STANDARD(clamp01(U / 0.85));
-        const double TY = STANDARD(clamp01((U - 0.08) / 0.92));
-        const CBox   BOX{lerp(iconPx.x, geoPx.x, TX), lerp(iconPx.y, geoPx.y, TY), lerp(iconPx.w, geoPx.w, TX), lerp(iconPx.h, geoPx.h, TY)};
-        if (BOX.w < 1 || BOX.h < 1)
-            return;
+        const double U     = clamp01(u);
+        const double SCALE = std::max(0.1F, m->m_scale);
+        const CBox   GEO   = geoPx.copy().expand(corner.border);
+        const double G     = clamp01(U / 0.3);
+        const double E     = clamp01((G - 0.8) / 0.2);
+        const double K     = lerp(springAt(G, 0.86, 81.0), 1.0, E * E * (3.0 - 2.0 * E));
+        const double D     = std::min(100.0 * SCALE, 0.4 * std::min(GEO.w, GEO.h));
+        const auto   C     = GEO.middle();
+        const CBox   CUR   = lerpBox(CBox{C.x - D / 2.0, C.y - D / 2.0, D, D}, GEO, K);
+        const double RATIO = GEO.w / GEO.h;
+        const double NX = RATIO > 1.5 ? 4.0 : 2.0, NY = RATIO < 0.7 ? 4.0 : 2.0;
+        const double TILE   = std::max(GEO.w / NX, GEO.h / NY) / SCALE;
+        const int    LEVELS = std::clamp(sc<int>(std::lround(std::log2(std::max(1.0, TILE / 14.7)))) + 1, 3, 7);
+        const double OUTSIDE = clamp01((U - 0.85) / 0.15);
 
-        const CBox   DST      = mapFull(geoPx, fullPx, CBox{BOX.x, BOX.y, BOX.w, BOX.w * geoPx.h / geoPx.w});
-        const double CA0      = clamp01((U - 0.25) / 0.4);
-        const double contentA = CA0 * CA0 * (3.0 - 2.0 * CA0);
-        const double outsideA = clamp01((U - 0.85) / 0.15);
-        const double ALPHA    = clamp01(U / 0.05);
-        const double BS       = corner.border * BOX.w / std::max(1.0, geoPx.w);
-        const double RAD      = lerp(std::min(iconPx.w, iconPx.h) * 0.3, corner.radius, U) + BS;
-        const double POW      = lerp(2.0, corner.power, U);
-        const CBox   RBOX     = BOX.copy().expand(BS);
-        CBox         QUAD     = RBOX.copy().expand(4.0);
-        if (outsideA > 0.0) {
-            const double X0 = std::min(QUAD.x, DST.x), Y0 = std::min(QUAD.y, DST.y);
-            const double X1 = std::max(QUAD.x + QUAD.w, DST.x + DST.w), Y1 = std::max(QUAD.y + QUAD.h, DST.y + DST.h);
-            QUAD            = CBox{X0, Y0, X1 - X0, Y1 - Y0};
+        double       X0 = std::min(CUR.x, GEO.x) - 2.0, Y0 = std::min(CUR.y, GEO.y) - 2.0;
+        double       X1 = std::max(CUR.x + CUR.w, GEO.x + GEO.w) + 2.0, Y1 = std::max(CUR.y + CUR.h, GEO.y + GEO.h) + 2.0;
+        if (OUTSIDE > 0.0) {
+            X0 = std::min(X0, fullPx.x);
+            Y0 = std::min(Y0, fullPx.y);
+            X1 = std::max(X1, fullPx.x + fullPx.w);
+            Y1 = std::max(Y1, fullPx.y + fullPx.h);
         }
-        drawProg(g_shapeProg, SHAPE_SRC, tex, QUAD, sc<float>(ALPHA), flip, m, [&](SGLProg& P) {
-            const auto& K = g_cfg.container;
-            glUniform4f(P.u("accent"), K.r * K.a, K.g * K.a, K.b * K.a, K.a);
-            glUniform4f(P.u("container"), K.r * K.a, K.g * K.a, K.b * K.a, K.a);
-            glUniform4f(P.u("shapeBox"), BOX.x, BOX.y, BOX.w, BOX.h);
-            glUniform4f(P.u("dst"), DST.x, DST.y, std::max(1.0, DST.w), std::max(1.0, DST.h));
-            glUniform4f(P.u("src"), fullPx.x, fullPx.y, fullPx.w, fullPx.h);
-            glUniform4f(P.u("shape"), 2.0, 0.0, 0.0, contentA);
-            glUniform1i(P.u("matte"), matte ? 1 : 0);
-            glUniform4f(P.u("rbox"), RBOX.x, RBOX.y, RBOX.w, RBOX.h);
-            glUniform3f(P.u("corner"), RAD, POW, 1.0);
-            glUniform1f(P.u("outside"), outsideA);
-        });
-    }
 
-    void drawBeam(SP<Render::ITexture> tex, const CBox& fullPx, const CBox& geoPx, const CBox& iconPx, double t, bool opening, const PHLMONITOR& m, bool flip, bool matte) {
-        if (!tex || geoPx.w < 1 || geoPx.h < 1)
-            return;
-        if (!opening && t >= 1.0)
-            return;
-
-        const double   U      = opening ? clamp01(t) : 1.0 - clamp01(t);
-        const Vector2D IC     = iconPx.middle();
-        const auto     S      = sideFor(iconPx, m);
-        const bool     V      = geoPx.containsPoint(IC) || S == SIDE_BOTTOM || S == SIDE_TOP;
-        const double   FLO    = V ? fullPx.y : fullPx.x, FHI = FLO + (V ? fullPx.h : fullPx.w);
-        const double   GLO    = V ? geoPx.y : geoPx.x, GHI = GLO + (V ? geoPx.h : geoPx.w);
-        const double   OA     = V ? IC.y : IC.x, OX = V ? IC.x : IC.y;
-        const double   E0     = clamp01((U - 0.08) / 0.82);
-        const double   E      = E0 * E0 * (3.0 - 2.0 * E0);
-        const double   ENV    = std::pow(std::max(0.0, std::sin(M_PI * U)), 0.6);
-        const double   Y0     = std::clamp(OA, GLO, GHI);
-        const double   LO     = lerp(Y0, FLO, E), HI = lerp(Y0, FHI, E);
-        const bool     CONE   = OA > GHI || OA < GLO;
-        const double   FRONT  = OA > GHI ? LO : HI;
-        const double   HW     = CONE && std::abs(FRONT - OA) > 1.0 ? std::max(1.0, (V ? iconPx.w : iconPx.h) * 0.3) : 0.0;
-        const double   THICK  = std::max(1.5, 2.0 * m->m_scale);
-
-        drawProg(g_beamProg, BEAM_SRC, tex, genieBounds(fullPx, iconPx), 1.F, flip, m, [&](SGLProg& P) {
-            const auto& C = g_cfg.beam;
-            glUniform4f(P.u("full"), fullPx.x, fullPx.y, fullPx.w, fullPx.h);
-            glUniform4f(P.u("geo"), geoPx.x, geoPx.y, geoPx.w, geoPx.h);
-            glUniform4f(P.u("band"), LO, HI, E, ENV);
-            glUniform2f(P.u("lim"), FLO, FHI);
-            glUniform4f(P.u("cone"), OA, OX, HW, FRONT);
-            glUniform4f(P.u("glow"), C.r, C.g, C.b, THICK);
-            glUniform1i(P.u("vertical"), V ? 1 : 0);
+        drawProg(g_splitProg, SPLIT_SRC, tex, CBox{X0, Y0, X1 - X0, Y1 - Y0}, sc<float>(clamp01(U / 0.03)), flip, m, [&](SGLProg& P) {
+            std::array<float, 16> tones{};
+            for (size_t i = 0; i < g_cfg.tones.size(); ++i) {
+                const auto& T    = g_cfg.tones[i];
+                tones[i * 4]     = T.r;
+                tones[i * 4 + 1] = T.g;
+                tones[i * 4 + 2] = T.b;
+                tones[i * 4 + 3] = 1.F;
+            }
+            glUniform4f(P.u("geo"), GEO.x, GEO.y, GEO.w, GEO.h);
+            glUniform4f(P.u("cur"), CUR.x, CUR.y, CUR.w, CUR.h);
+            glUniform2f(P.u("grid"), NX, NY);
+            glUniform2f(P.u("corner"), corner.radius + corner.border, corner.power);
+            glUniform3f(P.u("prog"), U, LEVELS, OUTSIDE);
+            glUniform4fv(P.u("tone"), 4, tones.data());
             glUniform1i(P.u("matte"), matte ? 1 : 0);
         });
     }
-
-
 
     bool busyElsewhere(const PHLWINDOW& w);
 
@@ -2815,12 +2845,9 @@ void main() {
         if (!g_cfg.close || !animatable(w))
             return;
 
-        const auto ICON = iconForWindow(w);
-        if (!ICON)
-            return;
-
         const auto MONITOR = w->m_monitor.lock();
-        if (!MONITOR || !iconOnMonitor(*ICON, MONITOR))
+        const auto ICON    = endFor(w, MONITOR);
+        if (!ICON)
             return;
 
         const auto SNAPSHOT = g_pHyprRenderer->makeSnapshotFB(w);
@@ -3767,7 +3794,7 @@ void main() {
             anim->start      = NOW + std::chrono::duration_cast<Clock::duration>(STAGGER * i++);
             anim->durationMs = g_cfg.wsMs;
             anim->c          = 0.0;
-            anim->style      = g_cfg.style;
+            anim->style      = inPlace(g_cfg.style) ? STYLE_GENIE : g_cfg.style;
             g_anims.push_back(anim);
         }
 
@@ -3783,6 +3810,7 @@ void main() {
                 continue;
             const auto A = startOpen(w, *NEWDOT, MON, 0);
             A->ws         = true;
+            A->style      = inPlace(g_cfg.style) ? STYLE_GENIE : g_cfg.style;
             A->start      = NOW + std::chrono::duration_cast<Clock::duration>(ENTER + STAGGER * i++);
             A->durationMs = g_cfg.wsMs;
         }
@@ -3948,7 +3976,7 @@ void main() {
           << (g_cfg.strips > 0 ? std::to_string(g_cfg.strips) : std::string("auto")) << ", tiled " << g_cfg.tiled << ", workspace " << g_cfg.ws << " (" << g_cfg.wsMs
           << " ms), move " << g_cfg.move << " (" << g_cfg.moveMs << " ms), wsbars " << g_wsBars.size() << ", ws_style "
           << WS_NAMES[std::clamp(g_wsCfg.style, 0, 4)] << ", move_style " << MOVE_NAMES[std::clamp(g_cfg.moveStyle, 0, 3)] << ", drag_style "
-          << DRAG_NAMES[std::clamp(g_cfg.dragStyle, 0, 2)] << "\n";
+          << DRAG_NAMES[std::clamp(g_cfg.dragStyle, 0, 2)] << ", style " << STYLE_NAMES[std::clamp(g_cfg.style, 0, 2)] << "\n";
         if (!g_glError.empty())
             o << "shader error: " << g_glError << "\n";
         o << "armed " << g_arms.size() << ", running " << g_anims.size() << ", icons " << g_icons.size() << "\n";
@@ -4043,7 +4071,7 @@ void main() {
         }
 
         if (SUB == "set" && A.size() >= 4 && A[2] == "style") {
-            g_cfg.style = A[3] == "shape" ? 1 : (A[3] == "handoff" ? 2 : (A[3] == "beam" ? 3 : 0));
+            g_cfg.style = indexOf(STYLE_NAMES, A[3]);
             return "ok";
         }
 
@@ -4076,10 +4104,12 @@ void main() {
             } catch (...) { return "bad colour"; }
         }
 
-        if (SUB == "set" && A.size() >= 4 && A[2] == "beam") {
+        if (SUB == "set" && A.size() >= 7 && A[2] == "tones") {
             try {
-                const auto V = std::stoul(A[3], nullptr, 16);
-                g_cfg.beam   = CHyprColor(((V >> 16) & 0xFF) / 255.0, ((V >> 8) & 0xFF) / 255.0, (V & 0xFF) / 255.0, 1.0);
+                for (size_t i = 0; i < g_cfg.tones.size(); ++i) {
+                    const auto V   = std::stoul(A[3 + i], nullptr, 16);
+                    g_cfg.tones[i] = CHyprColor(((V >> 16) & 0xFF) / 255.0, ((V >> 8) & 0xFF) / 255.0, (V & 0xFF) / 255.0, 1.0);
+                }
                 return "ok";
             } catch (...) { return "bad colour"; }
         }
@@ -4214,7 +4244,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
         destroyProg(g_genieProg);
         destroyProg(g_genie2Prog);
         destroyProg(g_shapeProg);
-        destroyProg(g_beamProg);
+        destroyProg(g_splitProg);
         destroyProg(g_meshProg);
         if (g_meshVbo)
             glDeleteBuffers(1, &g_meshVbo);

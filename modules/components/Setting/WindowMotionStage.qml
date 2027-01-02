@@ -44,20 +44,21 @@ StageLazy {
         StageSwitchRow {
             locked: !Features.genie
             title: "Dock icon reacts"
-            subtitle: "The icon dips and hops when it launches an app and bounces when a window lands back in it"
+            subtitle: ServiceGenie.inPlace ? "The icon dips and hops when it launches an app" : "The icon dips and hops when it launches an app and bounces when a window lands back in it"
             checked: wm.general.genieIconReact ?? true
             onToggled: on => wm.patchGeneral({ genieIconReact: on })
         }
 
         StageSwitchRow {
             locked: !Features.genie
-            title: "Open from the dock"
-            subtitle: "Apps you start from the dock come out of their icon"
+            title: ServiceGenie.inPlace ? "Animate opening" : "Open from the dock"
+            subtitle: ServiceGenie.inPlace ? "New windows split into view in their own place" : "Apps you start from the dock come out of their icon"
             checked: wm.genieOpenOn
             onToggled: on => wm.patchGeneral({ genieOpen: on })
         }
 
         StageSwitchRow {
+            visible: !ServiceGenie.inPlace
             locked: !(Features.genie && wm.genieOpenOn)
             title: "Tiled windows rise from the dock"
             subtitle: "New tiled windows opened any other way come out of their dock icon"
@@ -154,8 +155,8 @@ StageLazy {
 
         StageSwitchRow {
             locked: !Features.genie
-            title: "Minimize into the dock"
-            subtitle: "Minimized windows go into their dock icon and come back out when you click it"
+            title: ServiceGenie.inPlace ? "Animate minimizing" : "Minimize into the dock"
+            subtitle: ServiceGenie.inPlace ? "Minimized windows split away where they are and come back when you click their dock icon" : "Minimized windows go into their dock icon and come back out when you click it"
             checked: wm.general.genieMinimize ?? true
             onToggled: on => wm.patchGeneral({ genieMinimize: on })
         }

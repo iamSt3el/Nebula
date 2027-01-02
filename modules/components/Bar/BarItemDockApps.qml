@@ -161,7 +161,7 @@ Item {
             }
 
             function landSoon() {
-                if (ServiceGenie.iconReacts)
+                if (ServiceGenie.iconReacts && !ServiceGenie.inPlace)
                     landTimer.restart()
             }
 

@@ -18,7 +18,7 @@ StageCard {
 
     icon: "auto_awesome"
     title: "Window motion"
-    subtitle: card.built ? "Windows open out of what you clicked and close back into the dock"
+    subtitle: card.built ? (ServiceGenie.inPlace ? "Windows open and close right where they sit" : "Windows open out of what you clicked and close back into the dock")
         : card.target !== "" ? "Needs to be built first. Open it to build"
         : "Build it below, then turn it on"
     switchable: true
@@ -30,10 +30,9 @@ StageCard {
         visible: !card.compact
         title: "Style"
         subtitle: ServiceGenie.style === "shape" ? "A scalloped shape travels out and squares into the window"
-            : ServiceGenie.style === "handoff" ? "What you clicked grows into the window"
-            : ServiceGenie.style === "beam" ? "A cone of light prints the window in"
+            : ServiceGenie.style === "split" ? "A block opens in the window's place and keeps splitting until the window is there"
             : "The window pours out of the icon and back into it"
-        options: [{ value: "genie", label: "Genie" }, { value: "shape", label: "Shape morph" }, { value: "handoff", label: "Handoff" }, { value: "beam", label: "Beam" }]
+        options: [{ value: "genie", label: "Genie" }, { value: "shape", label: "Shape morph" }, { value: "split", label: "Split" }]
         current: ServiceGenie.style
         onPicked: v => card.patch({ genieStyle: v })
     }
