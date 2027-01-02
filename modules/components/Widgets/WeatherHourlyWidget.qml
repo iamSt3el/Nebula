@@ -279,7 +279,7 @@ WidgetHost {
             }
             CustomText {
                 Layout.alignment: Qt.AlignHCenter
-                content: "No hourly forecast"
+                content: ServiceWeather.located ? "No hourly forecast" : ServiceWeather.emptyText
                 size: root.px(12)
                 customColor: Colors.outline
             }

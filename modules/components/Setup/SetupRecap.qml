@@ -53,6 +53,7 @@ SetupPage {
             model: [
                 { what: "picture", icon: "image", text: root.pictureName },
                 { what: "shade", icon: root.setup.mode === "light" ? "light_mode" : "dark_mode", text: root.setup.mode === "light" ? "Light colours" : "Dark colours" },
+                { what: "place", icon: "partly_cloudy_day", text: !root.setup.asksPlace ? "Weather for your coordinates file" : root.setup.place !== "" ? "Weather for " + root.setup.place : "No weather location yet" },
                 { what: "keys", icon: "keyboard", text: root.shortcuts },
                 { what: "login", icon: "login", text: root.setup.login || root.setup.hasLogin ? "Nebula's login screen" : root.setup.otherDm ? root.setup.dmName + " stays your login screen" : "Your login stays as it is" },
                 { what: "terminal", icon: "terminal", text: root.terminal }
@@ -63,7 +64,7 @@ SetupPage {
 
                 required property var modelData
                 width: parent.width
-                height: 46
+                height: 42
 
                 MaterialIconSymbol {
                     id: mark

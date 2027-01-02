@@ -149,6 +149,10 @@ Item {
     readonly property var lateGroups: ["hypr", "terminal", "login"]
     readonly property var firstGroups: root.runGroups.filter(g => root.lateGroups.indexOf(g) < 0)
     readonly property bool asksKeys: root.ownConfig
+    readonly property bool asksPlace: SettingsConfig.weather?.locationMode !== "file"
+    property string place: ""
+    property string startPlace: ""
+    readonly property bool placeChanged: root.place !== root.startPlace
     readonly property bool asksLogin: !root.hasLogin
     readonly property bool ownTerminal: root.hasKittyConf || root.hasStarship || root.hasGreeter
     readonly property bool terminalOn: root.kitty || root.starship || root.greeter
@@ -192,6 +196,8 @@ Item {
     function save() {
         if (root.installMode)
             root.saveFeatures()
+        if (root.placeChanged)
+            SettingsConfig.weather = Object.assign({}, SettingsConfig.weather ?? {}, { location: root.place })
         SettingsConfig.theme = Object.assign({}, SettingsConfig.theme ?? {}, { matugenScheme: root.scheme, matugenTheme: root.mode })
     }
 
@@ -245,6 +251,8 @@ Item {
         for (const f of root.featureList)
             out[f.id] = fresh ? f.fresh : Features.on(f.id)
         root.feats = out
+        root.startPlace = (SettingsConfig.weather?.location ?? "").trim()
+        root.place = root.startPlace
         root.featsReady = true
     }
 

@@ -39,11 +39,11 @@ Item {
     readonly property bool changing: root.job === "setup"
     readonly property bool wantsKeyboard: ((root.phase === "start" || root.phase === "plan") && !root.browsing) || password.open
     readonly property bool busy: root.phase === "work" || root.phase === "starting"
-    readonly property bool dirty: setup.lookChanged || setup.runGroups.length > 0
+    readonly property bool dirty: setup.lookChanged || setup.placeChanged || setup.runGroups.length > 0
     readonly property Item hit: backdrop.covering ? root : card
     readonly property bool working: root.phase !== "start"
     readonly property bool trouble: runner.waitingForAnswer || root.phase === "failed"
-    readonly property var questions: ["picture", "shade"].concat(setup.asksKeys ? ["keys"] : [], setup.asksLogin ? ["login"] : [])
+    readonly property var questions: ["picture", "shade"].concat(setup.asksPlace ? ["place"] : [], setup.asksKeys ? ["keys"] : [], setup.asksLogin ? ["login"] : [])
     readonly property bool answered: (!root.installing && !root.editing) || root.at >= root.questions.length
     readonly property string page: root.trouble ? "trouble" : root.details ? "details" : root.listing ? "list" : root.updating ? "news" : !root.installing && !(setup.probed && setup.lookReady) ? "" : root.answered ? "recap" : root.questions[root.at]
     readonly property int unanswered: Math.max(0, root.questions.length - root.at)
@@ -68,7 +68,7 @@ Item {
     readonly property var tints: root.picture.startsWith(root.assets + "/") ? root.starterTints[setup.fileName(root.picture)] ?? null
                                                                              : root.ownTints[root.picture] ?? null
 
-    readonly property var numbers: ["no", "one", "two", "three", "four"]
+    readonly property var numbers: ["no", "one", "two", "three", "four", "five"]
     readonly property var steps: ({
         backup: "Backing up your config", sysupdate: "Updating your system", base: "Checking the basics", packages: "Checking packages",
         fonts: "Getting fonts", python: "Setting up Python", plugins: "Building the plugins", system: "Adding the nebula command",
@@ -208,6 +208,8 @@ Item {
             return
         }
         if (!setup.lookChanged) {
+            if (setup.placeChanged)
+                setup.save()
             root.complete()
             return
         }
@@ -670,7 +672,7 @@ Item {
                 }
                 spacing: 10
 
-                SetupPassField {
+                SetupField {
                     id: field
 
                     visible: !setup.passwordless
@@ -940,6 +942,16 @@ Item {
                         onPicked: mode => root.shade(mode)
                     }
 
+                    SetupAskPlace {
+                        anchors.fill: parent
+                        shown: root.page === "place"
+                        setup: setup
+                        onPicked: location => {
+                            setup.place = location
+                            root.next()
+                        }
+                    }
+
                     SetupAskKeys {
                         anchors.fill: parent
                         shown: root.page === "keys"
@@ -1169,7 +1181,7 @@ Item {
                     visible: root.phase === "plan"
                     spacing: 10
 
-                    SetupPassField {
+                    SetupField {
                         id: planField
 
                         visible: !setup.passwordless

@@ -12,7 +12,9 @@ Item {
     id: root
     anchors.fill: parent
 
-    implicitHeight: root.fullH
+    signal closed
+
+    implicitHeight: root.ready ? root.fullH : empty.implicitHeight + root.pad * 2
     readonly property real maxContentH: root.fullH + 160
 
     opacity: 0
@@ -99,7 +101,7 @@ Item {
     }
 
     readonly property string summary: {
-        if (!root.ready) return ServiceWeather.isLoading ? "Getting the weather" : "No weather yet"
+        if (!root.ready) return ""
         let peak = null
         let low = null
         const early = wx.nowMin < 360
@@ -188,8 +190,17 @@ Item {
         }
     })
 
+    WeatherEmpty {
+        id: empty
+        anchors.fill: parent
+        anchors.margins: root.pad
+        visible: !root.ready
+        onDone: root.closed()
+    }
+
     Rectangle {
         id: nowCard
+        visible: root.ready
         x: root.pad
         y: root.pad
         width: root.sideW
@@ -218,7 +229,7 @@ Item {
                     anchors.right: nowIcon.left
                     anchors.rightMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
-                    content: root.ready ? wx.desc : "Weather"
+                    content: wx.desc
                     size: 17
                     weight: 600
                     wrapMode: Text.WordWrap
@@ -239,7 +250,7 @@ Item {
 
             CustomText {
                 id: nowTemp
-                content: root.ready ? wx.now + "°" : "--"
+                content: wx.now + "°"
                 size: 84
                 weight: 400
                 family: root.displayFamily

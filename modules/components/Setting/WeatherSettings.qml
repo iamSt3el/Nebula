@@ -397,7 +397,7 @@ Item {
                 StageNavRow {
                     title: "Location"
                     subtitle: root.weather.locationMode === "file" ? "Coordinates from a file" : "City name or coordinates"
-                    value: root.weather.locationMode === "file" ? "From file" : (root.weather.location ?? "")
+                    value: root.weather.locationMode === "file" ? "From file" : (root.weather.location ?? "") !== "" ? root.weather.location : "Not set"
                     target: "location"
                 }
 
@@ -1051,10 +1051,14 @@ Item {
                 }
 
                 StageNote {
-                    icon: root.weather.locationMode === "file" ? "sync" : "schedule"
+                    icon: root.weather.locationMode === "file" ? "sync" : ServiceWeather.located && !ServiceWeather.notFound ? "partly_cloudy_day" : "info"
                     content: root.weather.locationMode === "file"
                         ? "Weather refreshes as soon as the file changes. If it is missing or unreadable, your timezone city is used."
-                        : "A new location shows on the next refresh."
+                        : !ServiceWeather.located ? "The bar, widgets and panels have no weather until you set a place."
+                        : ServiceWeather.notFound ? "Nothing matches “" + ServiceWeather.location + "”. Check the spelling or add its country."
+                        : ServiceWeather.currentCondition ? "Showing " + ServiceWeather.cityName + ", " + ServiceWeather.temperature + " right now."
+                        : ServiceWeather.hasError ? "Can't get the weather right now. Nebula tries again every 2 minutes."
+                        : "Getting the weather."
                 }
             }
         }

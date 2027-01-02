@@ -14,10 +14,11 @@ QtObject {
     id: sizes
 
     required property Item block
+    readonly property bool weatherBare: ServiceWeather.currentCondition === null && !GlobalStates.barEditMode
 
     function widthOf(k) {
         switch (k) {
-        case "weather":   return Math.min(BarLayout.panelW("weather"), sizes.block.widthRoom)
+        case "weather":   return Math.min(sizes.weatherBare ? Math.min(360, BarLayout.panelW("weather")) : BarLayout.panelW("weather"), sizes.block.widthRoom)
         case "calendar":  return BarLayout.panelW("calendar")
         case "musicPoster": return 480
         case "musicDial": return 380
@@ -64,7 +65,8 @@ QtObject {
 
     function heightOf(k) {
         switch (k) {
-        case "weather":   return BarLayout.panelHeightIn("weather",
+        case "weather":   return sizes.weatherBare ? Math.min(sizes.block.itemOf("weather") ? sizes.block.itemOf("weather").implicitHeight : 292, sizes.block.heightRoom)
+                                                   : BarLayout.panelHeightIn("weather",
                                                          sizes.block.itemOf("weather") ? sizes.block.itemOf("weather").implicitHeight : Appearance.size.weatherPanelHeight,
                                                          sizes.heightCap("weather"))
         case "calendar":  return BarLayout.panelHeightIn("calendar", Appearance.size.calanderHeight, sizes.block.heightRoom)

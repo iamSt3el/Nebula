@@ -75,14 +75,47 @@ def save_cache(obj):
 GEO_VERSION = 2
 
 
+def score(r, hints, zone):
+    fields = [str(r.get(k) or "").lower() for k in ("country", "country_code", "admin1", "admin2", "admin3")]
+    s = sum(4 for h in hints if any(h == f or (len(h) > 2 and h in f) for f in fields if f))
+    if zone and r.get("timezone") == zone:
+        s += 2
+    return s
+
+
 def pick_place(results, hints, zone):
-    def score(r):
-        fields = [str(r.get(k) or "").lower() for k in ("country", "country_code", "admin1", "admin2", "admin3")]
-        s = sum(4 for h in hints if any(h == f or (len(h) > 2 and h in f) for f in fields if f))
-        if zone and r.get("timezone") == zone:
-            s += 2
-        return s
-    return max(results, key=score)
+    return max(results, key=lambda r: score(r, hints, zone))
+
+
+def search(name):
+    parts = [p.strip() for p in name.split(",")]
+    hints = [p.lower() for p in parts[1:] if p]
+    results = get(GEO_URL, {"name": parts[0], "count": 10, "language": "en", "format": "json"}).get("results") or []
+    return parts[0], hints, results
+
+
+MAX_MATCHES = 3
+
+
+def find(text):
+    text = " ".join(text.split())
+    guess = "" if text else timezone_city()
+    text = text or guess
+    if parse_coords(text):
+        return [{"name": text, "where": "These coordinates", "location": text}]
+    if len(text) < 2:
+        return []
+    typed, hints, results = search(text)
+    zone = local_zone()
+    out = []
+    for r in sorted(results, key=lambda r: -score(r, hints, zone)):
+        known = r.get("name") or typed
+        name = known if typed.lower() in known.lower() else typed[:1].upper() + typed[1:]
+        where = [p for p in (r.get("admin1"), r.get("country")) if p and p != name]
+        match = {"name": name, "where": ", ".join(where), "location": ", ".join([name] + where)}
+        if match not in out:
+            out.append(match)
+    return out[:1 if guess else MAX_MATCHES]
 
 
 def parse_coords(text):
@@ -161,10 +194,7 @@ def geocode(name, cache, geo_file=None):
     if (cache.get("location") == name and cache.get("geo") == GEO_VERSION
             and "lat" in cache and "lon" in cache):
         return cache["lat"], cache["lon"], cache.get("area", {})
-    parts = [p.strip() for p in name.split(",")]
-    query = parts[0]
-    hints = [p.lower() for p in parts[1:] if p]
-    results = get(GEO_URL, {"name": query, "count": 10, "language": "en", "format": "json"}).get("results") or []
+    _, hints, results = search(name)
     if not results:
         raise LookupError(name)
     r = pick_place(results, hints, local_zone())
@@ -320,6 +350,12 @@ def timezone_city():
 
 def main():
     args = sys.argv[1:]
+    if args[:1] == ["find"]:
+        try:
+            json.dump(find(" ".join(args[1:])), sys.stdout)
+        except (OSError, ValueError):
+            sys.exit(1)
+        return
     geo_file = None
     if "--geo-file" in args:
         i = args.index("--geo-file")
@@ -332,8 +368,10 @@ def main():
     try:
         lat, lon, area = geocode(name, cache, geo_file)
         data = build(name, lat, lon, area)
-    except (OSError, ValueError, KeyError, LookupError, TypeError, IndexError):
+    except (OSError, ValueError, KeyError, TypeError, IndexError):
         sys.exit(1)
+    except LookupError:
+        sys.exit(3)
     save_cache({"location": name, "geo": GEO_VERSION, "lat": lat, "lon": lon, "area": area,
                 "places": cache.get("places", {}), "data": data})
     json.dump(data, sys.stdout)

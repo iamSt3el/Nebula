@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import qs.modules.utils
+import qs.modules.services
 import qs.modules.customComponents
 
 RowLayout {
@@ -44,7 +45,7 @@ RowLayout {
 
             CustomText {
                 Layout.fillWidth: true
-                content: !root.roomy ? "" : root.wx.ready ? root.wx.desc : "Loading"
+                content: !root.roomy ? "" : root.wx.ready ? root.wx.desc : ServiceWeather.emptyText
                 size: Math.round(13 * root.unit)
                 weight: 400
                 elide: Text.ElideRight

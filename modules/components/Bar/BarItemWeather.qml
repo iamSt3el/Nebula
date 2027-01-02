@@ -16,7 +16,9 @@ Item {
     readonly property real box: BarLayout.boxFor(root.itemId, root.host)
     readonly property real iconPx: BarLayout.iconPxFor(root.itemId, root.box, 16)
     readonly property real plate: BarLayout.platePxFor(root.box, root.iconPx, 16, 26)
-    readonly property bool clickable: SettingsConfig.general.barWeatherPanel ?? true
+    readonly property bool unplaced: !ServiceWeather.located || ServiceWeather.notFound
+    readonly property bool opensPanel: SettingsConfig.general.barWeatherPanel ?? true
+    readonly property bool clickable: root.opensPanel || root.unplaced
     readonly property bool onSide: !!root.host && root.host.vertical === true
     readonly property bool sideCompact: root.onSide && (!root.host.compactFor || root.host.compactFor(root.itemId))
     readonly property bool vertical: root.onSide
@@ -49,7 +51,7 @@ Item {
 
             Image {
                 id: weatherIcon
-                visible: BarLayout.opt(root.itemId, "showIcon") !== false
+                visible: !root.unplaced && BarLayout.opt(root.itemId, "showIcon") !== false
                 Layout.alignment: Qt.AlignHCenter
                 Layout.preferredWidth: root.iconPx
                 Layout.preferredHeight: root.iconPx
@@ -58,11 +60,21 @@ Item {
                 source: IconUtil.getSystemIcon(ServiceWeather.weatherIconPath.svg)
             }
 
+            MaterialIconSymbol {
+                visible: root.unplaced
+                Layout.alignment: Qt.AlignHCenter
+                content: "add_location"
+                iconSize: root.iconPx
+                fill: 1
+                customColor: weatherHov.containsMouse ? Colors.primaryContainerText : Colors.primary
+                Behavior on customColor { ColorAnimation { duration: 150 } }
+            }
+
             CustomText {
                 id: weatherTemp
                 visible: !root.vertical
                 Layout.alignment: Qt.AlignHCenter
-                content: ServiceWeather.temperature
+                content: root.unplaced ? "Set location" : ServiceWeather.temperature
                 size: BarLayout.scaleFor(root.iconPx, 16, root.vertical ? 11 : 13, 8); weight: 700
                 customColor: weatherHov.containsMouse ? Colors.primaryContainerText : Colors.surfaceText
                 Behavior on customColor { ColorAnimation { duration: 150 } }
@@ -83,7 +95,14 @@ Item {
             anchors.fill: parent
             hoverEnabled: root.clickable
             cursorShape: root.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onClicked: if (root.clickable && root.host) root.host.openPanel("weather", root)
+            onClicked: {
+                if (root.opensPanel && root.host) {
+                    root.host.openPanel("weather", root)
+                } else if (root.unplaced) {
+                    GlobalStates.showSettings(6, "location")
+                    GlobalStates.settingsOpen = true
+                }
+            }
         }
     }
 }

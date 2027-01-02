@@ -98,7 +98,7 @@ WidgetHost {
         CustomText {
             anchors.centerIn: parent
             visible: !root.ready
-            content: ServiceWeather.hasError ? "No weather" : "Loading…"
+            content: ServiceWeather.emptyText
             size: root.px(13)
             weight: 600
             customColor: Colors.tertiaryContainerText

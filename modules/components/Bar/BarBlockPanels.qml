@@ -244,7 +244,7 @@ Item {
             onClosed: panels.block.closePanel()
         }
     }
-    Component { id: weatherOverviewComp; WeatherPanelOverview {} }
+    Component { id: weatherOverviewComp; WeatherPanelOverview { onClosed: panels.block.closePanel() } }
     Component {
         id: clipComp
         ClipboardContent {

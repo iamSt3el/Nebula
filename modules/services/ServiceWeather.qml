@@ -10,7 +10,11 @@ Singleton {
 
     readonly property bool fromFile: SettingsConfig.weather.locationMode === "file"
     property string location: root.fromFile ? "auto" : (SettingsConfig.weather.location ?? "")
-    onLocationChanged: Qt.callLater(root.fetchWeather)
+    onLocationChanged: {
+        root.clear()
+        Qt.callLater(root.fetchWeather)
+    }
+    readonly property bool located: root.location.trim() !== ""
     readonly property string geoFile: (SettingsConfig.weather.geoFile ?? "").trim()
     onGeoFileChanged: if (root.fromFile) Qt.callLater(root.fetchWeather)
     readonly property string geoPath: Paths.expand(root.geoFile !== "" ? root.geoFile : "~/.cache/quickshell/geo")
@@ -18,6 +22,8 @@ Singleton {
     property int refreshInterval: Math.max(5, SettingsConfig.weather.refreshInterval ?? 15) * 60000
     property bool isLoading: false
     property bool hasError: false
+    property bool notFound: false
+    readonly property string emptyText: !root.located ? "No location set" : root.notFound ? "Place not found" : root.hasError ? "No weather" : "Loading…"
     property var lastUpdated: null
 
     readonly property string cli: Quickshell.shellDir + "/bin/nebula"
@@ -150,21 +156,36 @@ Singleton {
     }
 
     function refresh() {
-        if (root.isLoading) return
+        if (root.isLoading || !root.located) return
         refreshTimer.restart()
         fetchWeather()
     }
 
     property bool _refetch: false
+    property string _asked: ""
+
+    function clear() {
+        root.currentCondition = null
+        root.locationData = null
+        root.astronomy = null
+        root.hourlyForecast = []
+        root.forecastDays = []
+        root.notFound = false
+        root.hasError = false
+        root.lastUpdated = null
+    }
 
     function fetchWeather() {
         retryTimer.stop()
+        if (!root.located)
+            return
         if (weatherProcess.running) {
             root._refetch = true
             return
         }
         root.isLoading = true
         root.hasError = false
+        root._asked = root.location
         const cmd = [root.cli, "weather", root.location]
         if (root.fromFile && root.geoFile !== "")
             cmd.push("--geo-file", root.geoFile)
@@ -213,7 +234,7 @@ Singleton {
             if (root.currentCondition) return
             try {
                 const cached = JSON.parse(text())
-                if (cached.data && cached.location === root.location) root.applyData(cached.data)
+                if (root.located && cached.data && cached.location === root.location) root.applyData(cached.data)
             } catch (e) {
                 console.warn("Weather cache unreadable:", e.message)
             }
@@ -223,7 +244,12 @@ Singleton {
     Process {
         id: weatherProcess
         command: []
-        onExited: {
+        onExited: exitCode => {
+            if (exitCode === 3 && root._asked === root.location) {
+                root.clear()
+                root.notFound = true
+                retryTimer.stop()
+            }
             if (!root._refetch)
                 return
             root._refetch = false
@@ -233,16 +259,20 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 root.isLoading = false
-                root.lastUpdated = new Date()
+                if (root._asked !== root.location)
+                    return
                 if (text.length === 0) {
-                    root.hasError = true
-                    retryTimer.restart()
+                    root.hasError = !root.notFound
+                    if (root.hasError)
+                        retryTimer.restart()
                     return
                 }
 
                 try {
                     root.applyData(JSON.parse(text))
+                    root.lastUpdated = new Date()
                     root.hasError = false
+                    root.notFound = false
                 } catch (e) {
                     root.hasError = true
                     retryTimer.restart()
@@ -253,7 +283,7 @@ Singleton {
 
         stderr: StdioCollector {
             onStreamFinished: {
-                if (text.length > 0) root.hasError = true
+                if (text.length > 0 && root._asked === root.location) root.hasError = true
             }
         }
     }

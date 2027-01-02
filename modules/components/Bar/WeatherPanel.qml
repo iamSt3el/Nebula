@@ -19,7 +19,7 @@ Item {
     property real bottomLeftRadius: 20
     property real bottomRightRadius: 20
 
-    implicitHeight: root.fullH
+    implicitHeight: root.cur ? root.fullH : empty.implicitHeight + root.pad * 2
 
     opacity: 0
     property real _slideX: 400
@@ -158,7 +158,6 @@ Item {
     readonly property string updatedText: {
         root.now
         if (ServiceWeather.isLoading) return "Updating…"
-        if (ServiceWeather.hasError && !root.cur) return "Offline"
         if (!ServiceWeather.lastUpdated) return ""
         const mins = Math.floor((root.now - ServiceWeather.lastUpdated) / 60000)
         if (mins < 1) return "Just now"
@@ -393,7 +392,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        visible: !root.dark
+        visible: !root.dark && !!root.cur
         color: root.bg
         topLeftRadius: root.topLeftRadius
         topRightRadius: root.topRightRadius
@@ -401,9 +400,18 @@ Item {
         bottomRightRadius: root.bottomRightRadius
     }
 
+    WeatherEmpty {
+        id: empty
+        anchors.fill: parent
+        anchors.margins: root.pad
+        visible: !root.cur
+        onDone: root.closed()
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: root.pad
+        visible: !!root.cur
         spacing: 0
 
         RowLayout {
@@ -496,7 +504,7 @@ Item {
 
                         CustomText {
                             Layout.fillWidth: true
-                            content: root.cur ? root.kindWord(root.curKind, root.night) : "No weather yet"
+                            content: root.kindWord(root.curKind, root.night)
                             size: Math.round(Math.max(20, Math.min(34, root.shapeSize * 0.17)))
                             weight: 400
                             family: root.displayFamily

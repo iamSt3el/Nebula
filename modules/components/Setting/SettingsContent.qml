@@ -200,7 +200,7 @@ Item {
             return on.length === 0 ? "On" : ServiceBluetooth.nameOf(on[0]) + (on.length > 1 ? " +" + (on.length - 1) : "") + " connected"
         }
         case 6:
-            return Features.weather && ServiceWeather.temperature !== "" ? ServiceWeather.location + " · " + ServiceWeather.temperature : ""
+            return !Features.weather ? "" : ServiceWeather.located ? ServiceWeather.location + " · " + ServiceWeather.temperature : "No weather location set"
         case 20:
             return Features.list.filter(f => Features.on(f.id)).length + " of " + Features.list.length + " on"
         }

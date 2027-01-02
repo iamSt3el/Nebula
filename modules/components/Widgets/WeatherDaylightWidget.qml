@@ -59,7 +59,7 @@ WidgetHost {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             visible: !(wx.ready && root.known)
-            content: ServiceWeather.hasError ? "No weather" : "Loading…"
+            content: ServiceWeather.emptyText
             size: 13
             weight: 600
             customColor: Colors.outline

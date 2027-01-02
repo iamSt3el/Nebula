@@ -9,6 +9,9 @@ Rectangle {
     property bool wanted: false
     property bool editable: true
     property bool wrong: false
+    property bool secret: true
+    property string icon: "lock"
+    property string hint: "Your password"
 
     signal edited
     signal accepted
@@ -29,14 +32,14 @@ Rectangle {
     Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
 
     MaterialIconSymbol {
-        id: lock
+        id: sign
 
         anchors {
             left: parent.left
             leftMargin: 20
             verticalCenter: parent.verticalCenter
         }
-        content: "lock"
+        content: root.icon
         iconSize: 22
         customColor: Colors.surfaceVariantText
     }
@@ -45,7 +48,7 @@ Rectangle {
         id: input
 
         anchors {
-            left: lock.right
+            left: sign.right
             leftMargin: 12
             right: parent.right
             rightMargin: 20
@@ -53,7 +56,7 @@ Rectangle {
             bottom: parent.bottom
         }
         verticalAlignment: TextInput.AlignVCenter
-        echoMode: TextInput.Password
+        echoMode: root.secret ? TextInput.Password : TextInput.Normal
         passwordCharacter: "•"
         font.family: "Rubik"
         font.pixelSize: 16
@@ -68,7 +71,7 @@ Rectangle {
         CustomText {
             anchors.fill: parent
             visible: input.text === ""
-            content: "Your password"
+            content: root.hint
             size: 16
             weight: 400
             customColor: Colors.surfaceVariantText
