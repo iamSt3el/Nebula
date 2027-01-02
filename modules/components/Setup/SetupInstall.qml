@@ -16,6 +16,7 @@ Item {
     property bool editing: false
     property bool small: false
     property bool details: false
+    property bool listing: false
     property bool browsing: false
     property bool chosen: false
     property string own: ""
@@ -36,7 +37,7 @@ Item {
     readonly property bool installing: root.job === "install"
     readonly property bool updating: root.job === "update"
     readonly property bool changing: root.job === "setup"
-    readonly property bool wantsKeyboard: (root.phase === "start" && !root.browsing) || password.open
+    readonly property bool wantsKeyboard: ((root.phase === "start" || root.phase === "plan") && !root.browsing) || password.open
     readonly property bool busy: root.phase === "work" || root.phase === "starting"
     readonly property bool dirty: setup.lookChanged || setup.runGroups.length > 0
     readonly property Item hit: backdrop.covering ? root : card
@@ -44,7 +45,7 @@ Item {
     readonly property bool trouble: runner.waitingForAnswer || root.phase === "failed"
     readonly property var questions: ["picture", "shade"].concat(setup.asksKeys ? ["keys"] : [], setup.asksLogin ? ["login"] : [])
     readonly property bool answered: (!root.installing && !root.editing) || root.at >= root.questions.length
-    readonly property string page: root.trouble ? "trouble" : root.details ? "details" : root.updating ? "news" : !root.installing && !(setup.probed && setup.lookReady) ? "" : root.answered ? "recap" : root.questions[root.at]
+    readonly property string page: root.trouble ? "trouble" : root.details ? "details" : root.listing ? "list" : root.updating ? "news" : !root.installing && !(setup.probed && setup.lookReady) ? "" : root.answered ? "recap" : root.questions[root.at]
     readonly property int unanswered: Math.max(0, root.questions.length - root.at)
 
     readonly property string assets: setup.shellDir + "/assets/wallpapers"
@@ -87,6 +88,7 @@ Item {
         : root.startError !== "" ? "Nebula didn't start"
         : runner.waitingForAnswer ? "One step failed"
         : root.phase === "failed" ? (root.updating ? "Update stopped" : "Setup stopped")
+        : root.phase === "plan" ? "What it installs"
         : root.phase === "review" ? (root.updating ? "Update Nebula" : "Nebula setup")
         : root.phase === "ready" && !root.installing ? (root.updating ? "Nebula is up to date" : "All set")
         : root.phase === "work" && root.changing ? "Applying"
@@ -98,6 +100,7 @@ Item {
     readonly property string subtitle: root.startError !== "" ? (root.updating ? "Your settings are safe" : root.changing ? "The rest stays as it was" : "Everything is installed")
         : runner.waitingForAnswer ? (runner.current === "packages" ? "Installing packages" : root.steps[runner.current] ?? "")
         : root.phase === "failed" ? (root.installing ? "What is already installed stays" : "What is already done stays")
+        : root.phase === "plan" ? "About " + Math.max(1, Math.round(setup.planSecs / 60)) + " minutes. It starts when you press Install"
         : root.phase === "review" ? root.reviewText
         : root.phase === "ready" && root.updating ? "Done in " + root.tookText(root.tookSecs)
         : root.phase === "ready" && root.changing ? "Your changes are in place"
@@ -135,12 +138,23 @@ Item {
             root.begin("")
             return
         }
-        if (field.text !== "")
-            sudo.check(field.text)
+        const typed = root.phase === "plan" ? planField.text : field.text
+        if (typed !== "")
+            sudo.check(typed)
+    }
+
+    function showPlan(on) {
+        const from = on ? field : planField
+        const to = on ? planField : field
+        to.text = from.text
+        from.text = ""
+        root.listing = on
+        root.phase = on ? "plan" : "start"
     }
 
     function begin(password) {
         field.text = ""
+        planField.text = ""
         root.phase = "work"
         root.began = Date.now()
         root.shown = 0
@@ -323,7 +337,9 @@ Item {
     onTintsChanged: if (root.chosen && root.tints) root.paint()
 
     Keys.onEscapePressed: {
-        if (root.phase === "start" && !sudo.checking)
+        if (root.phase === "plan" && !sudo.checking)
+            root.showPlan(false)
+        else if (root.phase === "start" && !sudo.checking)
             root.closed()
         else if (!root.installing && !root.busy && !password.open)
             root.dismiss()
@@ -354,9 +370,10 @@ Item {
         id: sudo
         onAccepted: pw => root.begin(pw)
         onRefused: message => {
+            const pass = root.phase === "plan" ? planField : field
             root.error = message
-            field.text = ""
-            field.forceActiveFocus()
+            pass.text = ""
+            pass.take()
         }
     }
 
@@ -365,10 +382,12 @@ Item {
         onAskingChanged: {
             if (!runner.asking)
                 return
-            if (root.answered)
+            if (root.answered) {
                 root.reply()
-            else
+            } else {
                 root.small = false
+                root.listing = false
+            }
         }
         onWaitingForAnswerChanged: if (runner.waitingForAnswer) root.small = false
         onStatesChanged: {
@@ -385,6 +404,7 @@ Item {
             if (ok) {
                 root.shown = 1
                 root.details = false
+                root.listing = false
                 root.at = root.questions.length
                 root.phase = "ready"
                 mark.playAfter("done")
@@ -545,7 +565,7 @@ Item {
 
         readonly property int rise: root.installing ? 24 : 80
         readonly property int wantW: root.small ? 276 : root.working ? 640 : 520
-        readonly property int wantH: Math.min(root.height - 32, root.small ? 76 : root.working ? 640 : 448)
+        readonly property int wantH: Math.min(root.height - 32, root.small ? 76 : root.working ? 640 : 500)
 
         x: root.small ? root.width - card.wantW - 24 : Math.round((root.width - card.wantW) / 2)
         y: root.small ? root.height - card.wantH - card.rise : Math.round((root.height - card.wantH) / 2)
@@ -568,7 +588,7 @@ Item {
             id: hello
 
             width: 520
-            height: 448
+            height: 500
             anchors.centerIn: parent
             opacity: root.phase === "start" ? 1 : 0
             visible: hello.opacity > 0
@@ -629,6 +649,15 @@ Item {
                     weight: 400
                     customColor: Colors.surfaceVariantText
                 }
+
+                M3Button {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    variant: "tonal"
+                    icon: "checklist"
+                    label: "What it installs"
+                    enabledButton: !sudo.checking
+                    onClicked: root.showPlan(true)
+                }
             }
 
             Row {
@@ -641,64 +670,17 @@ Item {
                 }
                 spacing: 10
 
-                Rectangle {
+                SetupPassField {
+                    id: field
+
                     visible: !setup.passwordless
                     width: 280
                     height: 56
-                    radius: 28
-                    color: Colors.surfaceContainerHighest
-                    border.width: root.error !== "" || field.activeFocus ? 2 : 0
-                    border.color: root.error !== "" ? Colors.error : Colors.primary
-
-                    Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
-
-                    MaterialIconSymbol {
-                        id: lock
-
-                        anchors {
-                            left: parent.left
-                            leftMargin: 20
-                            verticalCenter: parent.verticalCenter
-                        }
-                        content: "lock"
-                        iconSize: 22
-                        customColor: Colors.surfaceVariantText
-                    }
-
-                    TextInput {
-                        id: field
-
-                        anchors {
-                            left: lock.right
-                            leftMargin: 12
-                            right: parent.right
-                            rightMargin: 20
-                            top: parent.top
-                            bottom: parent.bottom
-                        }
-                        verticalAlignment: TextInput.AlignVCenter
-                        echoMode: TextInput.Password
-                        passwordCharacter: "•"
-                        font.family: "Rubik"
-                        font.pixelSize: 16
-                        color: Colors.surfaceText
-                        selectionColor: Colors.primary
-                        selectedTextColor: Colors.primaryText
-                        enabled: root.phase === "start" && !sudo.checking
-                        focus: true
-                        clip: true
-                        onTextEdited: root.error = ""
-                        onAccepted: root.submit()
-
-                        CustomText {
-                            anchors.fill: parent
-                            visible: field.text === ""
-                            content: "Your password"
-                            size: 16
-                            weight: 400
-                            customColor: Colors.surfaceVariantText
-                        }
-                    }
+                    wanted: root.phase === "start"
+                    editable: root.phase === "start" && !sudo.checking
+                    wrong: root.error !== ""
+                    onEdited: root.error = ""
+                    onAccepted: root.submit()
                 }
 
                 M3Button {
@@ -808,7 +790,7 @@ Item {
                     trackWidth: 8
                     waveAmplitude: 3
                     wavelength: 24
-                    opacity: root.phase === "review" ? 0 : 1
+                    opacity: root.phase === "review" || root.phase === "plan" ? 0 : 1
                     value: root.shown
                     highlightColor: root.trouble ? Colors.error : Colors.primary
 
@@ -819,7 +801,7 @@ Item {
                     id: mark
 
                     anchors.centerIn: parent
-                    width: root.phase === "review" ? 84 : 46
+                    width: root.phase === "review" || root.phase === "plan" ? 84 : 46
                     height: width
                     tonal: true
                     working: root.stage !== "" || (runner.running && !runner.asking && !runner.waitingForAnswer) || root.phase === "starting"
@@ -865,6 +847,20 @@ Item {
                     verticalCenter: ring.verticalCenter
                 }
                 spacing: 4
+
+                M3IconButton {
+                    visible: root.installing && runner.started
+                    width: 44
+                    height: 44
+                    color: root.listing && !root.details ? Colors.secondaryContainer : "transparent"
+                    icon: "checklist"
+                    iconSize: 22
+                    tip: root.listing && !root.details ? "Hide the list" : "What it installs"
+                    onClicked: {
+                        root.listing = root.details || !root.listing
+                        root.details = false
+                    }
+                }
 
                 M3IconButton {
                     visible: runner.started
@@ -987,6 +983,13 @@ Item {
                         finished: root.phase === "ready"
                     }
 
+                    SetupChecklist {
+                        anchors.fill: parent
+                        shown: root.page === "list"
+                        runner: runner
+                        load: root.installing
+                    }
+
                     SetupTrouble {
                         anchors.fill: parent
                         shown: root.page === "trouble"
@@ -1059,7 +1062,7 @@ Item {
                 CustomText {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: content !== ""
-                    content: root.trouble || root.details || !root.installing ? ""
+                    content: root.trouble || root.details || root.listing || !root.installing ? ""
                            : !root.answered ? (root.editing ? "" : "Question " + (root.at + 1) + " of " + root.questions.length)
                            : runner.warnings.length > 0 && root.phase === "ready"
                              ? (runner.warnings.length === 1 ? "One thing to look at in the details" : runner.warnings.length + " things to look at in the details") : ""
@@ -1074,7 +1077,7 @@ Item {
                         leftMargin: -12
                         verticalCenter: parent.verticalCenter
                     }
-                    visible: root.editing && !root.trouble && !root.details
+                    visible: root.editing && !root.trouble && !root.details && !root.listing
                     variant: "text"
                     icon: "arrow_back"
                     label: "Back"
@@ -1125,10 +1128,80 @@ Item {
                         right: parent.right
                         verticalCenter: parent.verticalCenter
                     }
-                    visible: root.phase === "work" && !root.trouble && !root.details && !root.answered && !root.editing
+                    visible: root.phase === "work" && !root.trouble && !root.details && !root.listing && !root.answered && !root.editing
                     variant: runner.asking ? "filled" : "text"
                     label: "Choose for me"
                     onClicked: root.chooseRest()
+                }
+
+                M3Button {
+                    anchors {
+                        right: parent.right
+                        verticalCenter: parent.verticalCenter
+                    }
+                    visible: root.phase === "work" && !root.trouble && !root.details && root.listing && !root.answered
+                    variant: "tonal"
+                    label: root.unanswered === 1 ? "Answer one question" : "Answer " + root.numbers[root.unanswered] + " questions"
+                    onClicked: root.listing = false
+                }
+
+                M3Button {
+                    anchors {
+                        left: parent.left
+                        leftMargin: -12
+                        verticalCenter: parent.verticalCenter
+                    }
+                    visible: root.phase === "plan"
+                    variant: "text"
+                    icon: "arrow_back"
+                    label: "Back"
+                    enabledButton: !sudo.checking
+                    onClicked: root.showPlan(false)
+                }
+
+                Row {
+                    id: planForm
+
+                    anchors {
+                        right: parent.right
+                        verticalCenter: parent.verticalCenter
+                    }
+                    visible: root.phase === "plan"
+                    spacing: 10
+
+                    SetupPassField {
+                        id: planField
+
+                        visible: !setup.passwordless
+                        width: 250
+                        height: 56
+                        wanted: root.phase === "plan"
+                        editable: root.phase === "plan" && !sudo.checking
+                        wrong: root.error !== ""
+                        onEdited: root.error = ""
+                        onAccepted: root.submit()
+                    }
+
+                    M3Button {
+                        size: "medium"
+                        label: sudo.checking ? "Checking" : "Install"
+                        enabledButton: setup.ready && !sudo.checking && (setup.passwordless || planField.text !== "")
+                        onClicked: root.submit()
+                    }
+                }
+
+                CustomText {
+                    anchors {
+                        top: planForm.bottom
+                        topMargin: 5
+                        right: parent.right
+                        rightMargin: 4
+                    }
+                    visible: root.phase === "plan" && !setup.passwordless
+                    content: root.error !== "" ? root.error : "It's used for this install only and deleted afterwards."
+                    size: 12
+                    weight: 400
+                    customColor: root.error !== "" ? Colors.error : Colors.surfaceVariantText
                 }
 
                 M3Button {

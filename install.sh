@@ -73,6 +73,8 @@ ask=true
 SKIP_SYSUPDATE=false
 NO_WIZARD=false
 UPDATE=false
+PLAN_ONLY=false
+PLAN_DATA=false
 W_STEPS=""
 W_HYPR=keep
 W_KEYS=""
@@ -88,6 +90,8 @@ while [[ $# -gt 0 ]]; do
     -s|--skip-sysupdate)  SKIP_SYSUPDATE=true ;;
     --no-wizard)          NO_WIZARD=true ;;
     --update)             UPDATE=true; ask=false ;;
+    --plan)               PLAN_ONLY=true ;;
+    --plan-data)          PLAN_DATA=true ;;
     --wizard-run)         WIZARD_RUN=true; ask=false ;;
     --steps)              W_STEPS=",$2,"; shift ;;
     --hypr)               W_HYPR="$2"; shift ;;
@@ -102,6 +106,7 @@ while [[ $# -gt 0 ]]; do
       echo "  -f, --force            Skip all confirmations (no setup window)"
       echo "  -s, --skip-sysupdate   Skip pacman -Syu"
       echo "      --no-wizard        Ask in the terminal instead of opening the setup window"
+      echo "      --plan             Show what it needs, installs and changes, then stop"
       echo "      --update           Refresh packages, plugins and Nebula's files after a pull (used by nebula update)"
       echo "  -h, --help             Show this help"
       exit 0 ;;
@@ -115,7 +120,7 @@ if $WIZARD_RUN; then
 elif $UPDATE; then
   MODE=update
   SKIP_SYSUPDATE=true
-elif $ask && ! $NO_WIZARD && [[ -n "$WAYLAND_DISPLAY" ]]; then
+elif $PLAN_DATA || { $ask && ! $NO_WIZARD && [[ -n "$WAYLAND_DISPLAY" ]]; }; then
   MODE=boot
 fi
 want() {
@@ -257,12 +262,260 @@ legacy_install() {
   [[ ! -e "$INSTALL_DIR" && -d "$LEGACY_DIR/.git" && -f "$LEGACY_DIR/cli/nebula/__main__.py" ]]
 }
 
+PKG_GROUPS=(
+  "The shell|dashboard|The bar, panels and lock screen, with idle and sleep timers|quickshell hyprland hypridle qt6-base qt6-declarative qt6-wayland qt6-svg qt6-multimedia qt6-shadertools qt6-5compat qt6-imageformats wayland gperftools"
+  "Colours, pictures|palette|Colours from album art, and wallpapers|matugen imagemagick librsvg"
+  "Sound and music|music_note|Volume, media keys and the music bars|pipewire pipewire-pulse wireplumber libpipewire libpulse playerctl cava mpv sound-theme-freedesktop"
+  "Wi-Fi, Bluetooth|wifi|Networks, devices and the Wi-Fi QR code|networkmanager bluez bluez-utils qrencode"
+  "Power, brightness|battery_5_bar|Battery readings and screen brightness|upower brightnessctl"
+  "Screen capture|screenshot_region|Screenshots, recordings, the colour picker and copying text off the screen|grim slurp swappy hyprpicker wf-recorder ffmpeg tesseract tesseract-data-eng"
+  "Clipboard|content_paste|Clipboard history and pasting|wl-clipboard cliphist wtype jq"
+  "Your phone|smartphone|Files, links and calls over KDE Connect|kdeconnect sshfs ffmpegthumbnailer python-gobject"
+  "Terminal|terminal|kitty, the prompt and the greeting|kitty fastfetch starship"
+  "Fonts|text_fields|Every language, emoji, icons and the terminal font|fontconfig noto-fonts noto-fonts-cjk noto-fonts-emoji ttf-fira-sans ttf-fira-code ttf-jetbrains-mono ttf-firacode-nerd $(symbols_font)"
+  "Small tools|construction|Python, notifications, the calculator and the update count|python uv curl unzip rsync libnotify libqalculate pciutils pacman-contrib xdg-utils xdg-user-dirs"
+  "Building plugins|build|The compiler for Nebula's plugins|gcc make pkgconf cmake extra-cmake-modules wayland-protocols libva"
+)
+PACMAN_PKGS=()
+for pair in "${PKG_GROUPS[@]}"; do PACMAN_PKGS+=(${pair##*|}); done
+PACMAN_PKGS_OPT=(ddcutil papirus-icon-theme yt-dlp easyeffects qt6ct adw-gtk-theme)
+WEB_FONTS=("Rubik" "Titan One" "Just Another Hand" "Google Sans Flex" "Literata")
+PY_PKGS=(materialyoucolor Pillow fonttools skia-pathops numpy onnxruntime)
+
+tilde() { echo "${1/#$HOME/\~}"; }
+comma() { local IFS=,; local text="$*"; echo "${text//,/, }"; }
+human() { awk -v n="$1" 'BEGIN { if (n >= 1e9) printf "%.1f GB", n / 1e9; else printf "%d MB", n < 1e6 ? 1 : n / 1e6 }'; }
+
+other_network() {
+  local svc
+  systemctl is-active -q NetworkManager 2>/dev/null && return
+  for svc in systemd-networkd iwd dhcpcd connman; do
+    systemctl is-active -q "$svc" 2>/dev/null && { echo "$svc"; return; }
+  done
+}
+
+plan_title() {
+  if $PLAN_DATA; then printf '@@section\t%s\n' "$1"; else echo -e "\n  ${BOLD}$1${RESET}"; fi
+}
+
+plan_line() {
+  local line label="$1"
+  while IFS= read -r line; do
+    printf '  %b%-18s%b  %s\n' "$CYAN" "$label" "$RESET" "${line% }"
+    label=""
+  done < <(fold -s -w "$PLAN_W" <<<"$2")
+}
+
+plan_row() {
+  if $PLAN_DATA; then printf '@@row\t%s\t%s\t%s\t%s\n' "$@"; else plan_line "$3" "$4"; fi
+}
+
+need_row() {
+  if $PLAN_DATA; then printf '@@need\t%s\t%s\t%s\n' "$@"; return; fi
+  local mark="${DIM}·${RESET}"
+  case $1 in ok) mark="${GREEN}✓${RESET}" ;; warn) mark="${YELLOW}▲${RESET}" ;; no) mark="${RED}✗${RESET}" ;; esac
+  printf '  %b %-16s  %b%s%b\n' "$mark" "$2" "$DIM" "$3" "$RESET"
+}
+
+measure_plan() {
+  local cols name
+  cols="$(tput cols 2>/dev/null)"
+  PLAN_W=$((${cols:-80} - 24))
+  ((PLAN_W > 76)) && PLAN_W=76
+  ((PLAN_W < 30)) && PLAN_W=30
+
+  local -a all=("${PACMAN_PKGS[@]}" "${PACMAN_PKGS_OPT[@]}") sized
+  PLAN_AUR=false
+  if ! has grimblast; then
+    PLAN_AUR=true
+    has yay || has paru || all+=(base-devel git)
+  fi
+  mapfile -t PLAN_PKGS < <(pacman -T "${all[@]}" | sort -u)
+  PLAN_HAVE=$((${#all[@]} - ${#PLAN_PKGS[@]}))
+  PLAN_COUNT=0
+  PLAN_SPACE=0
+  if [[ ${#PLAN_PKGS[@]} -gt 0 ]]; then
+    mapfile -t sized < <(pacman -Sp --needed --noconfirm --print-format '%r/%n %s' "${PLAN_PKGS[@]}" 2>/dev/null </dev/null)
+    PLAN_COUNT=${#sized[@]}
+    if ((PLAN_COUNT > 0)); then
+      PLAN_SPACE="$({ printf 'Get : %s B\n' "${sized[@]##* }"; LC_ALL=C pacman -Si "${sized[@]%% *}" 2>/dev/null | sed -n 's/^Installed Size *: /Get : /p'; } \
+        | awk '{ n += $3 * ($4 == "GiB" ? 1073741824 : $4 == "MiB" ? 1048576 : $4 == "KiB" ? 1024 : 1) } END { printf "%.0f", n }')"
+    else
+      PLAN_SPACE=4200000000
+    fi
+  fi
+
+  PLAN_FONTS=()
+  for name in "${WEB_FONTS[@]}"; do
+    fc-list 2>/dev/null | grep -qi "$name" || PLAN_FONTS+=("$name")
+  done
+  PLAN_PY=true
+  "$VENV_DIR/bin/python" -c 'import sys; sys.exit(sys.version_info[:2] != (3, 12))' 2>/dev/null && PLAN_PY=false
+  PLAN_CLONE=true
+  { [[ -d "$INSTALL_DIR/.git" ]] || legacy_install || $PLAN_DATA; } && PLAN_CLONE=false
+  $PLAN_PY && PLAN_SPACE=$((PLAN_SPACE + 300000000))
+  $PLAN_CLONE && PLAN_SPACE=$((PLAN_SPACE + 150000000))
+  PLAN_FREE="$(df --output=avail -B1 / 2>/dev/null | tail -n1 | tr -d ' ')"
+}
+
+show_needs() {
+  $PLAN_DATA || plan_title "What Nebula needs"
+  need_row ok "Arch Linux" "or a distribution built on it"
+  if [[ -z "$HYPR_VER" ]]; then
+    need_row todo "Hyprland 0.56+" "not here yet, it is installed with the rest"
+  elif hypr_too_old "$HYPR_VER"; then
+    need_row warn "Hyprland 0.56+" "you have $HYPR_VER, the system update brings a newer one"
+  else
+    need_row ok "Hyprland 0.56+" "you have $HYPR_VER"
+  fi
+  if [[ -f "$HYPR_DIR/hyprland.lua" ]]; then
+    need_row ok "Lua config" "$(tilde "$HYPR_DIR")/hyprland.lua"
+  else
+    need_row todo "Lua config" "you get a starter one"
+  fi
+  if [[ $NET == 0 || $NET == 22 ]]; then
+    need_row ok "Internet" "GitHub, the Arch mirrors and AUR, Google Fonts, PyPI"
+  elif [[ -n "$NET" ]]; then
+    need_row warn "Internet" "GitHub can't be reached right now"
+  fi
+  if [[ -n "$PLAN_FREE" && $PLAN_FREE -lt $PLAN_SPACE ]]; then
+    need_row warn "Disk space" "only $(human "$PLAN_FREE") free, that may be too little"
+  else
+    need_row ok "Disk space" "${PLAN_FREE:+you have $(human "$PLAN_FREE") free}"
+  fi
+  if has sudo; then
+    need_row ok "sudo" "asks for your password, for pacman and system services"
+  else
+    need_row no "sudo" "missing. As root: pacman -S sudo, then add yourself to the wheel group"
+  fi
+}
+
+show_installs() {
+  local waiting text
+  $PLAN_DATA && plan_title "Installs" || plan_title "What it installs"
+  if ! $SKIP_SYSUPDATE; then
+    waiting="$(pacman -Qu 2>/dev/null | grep -cv '\[ignored\]')"
+    text="Everything on this computer, with pacman -Syu"
+    ((waiting > 0)) && text+=". At least $waiting waiting"
+    plan_row sysupdate system_update_alt "System update" "$text"
+  fi
+  if $PLAN_DATA; then
+    show_packages
+  else
+    if [[ ${#PLAN_PKGS[@]} -eq 0 ]]; then
+      plan_row packages deployed_code "Packages" "All $PLAN_HAVE are here already"
+    else
+      text="${#PLAN_PKGS[@]} from the Arch repositories"
+      ((PLAN_COUNT > ${#PLAN_PKGS[@]})) && text+=", and $((PLAN_COUNT - ${#PLAN_PKGS[@]})) they depend on"
+      ((PLAN_HAVE > 0)) && text+=". $PLAN_HAVE are here already"
+      plan_row packages deployed_code "Packages" "$text"
+    fi
+    $PLAN_AUR && plan_row packages deployed_code "From the AUR" "grimblast-git, for screenshots"
+  fi
+  [[ ${#PLAN_FONTS[@]} -gt 0 ]] && plan_row fonts text_fields "Nebula's fonts" "$(comma "${PLAN_FONTS[@]}"), into $(tilde "$FONTS_DIR")"
+  $PLAN_CLONE && plan_row source folder "Nebula" "Into $(tilde "$INSTALL_DIR")"
+  legacy_install && plan_row source folder "Nebula" "Moves from $(tilde "$LEGACY_DIR") to $(tilde "$INSTALL_DIR")"
+  $PLAN_PY && plan_row python code "Python 3.12" "Kept apart from your system's Python, in $(tilde "$VENV_DIR"), with $(comma "${PY_PKGS[@]}")"
+  plan_row plugins build "Plugins" "Built on this computer, for the interface, screen recording and video wallpapers. They go in ~/.local/lib"
+  plan_row system terminal "nebula command" "$NEBULA_BIN, and Nebula Settings in your app list"
+}
+
+show_changes() {
+  local rc svc net
+  local -a rcs=() services=()
+  $PLAN_DATA && plan_title "Changes" || plan_title "What it changes"
+  if [[ -f "$HYPR_DIR/hyprland.lua" ]]; then
+    plan_row hypr web_asset "Hyprland" "Your hyprland.lua stays. Nebula's files go in $(tilde "$HYPR_DIR")/nebula, with one line each in hyprland.lua to load them"
+  elif [[ -f "$HYPR_DIR/hyprland.conf" ]]; then
+    plan_row hypr web_asset "Hyprland" "A starter hyprland.lua goes next to your hyprland.conf, after a backup of $(tilde "$HYPR_DIR")"
+  else
+    plan_row hypr web_asset "Hyprland" "A starter config goes in $(tilde "$HYPR_DIR")"
+  fi
+  for rc in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.profile" "$XDG_CONFIG_HOME/fish/config.fish"; do
+    [[ -f "$rc" ]] && ! grep -q "NEBULA_VENV" "$rc" && rcs+=("$(tilde "$rc")")
+  done
+  [[ ${#rcs[@]} -gt 0 ]] && plan_row system edit_note "Shell files" "Two lines at the end of $(comma "${rcs[@]}"), so Nebula finds its Python and plugins"
+  net="$(other_network)"
+  for svc in NetworkManager bluetooth upower; do
+    [[ $svc == NetworkManager && -n "$net" ]] && continue
+    systemctl is-active -q "$svc" 2>/dev/null || services+=("$svc")
+  done
+  for svc in pipewire wireplumber; do
+    systemctl --user is-active -q "$svc" 2>/dev/null || services+=("$svc")
+  done
+  [[ ${#services[@]} -gt 0 ]] && plan_row system toggle_on "Services" "Turns on $(comma "${services[@]}")"
+  [[ -n "$net" ]] && plan_row system wifi_off "Network" "$net keeps running your network, so Nebula's Wi-Fi panel stays empty"
+  id -nG | grep -qw video || plan_row system person_add "Your account" "Joins the video group, for brightness"
+  [[ -d "$HOME/wallpaper" ]] || plan_row system folder "New folder" "~/wallpaper, with two pictures to start with"
+  plan_row system palette "Colours" "Templates for your other apps, in $(tilde "$XDG_CONFIG_HOME")/matugen"
+}
+
+show_choices() {
+  if [[ $MODE == boot ]]; then
+    $PLAN_DATA && plan_title "You choose while it works" || plan_title "What you choose in the setup window"
+    plan_row choice image "Look" "Your wallpaper, and dark or light"
+    [[ -f "$HYPR_DIR/hyprland.lua" ]] && plan_row choice keyboard "Shortcuts" "Nebula's, yours or both"
+    plan_row choice login "Login screen" "greetd with Nebula's greeter, from the next start"
+    plan_row choice terminal "Terminal" "kitty, Starship and a greeting. Off for any you already set up"
+  else
+    plan_title "And at the end"
+    $ask && plan_row choice login "Login screen" "Asks if you want greetd with Nebula's greeter"
+    plan_row choice terminal "Terminal" "Nebula's look for kitty, Starship and a greeting, after a backup of yours"
+  fi
+}
+
+show_packages() {
+  local group label icon about list pkg
+  local -a names extra=("Extras|extension|Icon theme, sound effects and monitor brightness. Nebula runs without them|${PACMAN_PKGS_OPT[*]}")
+  $PLAN_AUR && ! has yay && ! has paru && extra+=("For the AUR|handyman|Builds the screenshot tool|base-devel git")
+  $PLAN_DATA || plan_title "Every package it adds"
+  for group in "${PKG_GROUPS[@]}" "${extra[@]}"; do
+    IFS='|' read -r label icon about list <<<"$group"
+    [[ $label == "Screen capture" ]] && $PLAN_AUR && list+=" grimblast-git"
+    names=()
+    for pkg in $list; do
+      [[ $pkg == grimblast-git || " ${PLAN_PKGS[*]} " == *" $pkg "* ]] && names+=("$pkg")
+    done
+    if $PLAN_DATA; then
+      printf '@@pkgs\t%s\t%s\t%s\t%s\n' "$icon" "$label" "$about" "${names[*]}"
+    elif [[ ${#names[@]} -gt 0 ]]; then
+      plan_line "$label" "${names[*]}"
+    fi
+  done
+  $PLAN_DATA || [[ ${#PLAN_PKGS[@]} -gt 0 ]] || $PLAN_AUR || echo "  None, they are all here"
+}
+
+show_plan() {
+  $PLAN_DATA || echo -e "  ${DIM}Checking what is here already${RESET}"
+  measure_plan
+  show_needs
+  show_installs
+  show_changes
+  show_choices
+  $PLAN_DATA && exit 0
+  $PLAN_ONLY && show_packages
+  echo -e "\n  ${DIM}To take it out again, run nebula uninstall. The packages stay until you remove them.${RESET}\n"
+  $PLAN_ONLY && exit 0
+  has sudo || die "sudo not found. Nothing was changed."
+  $ask || return 0
+  local p
+  while true; do
+    echo -e "   ${DIM}[enter] start    [p] every package    [q] stop${RESET}"
+    read -rp "   ❯ " p || p=q
+    case $p in
+      "")  break ;;
+      p|P) show_packages; echo "" ;;
+      q|Q) echo -e "\n  Stopped. Nothing was changed.\n"; exit 0 ;;
+    esac
+  done
+}
+
 # ── guard: no sudo / root ─────────────────────────────────────────────────────
 [[ "$(whoami)" == "root" ]] && die "Run as your normal user, NOT as root or with sudo."
 
 # ── banner ────────────────────────────────────────────────────────────────────
-if ! $WIZARD_RUN && ! $UPDATE; then
-clear
+if ! $WIZARD_RUN && ! $UPDATE && ! $PLAN_DATA; then
+$PLAN_ONLY || clear
 banner "
   ███╗   ██╗███████╗██████╗ ██╗   ██╗██╗      █████╗
   ████╗  ██║██╔════╝██╔══██╗██║   ██║██║     ██╔══██╗
@@ -275,9 +528,9 @@ echo -e "  ${DIM}a dreamy desktop shell for Hyprland, built with Quickshell${RES
 echo ""
 echo -e "  ${DIM}repo${RESET}    ${CYAN}${REPO_URL}${RESET}"
 echo -e "  ${DIM}target${RESET}  ${CYAN}${INSTALL_DIR}${RESET}"
-echo -e "  ${DIM}venv${RESET}    ${CYAN}${VENV_DIR}${RESET}"
 
 REMOTE_JSON="$(curl -fsS --max-time 5 https://api.github.com/repos/iamSt3el/Nebula/commits/master 2>/dev/null)"
+NET=$?
 REMOTE_SHA="$(sed -n 's/^  "sha": "\([0-9a-f]*\)".*/\1/p' <<<"$REMOTE_JSON" | head -n1)"
 REMOTE_DATE="$(sed -n 's/^ *"date": "\([^"]*\)".*/\1/p' <<<"$REMOTE_JSON" | head -n1)"
 if [[ -n "$REMOTE_SHA" ]]; then
@@ -300,9 +553,6 @@ if [[ -n "$REMOTE_SHA" && -n "$LOCAL_SHA" && "$LOCAL_SHA" != "$REMOTE_SHA" && "$
   echo -e "  ${DIM}  For the latest installer run:${RESET} ${CYAN}bash <(curl -fsSL https://raw.githubusercontent.com/iamSt3el/Nebula/master/install.sh)${RESET}"
 fi
 echo ""
-echo -e "  ${DIM}If you already have ~/.config/hypr/hyprland.lua it is kept; Nebula only adds ~/.config/hypr/nebula/${RESET}"
-echo -e "  ${DIM}and one require line per file. Without one, Nebula's starter config is copied in.${RESET}"
-echo ""
 fi
 
 # ── sanity: must be Arch ──────────────────────────────────────────────────────
@@ -310,12 +560,17 @@ has pacman || die "pacman not found — this installer is for Arch Linux only."
 
 HYPR_DIR="$XDG_CONFIG_HOME/hypr"
 
-echo -e "  ${BOLD}Nebula needs Hyprland 0.56+ with a Lua config${RESET} ${DIM}(~/.config/hypr/hyprland.lua).${RESET}"
 HYPR_VER="$(hypr_version)"
+$PLAN_DATA && ! hypr_too_old "$HYPR_VER" && SKIP_SYSUPDATE=true
+if [[ $MODE == boot || $MODE == full ]]; then
+  show_plan
+else
+  echo -e "  ${BOLD}Nebula needs Hyprland 0.56+ with a Lua config${RESET} ${DIM}(~/.config/hypr/hyprland.lua).${RESET}"
+fi
 if hypr_too_old "$HYPR_VER"; then
   $SKIP_SYSUPDATE && die "Hyprland $HYPR_VER is older than 0.56 and --skip-sysupdate is set. Update Hyprland first, then re-run."
   echo -e "  ${YELLOW}▲ Hyprland $HYPR_VER is older than 0.56.${RESET} ${DIM}The system update step upgrades it.${RESET}"
-elif [[ -n "$HYPR_VER" ]]; then
+elif [[ -n "$HYPR_VER" && $MODE != boot && $MODE != full ]]; then
   echo -e "  ${DIM}Found Hyprland $HYPR_VER.${RESET}"
 fi
 if [[ -f "$HYPR_DIR/hyprland.conf" && ! -f "$HYPR_DIR/hyprland.lua" ]]; then
@@ -456,23 +711,6 @@ fi
 if want packages; then
 group packages
 step "Pacman packages"
-PACMAN_PKGS=(
-  quickshell hyprland hypridle hyprpicker
-  pipewire pipewire-pulse wireplumber libpipewire libpulse
-  networkmanager bluez bluez-utils upower
-  python python-gobject uv grim slurp wf-recorder swappy wl-clipboard wtype ffmpeg ffmpegthumbnailer
-  cava brightnessctl playerctl curl unzip jq xdg-utils xdg-user-dirs libnotify qrencode sound-theme-freedesktop
-  imagemagick kdeconnect sshfs mpv tesseract tesseract-data-eng gperftools
-  matugen cliphist rsync pciutils pacman-contrib
-  qt6-base qt6-declarative qt6-wayland qt6-svg qt6-multimedia qt6-shadertools qt6-5compat qt6-imageformats
-  libqalculate
-  fontconfig noto-fonts noto-fonts-cjk noto-fonts-emoji ttf-fira-sans ttf-fira-code ttf-jetbrains-mono ttf-firacode-nerd
-  kitty fastfetch librsvg starship
-  gcc make pkgconf cmake extra-cmake-modules
-  libva wayland wayland-protocols
-  $(symbols_font)
-)
-PACMAN_PKGS_OPT=(ddcutil papirus-icon-theme yt-dlp easyeffects qt6ct adw-gtk-theme)
 install_pkgs "${PACMAN_PKGS[@]}"
 mapfile -t OPT_NEED < <(pacman -T "${PACMAN_PKGS_OPT[@]}")
 if [[ ${#OPT_NEED[@]} -gt 0 ]] && ! sudo pacman -S --needed --noconfirm "${OPT_NEED[@]}"; then
@@ -558,7 +796,7 @@ if "$VENV_DIR/bin/python" -c 'import sys; sys.exit(sys.version_info[:2] != (3, 1
 else
   v uv venv --clear --prompt nebula "$VENV_DIR" -p 3.12
 fi
-v uv pip install materialyoucolor Pillow fonttools skia-pathops numpy onnxruntime --python "$VENV_DIR/bin/python" \
+v uv pip install "${PY_PKGS[@]}" --python "$VENV_DIR/bin/python" \
   && ok "Python venv ready at $VENV_DIR"
 CLOCK_FONT_SRC="$FONTS_DIR/GoogleSansFlex[ROND,opsz,slnt,wdth,wght].ttf"
 [[ -f "$CLOCK_FONT_SRC" ]] || CLOCK_FONT_SRC="$(fc-list -f '%{file}\n' 'Google Sans Flex' | grep -m1 'GoogleSansFlex\[')"
@@ -649,12 +887,7 @@ step "Systemd services"
 for svc in pipewire pipewire-pulse.socket wireplumber; do
   systemctl --user enable --now "$svc" 2>/dev/null && ok "$svc (user)" || warn "Could not enable $svc"
 done
-OTHER_NET=""
-if ! systemctl is-active -q NetworkManager; then
-  for svc in systemd-networkd iwd dhcpcd connman; do
-    systemctl is-active -q "$svc" && { OTHER_NET="$svc"; break; }
-  done
-fi
+OTHER_NET="$(other_network)"
 for svc in NetworkManager bluetooth upower; do
   if [[ $svc == NetworkManager && -n "$OTHER_NET" ]]; then
     warn "$OTHER_NET runs your network, so NetworkManager was left off. Nebula's Wi-Fi panel needs it: turn $OTHER_NET off, then run sudo systemctl enable --now NetworkManager"

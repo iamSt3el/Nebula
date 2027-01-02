@@ -42,8 +42,11 @@ Arch Linux only.
 bash <(curl -fsSL https://raw.githubusercontent.com/iamSt3el/Nebula/master/install.sh)
 ```
 
-Run it from a terminal inside Hyprland. It updates your system, installs Quickshell and the
-fonts, builds two small plugins, then opens the install window. Type your password once and it
+Run it from a terminal inside Hyprland. It first lists what it needs, what it installs and what
+it changes on your computer, and does nothing until you press Enter. To see only that list, run
+the script with `--plan`. Then it updates your system, installs Quickshell and the fonts, builds
+the interface plugin and opens the install window. **What it installs** in that window shows what
+is left, with every package name, and ticks it off while it works. Type your password once and it
 starts. While it works it asks a few questions: your wallpaper, dark or light, Nebula's shortcuts
 and its login screen. Answer them, or press **Choose for me**. You can hide the window and carry
 on; it comes back when Nebula is ready. Features, layouts and the rest are in Settings afterwards,

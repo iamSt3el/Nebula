@@ -21,6 +21,10 @@ Item {
     property int pkgPlaced: 0
     property int pkgRuns: 0
     property real pkgShare: 0
+    property var placed: ({})
+    property var fetched: ({})
+    property string lastSeen: ""
+    property int seenRev: 0
     readonly property string current: root._current
     property bool started: false
     property int exitCode: -1
@@ -42,7 +46,19 @@ Item {
         proc.write(text + "\n")
     }
 
+    function _see(list, name) {
+        list[name] = true
+        root.lastSeen = name
+        root.seenRev += 1
+    }
+
     function _packageLine(text) {
+        const got = /^\s*(\S+)-[^-\s]+-[^-\s]+-[^-\s]+ downloading\.\.\.$/.exec(text)
+        const put = /^(?:installing|upgrading|reinstalling|downgrading) (\S+)\.\.\.$/.exec(text)
+        if (got)
+            root._see(root.fetched, got[1])
+        else if (put)
+            root._see(root.placed, put[1])
         const total = /^Packages \((\d+)\)/.exec(text)
         if (total) {
             root.pkgTotal = parseInt(total[1])
@@ -53,9 +69,9 @@ Item {
         }
         if (root.pkgTotal === 0)
             return
-        if (/ downloading\.\.\.$/.test(text))
+        if (got)
             root.pkgGot = Math.min(root.pkgTotal, root.pkgGot + 1)
-        else if (/^(installing|upgrading|reinstalling|downgrading) \S+\.\.\.$/.test(text))
+        else if (put)
             root.pkgPlaced = Math.min(root.pkgTotal, root.pkgPlaced + 1)
         else
             return
@@ -78,6 +94,10 @@ Item {
         root.pkgPlaced = 0
         root.pkgRuns = 0
         root.pkgShare = 0
+        root.placed = ({})
+        root.fetched = ({})
+        root.lastSeen = ""
+        root.seenRev += 1
         root._current = ""
         root.log.clear()
         root._password = password
