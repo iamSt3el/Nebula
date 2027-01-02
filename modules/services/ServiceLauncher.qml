@@ -165,7 +165,8 @@ Singleton {
 
     property var results: []
 
-    onQueryChanged: _recompute()
+    onTermChanged: _recompute()
+    onModeChanged: _recompute()
 
     function _recompute() {
         switch (root.mode) {
