@@ -35,7 +35,16 @@ Item {
         ? Math.max(0, Math.min(root.target, root.host.maxWidth - root.host.fixedWidth - root.fixedPart))
         : root.target
 
-    implicitWidth: root.vertical ? 32 : root.fixedPart + (titleBox.visible ? titleBox.width : 0) + (root.tint ? 12 : 0)
+    readonly property bool titled: root.cap > 4 && !root.vertical
+    readonly property real squeezed: {
+        if (root.vertical || root.cap >= root.target)
+            return 0
+        const app = BarLayout.opt(root.itemId, "lines") !== "one" ? winAppText.implicitWidth : 0
+        const want = root.fixed ? root.target : Math.min(root.target, Math.max(app, winTitleText.implicitWidth))
+        return Math.max(0, want - (root.titled ? titleBox.width : 0))
+    }
+
+    implicitWidth: root.vertical ? 32 : root.fixedPart + (root.titled ? titleBox.width : 0) + (root.tint ? 12 : 0)
     implicitHeight: 32
 
     Rectangle {
@@ -80,7 +89,7 @@ Item {
         id: titleBox
         x: root.fixedPart
         anchors.verticalCenter: parent.verticalCenter
-        visible: root.cap > 4 && !root.vertical
+        visible: root.titled
         width: root.fixed ? root.cap : titleCol.implicitWidth
         height: titleCol.implicitHeight
 

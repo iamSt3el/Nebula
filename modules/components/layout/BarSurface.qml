@@ -1483,21 +1483,12 @@ Item {
     }
 
     readonly property int maxBlocks: 20
-    readonly property real moreLen: {
-        surface.blockItems
-        for (const rep of [leftRep, rightRep]) {
-            for (let k = 0; k < rep.count; k++) {
-                const o = rep.itemAt(k)
-                if (o && BarLayout.isMore(o.blockId) && o.fixedWidth > 0)
-                    return o.fixedWidth
-            }
-        }
-        return surface.barH + 20
-    }
-    property var fold: ({ ids: [], right: true })
+    readonly property Item moreBlock: surface.blockItems.find(o => o && BarLayout.isMore(o.blockId) && o.fixedWidth > 0) ?? null
+    readonly property real spareRoom: 12
+    property var fold: ({ ids: [], right: true, order: "" })
     function calcFold() {
-        if (!SettingsConfig.settingsReady)
-            return { ids: [], right: true }
+        if (!SettingsConfig.settingsReady || sectionsRow.width <= 0)
+            return { ids: [], right: true, order: "" }
         surface.blockItems
         const pick = rep => {
             const a = []
@@ -1513,26 +1504,31 @@ Item {
         const allR = pick(rightRep)
         const pf = surface.pageFold
         if (GlobalStates.barEditMode && surface.editPage === 1 && pf)
-            return { ids: (pf.right ? allR : allL).filter(o => pf.ids.indexOf(o.blockId) < 0).map(o => o.blockId), right: pf.right }
+            return { ids: (pf.right ? allR : allL).filter(o => pf.ids.indexOf(o.blockId) < 0).map(o => o.blockId), right: pf.right, order: "" }
+        const order = [allL, C, allR].map(g => g.map(o => o.blockId).join(",")).join("|")
         let L = allL.slice()
         let R = allR.slice()
         let folded = []
+        let widest = true
+        let room = sectionsRow.width - 8 - surface.spareRoom
+        const full = o => widest ? o.widestWidth : o.naturalWidth
+        const slim = o => widest ? o.widestFixed : o.fixedWidth
+        const moreW = () => surface.moreBlock ? slim(surface.moreBlock) : surface.barH + (surface.allPill ? 0 : 20)
         const moreRight = () => folded.every(o => o.anchorSide === "right")
         const len = g => {
             let s = 0
             for (let i = 0; i < g.length; i++) {
                 const shrinks = g === L && i === g.length - 1 && (!folded.length || moreRight())
-                s += (shrinks ? g[i].fixedWidth : g[i].naturalWidth) + (i > 0 ? surface.naturalGap(g[i - 1], g[i]) : 0)
+                s += (shrinks ? slim(g[i]) : full(g[i])) + (i > 0 ? surface.naturalGap(g[i - 1], g[i]) : 0)
             }
             return s
         }
         const side = (g, inner, mine) => {
             if (!g.length && !mine)
                 return 0
-            const more = mine ? surface.moreLen + (g.length ? surface.groupGap : 0) : 0
+            const more = mine ? moreW() + (g.length ? surface.groupGap : 0) : 0
             return len(g) + more + (inner ? surface.naturalGap(g.length ? g[inner === "first" ? 0 : g.length - 1] : null, C[0] ?? null) : 0)
         }
-        const room = sectionsRow.width - 8
         const pivotC = () => {
             if (!C.length)
                 return 0
@@ -1542,10 +1538,10 @@ Item {
                 if (i > 0)
                     x += surface.naturalGap(C[i - 1], C[i])
                 xs.push(x)
-                x += C[i].naturalWidth
+                x += full(C[i])
             }
-            const m = surface.pivotIndex(C.map(o => o.naturalWidth))
-            return xs[m] + C[m].naturalWidth / 2
+            const m = surface.pivotIndex(C.map(full))
+            return xs[m] + full(C[m]) / 2
         }
         const halfL = () => room / 2 - pivotC()
         const halfR = () => room / 2 - (len(C) - pivotC())
@@ -1588,8 +1584,19 @@ Item {
                 R = prevR
             }
         }
-        const right = folded.every(o => o.anchorSide === "right")
-        return { ids: folded.map(o => o.blockId), right: right }
+        const was = surface.fold.ids
+        if (was.length <= folded.length && (!was.length || surface.fold.order === order)) {
+            const best = folded
+            widest = false
+            room = sectionsRow.width - 8
+            folded = allL.concat(allR).filter(o => was.indexOf(o.blockId) >= 0)
+            L = allL.filter(o => was.indexOf(o.blockId) < 0)
+            R = allR.filter(o => was.indexOf(o.blockId) < 0)
+            if (folded.length === was.length && fits())
+                return { ids: was, right: surface.fold.right, order: order }
+            folded = best
+        }
+        return { ids: folded.map(o => o.blockId), right: moreRight(), order: order }
     }
     readonly property var foldIds: surface.fold.ids
     property string foldKey: ""
@@ -1599,8 +1606,10 @@ Item {
             return
         const f = surface.calcFold()
         const key = f.ids.join(",") + "|" + f.right
-        if (key === surface.foldKey)
+        if (key === surface.foldKey) {
+            surface.fold.order = f.order
             return
+        }
         surface.foldKey = key
         surface.fold = f
         surface.syncGroups()

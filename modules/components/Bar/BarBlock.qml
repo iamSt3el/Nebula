@@ -672,7 +672,7 @@ Item {
     }
 
     function measureEdges() {
-        if (typeof barBlock.edgeShape !== "function")
+        if (typeof barBlock.edgeShape !== "function" || !barBlock.visible)
             return
         for (const fromRight of [false, true]) {
             for (const c of barBlock.edgeCells(fromRight)) {
@@ -1868,6 +1868,24 @@ Item {
         ? 96 + Math.max(0, barBlock.dragExtra)
         : barBlock.ghostBlock ? 0
         : barBlock.slotLayout.total + barBlock.pad + barBlock.padR + barBlock.dragExtra
+    readonly property real widerPads: {
+        const most = barBlock.frame ? barBlock.frame.disX ?? 0 : 0
+        const side = r => Math.max(barBlock.sidePad(r, 0), barBlock.sidePad(r, most))
+        return side(false) + side(true) - barBlock.pad - barBlock.padR
+    }
+    readonly property real squeezed: {
+        barBlock.slotRev
+        let n = 0
+        for (let k = 0; k < itemRow.repeater.count; k++) {
+            const o = itemRow.repeater.itemAt(k)
+            if (o && o.loaderItem)
+                n += (o.loaderItem.squeezed ?? 0) * Math.min(1, o.pc)
+        }
+        return n
+    }
+    readonly property real widestWidth: barBlock.emptyInEdit || barBlock.ghostBlock ? barBlock.naturalWidth
+        : barBlock.naturalWidth + barBlock.widerPads + barBlock.squeezed
+    readonly property real widestFixed: barBlock.fixedWidth + barBlock.widerPads
     readonly property real collapsedWidth: barBlock.maxWidth > 0
         ? Math.min(barBlock.naturalWidth, Math.max(barBlock.maxWidth, barBlock.fixedWidth))
         : barBlock.naturalWidth
