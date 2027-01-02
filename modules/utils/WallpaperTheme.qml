@@ -89,9 +89,7 @@ Singleton {
     readonly property string _depthDir: Paths.cache("wallpaper-depth")
     property string _depth: ""
     property string _depthFor: ""
-    readonly property string depthMap: root._depthFor !== "" && root._depthFor === root.wallpaperScreen ? root._depth : ""
-    readonly property string wallpaperDepth: root._videoSource ? "" : root.depthMap
-    readonly property bool _lockDepth: !SettingsConfig.greeterMode && SettingsConfig.lockscreen?.layout === "pins"
+    readonly property string wallpaperDepth: !root._videoSource && root._depthFor !== "" && root._depthFor === root.wallpaperScreen ? root._depth : ""
     readonly property string wallpaperDepthFor: root.wallpaperDepth !== "" ? root._depthFor : ""
 
     readonly property bool _videoSource: root.sourceWallpaper !== "" && root.sourceWallpaper !== root.wallpaper
@@ -104,7 +102,6 @@ Singleton {
         depthDelay.restart()
     }
     onCameraOnChanged: Qt.callLater(root._makeDepth)
-    on_LockDepthChanged: Qt.callLater(root._makeDepth)
 
     Timer {
         id: depthDelay
@@ -113,7 +110,7 @@ Singleton {
     }
     function _makeDepth() {
         const src = root.wallpaperScreen
-        if (src === "" || root._depthFor === src || !(root._lockDepth || (root.cameraOn && !root._videoSource)))
+        if (src === "" || !root.cameraOn || root._videoSource || root._depthFor === src)
             return
         if (depthProc.running) {
             depthProc.pending = true

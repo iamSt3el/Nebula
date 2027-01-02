@@ -17,7 +17,7 @@ Item {
     readonly property int _blurMax: root.preview ? 24 : 64
 
     readonly property bool _veil: root.style === "veil"
-    readonly property bool _window: root.style === "window" || root.style === "planet" || root.style === "pins" || root.style === "words"
+    readonly property bool _window: root.style === "window" || root.style === "words"
     readonly property bool _carry: root.style === "carry"
     readonly property bool _flat: root.style === "flat"
     readonly property bool _dim: root.style === "dim"

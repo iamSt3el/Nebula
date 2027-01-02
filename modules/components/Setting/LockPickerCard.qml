@@ -44,7 +44,8 @@ Rectangle {
     readonly property int wide: picker.login ? picker.w - 6 - picker.slim : picker.w
     readonly property int viewH: Math.round(picker.wide * 0.5625)
     readonly property int headH: 34
-    readonly property real bigW: picker.compact ? 96 : 150
+    readonly property real bigW: Math.max(picker.compact ? 96 : 150,
+        Math.round((picker.w - (picker.styles.length - 1) * 6) / picker.styles.length * 1.2))
     readonly property real smallW: (picker.w - picker.bigW - (picker.styles.length - 1) * 6) / (picker.styles.length - 1)
     readonly property bool seen: picker.visible && picker.Window.visibility !== Window.Hidden
         && (!picker.flick || picker.flick.contentY < picker.y + picker.headH + picker.viewH)
