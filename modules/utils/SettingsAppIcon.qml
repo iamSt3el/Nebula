@@ -15,7 +15,9 @@ Singleton {
     readonly property string gear: String(Colors.primaryFixedDim).toLowerCase()
     readonly property string moon: String(Colors.tertiaryFixedDim).toLowerCase()
     readonly property string key: (root.plate + root.gear + root.moon).replace(/#/g, "")
-    readonly property bool usable: /^[0-9a-f]{18}$/.test(root.key)
+    readonly property bool coloured: Colors.currentTheme !== WallpaperTheme || WallpaperTheme.primed
+    readonly property bool usable: root.coloured && /^[0-9a-f]{18}$/.test(root.key)
+    readonly property bool ready: root.path !== root.template
 
     property string path: root.template
     property string pending: ""
@@ -23,6 +25,7 @@ Singleton {
     property string installedKey: ""
 
     onKeyChanged: Qt.callLater(root.write)
+    onUsableChanged: Qt.callLater(root.write)
 
     function svg() {
         const t = tpl.text()

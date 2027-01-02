@@ -11,11 +11,31 @@ Singleton {
     id: root
 
     readonly property bool ready: true
-    readonly property string icon: SettingsAppIcon.path
+    readonly property bool iconReady: SettingsAppIcon.ready
+    property var held: []
+
+    onIconReadyChanged: if (root.iconReady) root.release()
     readonly property string runFile: Paths.stateDir + "/last-run-commit"
 
     function send(title, body, timeout) {
-        const cmd = ["notify-send", "--app-name=Nebula", "--app-icon=" + root.icon, "--expire-time=" + timeout]
+        if (root.iconReady) {
+            root.post(title, body, timeout)
+            return
+        }
+        root.held = root.held.concat([[title, body, timeout]])
+        heldCap.start()
+    }
+
+    function release() {
+        heldCap.stop()
+        const list = root.held
+        root.held = []
+        for (const n of list)
+            root.post(n[0], n[1], n[2])
+    }
+
+    function post(title, body, timeout) {
+        const cmd = ["notify-send", "--app-name=Nebula", "--app-icon=" + SettingsAppIcon.path, "--expire-time=" + timeout]
         Quickshell.execDetached(body !== "" ? cmd.concat([title, body]) : cmd.concat([title]))
     }
 
@@ -25,6 +45,12 @@ Singleton {
             return
         memo.lastConfigAt = now
         root.send("Config loaded", "", 3000)
+    }
+
+    Timer {
+        id: heldCap
+        interval: 1500
+        onTriggered: root.release()
     }
 
     PersistentProperties {

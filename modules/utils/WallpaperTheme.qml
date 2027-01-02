@@ -183,6 +183,7 @@ Singleton {
     }
 
     property bool _primed: false
+    readonly property bool primed: root._primed
     readonly property var _roles: ["primary", "primaryText", "primaryContainer", "primaryContainerText", "secondary", "secondaryText", "secondaryContainer", "secondaryContainerText", "tertiary", "tertiaryText", "tertiaryContainer", "tertiaryContainerText", "error", "errorText", "errorContainer", "errorContainerText", "surface", "surfaceText", "surfaceVariant", "surfaceVariantText", "outline", "outlineVariant", "shadow", "scrim", "inverseSurface", "inverseSurfaceText", "inversePrimary", "primaryFixed", "primaryFixedText", "primaryFixedDim", "primaryFixedVariantText", "tertiaryFixedDim", "surfaceDim", "surfaceBright", "surfaceContainerLowest", "surfaceContainerLow", "surfaceContainer", "surfaceContainerHigh", "surfaceContainerHighest"]
 
     readonly property var _fileNames: ({ primaryFixedVariantText: "onPrimaryFixedVariant", primaryFixedText: "onPrimaryFixed" })
