@@ -11,7 +11,7 @@ Item {
     property string stageId: "front"
     property string title: ""
     property string aside: ""
-    property real maxWidth: 680
+    property real maxWidth: page.view ? page.view.cardWidth : 680
     readonly property Item stageGlide: pageGlide
     readonly property Flickable flickable: flick
     default property alias content: column.data

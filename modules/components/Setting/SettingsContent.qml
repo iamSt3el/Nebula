@@ -170,6 +170,9 @@ Item {
     }
     readonly property string groupName: root.shownPage === 19 ? "You"
         : root.navSections.find(g => g.indices.indexOf(root.leadOf(root.shownPage)) >= 0)?.label ?? ""
+    readonly property real cardWidth: 760
+    property real titleRoom: Math.ceil(headTitle.implicitWidth) + 2
+    Behavior on titleRoom { enabled: root.t > 0.5; SpatialAnim {} }
     property point menuAt: Qt.point(0, 0)
     property point searchAt: Qt.point(0, 0)
 
@@ -945,6 +948,9 @@ Item {
         layer.enabled: slot.visible && slot.opacity > 0.01 && slot.opacity < 0.99
         transform: Translate { y: slot.shift }
         onLoaded: {
+            const stages = root.stageViewIn(slot.item, 0)
+            if (stages)
+                stages.cardWidth = root.cardWidth
             if (slot.page === root.shownPage)
                 root.pageItem = slot.item
             else if (slot.page === root.incomingPage)
@@ -1060,9 +1066,8 @@ Item {
             Rectangle {
                 Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                 id: island
-                anchors.verticalCenter: parent.verticalCenter
                 width: root.islandW
-                height: Math.min(parent.height, islandColumn.implicitHeight + 20)
+                height: parent.height
                 radius: 31
                 color: Colors.surfaceContainer
                 clip: true
@@ -1234,9 +1239,13 @@ Item {
 
                 RowLayout {
                     id: header
-                    Layout.fillWidth: true
+                    readonly property real others: 52 + 6 + statusChip.Layout.preferredWidth + 44
+                                                   + (sectionsToggle.visible ? 52 : 0) + header.spacing * 4
+                    readonly property real searchWidth: Math.max(150, Math.min(260, header.width - header.others - root.titleRoom))
+                    Layout.leftMargin: Math.round((pageClip.width - header.width) / 2)
+                    Layout.preferredWidth: Math.min(root.cardWidth, pageClip.width - 10)
+                    Layout.maximumWidth: Layout.preferredWidth
                     Layout.topMargin: 8
-                    Layout.rightMargin: 4
                     spacing: 8
 
                     Item {
@@ -1292,7 +1301,7 @@ Item {
                     Rectangle {
                         Behavior on color { enabled: Colors.shifting; ColorAnimation { duration: Colors.shiftMs; easing.type: Easing.OutCubic } }
                         id: searchField
-                        Layout.preferredWidth: 260
+                        Layout.preferredWidth: header.searchWidth
                         Layout.preferredHeight: 44
                         radius: 22
                         color: Colors.surfaceContainer
@@ -1351,7 +1360,7 @@ Item {
                             }
 
                             Rectangle {
-                                visible: searchInput.text === "" && !searchInput.activeFocus
+                                visible: searchInput.text === "" && !searchInput.activeFocus && header.searchWidth >= 205
                                 implicitWidth: hintText.implicitWidth + 12
                                 implicitHeight: 20
                                 radius: 6
@@ -1482,6 +1491,7 @@ Item {
                     spacing: 0
 
                     Item {
+                        id: pageClip
                         Layout.fillHeight: true
                         Layout.fillWidth: true
                         clip: true

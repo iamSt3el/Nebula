@@ -6,6 +6,7 @@ Item {
     id: view
 
     readonly property bool isStageView: true
+    property real cardWidth: 680
     property var stack: ["front"]
     readonly property string current: view.stack[view.stack.length - 1]
 
